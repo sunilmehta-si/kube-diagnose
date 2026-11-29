@@ -1,0 +1,14 @@
+{
+  "namespace": "kd-priorityclass-name-swapped",
+  "description": "The checkout pods name priorityClassName kd-faults-buisness-critical; the cluster's PriorityClass is kd-faults-business-critical, so admission refuses every pod and the ReplicaSet creates none.",
+  "rule": "KD175",
+  "object": "Deployment/checkout",
+  "keywords": [
+    [
+      "kd-faults-buisness-critical"
+    ],
+    [
+      "has PriorityClass kd-faults-business-critical"
+    ]
+  ]
+}
