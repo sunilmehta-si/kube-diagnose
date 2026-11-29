@@ -1,0 +1,11 @@
+{
+  "namespace": "kd-ingress-service-name-near",
+  "description": "Ingress payments sends shop.example.com/pay to Service payment; the namespace's Service is payments, so the controller has no backend for those requests.",
+  "rule": "KD165",
+  "object": "Ingress/payments",
+  "keywords": [
+    [
+      "has Service payments"
+    ]
+  ]
+}
