@@ -619,6 +619,16 @@ func pullSecretProblem(ix *index, p kube.Pod, cs kube.ContainerStatus, image str
 			What: fmt.Sprintf("there is no Secret %s in namespace %s", ref.Name, ns), Command: cmdGet("secret", ns, ref.Name, "")})
 		cause := fmt.Sprintf("the pod pulls image %s with imagePullSecret %s, which does not exist in namespace %s, so the registry sees no credentials", image, ref.Name, ns)
 		fix := fmt.Sprintf("Create the docker-registry Secret %s in namespace %s (kubectl create secret docker-registry), or correct imagePullSecrets.", ref.Name, ns)
+		var registrySecrets []string
+		for _, k := range ix.s.Secrets {
+			if k.Namespace == ns && (k.Type == "kubernetes.io/dockerconfigjson" || k.Type == "kubernetes.io/dockercfg") {
+				registrySecrets = append(registrySecrets, k.Name)
+			}
+		}
+		if meant := nearestName(ref.Name, registrySecrets); meant != "" {
+			cause += fmt.Sprintf("; the namespace has registry Secret %s, which differs by a letter or its spelling", meant)
+			fix = fmt.Sprintf("Correct imagePullSecrets, %s, to %s, the registry Secret the namespace has.", ref.Name, meant)
+		}
 		if sa := ix.pullSecretFromServiceAccount(p, ref.Name); sa != "" {
 			cause += fmt.Sprintf("; the pod names no imagePullSecrets of its own and got %s from ServiceAccount %s, which lists it: the API server copies a ServiceAccount's imagePullSecrets into each pod that runs as it", ref.Name, sa)
 			fix = fmt.Sprintf("Create the docker-registry Secret %s in namespace %s (kubectl create secret docker-registry), or correct ServiceAccount %s's imagePullSecrets, which every pod that runs as %s gets; the workload's own spec does not name it.", ref.Name, ns, sa, sa)

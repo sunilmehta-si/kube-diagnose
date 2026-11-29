@@ -6736,3 +6736,20 @@ func TestCrashOnAServiceNameALetterOff(t *testing.T) {
 		t.Errorf("fix: %s", f.Fix)
 	}
 }
+
+func TestImagePullSecretNameALetterOff(t *testing.T) {
+	s := snap()
+	p := pod("web", "")
+	p.Spec.Containers[0].Image = "ghcr.io/acme/web:2.0"
+	p.Spec.ImagePullSecrets = []kube.LocalObjectReference{{Name: "ghcr-cred"}}
+	waiting(&p, "ImagePullBackOff", "")
+	s.Pods = []kube.Pod{p}
+	s.Secrets = []kube.KeySet{{Namespace: "shop", Name: "ghcr-creds", Type: "kubernetes.io/dockerconfigjson", Keys: []string{".dockerconfigjson"}},
+		{Namespace: "shop", Name: "ghcr-cert", Type: "Opaque", Keys: []string{"ca.crt"}}}
+	s.Events = []kube.Event{event("Pod", "web", "Failed", `Failed to pull image "ghcr.io/acme/web:2.0": failed to authorize: 401 Unauthorized`, 0)}
+	f := only(t, Diagnose(s))
+	expect(t, f, "KD106", "Pod shop/web", "imagePullSecret ghcr-cred, which does not exist", "the namespace has registry Secret ghcr-creds")
+	if !strings.Contains(f.Fix, "Correct imagePullSecrets, ghcr-cred, to ghcr-creds") {
+		t.Errorf("fix: %s", f.Fix)
+	}
+}
