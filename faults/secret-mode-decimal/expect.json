@@ -1,0 +1,17 @@
+{
+  "namespace": "kd-secret-mode-decimal",
+  "description": "The deploy key's Secret volume sets defaultMode: 400, meant as 0400; without the leading zero YAML reads the decimal number 400, which is mode 0620, so the group may write the key and the app refuses it.",
+  "rule": "KD311",
+  "object": "Deployment/git-sync",
+  "keywords": [
+    [
+      "/etc/git-secret/ssh"
+    ],
+    [
+      "0620"
+    ],
+    [
+      "leading zero"
+    ]
+  ]
+}
