@@ -6430,3 +6430,29 @@ func TestOptionalVolumeWhoseObjectIsMissingMountsEmpty(t *testing.T) {
 		}
 	}
 }
+
+func TestInitContainerRunsBeforeTheSidecarItNeeds(t *testing.T) {
+	s := snap()
+	p := pod("web", "")
+	p.Spec.InitContainers = []kube.Container{{Name: "migrate", Image: "registry.example.com/shop/migrate:3"},
+		{Name: "db-proxy", Image: "registry.example.com/proxy:2", RestartPolicy: "Always", Ports: []kube.ContainerPort{{ContainerPort: 5432}}}}
+	p.Status.Phase = "Pending"
+	notReady(&p)
+	p.Status.InitContainerStatuses = []kube.ContainerStatus{{Name: "migrate", RestartCount: 4,
+		State:                kube.ContainerState{Waiting: &kube.ContainerStateWaiting{Reason: "CrashLoopBackOff"}},
+		LastTerminationState: kube.ContainerState{Terminated: &kube.ContainerStateTerminated{ExitCode: 1, Reason: "Error"}}},
+		{Name: "db-proxy", State: kube.ContainerState{Waiting: &kube.ContainerStateWaiting{Reason: "PodInitializing"}}}}
+	p.Status.ContainerStatuses[0].State = kube.ContainerState{Waiting: &kube.ContainerStateWaiting{Reason: "PodInitializing"}}
+	s.Pods = []kube.Pod{p}
+	s.Logs = []snapshot.Log{{Pod: p.Ref(), Container: "migrate", Previous: true, Lines: []string{"Connecting to 127.0.0.1:5432 (127.0.0.1:5432)", "wget: can't connect to remote host (127.0.0.1): Connection refused"}}}
+	f := only(t, Diagnose(s))
+	expect(t, f, "KD115", "Pod shop/web", "connection to 127.0.0.1:5432 is refused: sidecar db-proxy serves that port, and it is declared after migrate in initContainers")
+	if !strings.Contains(f.Fix, "Move sidecar db-proxy above migrate") || !strings.Contains(f.Fix, "startupProbe on port 5432") {
+		t.Errorf("fix: %s", f.Fix)
+	}
+	// Declared first, the sidecar is not the reason: the generic failure stands.
+	s.Pods[0].Spec.InitContainers[0], s.Pods[0].Spec.InitContainers[1] = s.Pods[0].Spec.InitContainers[1], s.Pods[0].Spec.InitContainers[0]
+	if f := only(t, Diagnose(s)); strings.Contains(f.Cause, "declared after") {
+		t.Errorf("sidecar first: %s", f.Cause)
+	}
+}
