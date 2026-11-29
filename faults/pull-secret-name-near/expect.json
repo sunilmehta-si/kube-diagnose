@@ -1,0 +1,14 @@
+{
+  "namespace": "kd-pull-secret-name-near",
+  "description": "The web Deployment pulls its private image with imagePullSecret ghcr-cred; the namespace's registry Secret is ghcr-creds, so the registry sees no credentials.",
+  "rule": "KD106",
+  "object": "Deployment/web",
+  "keywords": [
+    [
+      "imagePullSecret ghcr-cred,"
+    ],
+    [
+      "registry Secret ghcr-creds"
+    ]
+  ]
+}
