@@ -1,0 +1,14 @@
+{
+  "namespace": "kd-gateway-class-name-near",
+  "description": "Gateway public names GatewayClass kd-fault; the cluster's class is kd-faults, so no controller takes the Gateway.",
+  "rule": "KD365",
+  "object": "Gateway/public",
+  "keywords": [
+    [
+      "kd-fault,"
+    ],
+    [
+      "kd-faults, which differs"
+    ]
+  ]
+}
