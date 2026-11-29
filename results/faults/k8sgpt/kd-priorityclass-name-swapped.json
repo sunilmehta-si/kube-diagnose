@@ -1,0 +1,70 @@
+{
+  "provider": "",
+  "errors": null,
+  "status": "ProblemDetected",
+  "problems": 4,
+  "results": [
+    {
+      "kind": "Deployment",
+      "name": "kd-priorityclass-name-swapped/checkout",
+      "error": [
+        {
+          "Text": "Deployment kd-priorityclass-name-swapped/checkout has 1 replicas but 0 are available with status running",
+          "KubernetesDoc": "",
+          "Sensitive": [
+            {
+              "Unmasked": "kd-priorityclass-name-swapped",
+              "Masked": "bzA6aU9zR2kxM2M1RyRLdClOP2whW3hOaEJzb00="
+            },
+            {
+              "Unmasked": "checkout",
+              "Masked": "SzB1VChhQGU="
+            }
+          ]
+        },
+        {
+          "Text": "Deployment kd-priorityclass-name-swapped/checkout has condition Progressing=False, reason ProgressDeadlineExceeded: ReplicaSet \"checkout-7b979c9c5d\" has timed out progressing.",
+          "KubernetesDoc": "",
+          "Sensitive": [
+            {
+              "Unmasked": "kd-priorityclass-name-swapped",
+              "Masked": "czZjSE1GLThtfSNEYnE1US1bLGo7KGFwO3BDR0g="
+            },
+            {
+              "Unmasked": "checkout",
+              "Masked": "TkxHfTcwJz4="
+            }
+          ]
+        }
+      ],
+      "details": "",
+      "parentObject": ""
+    },
+    {
+      "kind": "ConfigMap",
+      "name": "kd-priorityclass-name-swapped/kube-root-ca.crt",
+      "error": [
+        {
+          "Text": "ConfigMap kube-root-ca.crt is not used by any pods in the namespace",
+          "KubernetesDoc": "",
+          "Sensitive": []
+        }
+      ],
+      "details": "",
+      "parentObject": ""
+    },
+    {
+      "kind": "ReplicaSet",
+      "name": "kd-priorityclass-name-swapped/checkout-7b979c9c5d",
+      "error": [
+        {
+          "Text": "pods \"checkout-7b979c9c5d-\" is forbidden: no PriorityClass with name kd-faults-buisness-critical was found",
+          "KubernetesDoc": "",
+          "Sensitive": []
+        }
+      ],
+      "details": "",
+      "parentObject": "Deployment/checkout"
+    }
+  ]
+}

@@ -1,0 +1,56 @@
+{
+  "context": "kind-kd-faults",
+  "serverVersion": "v1.37.0",
+  "namespaces": [
+    "kd-configmap-name-plural"
+  ],
+  "collectedAt": "2026-11-29 11:06 UTC",
+  "findings": [
+    {
+      "rule": "KD130",
+      "title": "ConfigMap does not exist",
+      "severity": "critical",
+      "object": {
+        "kind": "Deployment",
+        "namespace": "kd-configmap-name-plural",
+        "name": "api"
+      },
+      "cause": "container api needs ConfigMap api-configs, which does not exist in namespace kd-configmap-name-plural; the namespace has ConfigMap api-config, which differs by a letter or its spelling; Deployment api has 0 of 1 replicas ready",
+      "evidence": [
+        {
+          "object": {
+            "kind": "Pod",
+            "namespace": "kd-configmap-name-plural",
+            "name": "api-6d5d5b47b9-8j4nt"
+          },
+          "what": "container api is waiting: CreateContainerConfigError",
+          "detail": "configmap \"api-configs\" not found",
+          "command": "kubectl get pod api-6d5d5b47b9-8j4nt -n kd-configmap-name-plural -o jsonpath='{.status.containerStatuses[?(@.name==\"api\")].state.waiting}'"
+        },
+        {
+          "object": {
+            "kind": "ConfigMap",
+            "namespace": "kd-configmap-name-plural",
+            "name": "api-configs"
+          },
+          "what": "there is no ConfigMap api-configs in namespace kd-configmap-name-plural",
+          "command": "kubectl get configmap api-configs -n kd-configmap-name-plural"
+        }
+      ],
+      "fix": "Correct the name the pod refers to, api-configs, to api-config, the ConfigMap the namespace has; or create ConfigMap api-configs if it is another.",
+      "affects": [
+        {
+          "kind": "Pod",
+          "namespace": "kd-configmap-name-plural",
+          "name": "api-6d5d5b47b9-8j4nt"
+        }
+      ]
+    }
+  ],
+  "checked": {
+    "pods": 1,
+    "services": 0,
+    "persistentVolumeClaims": 0,
+    "nodes": 1
+  }
+}

@@ -1,0 +1,43 @@
+{
+  "provider": "",
+  "errors": null,
+  "status": "ProblemDetected",
+  "problems": 2,
+  "results": [
+    {
+      "kind": "Deployment",
+      "name": "kd-args-without-entrypoint/web",
+      "error": [
+        {
+          "Text": "Deployment kd-args-without-entrypoint/web has 1 replicas but 0 are available with status running",
+          "KubernetesDoc": "",
+          "Sensitive": [
+            {
+              "Unmasked": "kd-args-without-entrypoint",
+              "Masked": "UUErdUZrXy8/RDhZMjFCa3lkcygvb3xeQHI="
+            },
+            {
+              "Unmasked": "web",
+              "Masked": "PUwk"
+            }
+          ]
+        }
+      ],
+      "details": "",
+      "parentObject": ""
+    },
+    {
+      "kind": "Pod",
+      "name": "kd-args-without-entrypoint/web-66b468996-82rpx",
+      "error": [
+        {
+          "Text": "failed to create containerd task: failed to create shim task: OCI runtime create failed: runc create failed: unable to start container process: error during container init: exec: \"-m\": executable file not found in $PATH",
+          "KubernetesDoc": "",
+          "Sensitive": []
+        }
+      ],
+      "details": "",
+      "parentObject": "Deployment/web"
+    }
+  ]
+}

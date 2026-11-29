@@ -2,7 +2,7 @@
   "provider": "",
   "errors": null,
   "status": "ProblemDetected",
-  "problems": 3,
+  "problems": 2,
   "results": [
     {
       "kind": "Deployment",
@@ -14,25 +14,11 @@
           "Sensitive": [
             {
               "Unmasked": "kd-pod-affinity-no-match",
-              "Masked": "QzlOfTFuIWlSdCo6bj5MWyE+YnlxNDkn"
+              "Masked": "aylpV1BGOzZOby9seGFuJ1FeRFUiZ0pB"
             },
             {
               "Unmasked": "web",
-              "Masked": "UlJJ"
-            }
-          ]
-        },
-        {
-          "Text": "Deployment kd-pod-affinity-no-match/web has condition Progressing=False, reason ProgressDeadlineExceeded: ReplicaSet \"web-9ff68f68b\" has timed out progressing.",
-          "KubernetesDoc": "",
-          "Sensitive": [
-            {
-              "Unmasked": "kd-pod-affinity-no-match",
-              "Masked": "ZmRadlZ0WiFIbWRSZFgySDctWHd9WkVW"
-            },
-            {
-              "Unmasked": "web",
-              "Masked": "YjRz"
+              "Masked": "PTg5"
             }
           ]
         }
@@ -42,7 +28,7 @@
     },
     {
       "kind": "Pod",
-      "name": "kd-pod-affinity-no-match/web-9ff68f68b-6h2gv",
+      "name": "kd-pod-affinity-no-match/web-9ff68f68b-8s6zd",
       "error": [
         {
           "Text": "0/1 nodes are available: 1 node(s) didn't match pod affinity rules. preemption: 0/1 nodes are available: 1 Preemption is not helpful for scheduling.",

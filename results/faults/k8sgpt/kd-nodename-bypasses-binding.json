@@ -2,7 +2,7 @@
   "provider": "",
   "errors": null,
   "status": "ProblemDetected",
-  "problems": 3,
+  "problems": 2,
   "results": [
     {
       "kind": "Deployment",
@@ -14,25 +14,11 @@
           "Sensitive": [
             {
               "Unmasked": "kd-nodename-bypasses-binding",
-              "Masked": "SDN3USJfIl46QmNlIyNTR1JhNCpdeVM7NUFsOA=="
+              "Masked": "S3RaQ0NvWU0mJixYJ3Nja2RIPT8mOGZdTntGIw=="
             },
             {
               "Unmasked": "db",
-              "Masked": "PXI="
-            }
-          ]
-        },
-        {
-          "Text": "Deployment kd-nodename-bypasses-binding/db has condition Progressing=False, reason ProgressDeadlineExceeded: ReplicaSet \"db-68946d5798\" has timed out progressing.",
-          "KubernetesDoc": "",
-          "Sensitive": [
-            {
-              "Unmasked": "kd-nodename-bypasses-binding",
-              "Masked": "UmJRK1lfRi9ERiFwSUhpMGN6XXV0SEIhN2xePw=="
-            },
-            {
-              "Unmasked": "db",
-              "Masked": "QVg="
+              "Masked": "O1M="
             }
           ]
         }
@@ -42,7 +28,7 @@
     },
     {
       "kind": "Pod",
-      "name": "kd-nodename-bypasses-binding/db-68946d5798-lw6d7",
+      "name": "kd-nodename-bypasses-binding/db-68946d5798-b24jb",
       "error": [
         {
           "Text": "Unable to attach or mount volumes: unmounted volumes=[data], unattached volumes=[], failed to process volumes=[data]: error processing PVC kd-nodename-bypasses-binding/data: PVC is not bound",

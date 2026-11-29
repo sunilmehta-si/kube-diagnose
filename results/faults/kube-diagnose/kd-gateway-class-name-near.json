@@ -1,0 +1,47 @@
+{
+  "context": "kind-kd-faults",
+  "serverVersion": "v1.37.0",
+  "namespaces": [
+    "kd-gateway-class-name-near"
+  ],
+  "collectedAt": "2026-11-29 11:08 UTC",
+  "findings": [
+    {
+      "rule": "KD365",
+      "title": "Gateway names a GatewayClass that does not exist",
+      "severity": "critical",
+      "object": {
+        "kind": "Gateway",
+        "namespace": "kd-gateway-class-name-near",
+        "name": "public"
+      },
+      "cause": "Gateway public names GatewayClass kd-fault, which does not exist, so no controller takes the Gateway: it gets no address, and the routes attached to it are served by nothing; the cluster's GatewayClasses are kd-faults, and kd-faults, which differs by a letter or its spelling, was most likely meant",
+      "evidence": [
+        {
+          "object": {
+            "kind": "Gateway",
+            "namespace": "kd-gateway-class-name-near",
+            "name": "public"
+          },
+          "what": "Gateway public has gatewayClassName kd-fault",
+          "command": "kubectl get gateway public -n kd-gateway-class-name-near -o jsonpath='{.spec.gatewayClassName}'"
+        },
+        {
+          "object": {
+            "kind": "GatewayClass",
+            "name": "kd-fault"
+          },
+          "what": "the cluster's GatewayClasses are kd-faults, and kd-faults, which differs by a letter or its spelling, was most likely meant",
+          "command": "kubectl get gatewayclasses"
+        }
+      ],
+      "fix": "Set gatewayClassName to kd-faults; a Gateway's class cannot be changed, so delete Gateway public and create it again with that class."
+    }
+  ],
+  "checked": {
+    "pods": 0,
+    "services": 0,
+    "persistentVolumeClaims": 0,
+    "nodes": 1
+  }
+}

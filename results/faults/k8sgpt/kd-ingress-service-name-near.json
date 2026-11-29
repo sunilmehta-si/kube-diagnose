@@ -1,0 +1,30 @@
+{
+  "provider": "",
+  "errors": null,
+  "status": "ProblemDetected",
+  "problems": 1,
+  "results": [
+    {
+      "kind": "Ingress",
+      "name": "kd-ingress-service-name-near/payments",
+      "error": [
+        {
+          "Text": "Ingress uses the service kd-ingress-service-name-near/payment which does not exist.",
+          "KubernetesDoc": "",
+          "Sensitive": [
+            {
+              "Unmasked": "kd-ingress-service-name-near",
+              "Masked": "QWpaIyRZTkR5PSotS1tqcltEcHYyYVI5ZGZJaQ=="
+            },
+            {
+              "Unmasked": "payment",
+              "Masked": "UHQ0ZTglbw=="
+            }
+          ]
+        }
+      ],
+      "details": "",
+      "parentObject": ""
+    }
+  ]
+}

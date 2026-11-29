@@ -1,0 +1,43 @@
+{
+  "provider": "",
+  "errors": null,
+  "status": "ProblemDetected",
+  "problems": 2,
+  "results": [
+    {
+      "kind": "Deployment",
+      "name": "kd-claim-name-typo/db",
+      "error": [
+        {
+          "Text": "Deployment kd-claim-name-typo/db has 1 replicas but 0 are available with status running",
+          "KubernetesDoc": "",
+          "Sensitive": [
+            {
+              "Unmasked": "kd-claim-name-typo",
+              "Masked": "YykjLFA4cnR9WXpReytRb1lF"
+            },
+            {
+              "Unmasked": "db",
+              "Masked": "YmE="
+            }
+          ]
+        }
+      ],
+      "details": "",
+      "parentObject": ""
+    },
+    {
+      "kind": "Pod",
+      "name": "kd-claim-name-typo/db-654bc87596-wdbb5",
+      "error": [
+        {
+          "Text": "0/1 nodes are available: persistentvolumeclaim \"date\" not found. not found",
+          "KubernetesDoc": "",
+          "Sensitive": []
+        }
+      ],
+      "details": "",
+      "parentObject": "Deployment/db"
+    }
+  ]
+}

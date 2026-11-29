@@ -1,0 +1,48 @@
+{
+  "context": "kind-kd-faults",
+  "serverVersion": "v1.37.0",
+  "namespaces": [
+    "kd-runtimeclass-name-near"
+  ],
+  "collectedAt": "2026-11-29 11:15 UTC",
+  "findings": [
+    {
+      "rule": "KD183",
+      "title": "RuntimeClass does not exist",
+      "severity": "critical",
+      "object": {
+        "kind": "Deployment",
+        "namespace": "kd-runtimeclass-name-near",
+        "name": "web"
+      },
+      "cause": "Deployment kd-runtimeclass-name-near/web cannot create pods: they name RuntimeClass kd-faults-kata-container, which does not exist; the cluster has RuntimeClass kd-faults-kata-containers, which differs by a letter or its spelling",
+      "evidence": [
+        {
+          "object": {
+            "kind": "ReplicaSet",
+            "namespace": "kd-runtimeclass-name-near",
+            "name": "web-7dcb995ffd"
+          },
+          "what": "event FailedCreate (18 times)",
+          "detail": "Error creating: pods \"web-7dcb995ffd-\" is forbidden: pod rejected: RuntimeClass \"kd-faults-kata-container\" not found",
+          "command": "kubectl get events -n kd-runtimeclass-name-near --field-selector involvedObject.kind=ReplicaSet,involvedObject.name=web-7dcb995ffd"
+        },
+        {
+          "object": {
+            "kind": "RuntimeClass",
+            "name": "kd-faults-kata-container"
+          },
+          "what": "the cluster's RuntimeClasses",
+          "command": "kubectl get runtimeclasses"
+        }
+      ],
+      "fix": "Correct the pods' runtimeClassName, kd-faults-kata-container, to kd-faults-kata-containers, the RuntimeClass the cluster has."
+    }
+  ],
+  "checked": {
+    "pods": 0,
+    "services": 0,
+    "persistentVolumeClaims": 0,
+    "nodes": 1
+  }
+}

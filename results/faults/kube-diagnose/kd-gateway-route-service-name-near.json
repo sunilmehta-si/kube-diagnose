@@ -1,0 +1,48 @@
+{
+  "context": "kind-kd-faults",
+  "serverVersion": "v1.37.0",
+  "namespaces": [
+    "kd-gateway-route-service-name-near"
+  ],
+  "collectedAt": "2026-11-29 11:08 UTC",
+  "findings": [
+    {
+      "rule": "KD362",
+      "title": "Route sends traffic to a Service that does not exist",
+      "severity": "critical",
+      "object": {
+        "kind": "HTTPRoute",
+        "namespace": "kd-gateway-route-service-name-near",
+        "name": "shop"
+      },
+      "cause": "HTTPRoute shop sends traffic to Service store-front (from rule 1), which does not exist, so the Gateway answers the requests that rule matches with an error (HTTP 500, as the Gateway API requires for a backend it cannot resolve); the namespace has Service storefront, which differs from store-front by a letter or its spelling",
+      "evidence": [
+        {
+          "object": {
+            "kind": "HTTPRoute",
+            "namespace": "kd-gateway-route-service-name-near",
+            "name": "shop"
+          },
+          "what": "HTTPRoute backendRefs",
+          "command": "kubectl get httproute shop -n kd-gateway-route-service-name-near -o jsonpath='{.spec.rules[*].backendRefs}'"
+        },
+        {
+          "object": {
+            "kind": "Service",
+            "namespace": "kd-gateway-route-service-name-near",
+            "name": "store-front"
+          },
+          "what": "there is no Service store-front in namespace kd-gateway-route-service-name-near",
+          "command": "kubectl get service store-front -n kd-gateway-route-service-name-near"
+        }
+      ],
+      "fix": "Correct the backendRef's name in HTTPRoute shop (store-front to storefront), or create the Service if it is another."
+    }
+  ],
+  "checked": {
+    "pods": 1,
+    "services": 1,
+    "persistentVolumeClaims": 0,
+    "nodes": 1
+  }
+}

@@ -4,7 +4,7 @@
   "namespaces": [
     "kd-emptydir-size-limit"
   ],
-  "collectedAt": "2026-11-28 13:06 UTC",
+  "collectedAt": "2026-11-29 11:07 UTC",
   "findings": [
     {
       "rule": "KD193",
@@ -21,11 +21,11 @@
           "object": {
             "kind": "Pod",
             "namespace": "kd-emptydir-size-limit",
-            "name": "web-5bd8db9957-9wlw6"
+            "name": "web-5bd8db9957-7t9bp"
           },
           "what": "pod status is Failed, reason Evicted",
           "detail": "Usage of EmptyDir volume \"cache\" exceeds the limit \"10Mi\". ",
-          "command": "kubectl get pod web-5bd8db9957-9wlw6 -n kd-emptydir-size-limit -o jsonpath='{.status.message}'"
+          "command": "kubectl get pod web-5bd8db9957-7t9bp -n kd-emptydir-size-limit -o jsonpath='{.status.message}'"
         }
       ],
       "fix": "Raise the sizeLimit of emptyDir volume cache, or have the app clean up what it writes there. With medium: Memory, what it holds also counts against the containers' memory limits.",
@@ -33,42 +33,27 @@
         {
           "kind": "Pod",
           "namespace": "kd-emptydir-size-limit",
-          "name": "web-5bd8db9957-9wlw6"
+          "name": "web-5bd8db9957-7t9bp"
         },
         {
           "kind": "Pod",
           "namespace": "kd-emptydir-size-limit",
-          "name": "web-5bd8db9957-c6zjz"
+          "name": "web-5bd8db9957-ksxnz"
         },
         {
           "kind": "Pod",
           "namespace": "kd-emptydir-size-limit",
-          "name": "web-5bd8db9957-g8nqf"
+          "name": "web-5bd8db9957-qs292"
         },
         {
           "kind": "Pod",
           "namespace": "kd-emptydir-size-limit",
-          "name": "web-5bd8db9957-l6vnd"
+          "name": "web-5bd8db9957-s8fdz"
         },
         {
           "kind": "Pod",
           "namespace": "kd-emptydir-size-limit",
-          "name": "web-5bd8db9957-l7chl"
-        },
-        {
-          "kind": "Pod",
-          "namespace": "kd-emptydir-size-limit",
-          "name": "web-5bd8db9957-r6clw"
-        },
-        {
-          "kind": "Pod",
-          "namespace": "kd-emptydir-size-limit",
-          "name": "web-5bd8db9957-rtb6k"
-        },
-        {
-          "kind": "Pod",
-          "namespace": "kd-emptydir-size-limit",
-          "name": "web-5bd8db9957-wsrlz"
+          "name": "web-5bd8db9957-xfj49"
         }
       ]
     }
@@ -77,46 +62,31 @@
     {
       "resource": "logs",
       "namespace": "kd-emptydir-size-limit",
-      "error": "kubectl logs web-5bd8db9957-9wlw6 -n kd-emptydir-size-limit -c web --tail=20 --previous: Error from server (BadRequest): previous terminated container \"web\" in pod \"web-5bd8db9957-9wlw6\" not found"
+      "error": "kubectl logs web-5bd8db9957-7t9bp -n kd-emptydir-size-limit -c web --tail=20 --previous: Error from server (BadRequest): previous terminated container \"web\" in pod \"web-5bd8db9957-7t9bp\" not found"
     },
     {
       "resource": "logs",
       "namespace": "kd-emptydir-size-limit",
-      "error": "kubectl logs web-5bd8db9957-c6zjz -n kd-emptydir-size-limit -c web --tail=20: Error from server (BadRequest): container \"web\" in pod \"web-5bd8db9957-c6zjz\" is terminated"
+      "error": "kubectl logs web-5bd8db9957-ksxnz -n kd-emptydir-size-limit -c web --tail=20 --previous: Error from server (BadRequest): previous terminated container \"web\" in pod \"web-5bd8db9957-ksxnz\" not found"
     },
     {
       "resource": "logs",
       "namespace": "kd-emptydir-size-limit",
-      "error": "kubectl logs web-5bd8db9957-g8nqf -n kd-emptydir-size-limit -c web --tail=20 --previous: Error from server (BadRequest): previous terminated container \"web\" in pod \"web-5bd8db9957-g8nqf\" not found"
+      "error": "kubectl logs web-5bd8db9957-qs292 -n kd-emptydir-size-limit -c web --tail=20 --previous: Error from server (BadRequest): previous terminated container \"web\" in pod \"web-5bd8db9957-qs292\" not found"
     },
     {
       "resource": "logs",
       "namespace": "kd-emptydir-size-limit",
-      "error": "kubectl logs web-5bd8db9957-l6vnd -n kd-emptydir-size-limit -c web --tail=20 --previous: Error from server (BadRequest): previous terminated container \"web\" in pod \"web-5bd8db9957-l6vnd\" not found"
+      "error": "kubectl logs web-5bd8db9957-s8fdz -n kd-emptydir-size-limit -c web --tail=20 --previous: Error from server (BadRequest): previous terminated container \"web\" in pod \"web-5bd8db9957-s8fdz\" not found"
     },
     {
       "resource": "logs",
       "namespace": "kd-emptydir-size-limit",
-      "error": "kubectl logs web-5bd8db9957-l7chl -n kd-emptydir-size-limit -c web --tail=20 --previous: Error from server (BadRequest): previous terminated container \"web\" in pod \"web-5bd8db9957-l7chl\" not found"
-    },
-    {
-      "resource": "logs",
-      "namespace": "kd-emptydir-size-limit",
-      "error": "kubectl logs web-5bd8db9957-r6clw -n kd-emptydir-size-limit -c web --tail=20 --previous: Error from server (BadRequest): previous terminated container \"web\" in pod \"web-5bd8db9957-r6clw\" not found"
-    },
-    {
-      "resource": "logs",
-      "namespace": "kd-emptydir-size-limit",
-      "error": "kubectl logs web-5bd8db9957-rtb6k -n kd-emptydir-size-limit -c web --tail=20 --previous: Error from server (BadRequest): previous terminated container \"web\" in pod \"web-5bd8db9957-rtb6k\" not found"
-    },
-    {
-      "resource": "logs",
-      "namespace": "kd-emptydir-size-limit",
-      "error": "kubectl logs web-5bd8db9957-wsrlz -n kd-emptydir-size-limit -c web --tail=20 --previous: Error from server (BadRequest): previous terminated container \"web\" in pod \"web-5bd8db9957-wsrlz\" not found"
+      "error": "kubectl logs web-5bd8db9957-xfj49 -n kd-emptydir-size-limit -c web --tail=20 --previous: Error from server (BadRequest): previous terminated container \"web\" in pod \"web-5bd8db9957-xfj49\" not found"
     }
   ],
   "checked": {
-    "pods": 9,
+    "pods": 6,
     "services": 0,
     "persistentVolumeClaims": 0,
     "nodes": 1

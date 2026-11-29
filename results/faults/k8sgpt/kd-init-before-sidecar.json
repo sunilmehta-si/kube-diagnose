@@ -1,0 +1,43 @@
+{
+  "provider": "",
+  "errors": null,
+  "status": "ProblemDetected",
+  "problems": 2,
+  "results": [
+    {
+      "kind": "Deployment",
+      "name": "kd-init-before-sidecar/api",
+      "error": [
+        {
+          "Text": "Deployment kd-init-before-sidecar/api has 1 replicas but 0 are available with status running",
+          "KubernetesDoc": "",
+          "Sensitive": [
+            {
+              "Unmasked": "kd-init-before-sidecar",
+              "Masked": "UyxEckZOTk8xRzRsTFZ4TkA3N3FqSA=="
+            },
+            {
+              "Unmasked": "api",
+              "Masked": "dGcq"
+            }
+          ]
+        }
+      ],
+      "details": "",
+      "parentObject": ""
+    },
+    {
+      "kind": "Pod",
+      "name": "kd-init-before-sidecar/api-5b67f84bb9-bkknc",
+      "error": [
+        {
+          "Text": "the last termination reason is Error container=migrate pod=api-5b67f84bb9-bkknc",
+          "KubernetesDoc": "",
+          "Sensitive": []
+        }
+      ],
+      "details": "",
+      "parentObject": "Deployment/api"
+    }
+  ]
+}

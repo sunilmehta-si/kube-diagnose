@@ -1,0 +1,65 @@
+{
+  "context": "kind-kd-faults",
+  "serverVersion": "v1.37.0",
+  "namespaces": [
+    "kd-rolebinding-role-name-near"
+  ],
+  "collectedAt": "2026-11-29 11:14 UTC",
+  "findings": [
+    {
+      "rule": "KD227",
+      "title": "RoleBinding grants a Role that does not exist",
+      "severity": "critical",
+      "object": {
+        "kind": "Deployment",
+        "namespace": "kd-rolebinding-role-name-near",
+        "name": "worker"
+      },
+      "cause": "container worker exits because the API server refuses its ServiceAccount app: RoleBinding read-config grants Role configmaps-reader to ServiceAccount app, and there is no Role configmaps-reader in namespace kd-rolebinding-role-name-near, so the binding grants nothing (the namespace's Roles are configmap-reader); Role configmap-reader, which differs by a letter or its spelling, was most likely meant; its log says: \"wget: server returned error: HTTP/1.1 403 Forbidden\"; Deployment worker has 0 of 1 replicas ready",
+      "evidence": [
+        {
+          "object": {
+            "kind": "Pod",
+            "namespace": "kd-rolebinding-role-name-near",
+            "name": "worker-5b8fd7557c-bzvxl"
+          },
+          "what": "container worker exited with code 1 (Error), restarted 7 times",
+          "command": "kubectl get pod worker-5b8fd7557c-bzvxl -n kd-rolebinding-role-name-near -o jsonpath='{.status.containerStatuses[?(@.name==\"worker\")].lastState.terminated}'"
+        },
+        {
+          "object": {
+            "kind": "Pod",
+            "namespace": "kd-rolebinding-role-name-near",
+            "name": "worker-5b8fd7557c-bzvxl"
+          },
+          "what": "last lines of container worker's log (run that exited)",
+          "detail": "Connecting to kubernetes.default.svc (10.96.0.1:443)\nwget: server returned error: HTTP/1.1 403 Forbidden",
+          "command": "kubectl logs worker-5b8fd7557c-bzvxl -n kd-rolebinding-role-name-near -c worker --tail=20 --previous"
+        },
+        {
+          "object": {
+            "kind": "RoleBinding",
+            "namespace": "kd-rolebinding-role-name-near",
+            "name": "read-config"
+          },
+          "what": "RoleBinding read-config grants Role configmaps-reader to ServiceAccount app",
+          "command": "kubectl get rolebinding read-config -n kd-rolebinding-role-name-near -o jsonpath='{.roleRef.kind}{\"/\"}{.roleRef.name}{\" \"}{.subjects}'"
+        }
+      ],
+      "fix": "Bind Role configmap-reader: a binding's roleRef cannot be changed, so delete RoleBinding read-config and create it again with roleRef name configmap-reader.",
+      "affects": [
+        {
+          "kind": "Pod",
+          "namespace": "kd-rolebinding-role-name-near",
+          "name": "worker-5b8fd7557c-bzvxl"
+        }
+      ]
+    }
+  ],
+  "checked": {
+    "pods": 1,
+    "services": 0,
+    "persistentVolumeClaims": 0,
+    "nodes": 1
+  }
+}

@@ -1,0 +1,48 @@
+{
+  "context": "kind-kd-faults",
+  "serverVersion": "v1.37.0",
+  "namespaces": [
+    "kd-ingress-service-name-near"
+  ],
+  "collectedAt": "2026-11-29 11:09 UTC",
+  "findings": [
+    {
+      "rule": "KD165",
+      "title": "Ingress sends traffic to a Service that does not exist",
+      "severity": "critical",
+      "object": {
+        "kind": "Ingress",
+        "namespace": "kd-ingress-service-name-near",
+        "name": "payments"
+      },
+      "cause": "Ingress payments sends traffic to Service payment (for shop.example.com/pay), which does not exist in namespace kd-ingress-service-name-near, so the controller answers those requests with an error (usually 503); the namespace has Service payments, which differs from payment by a letter or its spelling",
+      "evidence": [
+        {
+          "object": {
+            "kind": "Ingress",
+            "namespace": "kd-ingress-service-name-near",
+            "name": "payments"
+          },
+          "what": "Ingress backends",
+          "command": "kubectl get ingress payments -n kd-ingress-service-name-near -o jsonpath='{.spec}'"
+        },
+        {
+          "object": {
+            "kind": "Service",
+            "namespace": "kd-ingress-service-name-near",
+            "name": "payment"
+          },
+          "what": "there is no Service payment in namespace kd-ingress-service-name-near",
+          "command": "kubectl get service payment -n kd-ingress-service-name-near"
+        }
+      ],
+      "fix": "Correct the backend Service name in Ingress payments (payment to payments), or create the Service if it is another."
+    }
+  ],
+  "checked": {
+    "pods": 1,
+    "services": 1,
+    "persistentVolumeClaims": 0,
+    "nodes": 1
+  }
+}

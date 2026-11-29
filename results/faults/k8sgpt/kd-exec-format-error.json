@@ -14,11 +14,11 @@
           "Sensitive": [
             {
               "Unmasked": "kd-exec-format-error",
-              "Masked": "PDV2WmhKUE5NJ1tVVlZhSmw2YUo="
+              "Masked": "Ji56NkRebVUzISZteiwubVN1fCc="
             },
             {
               "Unmasked": "web",
-              "Masked": "K1Y1"
+              "Masked": "UWVZ"
             }
           ]
         }
@@ -28,10 +28,10 @@
     },
     {
       "kind": "Pod",
-      "name": "kd-exec-format-error/web-5b987f687b-pjksj",
+      "name": "kd-exec-format-error/web-5b987f687b-fgs6h",
       "error": [
         {
-          "Text": "the last termination reason is Error container=web pod=web-5b987f687b-pjksj",
+          "Text": "the termination reason is Error exitCode=255 container=web pod=web-5b987f687b-fgs6h",
           "KubernetesDoc": "",
           "Sensitive": []
         }

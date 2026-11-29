@@ -1,0 +1,43 @@
+{
+  "provider": "",
+  "errors": null,
+  "status": "ProblemDetected",
+  "problems": 2,
+  "results": [
+    {
+      "kind": "Deployment",
+      "name": "kd-service-name-typo-in-env/api",
+      "error": [
+        {
+          "Text": "Deployment kd-service-name-typo-in-env/api has 1 replicas but 0 are available with status running",
+          "KubernetesDoc": "",
+          "Sensitive": [
+            {
+              "Unmasked": "kd-service-name-typo-in-env",
+              "Masked": "Im1iaComV1IvTEphRlswJkl0V1VzVENDQV0j"
+            },
+            {
+              "Unmasked": "api",
+              "Masked": "czo4"
+            }
+          ]
+        }
+      ],
+      "details": "",
+      "parentObject": ""
+    },
+    {
+      "kind": "Pod",
+      "name": "kd-service-name-typo-in-env/api-7d955fcdc-dnqx8",
+      "error": [
+        {
+          "Text": "the last termination reason is Error container=api pod=api-7d955fcdc-dnqx8",
+          "KubernetesDoc": "",
+          "Sensitive": []
+        }
+      ],
+      "details": "",
+      "parentObject": "Deployment/api"
+    }
+  ]
+}

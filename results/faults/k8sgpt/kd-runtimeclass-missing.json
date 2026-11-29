@@ -14,11 +14,11 @@
           "Sensitive": [
             {
               "Unmasked": "kd-runtimeclass-missing",
-              "Masked": "X3RVblVsb2p1MV84dXFSQk5dakBDWDE="
+              "Masked": "Ri1GUSR6OUIiajd0Wl1AcnMlPGVYU1Y="
             },
             {
               "Unmasked": "web",
-              "Masked": "KVJO"
+              "Masked": "aGIz"
             }
           ]
         },
@@ -28,13 +28,26 @@
           "Sensitive": [
             {
               "Unmasked": "kd-runtimeclass-missing",
-              "Masked": "Jy40Km9pV1pJaGJUd0prSzZlZTokP0o="
+              "Masked": "NU9zSjxmVyR8c2pPQXhVVFVMUUJ2NFE="
             },
             {
               "Unmasked": "web",
-              "Masked": "QXV6"
+              "Masked": "cEVG"
             }
           ]
+        }
+      ],
+      "details": "",
+      "parentObject": ""
+    },
+    {
+      "kind": "ConfigMap",
+      "name": "kd-runtimeclass-missing/kube-root-ca.crt",
+      "error": [
+        {
+          "Text": "ConfigMap kube-root-ca.crt is not used by any pods in the namespace",
+          "KubernetesDoc": "",
+          "Sensitive": []
         }
       ],
       "details": "",
@@ -52,19 +65,6 @@
       ],
       "details": "",
       "parentObject": "Deployment/web"
-    },
-    {
-      "kind": "ConfigMap",
-      "name": "kd-runtimeclass-missing/kube-root-ca.crt",
-      "error": [
-        {
-          "Text": "ConfigMap kube-root-ca.crt is not used by any pods in the namespace",
-          "KubernetesDoc": "",
-          "Sensitive": []
-        }
-      ],
-      "details": "",
-      "parentObject": ""
     }
   ]
 }

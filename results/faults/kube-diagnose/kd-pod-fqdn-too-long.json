@@ -4,7 +4,7 @@
   "namespaces": [
     "kd-pod-fqdn-too-long"
   ],
-  "collectedAt": "2026-11-28 13:15 UTC",
+  "collectedAt": "2026-11-29 11:12 UTC",
   "findings": [
     {
       "rule": "KD239",
@@ -23,7 +23,7 @@
             "namespace": "kd-pod-fqdn-too-long",
             "name": "reporting-analytics-worker-0"
           },
-          "what": "event FailedCreatePodSandBox (46 times)",
+          "what": "event FailedCreatePodSandBox (26 times)",
           "detail": "Failed to create pod sandbox: failed to construct FQDN from pod hostname and cluster domain, FQDN reporting-analytics-worker-0.reporting-analytics.kd-pod-fqdn-too-long.svc.cluster.local is too long (64 characters is the max, 87 characters requested)",
           "command": "kubectl get events -n kd-pod-fqdn-too-long --field-selector involvedObject.kind=Pod,involvedObject.name=reporting-analytics-worker-0"
         },

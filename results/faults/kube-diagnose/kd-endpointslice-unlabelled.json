@@ -4,7 +4,7 @@
   "namespaces": [
     "kd-endpointslice-unlabelled"
   ],
-  "collectedAt": "2026-11-28 13:06 UTC",
+  "collectedAt": "2026-11-29 11:07 UTC",
   "findings": [
     {
       "rule": "KD264",

@@ -1,0 +1,56 @@
+{
+  "context": "kind-kd-faults",
+  "serverVersion": "v1.37.0",
+  "namespaces": [
+    "kd-claim-name-typo"
+  ],
+  "collectedAt": "2026-11-29 11:05 UTC",
+  "findings": [
+    {
+      "rule": "KD153",
+      "title": "PersistentVolumeClaim does not exist",
+      "severity": "critical",
+      "object": {
+        "kind": "Deployment",
+        "namespace": "kd-claim-name-typo",
+        "name": "db"
+      },
+      "cause": "the pod mounts PersistentVolumeClaim date, which does not exist in namespace kd-claim-name-typo; the namespace has claim data, which differs by a letter or its spelling; Deployment db has 0 of 1 replicas ready",
+      "evidence": [
+        {
+          "object": {
+            "kind": "Pod",
+            "namespace": "kd-claim-name-typo",
+            "name": "db-654bc87596-wdbb5"
+          },
+          "what": "pod is not scheduled: Unschedulable",
+          "detail": "0/1 nodes are available: persistentvolumeclaim \"date\" not found. not found",
+          "command": "kubectl get pod db-654bc87596-wdbb5 -n kd-claim-name-typo -o jsonpath='{.status.conditions[?(@.type==\"PodScheduled\")].message}'"
+        },
+        {
+          "object": {
+            "kind": "PersistentVolumeClaim",
+            "namespace": "kd-claim-name-typo",
+            "name": "date"
+          },
+          "what": "there is no PersistentVolumeClaim date",
+          "command": "kubectl get pvc date -n kd-claim-name-typo"
+        }
+      ],
+      "fix": "Correct the pod's claimName, date, to data, the claim the namespace has; or create PersistentVolumeClaim date if it is another.",
+      "affects": [
+        {
+          "kind": "Pod",
+          "namespace": "kd-claim-name-typo",
+          "name": "db-654bc87596-wdbb5"
+        }
+      ]
+    }
+  ],
+  "checked": {
+    "pods": 1,
+    "services": 0,
+    "persistentVolumeClaims": 1,
+    "nodes": 1
+  }
+}

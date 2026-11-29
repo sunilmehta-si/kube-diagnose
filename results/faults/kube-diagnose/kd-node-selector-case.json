@@ -1,0 +1,64 @@
+{
+  "context": "kind-kd-faults",
+  "serverVersion": "v1.37.0",
+  "namespaces": [
+    "kd-node-selector-case"
+  ],
+  "collectedAt": "2026-11-29 11:11 UTC",
+  "findings": [
+    {
+      "rule": "KD141",
+      "title": "No node matches the pod's node selector",
+      "severity": "critical",
+      "object": {
+        "kind": "Deployment",
+        "namespace": "kd-node-selector-case",
+        "name": "web"
+      },
+      "cause": "no node has the labels kubernetes.io/os=Linux that the pod's nodeSelector requires: it asks for kubernetes.io/os=Linux, and nodes are labelled kubernetes.io/os=linux, which differs by a letter or its spelling; Deployment web has 0 of 1 replicas ready",
+      "evidence": [
+        {
+          "object": {
+            "kind": "Pod",
+            "namespace": "kd-node-selector-case",
+            "name": "web-dc447f9cb-f4vkp"
+          },
+          "what": "pod is not scheduled: Unschedulable",
+          "detail": "0/1 nodes are available: 1 node(s) didn't match Pod's node affinity/selector. preemption: 0/1 nodes are available: 1 Preemption is not helpful for scheduling.",
+          "command": "kubectl get pod web-dc447f9cb-f4vkp -n kd-node-selector-case -o jsonpath='{.status.conditions[?(@.type==\"PodScheduled\")].message}'"
+        },
+        {
+          "object": {
+            "kind": "Pod",
+            "namespace": "kd-node-selector-case",
+            "name": "web-dc447f9cb-f4vkp"
+          },
+          "what": "pod requires node labels kubernetes.io/os=Linux",
+          "command": "kubectl get pod web-dc447f9cb-f4vkp -n kd-node-selector-case -o jsonpath='{.spec.nodeSelector}'"
+        },
+        {
+          "object": {
+            "kind": "Node",
+            "name": "*"
+          },
+          "what": "none of the 1 nodes has kubernetes.io/os=Linux",
+          "command": "kubectl get nodes -l kubernetes.io/os=Linux"
+        }
+      ],
+      "fix": "Correct the pod's nodeSelector to kubernetes.io/os=linux, the label the nodes have, or label the nodes kubernetes.io/os=Linux if that is the name meant.",
+      "affects": [
+        {
+          "kind": "Pod",
+          "namespace": "kd-node-selector-case",
+          "name": "web-dc447f9cb-f4vkp"
+        }
+      ]
+    }
+  ],
+  "checked": {
+    "pods": 1,
+    "services": 0,
+    "persistentVolumeClaims": 0,
+    "nodes": 1
+  }
+}
