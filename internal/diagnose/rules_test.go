@@ -5159,6 +5159,20 @@ func TestKeyFileModeIsTooOpen(t *testing.T) {
 	if !strings.Contains(f.Fix, "runs as user 999") {
 		t.Errorf("fix: %s", f.Fix)
 	}
+	// defaultMode: 400, meant as 0400: the decimal number 400 is 0620.
+	s.Pods[0].Spec.SecurityContext = nil
+	dec := int32(400)
+	s.Pods[0].Spec.Volumes[0].Secret.DefaultMode = &dec
+	f = only(t, Diagnose(s))
+	expect(t, f, "KD311", "Deployment shop/git-sync", "its mode is 0620 (defaultMode)", "written 400, without the leading zero, so it is the decimal number 400, which is 0620; 0400 was meant")
+	if !strings.Contains(f.Fix, "Write the mode as 0400") || !strings.Contains(f.Fix, "or as 256") {
+		t.Errorf("fix: %s", f.Fix)
+	}
+	// 420 is 0644 written in decimal on purpose: too open, but no slip to name.
+	dec = 420
+	if f := only(t, Diagnose(s)); strings.Contains(f.Cause, "leading zero") {
+		t.Errorf("420: %s", f.Cause)
+	}
 	// A private mode: the refusal is something else.
 	m := int32(0o400)
 	s.Pods[0].Spec.Volumes[0].Secret.DefaultMode = &m
