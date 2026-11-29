@@ -6578,3 +6578,20 @@ func TestNodeSelectorAndTolerationNearMisses(t *testing.T) {
 		t.Errorf("no toleration: %s", f.Cause)
 	}
 }
+
+func TestExtendedResourceNameNearOneTheNodesAdvertise(t *testing.T) {
+	s := snap()
+	s.Nodes[0].Status.Allocatable["nvidia.com/gpu"] = "4"
+	p := pod("train", "")
+	p.Spec.NodeName = ""
+	p.Spec.Containers[0].Resources.Requests = map[string]string{"nvidia.com/gpus": "1"}
+	p.Status.Phase, p.Status.ContainerStatuses = "Pending", nil
+	p.Status.Conditions = []kube.Condition{{Type: "PodScheduled", Status: "False", Reason: "Unschedulable",
+		Message: "0/1 nodes are available: 1 Insufficient nvidia.com/gpus. preemption: 0/1 nodes are available: 1 No preemption victims found for incoming pod."}}
+	s.Pods = []kube.Pod{p}
+	f := only(t, Diagnose(s))
+	expect(t, f, "KD140", "Pod shop/train", "requests nvidia.com/gpus, and no node advertises any", "the nodes advertise nvidia.com/gpu, which differs by a letter")
+	if !strings.Contains(f.Fix, "Correct the pod's resource name to nvidia.com/gpu") {
+		t.Errorf("fix: %s", f.Fix)
+	}
+}

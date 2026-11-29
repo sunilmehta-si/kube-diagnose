@@ -367,6 +367,11 @@ func insufficient(ix *index, p kube.Pod, res string, nodes int) (*problem, strin
 		fix = fmt.Sprintf("Install or fix the device plugin that provides %s (for nvidia.com/gpu, the NVIDIA device plugin or GPU Operator) and check its DaemonSet runs on the nodes that have the hardware; or remove the request.", res)
 		ev = append(ev, Evidence{Object: kube.Ref{Kind: "Node", Name: "*"}, What: fmt.Sprintf("no node lists %s in its allocatable resources", res),
 			Command: fmt.Sprintf("kubectl get nodes -o custom-columns=NAME:.metadata.name,%s:.status.allocatable.%s", strings.ToUpper(strings.NewReplacer(".", "_", "/", "_").Replace(res)), strings.ReplaceAll(res, ".", `\.`))})
+		if have := advertisedNear(ix, res); have != "" {
+			cause = fmt.Sprintf("the pod requests %s, and no node advertises any (%s checked); the nodes advertise %s, which differs by a letter or its spelling: the request names a resource no device plugin provides", res, plural(len(ix.s.Nodes), "node"), have)
+			phrase = fmt.Sprintf("no node advertises %s (they have %s)", res, have)
+			fix = fmt.Sprintf("Correct the pod's resource name to %s, the one the nodes advertise (requests and limits alike).", have)
+		}
 	} else if bestNode != "" && req > best {
 		cause = fmt.Sprintf("the pod requests %s %s, more than any node can offer (the largest, %s, has %s allocatable)",
 			kube.FormatQuantity(res, req), res, bestNode, kube.FormatQuantity(res, best))
@@ -616,6 +621,24 @@ func podLimit(ix *index, p kube.Pod, nodes int) (*problem, string) {
 	}
 	return newProblem(p, "", "KD140", "No node has enough of a resource", Critical, "no node can take another pod: "+cause, "res|pods",
 		"Add nodes, or raise the kubelet's maxPods on them (the node's pod CIDR must have addresses for that many), or remove pods the cluster does not need; pods that have finished do not count.", ev...), "at its pod limit"
+}
+
+// advertisedNear returns an extended resource the nodes advertise whose name is near one a pod requests and none
+// has: nvidia.com/gpu for nvidia.com/gpus.
+func advertisedNear(ix *index, res string) string {
+	for _, n := range ix.s.Nodes {
+		names := make([]string, 0, len(n.Status.Allocatable))
+		for k := range n.Status.Allocatable {
+			names = append(names, k)
+		}
+		sort.Strings(names)
+		for _, k := range names {
+			if strings.Contains(k, "/") && near(k, res) {
+				return k
+			}
+		}
+	}
+	return ""
 }
 
 // near reports whether two names differ only in case and separators, or by a letter or two in names long enough to
