@@ -6482,3 +6482,30 @@ func TestImagePullSecretFromTheServiceAccountIsMissing(t *testing.T) {
 		t.Errorf("template names it: %s", f.Cause)
 	}
 }
+
+func TestArgsRunAsTheCommandWithNoEntrypoint(t *testing.T) {
+	s := snap()
+	deployment(s, "web", 1, 0)
+	p := pod("web-rs-a", "web")
+	p.Spec.Containers[0].Image = "docker.io/library/python:3.14.9-slim"
+	p.Spec.Containers[0].Args = []string{"-m", "http.server", "8080"}
+	waiting(&p, "RunContainerError", `failed to create containerd task: failed to create shim task: OCI runtime create failed: runc create failed: unable to start container process: error during container init: exec: "-m": executable file not found in $PATH: unknown`)
+	s.Pods = []kube.Pod{p}
+	f := only(t, Diagnose(s))
+	expect(t, f, "KD318", "Deployment shop/web", "sets only args, and image python has no ENTRYPOINT", `runs the first arg, "-m", as the program`, "the image's CMD is python3, which args displaced")
+	if !strings.Contains(f.Fix, `args: ["python3", "-m", "http.server", "8080"]`) {
+		t.Errorf("fix: %s", f.Fix)
+	}
+	// A script name, on an image that is not an official one.
+	s.Pods[0].Spec.Containers[0].Image, s.Pods[0].Spec.Containers[0].Args = "registry.example.com/shop/worker:3", []string{"worker.py"}
+	s.Pods[0].Status.ContainerStatuses[0].State.Waiting.Message = `exec: "worker.py": executable file not found in $PATH`
+	f = only(t, Diagnose(s))
+	expect(t, f, "KD318", "Deployment shop/web", `runs the first arg, "worker.py", as the program`)
+	if !strings.Contains(f.Fix, "Put the program the args are for first") {
+		t.Errorf("fix: %s", f.Fix)
+	}
+	// A program's name that is not found is a missing program, KD114's.
+	s.Pods[0].Spec.Containers[0].Args = []string{"worker"}
+	s.Pods[0].Status.ContainerStatuses[0].State.Waiting.Message = `exec: "worker": executable file not found in $PATH`
+	expect(t, only(t, Diagnose(s)), "KD114", "Deployment shop/web", `runs "worker"`)
+}

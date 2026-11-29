@@ -248,3 +248,48 @@ func trailingNewline(p kube.Pod, cs kube.ContainerStatus, lines []string, ev []E
 	}
 	return nil
 }
+
+// reScriptArg is an argument that names a script or archive for an interpreter, not a program to run.
+var reScriptArg = regexp.MustCompile(`\.(py|js|mjs|cjs|rb|php|jar|pl)$`)
+
+// argsWithoutEntrypoint finds a container that cannot start because it sets only args, meant for the image's program,
+// and the image has no ENTRYPOINT: args replaces the image's CMD, which named the program, and with no entrypoint
+// before them the runtime runs the first arg itself ("-m", "app.py"). The language images (python, node, ruby) have
+// no entrypoint; their CMD is the interpreter that args displaces.
+func argsWithoutEntrypoint(p kube.Pod, cs kube.ContainerStatus, c kube.Container, msg string, ev []Evidence) *problem {
+	if len(c.Command) > 0 || len(c.Args) == 0 {
+		return nil
+	}
+	m := reNoExecName.FindStringSubmatch(msg)
+	first := c.Args[0]
+	if m == nil || m[1] != first || !(strings.HasPrefix(first, "-") || reScriptArg.MatchString(first)) {
+		return nil
+	}
+	repo := c.Image
+	if i := strings.Index(repo, "@"); i >= 0 {
+		repo = repo[:i]
+	}
+	if i := strings.LastIndex(repo, ":"); i > strings.LastIndex(repo, "/") {
+		repo = repo[:i]
+	}
+	program, image := "the image's program", "image "+imageOf(p, cs)
+	if base := kube.OfficialBaseImage(repo); base != "" {
+		program, image = strings.Fields(kube.BaseImages[base])[0], "image "+base
+	}
+	quoted := make([]string, 0, len(c.Args)+1)
+	for _, w := range append([]string{program}, c.Args...) {
+		quoted = append(quoted, strconv.Quote(w))
+	}
+	want := "[" + strings.Join(quoted, ", ") + "]"
+	cause := fmt.Sprintf("container %s sets only args, and %s has no ENTRYPOINT: args replaces the image's CMD, which named the program, so the runtime runs the first arg, %q, as the program and finds none", cs.Name, image, first)
+	if program != "the image's program" {
+		cause += fmt.Sprintf(" (the image's CMD is %s, which args displaced)", kube.BaseImages[strings.TrimPrefix(image, "image ")])
+	}
+	ev = append(ev, Evidence{Object: p.Ref(), What: fmt.Sprintf("container %s sets args and no command", cs.Name),
+		Command: cmdGet("pod", p.Metadata.Namespace, p.Metadata.Name, fmt.Sprintf(`{.spec.containers[?(@.name=="%s")].command}{" "}{.spec.containers[?(@.name=="%s")].args}`, cs.Name, cs.Name))})
+	fix := fmt.Sprintf("Put the program first: args: %s, or command: [%q] with the args as they are. args replaces only the image's CMD; with no ENTRYPOINT, nothing comes before it.", clip(want, 160), program)
+	if program == "the image's program" {
+		fix = "Put the program the args are for first, in command (command: [\"<program>\"]) or as the first arg. args replaces only the image's CMD; with no ENTRYPOINT, nothing comes before it."
+	}
+	return newProblem(p, cs.Name, "KD318", "args runs as the command: the image has no entrypoint", Critical, cause, "argsonly|"+first, fix, ev...)
+}
