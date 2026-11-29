@@ -575,6 +575,11 @@ cannot happen on a node, and the scenario is now the one that does, a workingDir
 runc message KD237 had not read. And the readiness probe that waits fifteen minutes had passed by the time the suite,
 which now takes longer, reached it; kube-diagnose rightly named the Deployment's rollout deadline instead, and the probe
 waits an hour now.
+The 20 added for 0.18.0 caught one thing on their first run, and it was the suite: at 266 namespaces the kind node's
+250 pods (all a /24 pod range holds) ran out, and three of the older scenarios' pods waited for a slot, which
+kube-diagnose named (Too many pods) ahead of each planted fault. The node now has a /23 range and takes 500 pods. One
+new scenario was rewritten before it ran, as the API would have refused it: a ServiceAccount name with an underscore
+is not a name Kubernetes accepts, nor is a RuntimeClass name with a capital letter, which a unit test had used.
 Each recorded namespace is also in [`testdata/faults`](testdata/faults), and `make
 test` replays all of them through the current code.
 
