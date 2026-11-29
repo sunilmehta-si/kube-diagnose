@@ -1,0 +1,14 @@
+{
+  "namespace": "kd-claim-name-typo",
+  "description": "The db pods mount claim date; the namespace's claim is data, so the scheduler cannot place them and they stay Pending.",
+  "rule": "KD153",
+  "object": "Deployment/db",
+  "keywords": [
+    [
+      "date"
+    ],
+    [
+      "has claim data"
+    ]
+  ]
+}
