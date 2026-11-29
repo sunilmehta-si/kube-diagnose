@@ -1,0 +1,14 @@
+{
+  "namespace": "kd-storageclass-name-typo",
+  "description": "The claim asks for StorageClass standart; the cluster's class is standard, so no volume is provisioned and the pod waits for it.",
+  "rule": "KD150",
+  "object": "PersistentVolumeClaim/data",
+  "keywords": [
+    [
+      "standart"
+    ],
+    [
+      "standard, which differs"
+    ]
+  ]
+}
