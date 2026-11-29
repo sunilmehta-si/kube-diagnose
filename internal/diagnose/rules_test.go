@@ -384,6 +384,16 @@ func TestPodWaitsForPVCWithMissingStorageClass(t *testing.T) {
 	if len(f.Affects) != 1 || f.Affects[0].Name != "db" {
 		t.Errorf("the waiting pod should be listed under the claim: %v", f.Affects)
 	}
+	if strings.Contains(f.Cause, "most likely meant") {
+		t.Errorf("fast-ssd is near no class: %s", f.Cause)
+	}
+	// A class a letter off one the cluster has.
+	s.PVCs[0].Spec.StorageClassName = strp("standart")
+	f = only(t, Diagnose(s))
+	expect(t, f, "KD150", "PersistentVolumeClaim shop/data", "StorageClass standart, which does not exist", "standard, which differs by a letter or its spelling, was most likely meant")
+	if !strings.Contains(f.Fix, "Recreate the claim with storageClassName: standard") {
+		t.Errorf("fix: %s", f.Fix)
+	}
 }
 
 func TestPVCWithNoDefaultStorageClass(t *testing.T) {
