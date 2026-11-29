@@ -1113,6 +1113,8 @@ type ResourceQuota struct {
 type ServiceAccount struct {
 	Metadata                     ObjectMeta `json:"metadata"`
 	AutomountServiceAccountToken *bool      `json:"automountServiceAccountToken,omitempty"`
+	// ImagePullSecrets are copied into every pod that runs as the ServiceAccount and names none of its own.
+	ImagePullSecrets []LocalObjectReference `json:"imagePullSecrets,omitempty"`
 }
 
 // Role is a namespaced set of RBAC rules.
