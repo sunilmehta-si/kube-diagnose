@@ -134,6 +134,14 @@ func failedCreate(ix *index, src, owner kube.Ref, e kube.Event) Finding {
 		f.Evidence = append(f.Evidence, Evidence{Object: kube.Ref{Kind: "PriorityClass", Name: pc},
 			What: "the cluster's PriorityClasses", Command: "kubectl get priorityclasses"})
 		f.Fix = fmt.Sprintf("Create PriorityClass %s, or set priorityClassName to one that exists (or remove it).", pc)
+		var pcs []string
+		for _, c := range ix.s.PriorityClasses {
+			pcs = append(pcs, c.Metadata.Name)
+		}
+		if meant := nearestName(pc, pcs); meant != "" {
+			f.Cause += fmt.Sprintf("; the cluster has PriorityClass %s, which differs by a letter or its spelling", meant)
+			f.Fix = fmt.Sprintf("Correct the pods' priorityClassName, %s, to %s, the PriorityClass the cluster has.", pc, meant)
+		}
 	case reRuntimeClass.MatchString(msg):
 		rc := reRuntimeClass.FindStringSubmatch(msg)[1]
 		f.Rule, f.Title = "KD183", "RuntimeClass does not exist"
@@ -141,6 +149,14 @@ func failedCreate(ix *index, src, owner kube.Ref, e kube.Event) Finding {
 		f.Evidence = append(f.Evidence, Evidence{Object: kube.Ref{Kind: "RuntimeClass", Name: rc},
 			What: "the cluster's RuntimeClasses", Command: "kubectl get runtimeclasses"})
 		f.Fix = fmt.Sprintf("Create RuntimeClass %s for a handler the nodes' container runtime has (such as gVisor's runsc or Kata), or remove runtimeClassName to use the default runtime.", rc)
+		var rcs []string
+		for _, c := range ix.s.RuntimeClasses {
+			rcs = append(rcs, c.Metadata.Name)
+		}
+		if meant := nearestName(rc, rcs); meant != "" {
+			f.Cause += fmt.Sprintf("; the cluster has RuntimeClass %s, which differs by a letter or its spelling", meant)
+			f.Fix = fmt.Sprintf("Correct the pods' runtimeClassName, %s, to %s, the RuntimeClass the cluster has.", rc, meant)
+		}
 	case reSA.MatchString(msg):
 		sa := reSA.FindStringSubmatch(msg)[1]
 		f.Rule, f.Title = "KD171", "ServiceAccount does not exist"
@@ -150,6 +166,16 @@ func failedCreate(ix *index, src, owner kube.Ref, e kube.Event) Finding {
 				What: "there is no ServiceAccount " + sa, Command: cmdGet("serviceaccount", ns, sa, "")})
 		}
 		f.Fix = fmt.Sprintf("Create ServiceAccount %s in namespace %s, or set serviceAccountName to one that exists.", sa, ns)
+		var sas []string
+		for _, a := range ix.s.ServiceAccounts {
+			if a.Metadata.Namespace == ns {
+				sas = append(sas, a.Metadata.Name)
+			}
+		}
+		if meant := nearestName(sa, sas); meant != "" {
+			f.Cause += fmt.Sprintf("; the namespace has ServiceAccount %s, which differs by a letter or its spelling", meant)
+			f.Fix = fmt.Sprintf("Correct the pods' serviceAccountName, %s, to %s, the ServiceAccount the namespace has; or create ServiceAccount %s if it is another.", sa, meant, sa)
+		}
 	case rePSA.MatchString(msg):
 		f.Rule, f.Title = "KD172", "Pod Security admission rejects the pods"
 		level := rePSA.FindStringSubmatch(msg)[1]

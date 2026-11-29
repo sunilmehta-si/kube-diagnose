@@ -2,8 +2,21 @@
   "provider": "",
   "errors": null,
   "status": "ProblemDetected",
-  "problems": 4,
+  "problems": 3,
   "results": [
+    {
+      "kind": "ReplicaSet",
+      "name": "kd-limitrange-max-memory/web-6bc7c8f797",
+      "error": [
+        {
+          "Text": "pods \"web-6bc7c8f797-mh985\" is forbidden: maximum memory usage per Container is 64Mi, but limit is 128Mi",
+          "KubernetesDoc": "",
+          "Sensitive": []
+        }
+      ],
+      "details": "",
+      "parentObject": "Deployment/web"
+    },
     {
       "kind": "Deployment",
       "name": "kd-limitrange-max-memory/web",
@@ -14,44 +27,17 @@
           "Sensitive": [
             {
               "Unmasked": "kd-limitrange-max-memory",
-              "Masked": "aik5KFZaNXhIclhyTVNuaUw5OkpYJXcw"
+              "Masked": "SGd8RmxKZFZ4RylPKSVuV1JxKGtwVEtQ"
             },
             {
               "Unmasked": "web",
-              "Masked": "J3Ik"
-            }
-          ]
-        },
-        {
-          "Text": "Deployment kd-limitrange-max-memory/web has condition Progressing=False, reason ProgressDeadlineExceeded: ReplicaSet \"web-6bc7c8f797\" has timed out progressing.",
-          "KubernetesDoc": "",
-          "Sensitive": [
-            {
-              "Unmasked": "kd-limitrange-max-memory",
-              "Masked": "dEQ0YXRMcFZOcjkjfWRPJnpkIVBRLGw7"
-            },
-            {
-              "Unmasked": "web",
-              "Masked": "fEd1"
+              "Masked": "aTRs"
             }
           ]
         }
       ],
       "details": "",
       "parentObject": ""
-    },
-    {
-      "kind": "ReplicaSet",
-      "name": "kd-limitrange-max-memory/web-6bc7c8f797",
-      "error": [
-        {
-          "Text": "pods \"web-6bc7c8f797-pn49f\" is forbidden: maximum memory usage per Container is 64Mi, but limit is 128Mi",
-          "KubernetesDoc": "",
-          "Sensitive": []
-        }
-      ],
-      "details": "",
-      "parentObject": "Deployment/web"
     },
     {
       "kind": "ConfigMap",

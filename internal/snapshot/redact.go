@@ -403,8 +403,14 @@ func (r *redactor) collect(s *Snapshot) {
 	for _, x := range s.ResourceQuotas {
 		r.addName("quota", x.Metadata.Name)
 	}
+	for _, x := range s.PriorityClasses {
+		r.addName("pc", x.Metadata.Name)
+	}
 	for _, x := range s.ServiceAccounts {
 		r.addName("sa", x.Metadata.Name)
+		for _, ref := range x.ImagePullSecrets {
+			r.addName("secret", ref.Name)
+		}
 	}
 	for _, x := range s.Roles {
 		r.addName("role", x.Metadata.Name)

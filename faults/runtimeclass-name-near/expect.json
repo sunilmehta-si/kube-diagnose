@@ -1,0 +1,11 @@
+{
+  "namespace": "kd-runtimeclass-name-near",
+  "description": "The web pods name runtimeClassName kd-faults-kata-container; the cluster's RuntimeClass is kd-faults-kata-containers, so admission refuses every pod and the ReplicaSet creates none.",
+  "rule": "KD183",
+  "object": "Deployment/web",
+  "keywords": [
+    [
+      "has RuntimeClass kd-faults-kata-containers"
+    ]
+  ]
+}

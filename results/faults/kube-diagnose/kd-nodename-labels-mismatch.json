@@ -4,7 +4,7 @@
   "namespaces": [
     "kd-nodename-labels-mismatch"
   ],
-  "collectedAt": "2026-11-28 13:14 UTC",
+  "collectedAt": "2026-11-29 11:12 UTC",
   "findings": [
     {
       "rule": "KD242",
@@ -21,20 +21,20 @@
           "object": {
             "kind": "Pod",
             "namespace": "kd-nodename-labels-mismatch",
-            "name": "batch-4gs86"
+            "name": "batch-6q5qw"
           },
           "what": "pod status is Failed, reason NodeAffinity",
           "detail": "Pod was rejected: Predicate NodeAffinity failed: node(s) didn't match Pod's node affinity/selector",
-          "command": "kubectl get pod batch-4gs86 -n kd-nodename-labels-mismatch -o jsonpath='{.status.reason}{\"\\n\"}{.status.message}'"
+          "command": "kubectl get pod batch-6q5qw -n kd-nodename-labels-mismatch -o jsonpath='{.status.reason}{\"\\n\"}{.status.message}'"
         },
         {
           "object": {
             "kind": "Pod",
             "namespace": "kd-nodename-labels-mismatch",
-            "name": "batch-4gs86"
+            "name": "batch-6q5qw"
           },
           "what": "the pod's nodeName, nodeSelector and affinity",
-          "command": "kubectl get pod batch-4gs86 -n kd-nodename-labels-mismatch -o jsonpath='{.spec.nodeName}{\"\\n\"}{.spec.nodeSelector}{\"\\n\"}{.spec.affinity}'"
+          "command": "kubectl get pod batch-6q5qw -n kd-nodename-labels-mismatch -o jsonpath='{.spec.nodeName}{\"\\n\"}{.spec.nodeSelector}{\"\\n\"}{.spec.affinity}'"
         }
       ],
       "fix": "Choose one way to place the pod: drop spec.nodeName and let the scheduler use the nodeSelector or affinity, or name a node whose labels match (kubectl get nodes --show-labels).",
@@ -42,22 +42,22 @@
         {
           "kind": "Pod",
           "namespace": "kd-nodename-labels-mismatch",
-          "name": "batch-4gs86"
+          "name": "batch-6q5qw"
         },
         {
           "kind": "Pod",
           "namespace": "kd-nodename-labels-mismatch",
-          "name": "batch-hf8kl"
+          "name": "batch-7rjdt"
         },
         {
           "kind": "Pod",
           "namespace": "kd-nodename-labels-mismatch",
-          "name": "batch-lsm4w"
+          "name": "batch-dwcs8"
         },
         {
           "kind": "Pod",
           "namespace": "kd-nodename-labels-mismatch",
-          "name": "batch-mfts4"
+          "name": "batch-jkqnp"
         }
       ]
     }

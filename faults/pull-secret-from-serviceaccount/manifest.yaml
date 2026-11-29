@@ -1,0 +1,36 @@
+# The web pods run as ServiceAccount web, whose imagePullSecrets name ghcr-creds, a Secret that does not exist; the Deployment names no pull secret, and the API server copies the ServiceAccount's into each pod, so the private image is pulled without credentials.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: kd-pull-secret-from-serviceaccount
+
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: web
+  namespace: kd-pull-secret-from-serviceaccount
+# Set up for another registry's credentials, which were never created in this namespace.
+imagePullSecrets:
+  - name: ghcr-creds
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: web
+  namespace: kd-pull-secret-from-serviceaccount
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: web
+  template:
+    metadata:
+      labels:
+        app: web
+    spec:
+      serviceAccountName: web
+      containers:
+        - name: web
+          image: ghcr.io/sunilmehta-si/kube-diagnose-missing:1.0.0
+          command: ["sleep", "3600"]

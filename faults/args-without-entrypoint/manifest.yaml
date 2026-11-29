@@ -1,0 +1,28 @@
+# The web Deployment runs the python image with args -m http.server 8080, as if python were its entrypoint; the image has no ENTRYPOINT and args replaces its CMD, python3, so the runtime looks for a program named -m.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: kd-args-without-entrypoint
+
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: web
+  namespace: kd-args-without-entrypoint
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: web
+  template:
+    metadata:
+      labels:
+        app: web
+    spec:
+      containers:
+        - name: web
+          image: docker.io/library/python:3.14.9-slim@sha256:35caba83af2fe6da9a5d922f9b0156f21d1246a48278c58a08bd253303ba42e8
+          # Written as if python3 were the image's entrypoint. It is the image's CMD, which args replaces, as the
+          # arguments of docker run do.
+          args: ["-m", "http.server", "8080"]

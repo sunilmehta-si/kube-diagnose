@@ -126,6 +126,7 @@ func classifySched(ix *index, p kube.Pod, r schedReason) (*problem, string) {
 	case strings.Contains(r.text, "didn't match Pod's node affinity/selector"):
 		phrase := nodesVerb(r.nodes, "does not match", "do not match") + " its node selector or affinity"
 		cause := "no node matches the pod's node selector or affinity"
+		nearFix := ""
 		var ev []Evidence
 		if len(p.Spec.NodeSelector) > 0 {
 			sel := kube.FormatMap(p.Spec.NodeSelector)
@@ -137,6 +138,11 @@ func classifySched(ix *index, p kube.Pod, r schedReason) (*problem, string) {
 				ev = append(ev, Evidence{Object: kube.Ref{Kind: "Node", Name: "*"},
 					What:    fmt.Sprintf("none of the %d nodes has %s", len(ix.s.Nodes), sel),
 					Command: "kubectl get nodes -l " + sel})
+				if want, have := nodeLabelNearMiss(ix, p.Spec.NodeSelector); want != "" {
+					cause += fmt.Sprintf(": it asks for %s, and nodes are labelled %s, which differs by a letter or its spelling", want, have)
+					phrase = fmt.Sprintf("it asks for %s and nodes have %s", want, have)
+					nearFix = fmt.Sprintf("Correct the pod's nodeSelector to %s, the label the nodes have, or label the nodes %s if that is the name meant.", have, want)
+				}
 				if host, ok := p.Spec.NodeSelector["kubernetes.io/hostname"]; ok && len(ix.s.Nodes) > 0 && !nodeExists(ix, host) {
 					var names []string
 					for _, n := range ix.s.Nodes {
@@ -158,6 +164,9 @@ func classifySched(ix *index, p kube.Pod, r schedReason) (*problem, string) {
 				Evidence{Object: kube.Ref{Kind: "Node", Name: "*"}, What: "the nodes' labels", Command: "kubectl get nodes --show-labels"})
 		}
 		fix := "Label a node to match (kubectl label node), or correct the pod's nodeSelector or affinity."
+		if nearFix != "" {
+			fix = nearFix
+		}
 		if rc, sel := runtimeClassSelector(ix, p); rc != nil {
 			cause += fmt.Sprintf("; %s comes from RuntimeClass %s (handler %s), whose scheduling.nodeSelector is merged into every pod that uses it, not from the pod's own template", kube.FormatMap(sel), rc.Metadata.Name, rc.Handler)
 			fix = fmt.Sprintf("Label the nodes that have the %s runtime handler with %s (the runtime's installer usually does), or, if none has it, install it on a node pool or stop using RuntimeClass %s; the pod template's own nodeSelector is not where this comes from.", rc.Handler, kube.FormatMap(sel), rc.Metadata.Name)
@@ -172,11 +181,17 @@ func classifySched(ix *index, p kube.Pod, r schedReason) (*problem, string) {
 			taint = m[1]
 		}
 		cause := nodesVerb(r.nodes, "has", "have") + " a taint the pod does not tolerate"
+		fix := "Add a matching toleration to the pod if it belongs on those nodes, or remove the taint from them."
 		if taint != "" {
 			cause = fmt.Sprintf("%s taint %s, which the pod does not tolerate", nodesVerb(r.nodes, "has", "have"), taint)
+			k, v, _ := strings.Cut(taint, ": ")
+			if tol, why := tolerationNearMiss(ix, p, k, v); tol != "" {
+				cause += fmt.Sprintf(": its toleration %s was meant for it and does not match, as %s", tol, why)
+				fix = fmt.Sprintf("Correct the pod's toleration %s to match the taint %s=%s (key, value and effect must all match, or use operator Exists for any value).", tol, k, v)
+			}
 		}
 		return newProblem(p, "", "KD142", "Nodes have taints the pod does not tolerate", Critical, cause, "taint|"+taint,
-			"Add a matching toleration to the pod if it belongs on those nodes, or remove the taint from them.",
+			fix,
 			Evidence{Object: kube.Ref{Kind: "Node", Name: "*"}, What: "node taints",
 				Command: `kubectl get nodes -o custom-columns=NAME:.metadata.name,TAINTS:.spec.taints`}), cause
 	case strings.Contains(r.text, "were unschedulable"):
@@ -352,6 +367,11 @@ func insufficient(ix *index, p kube.Pod, res string, nodes int) (*problem, strin
 		fix = fmt.Sprintf("Install or fix the device plugin that provides %s (for nvidia.com/gpu, the NVIDIA device plugin or GPU Operator) and check its DaemonSet runs on the nodes that have the hardware; or remove the request.", res)
 		ev = append(ev, Evidence{Object: kube.Ref{Kind: "Node", Name: "*"}, What: fmt.Sprintf("no node lists %s in its allocatable resources", res),
 			Command: fmt.Sprintf("kubectl get nodes -o custom-columns=NAME:.metadata.name,%s:.status.allocatable.%s", strings.ToUpper(strings.NewReplacer(".", "_", "/", "_").Replace(res)), strings.ReplaceAll(res, ".", `\.`))})
+		if have := advertisedNear(ix, res); have != "" {
+			cause = fmt.Sprintf("the pod requests %s, and no node advertises any (%s checked); the nodes advertise %s, which differs by a letter or its spelling: the request names a resource no device plugin provides", res, plural(len(ix.s.Nodes), "node"), have)
+			phrase = fmt.Sprintf("no node advertises %s (they have %s)", res, have)
+			fix = fmt.Sprintf("Correct the pod's resource name to %s, the one the nodes advertise (requests and limits alike).", have)
+		}
 	} else if bestNode != "" && req > best {
 		cause = fmt.Sprintf("the pod requests %s %s, more than any node can offer (the largest, %s, has %s allocatable)",
 			kube.FormatQuantity(res, req), res, bestNode, kube.FormatQuantity(res, best))
@@ -437,9 +457,19 @@ func pvcBlocked(ix *index, p kube.Pod, text string) *problem {
 		pvc, ok := ix.pvcs[nsName{p.Metadata.Namespace, claim}]
 		ref := kube.Ref{Kind: "PersistentVolumeClaim", Namespace: p.Metadata.Namespace, Name: claim}
 		if !ok && ix.read("persistentvolumeclaims") {
-			return newProblem(p, "", "KD153", "PersistentVolumeClaim does not exist", Critical,
-				fmt.Sprintf("the pod mounts PersistentVolumeClaim %s, which does not exist in namespace %s", claim, p.Metadata.Namespace),
-				"nopvc|"+claim, fmt.Sprintf("Create PersistentVolumeClaim %s, or correct the claimName in the pod spec.", claim),
+			cause := fmt.Sprintf("the pod mounts PersistentVolumeClaim %s, which does not exist in namespace %s", claim, p.Metadata.Namespace)
+			fix := fmt.Sprintf("Create PersistentVolumeClaim %s, or correct the claimName in the pod spec.", claim)
+			var claims []string
+			for _, c := range ix.s.PVCs {
+				if c.Metadata.Namespace == p.Metadata.Namespace {
+					claims = append(claims, c.Metadata.Name)
+				}
+			}
+			if meant := nearestName(claim, claims); meant != "" {
+				cause += fmt.Sprintf("; the namespace has claim %s, which differs by a letter or its spelling", meant)
+				fix = fmt.Sprintf("Correct the pod's claimName, %s, to %s, the claim the namespace has; or create PersistentVolumeClaim %s if it is another.", claim, meant, claim)
+			}
+			return newProblem(p, "", "KD153", "PersistentVolumeClaim does not exist", Critical, cause, "nopvc|"+claim, fix,
 				Evidence{Object: ref, What: "there is no PersistentVolumeClaim " + claim, Command: cmdGet("pvc", p.Metadata.Namespace, claim, "")})
 		}
 		if ok && pvc.Status.Phase != "Bound" {
@@ -601,4 +631,93 @@ func podLimit(ix *index, p kube.Pod, nodes int) (*problem, string) {
 	}
 	return newProblem(p, "", "KD140", "No node has enough of a resource", Critical, "no node can take another pod: "+cause, "res|pods",
 		"Add nodes, or raise the kubelet's maxPods on them (the node's pod CIDR must have addresses for that many), or remove pods the cluster does not need; pods that have finished do not count.", ev...), "at its pod limit"
+}
+
+// advertisedNear returns an extended resource the nodes advertise whose name is near one a pod requests and none
+// has: nvidia.com/gpu for nvidia.com/gpus.
+func advertisedNear(ix *index, res string) string {
+	for _, n := range ix.s.Nodes {
+		names := make([]string, 0, len(n.Status.Allocatable))
+		for k := range n.Status.Allocatable {
+			names = append(names, k)
+		}
+		sort.Strings(names)
+		for _, k := range names {
+			if strings.Contains(k, "/") && near(k, res) {
+				return k
+			}
+		}
+	}
+	return ""
+}
+
+// nodeLabelNearMiss names a node label that a nodeSelector entry no node has nearly matches: the right key with a
+// value a letter off (disktype=sdd for ssd), or a key spelled another way with the same value.
+func nodeLabelNearMiss(ix *index, sel map[string]string) (want, have string) {
+	keys := make([]string, 0, len(sel))
+	for k := range sel {
+		keys = append(keys, k)
+	}
+	sort.Strings(keys)
+	for _, k := range keys {
+		v := sel[k]
+		matched := false
+		for _, n := range ix.s.Nodes {
+			lv, ok := n.Metadata.Labels[k]
+			matched = matched || ok && lv == v
+		}
+		if matched {
+			continue
+		}
+		for _, n := range ix.s.Nodes {
+			lks := make([]string, 0, len(n.Metadata.Labels))
+			for lk := range n.Metadata.Labels {
+				lks = append(lks, lk)
+			}
+			sort.Strings(lks)
+			for _, lk := range lks {
+				lv := n.Metadata.Labels[lk]
+				if (lk == k && near(lv, v)) || (lv == v && near(lk, k)) {
+					return k + "=" + v, lk + "=" + lv
+				}
+			}
+		}
+	}
+	return "", ""
+}
+
+// tolerationNearMiss names a toleration of the pod that was meant for a taint and does not match it: the same key
+// with another value or effect, or a key spelled another way.
+func tolerationNearMiss(ix *index, p kube.Pod, key, value string) (tol, why string) {
+	effects := map[string]bool{}
+	for _, n := range ix.s.Nodes {
+		for _, t := range n.Spec.Taints {
+			if t.Key == key && t.Value == value {
+				effects[t.Effect] = true
+			}
+		}
+	}
+	for _, t := range p.Spec.Tolerations {
+		desc := t.Key
+		if t.Operator != "Exists" {
+			desc += "=" + t.Value
+		}
+		if t.Effect != "" {
+			desc += ":" + t.Effect
+		}
+		switch {
+		case t.Key == key && t.Operator != "Exists" && t.Value != value:
+			return desc, fmt.Sprintf("its value is %q and the taint's is %q", t.Value, value)
+		case t.Key == key && t.Effect != "" && len(effects) > 0 && !effects[t.Effect]:
+			var es []string
+			for e := range effects {
+				es = append(es, e)
+			}
+			sort.Strings(es)
+			return desc, fmt.Sprintf("it tolerates effect %s and the taint's effect is %s", t.Effect, strings.Join(es, ", "))
+		case t.Key != "" && near(t.Key, key):
+			return desc, fmt.Sprintf("its key is %s and the taint's is %s", t.Key, key)
+		}
+	}
+	return "", ""
 }

@@ -1,0 +1,18 @@
+{
+  "namespace": "kd-args-without-entrypoint",
+  "description": "The web Deployment runs the python image with args -m http.server 8080, as if python were its entrypoint; the image has no ENTRYPOINT and args replaces its CMD, python3, so the runtime looks for a program named -m.",
+  "rule": "KD318",
+  "object": "Deployment/web",
+  "keywords": [
+    [
+      "-m"
+    ],
+    [
+      "ENTRYPOINT",
+      "entrypoint"
+    ],
+    [
+      "python3"
+    ]
+  ]
+}

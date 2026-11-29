@@ -4,7 +4,7 @@
   "namespaces": [
     "kd-job-managed-by-missing-controller"
   ],
-  "collectedAt": "2026-11-28 13:11 UTC",
+  "collectedAt": "2026-11-29 11:10 UTC",
   "findings": [
     {
       "rule": "KD298",
@@ -15,7 +15,7 @@
         "namespace": "kd-job-managed-by-missing-controller",
         "name": "train"
       },
-      "cause": "Job train has spec.managedBy batch.example.com/scheduler, so Kubernetes' Job controller leaves it alone and creates no pods; in 12m0s that controller has not started it either (the Job has no status), so it is not running here or does not take this Job",
+      "cause": "Job train has spec.managedBy batch.example.com/scheduler, so Kubernetes' Job controller leaves it alone and creates no pods; in 8m0s that controller has not started it either (the Job has no status), so it is not running here or does not take this Job",
       "evidence": [
         {
           "object": {
@@ -23,7 +23,7 @@
             "namespace": "kd-job-managed-by-missing-controller",
             "name": "train"
           },
-          "what": "Job train has spec.managedBy batch.example.com/scheduler and no status after 12m0s",
+          "what": "Job train has spec.managedBy batch.example.com/scheduler and no status after 8m0s",
           "command": "kubectl get job train -n kd-job-managed-by-missing-controller -o jsonpath='{.spec.managedBy}{\" \"}{.status}'"
         }
       ],

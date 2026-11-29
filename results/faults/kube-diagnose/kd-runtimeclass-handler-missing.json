@@ -4,7 +4,7 @@
   "namespaces": [
     "kd-runtimeclass-handler-missing"
   ],
-  "collectedAt": "2026-11-28 13:18 UTC",
+  "collectedAt": "2026-11-29 11:15 UTC",
   "findings": [
     {
       "rule": "KD196",
@@ -21,11 +21,11 @@
           "object": {
             "kind": "Pod",
             "namespace": "kd-runtimeclass-handler-missing",
-            "name": "infer-59c655c685-bb9x4"
+            "name": "infer-59c655c685-6mdmm"
           },
-          "what": "event FailedCreatePodSandBox (61 times)",
-          "detail": "(combined from similar events): Failed to create pod sandbox: rpc error: code = Unknown desc = unable to get OCI runtime for sandbox \"ff5577532bb2dcaa596e0ec386d59a62d07f934cfdca493eba40001049257f4e\": no runtime for \"nvidia\" is configured",
-          "command": "kubectl get events -n kd-runtimeclass-handler-missing --field-selector involvedObject.kind=Pod,involvedObject.name=infer-59c655c685-bb9x4"
+          "what": "event FailedCreatePodSandBox (38 times)",
+          "detail": "(combined from similar events): Failed to create pod sandbox: rpc error: code = Unknown desc = unable to get OCI runtime for sandbox \"968286ffc965f3fcae9c8ef252f28221b3bd2f16fef6669f4c216987c7fc484f\": no runtime for \"nvidia\" is configured",
+          "command": "kubectl get events -n kd-runtimeclass-handler-missing --field-selector involvedObject.kind=Pod,involvedObject.name=infer-59c655c685-6mdmm"
         },
         {
           "object": {
@@ -41,7 +41,7 @@
         {
           "kind": "Pod",
           "namespace": "kd-runtimeclass-handler-missing",
-          "name": "infer-59c655c685-bb9x4"
+          "name": "infer-59c655c685-6mdmm"
         }
       ]
     }

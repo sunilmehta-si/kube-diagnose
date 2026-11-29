@@ -1,0 +1,48 @@
+{
+  "context": "kind-kd-faults",
+  "serverVersion": "v1.37.0",
+  "namespaces": [
+    "kd-gateway-parent-name-swapped"
+  ],
+  "collectedAt": "2026-11-29 11:08 UTC",
+  "findings": [
+    {
+      "rule": "KD364",
+      "title": "Route is attached to a Gateway that does not exist",
+      "severity": "critical",
+      "object": {
+        "kind": "HTTPRoute",
+        "namespace": "kd-gateway-parent-name-swapped",
+        "name": "shop"
+      },
+      "cause": "HTTPRoute shop attaches to Gateway pubilc, which does not exist in namespace kd-gateway-parent-name-swapped, so no Gateway serves the route and its requests get no answer from the cluster; the Gateways of namespace kd-gateway-parent-name-swapped are public, and public, which differs by a letter or its spelling, was most likely meant",
+      "evidence": [
+        {
+          "object": {
+            "kind": "HTTPRoute",
+            "namespace": "kd-gateway-parent-name-swapped",
+            "name": "shop"
+          },
+          "what": "HTTPRoute parentRefs",
+          "command": "kubectl get httproute shop -n kd-gateway-parent-name-swapped -o jsonpath='{.spec.parentRefs}'"
+        },
+        {
+          "object": {
+            "kind": "Gateway",
+            "namespace": "kd-gateway-parent-name-swapped",
+            "name": "pubilc"
+          },
+          "what": "the Gateways of namespace kd-gateway-parent-name-swapped are public, and public, which differs by a letter or its spelling, was most likely meant",
+          "command": "kubectl get gateways -n kd-gateway-parent-name-swapped"
+        }
+      ],
+      "fix": "Correct the parentRef's name in HTTPRoute shop, pubilc, to public."
+    }
+  ],
+  "checked": {
+    "pods": 1,
+    "services": 1,
+    "persistentVolumeClaims": 0,
+    "nodes": 1
+  }
+}

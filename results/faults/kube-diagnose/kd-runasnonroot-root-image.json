@@ -4,7 +4,7 @@
   "namespaces": [
     "kd-runasnonroot-root-image"
   ],
-  "collectedAt": "2026-11-28 13:18 UTC",
+  "collectedAt": "2026-11-29 11:14 UTC",
   "findings": [
     {
       "rule": "KD117",
@@ -21,11 +21,11 @@
           "object": {
             "kind": "Pod",
             "namespace": "kd-runasnonroot-root-image",
-            "name": "web-67f8d9fc9-6f5ph"
+            "name": "web-67f8d9fc9-tlgkr"
           },
           "what": "container web is waiting: CreateContainerConfigError",
-          "detail": "container has runAsNonRoot and image will run as root (pod: \"web-67f8d9fc9-6f5ph_kd-runasnonroot-root-image(ae8128b7-db16-4a53-b4a8-2cb56147861b)\", container: web)",
-          "command": "kubectl get pod web-67f8d9fc9-6f5ph -n kd-runasnonroot-root-image -o jsonpath='{.status.containerStatuses[?(@.name==\"web\")].state.waiting}'"
+          "detail": "container has runAsNonRoot and image will run as root (pod: \"web-67f8d9fc9-tlgkr_kd-runasnonroot-root-image(f957faa2-0317-4e10-a227-4bbee62a5c9f)\", container: web)",
+          "command": "kubectl get pod web-67f8d9fc9-tlgkr -n kd-runasnonroot-root-image -o jsonpath='{.status.containerStatuses[?(@.name==\"web\")].state.waiting}'"
         }
       ],
       "fix": "Set securityContext.runAsUser to a non-zero UID the image supports, or use an image built to run as a non-root user.",
@@ -33,7 +33,7 @@
         {
           "kind": "Pod",
           "namespace": "kd-runasnonroot-root-image",
-          "name": "web-67f8d9fc9-6f5ph"
+          "name": "web-67f8d9fc9-tlgkr"
         }
       ]
     }

@@ -274,11 +274,22 @@ func routeBackendFindings(ix *index, rt kube.Route) []Finding {
 		parts = append(parts, fmt.Sprintf("%s (from %s)", n, strings.Join(missing[n], ", ")))
 	}
 	sort.Strings(parts)
+	var local []string
+	for _, n := range sortedKeys(missing) {
+		if !strings.Contains(n, "/") {
+			local = append(local, n)
+		}
+	}
+	note, fixes := meantServices(ix, rt.Metadata.Namespace, local)
+	fix := fmt.Sprintf("Correct the backendRef's name in %s %s, or create the Service.", rt.Kind, rt.Metadata.Name)
+	if len(fixes) > 0 {
+		fix = fmt.Sprintf("Correct the backendRef's name in %s %s (%s), or create the Service if it is another.", rt.Kind, rt.Metadata.Name, strings.Join(fixes, ", "))
+	}
 	return []Finding{{Rule: "KD362", Title: "Route sends traffic to a Service that does not exist", Severity: Critical, Object: rt.Ref(),
-		Cause: fmt.Sprintf("%s %s sends traffic to Service %s, which does not exist, so the Gateway answers the requests that rule matches with an error (HTTP 500, as the Gateway API requires for a backend it cannot resolve)",
-			rt.Kind, rt.Metadata.Name, strings.Join(parts, " and ")),
+		Cause: fmt.Sprintf("%s %s sends traffic to Service %s, which does not exist, so the Gateway answers the requests that rule matches with an error (HTTP 500, as the Gateway API requires for a backend it cannot resolve)%s",
+			rt.Kind, rt.Metadata.Name, strings.Join(parts, " and "), note),
 		Evidence: append([]Evidence{routeEvidence(rt, rt.Kind+" backendRefs", "{.spec.rules[*].backendRefs}")}, ev...),
-		Fix:      fmt.Sprintf("Correct the backendRef's name in %s %s, or create the Service.", rt.Kind, rt.Metadata.Name)}}
+		Fix:      fix}}
 }
 
 // routePortFindings finds a route rule that sends traffic to a port its Service does not expose. A backendRef's port
@@ -396,12 +407,17 @@ func parentMissing(ix *index, rt kube.Route, p kube.ParentRef, ns string) Findin
 	if len(names) > 0 {
 		have = fmt.Sprintf("the Gateways of namespace %s are %s", ns, strings.Join(names, ", "))
 	}
+	fix := fmt.Sprintf("Correct the parentRef's name in %s %s (and its namespace, for a Gateway in another namespace), or create the Gateway.", rt.Kind, rt.Metadata.Name)
+	if meant := nearestName(p.Name, names); meant != "" {
+		have += fmt.Sprintf(", and %s, which differs by a letter or its spelling, was most likely meant", meant)
+		fix = fmt.Sprintf("Correct the parentRef's name in %s %s, %s, to %s.", rt.Kind, rt.Metadata.Name, p.Name, meant)
+	}
 	return Finding{Rule: "KD364", Title: "Route is attached to a Gateway that does not exist", Severity: Critical, Object: rt.Ref(),
 		Cause: fmt.Sprintf("%s %s attaches to Gateway %s, which does not exist in namespace %s, so no Gateway serves the route and its requests get no answer from the cluster; %s",
 			rt.Kind, rt.Metadata.Name, p.Name, ns, have),
 		Evidence: []Evidence{routeEvidence(rt, rt.Kind+" parentRefs", "{.spec.parentRefs}"),
 			{Object: kube.Ref{Kind: "Gateway", Namespace: ns, Name: p.Name}, What: have, Command: fmt.Sprintf("kubectl get gateways -n %s", ns)}},
-		Fix: fmt.Sprintf("Correct the parentRef's name in %s %s (and its namespace, for a Gateway in another namespace), or create the Gateway.", rt.Kind, rt.Metadata.Name)}
+		Fix: fix}
 }
 
 // gatewayClassMissing is a Gateway whose gatewayClassName names a class the cluster does not have: no controller
@@ -423,13 +439,18 @@ func gatewayClassMissing(ix *index, gw kube.Gateway) *Finding {
 		have = "the cluster's GatewayClasses are " + strings.Join(names, ", ")
 	}
 	ns := gw.Metadata.Namespace
+	fix := "Set gatewayClassName to a class the cluster has (kubectl get gatewayclasses); a Gateway's class cannot be changed, so delete the Gateway and create it again with the right one."
+	if meant := nearestName(gw.Spec.GatewayClassName, names); meant != "" {
+		have += fmt.Sprintf(", and %s, which differs by a letter or its spelling, was most likely meant", meant)
+		fix = fmt.Sprintf("Set gatewayClassName to %s; a Gateway's class cannot be changed, so delete Gateway %s and create it again with that class.", meant, gw.Metadata.Name)
+	}
 	return &Finding{Rule: "KD365", Title: "Gateway names a GatewayClass that does not exist", Severity: Critical, Object: gw.Ref(),
 		Cause: fmt.Sprintf("Gateway %s names GatewayClass %s, which does not exist, so no controller takes the Gateway: it gets no address, and the routes attached to it are served by nothing; %s",
 			gw.Metadata.Name, gw.Spec.GatewayClassName, have),
 		Evidence: []Evidence{{Object: gw.Ref(), What: fmt.Sprintf("Gateway %s has gatewayClassName %s", gw.Metadata.Name, gw.Spec.GatewayClassName),
 			Command: cmdGet("gateway", ns, gw.Metadata.Name, "{.spec.gatewayClassName}")},
 			{Object: kube.Ref{Kind: "GatewayClass", Name: gw.Spec.GatewayClassName}, What: have, Command: "kubectl get gatewayclasses"}},
-		Fix: "Set gatewayClassName to a class the cluster has (kubectl get gatewayclasses); a Gateway's class cannot be changed, so delete the Gateway and create it again with the right one."}
+		Fix: fix}
 }
 
 // listenersFor returns the listeners of a Gateway that a parentRef picks: the one its sectionName names and those on
@@ -624,17 +645,23 @@ func listenerCertificate(ix *index, gw kube.Gateway) *Finding {
 				continue
 			}
 			why := fmt.Sprintf("there is no Secret %s in namespace %s", c.Name, ns)
+			fix := fmt.Sprintf("Create Secret %s in namespace %s of type kubernetes.io/tls (kubectl create secret tls %s --cert=... --key=... -n %s), or have cert-manager issue it; or point the listener's certificateRefs at the Secret that holds the certificate.", c.Name, ns, c.Name, ns)
 			if exists {
-				if slices.Contains(ks.Keys, "tls.crt") && slices.Contains(ks.Keys, "tls.key") {
+				cert := slices.Contains(ks.Keys, "tls.crt") && slices.Contains(ks.Keys, "tls.key")
+				if cert && (ns == gw.Metadata.Namespace || refGranted(ix, "Gateway", gw.Metadata.Namespace, ns, "Secret", c.Name)) {
 					continue
 				}
 				why = fmt.Sprintf("Secret %s has keys %s, and a certificate Secret needs tls.crt and tls.key", c.Name, strings.Join(ks.Keys, ", "))
+				if cert {
+					why = fmt.Sprintf("Secret %s is in namespace %s, and no ReferenceGrant there lets Gateways of namespace %s refer to it: a Gateway may use a Secret of another namespace only when that namespace grants it", c.Name, ns, gw.Metadata.Namespace)
+					fix = fmt.Sprintf("Create a ReferenceGrant in namespace %s from group gateway.networking.k8s.io, kind Gateway, namespace %s, to kind Secret (name %s); or copy the certificate into namespace %s.", ns, gw.Metadata.Namespace, c.Name, gw.Metadata.Namespace)
+				}
 			}
-			return &Finding{Rule: "KD370", Title: "Gateway listener's certificate Secret is missing or has no certificate", Severity: Critical, Object: gw.Ref(),
+			return &Finding{Rule: "KD370", Title: "Gateway listener cannot use its certificate Secret", Severity: Critical, Object: gw.Ref(),
 				Cause: fmt.Sprintf("listener %s of Gateway %s (port %d, %s) terminates TLS with Secret %s, and %s, so the controller cannot serve the listener: HTTPS clients there get no answer, or a handshake error",
 					l.Name, gw.Metadata.Name, l.Port, l.Protocol, c.Name, why),
 				Evidence: []Evidence{gatewayEvidence(gw), {Object: kube.Ref{Kind: "Secret", Namespace: ns, Name: c.Name}, What: why, Command: cmdGet("secret", ns, c.Name, "{.type}")}},
-				Fix:      fmt.Sprintf("Create Secret %s in namespace %s of type kubernetes.io/tls (kubectl create secret tls %s --cert=... --key=... -n %s), or have cert-manager issue it; or point the listener's certificateRefs at the Secret that holds the certificate.", c.Name, ns, c.Name, ns)}
+				Fix:      fix}
 		}
 	}
 	return nil
@@ -664,16 +691,22 @@ func backendNotGranted(ix *index, rt kube.Route) *Finding {
 
 // granted reports whether a ReferenceGrant in the backend's namespace lets the route refer to its Service.
 func granted(ix *index, rt kube.Route, b routeBackend) bool {
+	return refGranted(ix, rt.Kind, rt.Metadata.Namespace, b.ns, "Service", b.ref.Name)
+}
+
+// refGranted reports whether a ReferenceGrant in namespace toNS lets a Gateway API object of kind fromKind in fromNS
+// refer to a core object (a Service, a Secret) of kind toKind named name there.
+func refGranted(ix *index, fromKind, fromNS, toNS, toKind, name string) bool {
 	for _, g := range ix.s.ReferenceGrants {
-		if g.Metadata.Namespace != b.ns {
+		if g.Metadata.Namespace != toNS {
 			continue
 		}
 		from := false
 		for _, f := range g.Spec.From {
-			from = from || f.Group == "gateway.networking.k8s.io" && f.Kind == rt.Kind && f.Namespace == rt.Metadata.Namespace
+			from = from || f.Group == "gateway.networking.k8s.io" && f.Kind == fromKind && f.Namespace == fromNS
 		}
 		for _, t := range g.Spec.To {
-			if from && t.Group == "" && t.Kind == "Service" && (t.Name == "" || t.Name == b.ref.Name) {
+			if from && t.Group == "" && t.Kind == toKind && (t.Name == "" || t.Name == name) {
 				return true
 			}
 		}

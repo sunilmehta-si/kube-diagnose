@@ -1,0 +1,43 @@
+{
+  "provider": "",
+  "errors": null,
+  "status": "ProblemDetected",
+  "problems": 2,
+  "results": [
+    {
+      "kind": "Deployment",
+      "name": "kd-optional-volume-missing/api",
+      "error": [
+        {
+          "Text": "Deployment kd-optional-volume-missing/api has 1 replicas but 0 are available with status running",
+          "KubernetesDoc": "",
+          "Sensitive": [
+            {
+              "Unmasked": "kd-optional-volume-missing",
+              "Masked": "eiZ2K1ZwQTVSfGhkZ1lldlUpWUJ4RGZyakY="
+            },
+            {
+              "Unmasked": "api",
+              "Masked": "S1RW"
+            }
+          ]
+        }
+      ],
+      "details": "",
+      "parentObject": ""
+    },
+    {
+      "kind": "Pod",
+      "name": "kd-optional-volume-missing/api-c675ff78c-gcdd9",
+      "error": [
+        {
+          "Text": "the last termination reason is Error container=api pod=api-c675ff78c-gcdd9",
+          "KubernetesDoc": "",
+          "Sensitive": []
+        }
+      ],
+      "details": "",
+      "parentObject": "Deployment/api"
+    }
+  ]
+}

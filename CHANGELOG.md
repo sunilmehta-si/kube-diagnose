@@ -2,6 +2,35 @@
 
 ## [Unreleased]
 
+## [0.18.0] - 2026-11-29
+
+- The fault suite's committed run (46255049121): kube-diagnose names the root cause in its first finding, with the
+  exact rule and object, for 267 of 267 faults and raises no false alarm; k8sgpt v0.4.41 names 37, 8 of them first.
+
+### Added
+- 1 rule, 239 in all (`docs/rules.md`): a container that sets only args on an image with no ENTRYPOINT, so the runtime
+  runs the first arg (-m, app.py) as the program; for python, node and ruby it names the interpreter args displaced
+  (KD318).
+- The one that was meant: where a pod, a claim, a route, a binding or an HPA names an object that does not exist, the
+  finding names the one that does and is a letter off it, spelled with other separators or with two letters swapped:
+  ConfigMaps and Secrets (KD130, KD131, for env and volumes), claims (KD153), StorageClasses (KD150), ServiceAccounts
+  (KD171), PriorityClasses (KD175), RuntimeClasses (KD183), registry Secrets for imagePullSecrets (KD106), Services an
+  Ingress, a route or an app's host name names (KD165, KD362, KD121, with the variable that holds the host), Gateways
+  and GatewayClasses (KD364, KD365), Roles and a binding's ServiceAccounts (KD227, KD228) and HPA targets (KD178). The node label a nodeSelector nearly asks
+  for (KD141), the toleration nearly matching a taint (KD142) and the extended resource nearly requested (KD140) too.
+- PriorityClasses (names and values) and a ServiceAccount's imagePullSecrets are read; `record --redact` renames both.
+- 20 fault scenarios, 267 broken namespaces in all: one for each cause above that a kind cluster can show.
+
+### Changed
+- KD230 says when a ConfigMap or Secret volume marked optional names an object that does not exist: it is mounted
+  empty and the app finds no file.
+- KD311 names a key file's mode written without its leading zero (defaultMode: 400 is mode 0620).
+- KD115 names the sidecar an init container needs and is declared before: init containers start in the order written.
+- KD106 says when the missing pull secret came from the ServiceAccount the pod runs as.
+- KD370 says when a listener's certificate Secret is in another namespace that no ReferenceGrant opens to the Gateway,
+  and is titled "Gateway listener cannot use its certificate Secret".
+- The fault suite's kind node has a /23 pod range and takes 500 pods; at 266 namespaces the 250 of a /24 ran out.
+
 ## [0.17.0] - 2026-11-28
 
 - The fault suite's committed run (46147236217): kube-diagnose names the root cause in its first finding, with the

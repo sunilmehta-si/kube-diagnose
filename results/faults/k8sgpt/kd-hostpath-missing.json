@@ -14,11 +14,11 @@
           "Sensitive": [
             {
               "Unmasked": "kd-hostpath-missing",
-              "Masked": "QkdCcDdlM21jN2lBU0U7Um1nRA=="
+              "Masked": "KCopemlTdG1ZXzx0Zm1CMVBmPA=="
             },
             {
               "Unmasked": "agent",
-              "Masked": "JGhtQGU="
+              "Masked": "cWw1Zic="
             }
           ]
         }
@@ -28,7 +28,7 @@
     },
     {
       "kind": "Pod",
-      "name": "kd-hostpath-missing/agent-ldw7b",
+      "name": "kd-hostpath-missing/agent-hdq7m",
       "error": [
         {
           "Text": "MountVolume.SetUp failed for volume \"state\" : hostPath type check failed, /var/lib/agent-state is not a directory, unable to determine its type: path \"/var/lib/agent-state\" does not exist",

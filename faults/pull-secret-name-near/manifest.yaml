@@ -1,0 +1,38 @@
+# The web Deployment pulls its private image with imagePullSecret ghcr-cred; the namespace's registry Secret is ghcr-creds, so the registry sees no credentials.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: kd-pull-secret-name-near
+
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: ghcr-creds
+  namespace: kd-pull-secret-name-near
+type: kubernetes.io/dockerconfigjson
+stringData:
+  # No real credentials: the image does not exist, and the scenario is about the name.
+  .dockerconfigjson: '{"auths":{"ghcr.io":{"auth":"a2QtZmF1bHRzOm5vdC1hLXRva2Vu"}}}'
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: web
+  namespace: kd-pull-secret-name-near
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: web
+  template:
+    metadata:
+      labels:
+        app: web
+    spec:
+      imagePullSecrets:
+        - name: ghcr-cred
+      containers:
+        - name: web
+          image: ghcr.io/sunilmehta-si/kube-diagnose-missing:1.0.0
+          command: ["sleep", "3600"]

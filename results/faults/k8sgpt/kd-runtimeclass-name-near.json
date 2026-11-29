@@ -1,0 +1,70 @@
+{
+  "provider": "",
+  "errors": null,
+  "status": "ProblemDetected",
+  "problems": 4,
+  "results": [
+    {
+      "kind": "Deployment",
+      "name": "kd-runtimeclass-name-near/web",
+      "error": [
+        {
+          "Text": "Deployment kd-runtimeclass-name-near/web has 1 replicas but 0 are available with status running",
+          "KubernetesDoc": "",
+          "Sensitive": [
+            {
+              "Unmasked": "kd-runtimeclass-name-near",
+              "Masked": "d11zQnkreDIyaS1xZiojVUY2OXVdYWgtQA=="
+            },
+            {
+              "Unmasked": "web",
+              "Masked": "ZiVx"
+            }
+          ]
+        },
+        {
+          "Text": "Deployment kd-runtimeclass-name-near/web has condition Progressing=False, reason ProgressDeadlineExceeded: ReplicaSet \"web-7dcb995ffd\" has timed out progressing.",
+          "KubernetesDoc": "",
+          "Sensitive": [
+            {
+              "Unmasked": "kd-runtimeclass-name-near",
+              "Masked": "TF43MjBmb29lOzFBQ2hiQ21AR0pnT1QqOQ=="
+            },
+            {
+              "Unmasked": "web",
+              "Masked": "LlBo"
+            }
+          ]
+        }
+      ],
+      "details": "",
+      "parentObject": ""
+    },
+    {
+      "kind": "ConfigMap",
+      "name": "kd-runtimeclass-name-near/kube-root-ca.crt",
+      "error": [
+        {
+          "Text": "ConfigMap kube-root-ca.crt is not used by any pods in the namespace",
+          "KubernetesDoc": "",
+          "Sensitive": []
+        }
+      ],
+      "details": "",
+      "parentObject": ""
+    },
+    {
+      "kind": "ReplicaSet",
+      "name": "kd-runtimeclass-name-near/web-7dcb995ffd",
+      "error": [
+        {
+          "Text": "pods \"web-7dcb995ffd-\" is forbidden: pod rejected: RuntimeClass \"kd-faults-kata-container\" not found",
+          "KubernetesDoc": "",
+          "Sensitive": []
+        }
+      ],
+      "details": "",
+      "parentObject": "Deployment/web"
+    }
+  ]
+}

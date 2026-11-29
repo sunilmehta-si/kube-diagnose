@@ -2,7 +2,7 @@
   "provider": "",
   "errors": null,
   "status": "ProblemDetected",
-  "problems": 3,
+  "problems": 2,
   "results": [
     {
       "kind": "Deployment",
@@ -14,25 +14,11 @@
           "Sensitive": [
             {
               "Unmasked": "kd-nonroot-writes-image-path",
-              "Masked": "PCgseUBafStwKiQ0Q3hDazonTmlSUThWYlg1dg=="
+              "Masked": "SmJkOmxucjpNbnFuU0w4REFIcUdKdjlLTGF9Uw=="
             },
             {
               "Unmasked": "web",
-              "Masked": "WUQi"
-            }
-          ]
-        },
-        {
-          "Text": "Deployment kd-nonroot-writes-image-path/web has condition Progressing=False, reason ProgressDeadlineExceeded: ReplicaSet \"web-8cbd88466\" has timed out progressing.",
-          "KubernetesDoc": "",
-          "Sensitive": [
-            {
-              "Unmasked": "kd-nonroot-writes-image-path",
-              "Masked": "eFVSKlEpRzAlbkhDTHRXPjklV1k3aWYxRGYmJg=="
-            },
-            {
-              "Unmasked": "web",
-              "Masked": "RCRL"
+              "Masked": "am9K"
             }
           ]
         }
@@ -42,10 +28,10 @@
     },
     {
       "kind": "Pod",
-      "name": "kd-nonroot-writes-image-path/web-8cbd88466-rfjq8",
+      "name": "kd-nonroot-writes-image-path/web-8cbd88466-z4scr",
       "error": [
         {
-          "Text": "the last termination reason is Error container=web pod=web-8cbd88466-rfjq8",
+          "Text": "the last termination reason is Error container=web pod=web-8cbd88466-z4scr",
           "KubernetesDoc": "",
           "Sensitive": []
         }

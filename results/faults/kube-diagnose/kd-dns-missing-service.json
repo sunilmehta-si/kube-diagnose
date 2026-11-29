@@ -4,7 +4,7 @@
   "namespaces": [
     "kd-dns-missing-service"
   ],
-  "collectedAt": "2026-11-28 13:05 UTC",
+  "collectedAt": "2026-11-29 11:06 UTC",
   "findings": [
     {
       "rule": "KD121",
@@ -21,20 +21,20 @@
           "object": {
             "kind": "Pod",
             "namespace": "kd-dns-missing-service",
-            "name": "web-9969d4d5c-6ppd2"
+            "name": "web-9969d4d5c-plnmm"
           },
-          "what": "container web exited with code 1 (Error), restarted 6 times",
-          "command": "kubectl get pod web-9969d4d5c-6ppd2 -n kd-dns-missing-service -o jsonpath='{.status.containerStatuses[?(@.name==\"web\")].state.terminated}'"
+          "what": "container web exited with code 1 (Error), restarted 5 times",
+          "command": "kubectl get pod web-9969d4d5c-plnmm -n kd-dns-missing-service -o jsonpath='{.status.containerStatuses[?(@.name==\"web\")].lastState.terminated}'"
         },
         {
           "object": {
             "kind": "Pod",
             "namespace": "kd-dns-missing-service",
-            "name": "web-9969d4d5c-6ppd2"
+            "name": "web-9969d4d5c-plnmm"
           },
-          "what": "last lines of container web's log (current run)",
+          "what": "last lines of container web's log (run that exited)",
           "detail": "calling payments:8080\nwget: bad address 'payments:8080'",
-          "command": "kubectl logs web-9969d4d5c-6ppd2 -n kd-dns-missing-service -c web --tail=20"
+          "command": "kubectl logs web-9969d4d5c-plnmm -n kd-dns-missing-service -c web --tail=20 --previous"
         },
         {
           "object": {
@@ -51,7 +51,7 @@
         {
           "kind": "Pod",
           "namespace": "kd-dns-missing-service",
-          "name": "web-9969d4d5c-6ppd2"
+          "name": "web-9969d4d5c-plnmm"
         }
       ]
     }

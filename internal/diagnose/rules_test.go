@@ -305,6 +305,9 @@ func TestMissingConfigMapVolume(t *testing.T) {
 	s.Pods = []kube.Pod{p}
 	s.Events = []kube.Event{event("Pod", "web", "FailedMount", `MountVolume.SetUp failed for volume "config" : configmap "nginx-conf" not found`, 0)}
 	expect(t, only(t, Diagnose(s)), "KD130", "Pod shop/web", "a volume of the pod needs ConfigMap nginx-conf")
+	// The near name holds for a volume too.
+	s.ConfigMaps = []kube.KeySet{keys("shop", "nginx-config", "nginx.conf")}
+	expect(t, only(t, Diagnose(s)), "KD130", "Pod shop/web", "a volume of the pod needs ConfigMap nginx-conf", "the namespace has ConfigMap nginx-config")
 }
 
 func TestUnschedulableInsufficientCPU(t *testing.T) {
@@ -383,6 +386,16 @@ func TestPodWaitsForPVCWithMissingStorageClass(t *testing.T) {
 	expect(t, f, "KD150", "PersistentVolumeClaim shop/data", "StorageClass fast-ssd, which does not exist", "standard (default)")
 	if len(f.Affects) != 1 || f.Affects[0].Name != "db" {
 		t.Errorf("the waiting pod should be listed under the claim: %v", f.Affects)
+	}
+	if strings.Contains(f.Cause, "most likely meant") {
+		t.Errorf("fast-ssd is near no class: %s", f.Cause)
+	}
+	// A class a letter off one the cluster has.
+	s.PVCs[0].Spec.StorageClassName = strp("standart")
+	f = only(t, Diagnose(s))
+	expect(t, f, "KD150", "PersistentVolumeClaim shop/data", "StorageClass standart, which does not exist", "standard, which differs by a letter or its spelling, was most likely meant")
+	if !strings.Contains(f.Fix, "Recreate the claim with storageClassName: standard") {
+		t.Errorf("fix: %s", f.Fix)
 	}
 }
 
@@ -879,6 +892,14 @@ func TestPriorityClassMissing(t *testing.T) {
 	s.Workloads[1].Status.Replicas = 0
 	s.Events = []kube.Event{event("ReplicaSet", "web-rs", "FailedCreate", `Error creating: pods "web-rs-" is forbidden: no PriorityClass with name business-critical was found`, 0)}
 	expect(t, only(t, Diagnose(s)), "KD175", "Deployment shop/web", "PriorityClass business-critical, which does not exist")
+	// A name a letter off one the cluster has.
+	s.PriorityClasses = []kube.PriorityClass{{Metadata: kube.ObjectMeta{Name: "business-critical"}, Value: 100000}}
+	s.Events = []kube.Event{event("ReplicaSet", "web-rs", "FailedCreate", `Error creating: pods "web-rs-" is forbidden: no PriorityClass with name buisness-critical was found`, 0)}
+	f := only(t, Diagnose(s))
+	expect(t, f, "KD175", "Deployment shop/web", "PriorityClass buisness-critical, which does not exist", "the cluster has PriorityClass business-critical")
+	if !strings.Contains(f.Fix, "Correct the pods' priorityClassName, buisness-critical, to business-critical") {
+		t.Errorf("fix: %s", f.Fix)
+	}
 }
 
 func TestRuntimeClassMissing(t *testing.T) {
@@ -4130,7 +4151,8 @@ func TestRoleBindingNamesAServiceAccountThatDoesNotExist(t *testing.T) {
 	s.RoleBindings[0].Subjects[0].Name = "apps"
 	f := only(t, Diagnose(s))
 	expect(t, f, "KD228", "ReplicaSet shop/worker-rs", "refuses its ServiceAccount app, which no RoleBinding of namespace shop names",
-		"RoleBinding read-config grants Role configmap-reader to ServiceAccount apps", "there is no ServiceAccount apps")
+		"RoleBinding read-config grants Role configmap-reader to ServiceAccount apps", "there is no ServiceAccount apps",
+		"ServiceAccount app, which differs by a letter or its spelling, exists and was most likely meant")
 	if !strings.HasPrefix(f.Fix, "Set the subject of RoleBinding read-config to ServiceAccount app (a binding's subjects can be edited)") {
 		t.Errorf("fix %q", f.Fix)
 	}
@@ -4143,6 +4165,7 @@ func TestRoleBindingNamesAServiceAccountThatDoesNotExist(t *testing.T) {
 	s.Logs = nil
 	f = only(t, Diagnose(s))
 	expect(t, f, "KD228", "RoleBinding shop/read-config", "there is no ServiceAccount apps in namespace shop, so nothing receives the permission",
+		"ServiceAccount app, which differs by a letter or its spelling, exists and was most likely meant",
 		"pods here run as ServiceAccount app, which no RoleBinding of the namespace names")
 	if f.Severity != Warning {
 		t.Errorf("severity %v", f.Severity)
@@ -5159,6 +5182,20 @@ func TestKeyFileModeIsTooOpen(t *testing.T) {
 	if !strings.Contains(f.Fix, "runs as user 999") {
 		t.Errorf("fix: %s", f.Fix)
 	}
+	// defaultMode: 400, meant as 0400: the decimal number 400 is 0620.
+	s.Pods[0].Spec.SecurityContext = nil
+	dec := int32(400)
+	s.Pods[0].Spec.Volumes[0].Secret.DefaultMode = &dec
+	f = only(t, Diagnose(s))
+	expect(t, f, "KD311", "Deployment shop/git-sync", "its mode is 0620 (defaultMode)", "written 400, without the leading zero, so it is the decimal number 400, which is 0620; 0400 was meant")
+	if !strings.Contains(f.Fix, "Write the mode as 0400") || !strings.Contains(f.Fix, "or as 256") {
+		t.Errorf("fix: %s", f.Fix)
+	}
+	// 420 is 0644 written in decimal on purpose: too open, but no slip to name.
+	dec = 420
+	if f := only(t, Diagnose(s)); strings.Contains(f.Cause, "leading zero") {
+		t.Errorf("420: %s", f.Cause)
+	}
 	// A private mode: the refusal is something else.
 	m := int32(0o400)
 	s.Pods[0].Spec.Volumes[0].Secret.DefaultMode = &m
@@ -5396,6 +5433,31 @@ func TestGatewayListenersCertificateSecretIsMissing(t *testing.T) {
 	s.Secrets[0].Keys = []string{"tls.crt", "tls.key"}
 	if r := Diagnose(s); len(r.Findings) != 0 {
 		t.Errorf("%+v", r.Findings)
+	}
+	// The certificate in another namespace, which grants the Gateway nothing.
+	s.Namespaces = nil
+	s.Secrets[0].Namespace = "certs"
+	s.Gateways[0].Spec.Listeners[len(s.Gateways[0].Spec.Listeners)-1].TLS.CertificateRefs[0].Namespace = "certs"
+	f = only(t, Diagnose(s))
+	expect(t, f, "KD370", "Gateway shop/public", "Secret shop-tls is in namespace certs, and no ReferenceGrant there lets Gateways of namespace shop refer to it")
+	if !strings.Contains(f.Fix, "Create a ReferenceGrant in namespace certs from group gateway.networking.k8s.io, kind Gateway, namespace shop, to kind Secret") {
+		t.Errorf("fix: %s", f.Fix)
+	}
+	var g kube.ReferenceGrant
+	g.Metadata = kube.ObjectMeta{Name: "gateways-from-shop", Namespace: "certs"}
+	g.Spec.From = append(g.Spec.From, struct {
+		Group     string `json:"group"`
+		Kind      string `json:"kind"`
+		Namespace string `json:"namespace"`
+	}{"gateway.networking.k8s.io", "Gateway", "shop"})
+	g.Spec.To = append(g.Spec.To, struct {
+		Group string `json:"group"`
+		Kind  string `json:"kind"`
+		Name  string `json:"name,omitempty"`
+	}{"", "Secret", "shop-tls"})
+	s.ReferenceGrants = []kube.ReferenceGrant{g}
+	if r := Diagnose(s); len(r.Findings) != 0 {
+		t.Errorf("granted: %+v", r.Findings)
 	}
 }
 
@@ -6384,5 +6446,341 @@ func TestEnvFromKeyNameDiffersFromTheVariable(t *testing.T) {
 				t.Errorf("%s: %s", k, f.Cause)
 			}
 		}
+	}
+}
+
+func TestOptionalVolumeWhoseObjectIsMissingMountsEmpty(t *testing.T) {
+	s := snap()
+	deployment(s, "api", 1, 0)
+	p := pod("api-rs-a", "api")
+	p.Spec.Containers[0].VolumeMounts = []kube.VolumeMount{{Name: "config", MountPath: "/etc/app"}}
+	p.Spec.Volumes = []kube.Volume{{Name: "config", ConfigMap: &kube.ConfigMapVolumeSource{Name: "api-config", Optional: yes()}}}
+	crashed(&p, 1, "Error", 4)
+	s.Pods = []kube.Pod{p}
+	s.ConfigMaps = []kube.KeySet{keys("shop", "kube-root-ca.crt", "ca.crt")}
+	s.Logs = []snapshot.Log{{Pod: p.Ref(), Container: "web", Previous: true, Lines: []string{"cat: can't open '/etc/app/settings.yaml': No such file or directory"}}}
+	f := only(t, Diagnose(s))
+	expect(t, f, "KD230", "Deployment shop/api", "/etc/app/settings.yaml does not exist: there is no ConfigMap api-config in namespace shop, and the volume is marked optional, so the kubelet mounted it empty at /etc/app")
+	if !strings.Contains(f.Fix, "Create ConfigMap api-config with key settings.yaml") || !strings.Contains(f.Fix, "drop optional: true") {
+		t.Errorf("fix: %s", f.Fix)
+	}
+	// A volume that is not optional never mounts without its object: the pod waits at mount, which is KD130's.
+	s.Pods[0].Spec.Volumes[0].ConfigMap.Optional = nil
+	if f := only(t, Diagnose(s)); f.Rule == "KD230" && strings.Contains(f.Cause, "optional") {
+		t.Errorf("not optional: %s", f.Cause)
+	}
+	// The ConfigMaps were not read: nothing can be said of one being missing.
+	s.Pods[0].Spec.Volumes[0].ConfigMap.Optional = yes()
+	s.Gaps = []snapshot.Gap{{Resource: "configmaps"}}
+	for _, f := range Diagnose(s).Findings {
+		if f.Rule == "KD230" {
+			t.Errorf("configmaps unread: %s", f.Cause)
+		}
+	}
+}
+
+func TestInitContainerRunsBeforeTheSidecarItNeeds(t *testing.T) {
+	s := snap()
+	p := pod("web", "")
+	p.Spec.InitContainers = []kube.Container{{Name: "migrate", Image: "registry.example.com/shop/migrate:3"},
+		{Name: "db-proxy", Image: "registry.example.com/proxy:2", RestartPolicy: "Always", Ports: []kube.ContainerPort{{ContainerPort: 5432}}}}
+	p.Status.Phase = "Pending"
+	notReady(&p)
+	p.Status.InitContainerStatuses = []kube.ContainerStatus{{Name: "migrate", RestartCount: 4,
+		State:                kube.ContainerState{Waiting: &kube.ContainerStateWaiting{Reason: "CrashLoopBackOff"}},
+		LastTerminationState: kube.ContainerState{Terminated: &kube.ContainerStateTerminated{ExitCode: 1, Reason: "Error"}}},
+		{Name: "db-proxy", State: kube.ContainerState{Waiting: &kube.ContainerStateWaiting{Reason: "PodInitializing"}}}}
+	p.Status.ContainerStatuses[0].State = kube.ContainerState{Waiting: &kube.ContainerStateWaiting{Reason: "PodInitializing"}}
+	s.Pods = []kube.Pod{p}
+	s.Logs = []snapshot.Log{{Pod: p.Ref(), Container: "migrate", Previous: true, Lines: []string{"Connecting to 127.0.0.1:5432 (127.0.0.1:5432)", "wget: can't connect to remote host (127.0.0.1): Connection refused"}}}
+	f := only(t, Diagnose(s))
+	expect(t, f, "KD115", "Pod shop/web", "connection to 127.0.0.1:5432 is refused: sidecar db-proxy serves that port, and it is declared after migrate in initContainers")
+	if !strings.Contains(f.Fix, "Move sidecar db-proxy above migrate") || !strings.Contains(f.Fix, "startupProbe on port 5432") {
+		t.Errorf("fix: %s", f.Fix)
+	}
+	// Declared first, the sidecar is not the reason: the generic failure stands.
+	s.Pods[0].Spec.InitContainers[0], s.Pods[0].Spec.InitContainers[1] = s.Pods[0].Spec.InitContainers[1], s.Pods[0].Spec.InitContainers[0]
+	if f := only(t, Diagnose(s)); strings.Contains(f.Cause, "declared after") {
+		t.Errorf("sidecar first: %s", f.Cause)
+	}
+}
+
+func TestImagePullSecretFromTheServiceAccountIsMissing(t *testing.T) {
+	s := snap()
+	deployment(s, "web", 1, 0)
+	p := pod("web-rs-a", "web")
+	p.Spec.Containers[0].Image = "ghcr.io/acme/web:2.0"
+	p.Spec.ServiceAccountName = "web"
+	// The API server copied the ServiceAccount's pull secret into the pod; the Deployment's template names none.
+	p.Spec.ImagePullSecrets = []kube.LocalObjectReference{{Name: "ghcr-creds"}}
+	waiting(&p, "ImagePullBackOff", "")
+	s.Pods = []kube.Pod{p}
+	sa := kube.ServiceAccount{Metadata: kube.ObjectMeta{Name: "web", Namespace: "shop"}, ImagePullSecrets: []kube.LocalObjectReference{{Name: "ghcr-creds"}}}
+	s.ServiceAccounts = []kube.ServiceAccount{sa}
+	s.Secrets = []kube.KeySet{keys("shop", "default-token", "token")}
+	s.Events = []kube.Event{event("Pod", "web-rs-a", "Failed", `Failed to pull image "ghcr.io/acme/web:2.0": failed to authorize: 401 Unauthorized`, 0)}
+	f := only(t, Diagnose(s))
+	expect(t, f, "KD106", "Deployment shop/web", "imagePullSecret ghcr-creds, which does not exist", "got ghcr-creds from ServiceAccount web, which lists it")
+	if !strings.Contains(f.Fix, "correct ServiceAccount web's imagePullSecrets") {
+		t.Errorf("fix: %s", f.Fix)
+	}
+	// The template names it: the pod's own setting, not the ServiceAccount's.
+	s.Workloads[0].Spec.Template.Spec.ImagePullSecrets = []kube.LocalObjectReference{{Name: "ghcr-creds"}}
+	if f := only(t, Diagnose(s)); strings.Contains(f.Cause, "ServiceAccount") {
+		t.Errorf("template names it: %s", f.Cause)
+	}
+}
+
+func TestArgsRunAsTheCommandWithNoEntrypoint(t *testing.T) {
+	s := snap()
+	deployment(s, "web", 1, 0)
+	p := pod("web-rs-a", "web")
+	p.Spec.Containers[0].Image = "docker.io/library/python:3.14.9-slim"
+	p.Spec.Containers[0].Args = []string{"-m", "http.server", "8080"}
+	waiting(&p, "RunContainerError", `failed to create containerd task: failed to create shim task: OCI runtime create failed: runc create failed: unable to start container process: error during container init: exec: "-m": executable file not found in $PATH: unknown`)
+	s.Pods = []kube.Pod{p}
+	f := only(t, Diagnose(s))
+	expect(t, f, "KD318", "Deployment shop/web", "sets only args, and image python has no ENTRYPOINT", `runs the first arg, "-m", as the program`, "the image's CMD is python3, which args displaced")
+	if !strings.Contains(f.Fix, `args: ["python3", "-m", "http.server", "8080"]`) {
+		t.Errorf("fix: %s", f.Fix)
+	}
+	// A script name, on an image that is not an official one.
+	s.Pods[0].Spec.Containers[0].Image, s.Pods[0].Spec.Containers[0].Args = "registry.example.com/shop/worker:3", []string{"worker.py"}
+	s.Pods[0].Status.ContainerStatuses[0].State.Waiting.Message = `exec: "worker.py": executable file not found in $PATH`
+	f = only(t, Diagnose(s))
+	expect(t, f, "KD318", "Deployment shop/web", `runs the first arg, "worker.py", as the program`)
+	if !strings.Contains(f.Fix, "Put the program the args are for first") {
+		t.Errorf("fix: %s", f.Fix)
+	}
+	// A program's name that is not found is a missing program, KD114's.
+	s.Pods[0].Spec.Containers[0].Args = []string{"worker"}
+	s.Pods[0].Status.ContainerStatuses[0].State.Waiting.Message = `exec: "worker": executable file not found in $PATH`
+	expect(t, only(t, Diagnose(s)), "KD114", "Deployment shop/web", `runs "worker"`)
+}
+
+func TestNodeSelectorAndTolerationNearMisses(t *testing.T) {
+	s := snap()
+	s.Nodes[0].Metadata.Labels["disktype"] = "ssd"
+	p := pod("web", "")
+	p.Spec.NodeName, p.Spec.NodeSelector = "", map[string]string{"disktype": "sdd"}
+	p.Status.Phase = "Pending"
+	p.Status.Conditions = []kube.Condition{{Type: "PodScheduled", Status: "False", Reason: "Unschedulable",
+		Message: "0/1 nodes are available: 1 node(s) didn't match Pod's node affinity/selector. preemption: 0/1 nodes are available: 1 Preemption is not helpful for scheduling."}}
+	p.Status.ContainerStatuses = nil
+	s.Pods = []kube.Pod{p}
+	f := only(t, Diagnose(s))
+	expect(t, f, "KD141", "Pod shop/web", "it asks for disktype=sdd, and nodes are labelled disktype=ssd")
+	if !strings.Contains(f.Fix, "Correct the pod's nodeSelector to disktype=ssd") {
+		t.Errorf("fix: %s", f.Fix)
+	}
+	// The key spelled another way.
+	s.Pods[0].Spec.NodeSelector = map[string]string{"disk-type": "ssd"}
+	expect(t, only(t, Diagnose(s)), "KD141", "Pod shop/web", "it asks for disk-type=ssd, and nodes are labelled disktype=ssd")
+	// Nothing near: no hint.
+	s.Pods[0].Spec.NodeSelector = map[string]string{"zone": "eu-1"}
+	if f := only(t, Diagnose(s)); strings.Contains(f.Cause, "differs by a letter") {
+		t.Errorf("no near label: %s", f.Cause)
+	}
+
+	// A toleration with the taint's key and another value; then with another effect; then a misspelled key.
+	s.Nodes[0].Spec.Taints = []kube.Taint{{Key: "dedicated", Value: "gpu", Effect: "NoSchedule"}}
+	s.Pods[0].Spec.NodeSelector = nil
+	s.Pods[0].Status.Conditions[0].Message = "0/1 nodes are available: 1 node(s) had untolerated taint {dedicated: gpu}. preemption: 0/1 nodes are available: 1 Preemption is not helpful for scheduling."
+	s.Pods[0].Spec.Tolerations = []kube.Toleration{{Key: "dedicated", Operator: "Equal", Value: "gpus", Effect: "NoSchedule"}}
+	f = only(t, Diagnose(s))
+	expect(t, f, "KD142", "Pod shop/web", "taint dedicated: gpu", `its toleration dedicated=gpus:NoSchedule was meant for it and does not match, as its value is "gpus" and the taint's is "gpu"`)
+	if !strings.Contains(f.Fix, "Correct the pod's toleration dedicated=gpus:NoSchedule") {
+		t.Errorf("fix: %s", f.Fix)
+	}
+	s.Pods[0].Spec.Tolerations[0].Value, s.Pods[0].Spec.Tolerations[0].Effect = "gpu", "NoExecute"
+	expect(t, only(t, Diagnose(s)), "KD142", "Pod shop/web", "it tolerates effect NoExecute and the taint's effect is NoSchedule")
+	s.Pods[0].Spec.Tolerations[0] = kube.Toleration{Key: "dedicate", Operator: "Exists"}
+	expect(t, only(t, Diagnose(s)), "KD142", "Pod shop/web", "its key is dedicate and the taint's is dedicated")
+	s.Pods[0].Spec.Tolerations = nil
+	if f := only(t, Diagnose(s)); strings.Contains(f.Cause, "was meant for it") {
+		t.Errorf("no toleration: %s", f.Cause)
+	}
+}
+
+func TestExtendedResourceNameNearOneTheNodesAdvertise(t *testing.T) {
+	s := snap()
+	s.Nodes[0].Status.Allocatable["nvidia.com/gpu"] = "4"
+	p := pod("train", "")
+	p.Spec.NodeName = ""
+	p.Spec.Containers[0].Resources.Requests = map[string]string{"nvidia.com/gpus": "1"}
+	p.Status.Phase, p.Status.ContainerStatuses = "Pending", nil
+	p.Status.Conditions = []kube.Condition{{Type: "PodScheduled", Status: "False", Reason: "Unschedulable",
+		Message: "0/1 nodes are available: 1 Insufficient nvidia.com/gpus. preemption: 0/1 nodes are available: 1 No preemption victims found for incoming pod."}}
+	s.Pods = []kube.Pod{p}
+	f := only(t, Diagnose(s))
+	expect(t, f, "KD140", "Pod shop/train", "requests nvidia.com/gpus, and no node advertises any", "the nodes advertise nvidia.com/gpu, which differs by a letter")
+	if !strings.Contains(f.Fix, "Correct the pod's resource name to nvidia.com/gpu") {
+		t.Errorf("fix: %s", f.Fix)
+	}
+}
+
+func TestMissingConfigMapOrSecretNamesTheOneMeant(t *testing.T) {
+	s := snap()
+	deployment(s, "api", 1, 0)
+	p := pod("api-rs-a", "api")
+	p.Spec.Containers[0].EnvFrom = []kube.EnvFromSource{{ConfigMapRef: &kube.NameRef{Name: "api-configs"}}}
+	waiting(&p, "CreateContainerConfigError", `configmap "api-configs" not found`)
+	s.Pods = []kube.Pod{p}
+	s.ConfigMaps = []kube.KeySet{keys("shop", "kube-root-ca.crt", "ca.crt"), keys("shop", "api-config", "DB_HOST")}
+	f := only(t, Diagnose(s))
+	expect(t, f, "KD130", "Deployment shop/api", "needs ConfigMap api-configs, which does not exist in namespace shop; the namespace has ConfigMap api-config, which differs by a letter")
+	if !strings.Contains(f.Fix, "Correct the name the pod refers to, api-configs, to api-config") {
+		t.Errorf("fix: %s", f.Fix)
+	}
+	// A Secret named with underscores where the namespace's has dashes.
+	s.Pods[0].Spec.Containers[0].EnvFrom = []kube.EnvFromSource{{SecretRef: &kube.NameRef{Name: "db_creds"}}}
+	s.Pods[0].Status.ContainerStatuses[0].State.Waiting.Message = `secret "db_creds" not found`
+	s.Secrets = []kube.KeySet{keys("shop", "db-creds", "password")}
+	expect(t, only(t, Diagnose(s)), "KD131", "Deployment shop/api", "the namespace has Secret db-creds")
+	// Nothing near: the plain cause.
+	s.Secrets = []kube.KeySet{keys("shop", "tls", "tls.crt")}
+	if f := only(t, Diagnose(s)); strings.Contains(f.Cause, "differs") {
+		t.Errorf("nothing near: %s", f.Cause)
+	}
+}
+
+func TestMissingClaimServiceAccountOrRuntimeClassNamesTheOneMeant(t *testing.T) {
+	// A claim name a letter off the namespace's claim.
+	s := snap()
+	var pvc kube.PersistentVolumeClaim
+	pvc.Metadata = kube.ObjectMeta{Name: "data", Namespace: "shop"}
+	pvc.Status.Phase = "Bound"
+	s.PVCs = []kube.PersistentVolumeClaim{pvc}
+	p := pod("db", "")
+	p.Spec.NodeName = ""
+	p.Spec.Volumes = []kube.Volume{{Name: "data", PersistentVolumeClaim: &kube.PVCVolumeSource{ClaimName: "date"}}}
+	p.Status.Phase, p.Status.ContainerStatuses = "Pending", nil
+	p.Status.Conditions = []kube.Condition{{Type: "PodScheduled", Status: "False", Reason: "Unschedulable",
+		Message: `0/1 nodes are available: persistentvolumeclaim "date" not found. preemption: 0/1 nodes are available: 1 Preemption is not helpful for scheduling.`}}
+	s.Pods = []kube.Pod{p}
+	f := only(t, Diagnose(s))
+	expect(t, f, "KD153", "Pod shop/db", "PersistentVolumeClaim date, which does not exist in namespace shop; the namespace has claim data")
+	if !strings.Contains(f.Fix, "Correct the pod's claimName, date, to data") {
+		t.Errorf("fix: %s", f.Fix)
+	}
+
+	// A ServiceAccount spelled without one of its dashes.
+	s = snap()
+	deployment(s, "web", 1, 0)
+	s.Workloads[1].Status.Replicas = 0
+	s.ServiceAccounts = []kube.ServiceAccount{{Metadata: kube.ObjectMeta{Name: "default", Namespace: "shop"}}, {Metadata: kube.ObjectMeta{Name: "web-service-account", Namespace: "shop"}}}
+	s.Events = []kube.Event{event("ReplicaSet", "web-rs", "FailedCreate", `Error creating: pods "web-rs-" is forbidden: error looking up service account shop/web-serviceaccount: serviceaccount "web-serviceaccount" not found`, 0)}
+	f = only(t, Diagnose(s))
+	expect(t, f, "KD171", "Deployment shop/web", "ServiceAccount web-serviceaccount, which does not exist", "the namespace has ServiceAccount web-service-account")
+	if !strings.Contains(f.Fix, "Correct the pods' serviceAccountName, web-serviceaccount, to web-service-account") {
+		t.Errorf("fix: %s", f.Fix)
+	}
+
+	// A RuntimeClass a letter short of the cluster's.
+	s.ServiceAccounts = nil
+	s.RuntimeClasses = []kube.RuntimeClass{{Metadata: kube.ObjectMeta{Name: "kata-containers"}, Handler: "kata"}}
+	s.Events = []kube.Event{event("ReplicaSet", "web-rs", "FailedCreate", `Error creating: pods "web-rs-x7k2p" is forbidden: pod rejected: RuntimeClass "kata-container" not found`, 0)}
+	f = only(t, Diagnose(s))
+	expect(t, f, "KD183", "Deployment shop/web", "RuntimeClass kata-container, which does not exist", "the cluster has RuntimeClass kata-containers")
+}
+
+func TestMissingBackendServiceNamesTheOneMeant(t *testing.T) {
+	s := snap()
+	defaultIngressClass(s)
+	s.Pods = []kube.Pod{pod("web", "")}
+	s.Services = []kube.Service{service("web", map[string]string{"app": "web"}, named("http"))}
+	s.EndpointSlices = []kube.EndpointSlice{slice("web", 1)}
+	s.Ingresses = []kube.Ingress{ingress("shop", "webs", 80, "")}
+	f := only(t, Diagnose(s))
+	expect(t, f, "KD165", "Ingress shop/shop", "Service webs (for shop.example.com/api), which does not exist", "the namespace has Service web, which differs from webs by a letter")
+	if !strings.Contains(f.Fix, "Correct the backend Service name in Ingress shop (webs to web)") {
+		t.Errorf("fix: %s", f.Fix)
+	}
+
+	g := gatewaySnapshot()
+	g.Routes[0].Spec.Rules[0].BackendRefs[0].Name = "webb"
+	f = only(t, Diagnose(g))
+	expect(t, f, "KD362", "HTTPRoute shop/shop", "Service webb (from rule 1), which does not exist", "the namespace has Service web, which differs from webb")
+	if !strings.Contains(f.Fix, "(webb to web)") {
+		t.Errorf("fix: %s", f.Fix)
+	}
+}
+
+func TestMissingRoleOrHPATargetNamesTheOneMeant(t *testing.T) {
+	s, p := rbacSnapshot()
+	s.RoleBindings[0].RoleRef.Name = "configmaps-reader"
+	*p = pod("worker-5c7d9-qwert", "worker")
+	s.Logs = nil
+	f := only(t, Diagnose(s))
+	expect(t, f, "KD227", "RoleBinding shop/read-config", "there is no Role configmaps-reader", "Role configmap-reader, which differs by a letter or its spelling, was most likely meant")
+	if !strings.Contains(f.Fix, "create it again with roleRef name configmap-reader") {
+		t.Errorf("fix: %s", f.Fix)
+	}
+
+	h := snap()
+	deployment(h, "web-api", 1, 1)
+	h.Pods = []kube.Pod{pod("web-api-rs-a", "web-api")}
+	h.HPAs = []kube.HorizontalPodAutoscaler{hpa("webapi", kube.Condition{Type: "AbleToScale", Status: "False", Reason: "FailedGetScale",
+		Message: `the HPA controller was unable to get the target's current scale: deployments.apps "webapi" not found`})}
+	h.HPAs[0].Spec.ScaleTargetRef.Name = "webapi"
+	f = only(t, Diagnose(h))
+	expect(t, f, "KD178", "HorizontalPodAutoscaler shop/webapi", "scales Deployment webapi, which does not exist", "the namespace has Deployment web-api")
+	if !strings.Contains(f.Fix, "Correct scaleTargetRef's name, webapi, to web-api") {
+		t.Errorf("fix: %s", f.Fix)
+	}
+}
+
+func TestCrashOnAServiceNameALetterOff(t *testing.T) {
+	s := snap()
+	deployment(s, "api", 1, 0)
+	p := pod("api-rs-a", "api")
+	p.Spec.Containers[0].Env = []kube.EnvVar{{Name: "DB_HOST", Value: "postgress"}}
+	crashed(&p, 1, "Error", 4)
+	d := pod("postgres-0", "")
+	d.Metadata.Labels = map[string]string{"app": "postgres"}
+	s.Pods = []kube.Pod{p, d}
+	s.Services = []kube.Service{service("postgres", map[string]string{"app": "postgres"}, port(8080))}
+	s.EndpointSlices = []kube.EndpointSlice{slice("postgres", 1)}
+	s.Logs = []snapshot.Log{{Pod: p.Ref(), Container: "web", Previous: true,
+		Lines: []string{`could not translate host name "postgress" to address: Name or service not known`}}}
+	f := only(t, Diagnose(s))
+	expect(t, f, "KD121", "Deployment shop/api", "cannot resolve postgress", "the namespace has Service postgres, which differs by a letter")
+	if !strings.Contains(f.Fix, "Correct the host name postgress to postgres in DB_HOST=postgress") {
+		t.Errorf("fix: %s", f.Fix)
+	}
+}
+
+func TestImagePullSecretNameALetterOff(t *testing.T) {
+	s := snap()
+	p := pod("web", "")
+	p.Spec.Containers[0].Image = "ghcr.io/acme/web:2.0"
+	p.Spec.ImagePullSecrets = []kube.LocalObjectReference{{Name: "ghcr-cred"}}
+	waiting(&p, "ImagePullBackOff", "")
+	s.Pods = []kube.Pod{p}
+	s.Secrets = []kube.KeySet{{Namespace: "shop", Name: "ghcr-creds", Type: "kubernetes.io/dockerconfigjson", Keys: []string{".dockerconfigjson"}},
+		{Namespace: "shop", Name: "ghcr-cert", Type: "Opaque", Keys: []string{"ca.crt"}}}
+	s.Events = []kube.Event{event("Pod", "web", "Failed", `Failed to pull image "ghcr.io/acme/web:2.0": failed to authorize: 401 Unauthorized`, 0)}
+	f := only(t, Diagnose(s))
+	expect(t, f, "KD106", "Pod shop/web", "imagePullSecret ghcr-cred, which does not exist", "the namespace has registry Secret ghcr-creds")
+	if !strings.Contains(f.Fix, "Correct imagePullSecrets, ghcr-cred, to ghcr-creds") {
+		t.Errorf("fix: %s", f.Fix)
+	}
+}
+
+func TestMissingGatewayOrGatewayClassNamesTheOneMeant(t *testing.T) {
+	s := gatewaySnapshot()
+	s.Routes[0].Spec.ParentRefs[0].Name = "pubilc"
+	f := only(t, Diagnose(s))
+	expect(t, f, "KD364", "HTTPRoute shop/shop", "attaches to Gateway pubilc, which does not exist", "public, which differs by a letter or its spelling, was most likely meant")
+	if !strings.Contains(f.Fix, "pubilc, to public") {
+		t.Errorf("fix: %s", f.Fix)
+	}
+	s = gatewaySnapshot()
+	s.Gateways[0].Spec.GatewayClassName = "envoy-gateway"
+	s.GatewayClasses[0].Metadata.Name = "envoy-gateways"
+	f = only(t, Diagnose(s))
+	expect(t, f, "KD365", "Gateway shop/public", "names GatewayClass envoy-gateway, which does not exist", "envoy-gateways, which differs by a letter or its spelling, was most likely meant")
+	if !strings.Contains(f.Fix, "Set gatewayClassName to envoy-gateways") {
+		t.Errorf("fix: %s", f.Fix)
 	}
 }

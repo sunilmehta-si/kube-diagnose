@@ -14,11 +14,11 @@
           "Sensitive": [
             {
               "Unmasked": "kd-networkpolicy-dns-pod-selector",
-              "Masked": "Ly16QWErQzs3ZVgmLXFubkBFc05FSmRXQTA3cCpwLy8+"
+              "Masked": "czgoKS9ZcWw3SVdZJm0tN3IybyJeaERNaS1lbSM4ekpw"
             },
             {
               "Unmasked": "web",
-              "Masked": "Pi5L"
+              "Masked": "KUI8"
             }
           ]
         }
@@ -28,10 +28,10 @@
     },
     {
       "kind": "Pod",
-      "name": "kd-networkpolicy-dns-pod-selector/web-67d57f7c4d-9kfgn",
+      "name": "kd-networkpolicy-dns-pod-selector/web-67d57f7c4d-mdfw4",
       "error": [
         {
-          "Text": "the termination reason is Error exitCode=1 container=web pod=web-67d57f7c4d-9kfgn",
+          "Text": "the last termination reason is Error container=web pod=web-67d57f7c4d-mdfw4",
           "KubernetesDoc": "",
           "Sensitive": []
         }

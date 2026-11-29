@@ -59,13 +59,23 @@ func pendingClaim(ix *index, pvc kube.PersistentVolumeClaim) *Finding {
 			if len(names) > 0 {
 				have = "the cluster has " + strings.Join(names, ", ")
 			}
+			cause := fmt.Sprintf("PersistentVolumeClaim %s asks for StorageClass %s, which does not exist (%s)", name, class, have)
+			fix := "Set storageClassName to a class that exists, or create StorageClass " + class + ". A claim's class cannot be changed: recreate the claim."
+			var bare []string
+			for _, c := range ix.s.StorageClasses {
+				bare = append(bare, c.Metadata.Name)
+			}
+			if meant := nearestName(class, bare); meant != "" {
+				cause += fmt.Sprintf("; %s, which differs by a letter or its spelling, was most likely meant", meant)
+				fix = fmt.Sprintf("Recreate the claim with storageClassName: %s (a claim's class cannot be changed), or create StorageClass %s if it is another.", meant, class)
+			}
 			return &Finding{Rule: "KD150", Title: "StorageClass does not exist", Severity: Critical, Object: ref,
-				Cause: fmt.Sprintf("PersistentVolumeClaim %s asks for StorageClass %s, which does not exist (%s)", name, class, have),
+				Cause: cause,
 				Evidence: []Evidence{state,
 					{Object: ref, What: "claim asks for storageClassName " + class, Command: cmdGet("pvc", ns, name, "{.spec.storageClassName}")},
 					{Object: kube.Ref{Kind: "StorageClass", Name: class}, What: "no StorageClass is named " + class + "; " + have,
 						Command: "kubectl get storageclasses"}},
-				Fix: "Set storageClassName to a class that exists, or create StorageClass " + class + ". A claim's class cannot be changed: recreate the claim."}
+				Fix: fix}
 		}
 		if ok && sc.VolumeBindingMode == "WaitForFirstConsumer" && !claimUsed(ix, pvc) {
 			return nil // binds when a pod uses it; nothing is wrong yet

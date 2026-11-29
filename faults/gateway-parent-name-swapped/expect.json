@@ -1,0 +1,14 @@
+{
+  "namespace": "kd-gateway-parent-name-swapped",
+  "description": "HTTPRoute shop attaches to Gateway pubilc; the namespace's Gateway is public, so no Gateway serves the route.",
+  "rule": "KD364",
+  "object": "HTTPRoute/shop",
+  "keywords": [
+    [
+      "pubilc"
+    ],
+    [
+      "public, which differs"
+    ]
+  ]
+}

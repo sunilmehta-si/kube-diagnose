@@ -1,0 +1,63 @@
+{
+  "context": "kind-kd-faults",
+  "serverVersion": "v1.37.0",
+  "namespaces": [
+    "kd-storageclass-name-typo"
+  ],
+  "collectedAt": "2026-11-29 11:16 UTC",
+  "findings": [
+    {
+      "rule": "KD150",
+      "title": "StorageClass does not exist",
+      "severity": "critical",
+      "object": {
+        "kind": "PersistentVolumeClaim",
+        "namespace": "kd-storageclass-name-typo",
+        "name": "data"
+      },
+      "cause": "PersistentVolumeClaim data asks for StorageClass standart, which does not exist (the cluster has standard (default)); standard, which differs by a letter or its spelling, was most likely meant",
+      "evidence": [
+        {
+          "object": {
+            "kind": "PersistentVolumeClaim",
+            "namespace": "kd-storageclass-name-typo",
+            "name": "data"
+          },
+          "what": "PersistentVolumeClaim is Pending",
+          "command": "kubectl get pvc data -n kd-storageclass-name-typo -o jsonpath='{.status.phase}'"
+        },
+        {
+          "object": {
+            "kind": "PersistentVolumeClaim",
+            "namespace": "kd-storageclass-name-typo",
+            "name": "data"
+          },
+          "what": "claim asks for storageClassName standart",
+          "command": "kubectl get pvc data -n kd-storageclass-name-typo -o jsonpath='{.spec.storageClassName}'"
+        },
+        {
+          "object": {
+            "kind": "StorageClass",
+            "name": "standart"
+          },
+          "what": "no StorageClass is named standart; the cluster has standard (default)",
+          "command": "kubectl get storageclasses"
+        }
+      ],
+      "fix": "Recreate the claim with storageClassName: standard (a claim's class cannot be changed), or create StorageClass standart if it is another.",
+      "affects": [
+        {
+          "kind": "Pod",
+          "namespace": "kd-storageclass-name-typo",
+          "name": "web-689b97894-lmsn9"
+        }
+      ]
+    }
+  ],
+  "checked": {
+    "pods": 1,
+    "services": 0,
+    "persistentVolumeClaims": 1,
+    "nodes": 1
+  }
+}

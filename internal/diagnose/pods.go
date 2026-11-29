@@ -617,11 +617,51 @@ func pullSecretProblem(ix *index, p kube.Pod, cs kube.ContainerStatus, image str
 		}
 		ev = append(ev, Evidence{Object: kube.Ref{Kind: "Secret", Namespace: ns, Name: ref.Name},
 			What: fmt.Sprintf("there is no Secret %s in namespace %s", ref.Name, ns), Command: cmdGet("secret", ns, ref.Name, "")})
-		return newProblem(p, cs.Name, "KD106", "Image pull secret does not exist", Critical,
-			fmt.Sprintf("the pod pulls image %s with imagePullSecret %s, which does not exist in namespace %s, so the registry sees no credentials", image, ref.Name, ns),
-			"pullsecret|"+ref.Name, fmt.Sprintf("Create the docker-registry Secret %s in namespace %s (kubectl create secret docker-registry), or correct imagePullSecrets.", ref.Name, ns), ev...)
+		cause := fmt.Sprintf("the pod pulls image %s with imagePullSecret %s, which does not exist in namespace %s, so the registry sees no credentials", image, ref.Name, ns)
+		fix := fmt.Sprintf("Create the docker-registry Secret %s in namespace %s (kubectl create secret docker-registry), or correct imagePullSecrets.", ref.Name, ns)
+		var registrySecrets []string
+		for _, k := range ix.s.Secrets {
+			if k.Namespace == ns && (k.Type == "kubernetes.io/dockerconfigjson" || k.Type == "kubernetes.io/dockercfg") {
+				registrySecrets = append(registrySecrets, k.Name)
+			}
+		}
+		if meant := nearestName(ref.Name, registrySecrets); meant != "" {
+			cause += fmt.Sprintf("; the namespace has registry Secret %s, which differs by a letter or its spelling", meant)
+			fix = fmt.Sprintf("Correct imagePullSecrets, %s, to %s, the registry Secret the namespace has.", ref.Name, meant)
+		}
+		if sa := ix.pullSecretFromServiceAccount(p, ref.Name); sa != "" {
+			cause += fmt.Sprintf("; the pod names no imagePullSecrets of its own and got %s from ServiceAccount %s, which lists it: the API server copies a ServiceAccount's imagePullSecrets into each pod that runs as it", ref.Name, sa)
+			fix = fmt.Sprintf("Create the docker-registry Secret %s in namespace %s (kubectl create secret docker-registry), or correct ServiceAccount %s's imagePullSecrets, which every pod that runs as %s gets; the workload's own spec does not name it.", ref.Name, ns, sa, sa)
+			ev = append(ev, Evidence{Object: kube.Ref{Kind: "ServiceAccount", Namespace: ns, Name: sa}, What: fmt.Sprintf("ServiceAccount %s lists imagePullSecret %s", sa, ref.Name),
+				Command: cmdGet("serviceaccount", ns, sa, "{.imagePullSecrets}")})
+		}
+		return newProblem(p, cs.Name, "KD106", "Image pull secret does not exist", Critical, cause, "pullsecret|"+ref.Name, fix, ev...)
 	}
 	return nil
+}
+
+// pullSecretFromServiceAccount returns the ServiceAccount a pod got an imagePullSecret from: the one it runs as, when
+// that lists the Secret and the pod's template names no imagePullSecrets (the API server adds a ServiceAccount's to
+// such pods only).
+func (ix *index) pullSecretFromServiceAccount(p kube.Pod, secret string) string {
+	name := p.Spec.ServiceAccountName
+	if name == "" {
+		name = "default"
+	}
+	if w, ok := ix.workloads[ix.owner(p)]; ok && len(w.Spec.Template.Spec.ImagePullSecrets) > 0 {
+		return ""
+	}
+	for _, sa := range ix.s.ServiceAccounts {
+		if sa.Metadata.Namespace != p.Metadata.Namespace || sa.Metadata.Name != name {
+			continue
+		}
+		for _, ref := range sa.ImagePullSecrets {
+			if ref.Name == secret {
+				return name
+			}
+		}
+	}
+	return ""
 }
 
 // deniedReason quotes how the registry refused, most specific first.
@@ -770,9 +810,32 @@ func missingObject(ix *index, p kube.Pod, container, kind, name string, ev []Evi
 		ev = append(ev, Evidence{Object: kube.Ref{Kind: k, Namespace: ns, Name: name},
 			What: fmt.Sprintf("there is no %s %s in namespace %s", k, name, ns), Command: cmdGet(k, ns, name, "")})
 	}
-	return newProblem(p, container, rule, title, Critical,
-		fmt.Sprintf("container %s needs %s %s, which does not exist in namespace %s", container, k, name, ns),
-		k+"|"+name, fmt.Sprintf("Create %s %s in namespace %s, or correct the name the pod refers to.", k, name, ns), ev...)
+	who := "container " + container
+	if container == "" {
+		who = "a volume of the pod" // a mount fails before any container is created
+	}
+	cause := fmt.Sprintf("%s needs %s %s, which does not exist in namespace %s", who, k, name, ns)
+	fix := fmt.Sprintf("Create %s %s in namespace %s, or correct the name the pod refers to.", k, name, ns)
+	if meant := nearestName(name, ix.objectNames(strings.ToLower(k), ns)); meant != "" {
+		cause += fmt.Sprintf("; the namespace has %s %s, which differs by a letter or its spelling", k, meant)
+		fix = fmt.Sprintf("Correct the name the pod refers to, %s, to %s, the %s the namespace has; or create %s %s if it is another.", name, meant, k, k, name)
+	}
+	return newProblem(p, container, rule, title, Critical, cause, k+"|"+name, fix, ev...)
+}
+
+// objectNames lists the ConfigMaps or Secrets of a namespace by name.
+func (ix *index) objectNames(kind, ns string) []string {
+	list := ix.s.ConfigMaps
+	if kind == "secret" {
+		list = ix.s.Secrets
+	}
+	var names []string
+	for _, k := range list {
+		if k.Namespace == ns {
+			names = append(names, k.Name)
+		}
+	}
+	return names
 }
 
 func missingKey(ix *index, p kube.Pod, container, kind, name, key string, ev []Evidence) *problem {
@@ -872,14 +935,10 @@ func mountProblem(ix *index, p kube.Pod) *problem {
 	for _, e := range ix.eventsFor(p.Ref(), "FailedMount") {
 		ev := []Evidence{eventEvidence(p.Ref(), e)}
 		if m := reMountCM.FindStringSubmatch(e.Message); m != nil {
-			pr := missingObject(ix, p, "", "configmap", m[1], ev)
-			pr.cause = fmt.Sprintf("a volume of the pod needs ConfigMap %s, which does not exist in namespace %s", m[1], p.Metadata.Namespace)
-			return pr
+			return missingObject(ix, p, "", "configmap", m[1], ev)
 		}
 		if m := reMountSecret.FindStringSubmatch(e.Message); m != nil {
-			pr := missingObject(ix, p, "", "secret", m[1], ev)
-			pr.cause = fmt.Sprintf("a volume of the pod needs Secret %s, which does not exist in namespace %s", m[1], p.Metadata.Namespace)
-			return pr
+			return missingObject(ix, p, "", "secret", m[1], ev)
 		}
 		if m := reHostPath.FindStringSubmatch(e.Message); m != nil {
 			node := orNode(p.Spec.NodeName)
@@ -1057,6 +1116,9 @@ func startError(ix *index, p kube.Pod, cs kube.ContainerStatus, msg string) *pro
 			return pr
 		}
 		if pr := flagAsCommand(p, cs, c, ev); pr != nil {
+			return pr
+		}
+		if pr := argsWithoutEntrypoint(p, cs, c, msg, ev); pr != nil {
 			return pr
 		}
 		if len(c.Command) > 0 {
@@ -1339,6 +1401,9 @@ func crash(ix *index, p kube.Pod, cs kube.ContainerStatus) *problem {
 	if pr := hostAliasService(ix, p, &cs, log.Lines, ev...); pr != nil {
 		return pr
 	}
+	if pr := sidecarNotYetStarted(p, cs, log.Lines, ev); pr != nil {
+		return pr
+	}
 	if pr := localhostForService(ix, p, cs, log.Lines, ev); pr != nil {
 		return pr
 	}
@@ -1388,9 +1453,22 @@ func crash(ix *index, p kube.Pod, cs kube.ContainerStatus) *problem {
 		return pr
 	}
 	if svcNS, svc, line, ok := ix.missingService(p.Metadata.Namespace, log.Lines); ok {
-		return newProblem(p, cs.Name, "KD121", "Container looks up a Service that does not exist", Critical,
-			fmt.Sprintf("container %s exits because it cannot resolve %s: there is no Service %s in namespace %s; its log says: %q", cs.Name, svc, svc, svcNS, clip(line, 200)),
-			"nosvc|"+svcNS+"/"+svc, fmt.Sprintf("Create Service %s in namespace %s (or deploy what it fronts), or correct the host name the app connects to in its configuration.", svc, svcNS),
+		cause := fmt.Sprintf("container %s exits because it cannot resolve %s: there is no Service %s in namespace %s; its log says: %q", cs.Name, svc, svc, svcNS, clip(line, 200))
+		fix := fmt.Sprintf("Create Service %s in namespace %s (or deploy what it fronts), or correct the host name the app connects to in its configuration.", svc, svcNS)
+		if meant := nearestName(svc, ix.serviceNames(svcNS)); meant != "" {
+			cause += fmt.Sprintf("; the namespace has Service %s, which differs by a letter or its spelling", meant)
+			where := "the app's configuration"
+			if c, ok := containerSpec(p, cs.Name); ok {
+				for _, e := range c.Env {
+					if wordIn(e.Value, svc) {
+						where = fmt.Sprintf("%s=%s", e.Name, e.Value)
+						break
+					}
+				}
+			}
+			fix = fmt.Sprintf("Correct the host name %s to %s in %s.", svc, meant, where)
+		}
+		return newProblem(p, cs.Name, "KD121", "Container looks up a Service that does not exist", Critical, cause, "nosvc|"+svcNS+"/"+svc, fix,
 			append(ev, Evidence{Object: kube.Ref{Kind: "Service", Namespace: svcNS, Name: svc},
 				What: fmt.Sprintf("there is no Service %s in namespace %s", svc, svcNS), Command: cmdGet("service", svcNS, svc, "")})...)
 	}

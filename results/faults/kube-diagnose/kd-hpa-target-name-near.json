@@ -1,0 +1,49 @@
+{
+  "context": "kind-kd-faults",
+  "serverVersion": "v1.37.0",
+  "namespaces": [
+    "kd-hpa-target-name-near"
+  ],
+  "collectedAt": "2026-11-29 11:09 UTC",
+  "findings": [
+    {
+      "rule": "KD178",
+      "title": "HPA targets a workload that does not exist",
+      "severity": "warning",
+      "object": {
+        "kind": "HorizontalPodAutoscaler",
+        "namespace": "kd-hpa-target-name-near",
+        "name": "checkout"
+      },
+      "cause": "HPA checkout scales Deployment check-out, which does not exist in namespace kd-hpa-target-name-near, so it scales nothing; the namespace has Deployment checkout, which differs by a letter or its spelling",
+      "evidence": [
+        {
+          "object": {
+            "kind": "HorizontalPodAutoscaler",
+            "namespace": "kd-hpa-target-name-near",
+            "name": "checkout"
+          },
+          "what": "AbleToScale is False, reason FailedGetScale",
+          "detail": "the HPA controller was unable to get the target's current scale: deployments.apps \"check-out\" not found",
+          "command": "kubectl get hpa checkout -n kd-hpa-target-name-near -o jsonpath='{.status.conditions[?(@.type==\"AbleToScale\")]}'"
+        },
+        {
+          "object": {
+            "kind": "Deployment",
+            "namespace": "kd-hpa-target-name-near",
+            "name": "check-out"
+          },
+          "what": "there is no Deployment check-out in namespace kd-hpa-target-name-near",
+          "command": "kubectl get deployment check-out -n kd-hpa-target-name-near"
+        }
+      ],
+      "fix": "Correct scaleTargetRef's name, check-out, to checkout, the Deployment the namespace has."
+    }
+  ],
+  "checked": {
+    "pods": 1,
+    "services": 0,
+    "persistentVolumeClaims": 0,
+    "nodes": 1
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "namespace": "kd-gateway-route-service-name-near",
+  "description": "HTTPRoute shop sends its requests to Service store-front; the namespace's Service is storefront, so the Gateway answers them with HTTP 500.",
+  "rule": "KD362",
+  "object": "HTTPRoute/shop",
+  "keywords": [
+    [
+      "has Service storefront"
+    ]
+  ]
+}

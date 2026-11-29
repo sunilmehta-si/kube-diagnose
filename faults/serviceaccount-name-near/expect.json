@@ -1,0 +1,14 @@
+{
+  "namespace": "kd-serviceaccount-name-near",
+  "description": "The web pods name serviceAccountName web-serviceaccount; the namespace's ServiceAccount is web-service-account, so the ReplicaSet cannot create a single pod.",
+  "rule": "KD171",
+  "object": "Deployment/web",
+  "keywords": [
+    [
+      "web-serviceaccount"
+    ],
+    [
+      "ServiceAccount web-service-account"
+    ]
+  ]
+}

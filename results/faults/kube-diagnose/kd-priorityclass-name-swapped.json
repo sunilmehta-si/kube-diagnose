@@ -1,0 +1,48 @@
+{
+  "context": "kind-kd-faults",
+  "serverVersion": "v1.37.0",
+  "namespaces": [
+    "kd-priorityclass-name-swapped"
+  ],
+  "collectedAt": "2026-11-29 11:13 UTC",
+  "findings": [
+    {
+      "rule": "KD175",
+      "title": "PriorityClass does not exist",
+      "severity": "critical",
+      "object": {
+        "kind": "Deployment",
+        "namespace": "kd-priorityclass-name-swapped",
+        "name": "checkout"
+      },
+      "cause": "Deployment kd-priorityclass-name-swapped/checkout cannot create pods: they name PriorityClass kd-faults-buisness-critical, which does not exist; the cluster has PriorityClass kd-faults-business-critical, which differs by a letter or its spelling",
+      "evidence": [
+        {
+          "object": {
+            "kind": "ReplicaSet",
+            "namespace": "kd-priorityclass-name-swapped",
+            "name": "checkout-7b979c9c5d"
+          },
+          "what": "event FailedCreate (17 times)",
+          "detail": "Error creating: pods \"checkout-7b979c9c5d-\" is forbidden: no PriorityClass with name kd-faults-buisness-critical was found",
+          "command": "kubectl get events -n kd-priorityclass-name-swapped --field-selector involvedObject.kind=ReplicaSet,involvedObject.name=checkout-7b979c9c5d"
+        },
+        {
+          "object": {
+            "kind": "PriorityClass",
+            "name": "kd-faults-buisness-critical"
+          },
+          "what": "the cluster's PriorityClasses",
+          "command": "kubectl get priorityclasses"
+        }
+      ],
+      "fix": "Correct the pods' priorityClassName, kd-faults-buisness-critical, to kd-faults-business-critical, the PriorityClass the cluster has."
+    }
+  ],
+  "checked": {
+    "pods": 0,
+    "services": 0,
+    "persistentVolumeClaims": 0,
+    "nodes": 1
+  }
+}

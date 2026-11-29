@@ -5,6 +5,7 @@ import (
 	pathpkg "path"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/sunilmehta-si/kube-diagnose/internal/kube"
@@ -143,6 +144,25 @@ func (ix *index) volumeFiles(ns string, v kube.Volume) (kind, name string, files
 	return kind, name, ks.Keys, true
 }
 
+// optionalVolumeMissing reports whether a ConfigMap or Secret volume is marked optional and its object does not
+// exist, which the snapshot can tell only when it read that kind of object.
+func optionalVolumeMissing(ix *index, ns string, v kube.Volume) bool {
+	kind, name, opt := "", "", (*bool)(nil)
+	switch {
+	case v.ConfigMap != nil:
+		kind, name, opt = "configmap", v.ConfigMap.Name, v.ConfigMap.Optional
+	case v.Secret != nil:
+		kind, name, opt = "secret", v.Secret.SecretName, v.Secret.Optional
+	default:
+		return false
+	}
+	if opt == nil || !*opt {
+		return false
+	}
+	_, exists, read := ix.keySet(kind, ns, name)
+	return read && !exists
+}
+
 // missingVolumeFile finds a path a container fails to open, or to run, because the ConfigMap or Secret volume it
 // lies under has no such file.
 func missingVolumeFile(ix *index, p kube.Pod, container, path string) (kube.Mount, string, bool) {
@@ -152,6 +172,11 @@ func missingVolumeFile(ix *index, p kube.Pod, container, path string) (kube.Moun
 	}
 	kind, name, files, known := ix.volumeFiles(p.Metadata.Namespace, m.Volume)
 	if !known {
+		// A volume marked optional whose ConfigMap or Secret does not exist is mounted empty: the kubelet starts the
+		// container, and the app finds no file.
+		if optionalVolumeMissing(ix, p.Metadata.Namespace, m.Volume) {
+			return m, fmt.Sprintf("there is no %s %s in namespace %s, and the volume is marked optional, so the kubelet mounted it empty at %s and started the container anyway", kind, name, p.Metadata.Namespace, m.MountPath), true
+		}
 		return m, "", false
 	}
 	first := strings.SplitN(m.Rel, "/", 2)[0]
@@ -194,6 +219,9 @@ func volumeFileProblem(p kube.Pod, container string, m kube.Mount, cause string,
 	first := strings.SplitN(m.Rel, "/", 2)[0]
 	src := m.Volume.Source()
 	fix := fmt.Sprintf("Add key %s to %s, or point the app at a file the volume has.", first, src)
+	if strings.Contains(cause, "is marked optional") {
+		fix = fmt.Sprintf("Create %s with key %s (or point the volume at the one that holds it), and drop optional: true if the app cannot run without the file, so that a missing object stops the pod at mount with a clear event instead.", src, first)
+	}
 	if m.Volume.Projected != nil {
 		fix = fmt.Sprintf("Add key %s to one of the ConfigMaps or Secrets the projected volume draws from, or point the app at a file the volume has.", first)
 	}
@@ -518,6 +546,18 @@ func initMountPath(p kube.Pod, cs kube.ContainerStatus, lines []string, ev []Evi
 // reKeyTooOpen is an app refusing a private key that others may read: OpenSSH, PostgreSQL, and ssh's config check.
 var reKeyTooOpen = regexp.MustCompile(`(?i)permissions 0?[0-7]{3,4} for '([^']+)' are too open|private key file "([^"]+)" has group or world access|bad owner or permissions on (/\S+)`)
 
+// octalWrittenAsDecimal reports whether a file mode looks like an octal mode written without its leading zero: its
+// decimal digits, read as octal, are a mode that only the owner may read (400 meant as 0400, which as a decimal number
+// is 0620). Modes written correctly in decimal (420 for 0644, 256 for 0400) do not read so.
+func octalWrittenAsDecimal(mode int32) (int32, bool) {
+	digits := strconv.Itoa(int(mode))
+	meant, err := strconv.ParseInt(digits, 8, 32)
+	if err != nil || len(digits) != 3 || int32(meant) == mode || meant&0o077 != 0 {
+		return 0, false
+	}
+	return int32(meant), true
+}
+
 // keyFileTooOpen finds a container that exits because the app refuses a key file from a Secret or ConfigMap volume
 // whose mode lets the group or others read it: the kubelet writes those files 0644 unless the volume sets a mode.
 func keyFileTooOpen(p kube.Pod, cs kube.ContainerStatus, lines []string, ev []Evidence) *problem {
@@ -538,6 +578,10 @@ func keyFileTooOpen(p kube.Pod, cs kube.ContainerStatus, lines []string, ev []Ev
 		cause := fmt.Sprintf("container %s exits because the app refuses key file %s: others may read it, and the app wants it private; its mode is %04o (%s) on volume %s (%s); its log says: %q",
 			cs.Name, path, mode, from, m.Name, m.Volume.Source(), clip(lines[i], 200))
 		fix := fmt.Sprintf("Set defaultMode: 0400 on volume %s (or mode: 0400 on the key's item); YAML takes it with the leading zero, JSON as 256.", m.Name)
+		if meant, ok := octalWrittenAsDecimal(mode); ok {
+			cause += fmt.Sprintf(". The mode was written %d, without the leading zero, so it is the decimal number %d, which is %04o; %04o was meant", mode, mode, mode, meant)
+			fix = fmt.Sprintf("Write the mode as 0%d (YAML reads a leading zero as octal) or as %d, its decimal value (JSON has no octal), on volume %s.", mode, meant, m.Name)
+		}
 		if uid, set := p.RunAsUser(cs.Name); set && uid != 0 {
 			fix += fmt.Sprintf(" The container runs as user %d and the kubelet makes the files root's: set the pod's fsGroup so the user can read them, or copy the key in an init container and chmod 0600 it there.", uid)
 		}

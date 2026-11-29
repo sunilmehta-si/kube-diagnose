@@ -1,0 +1,14 @@
+{
+  "namespace": "kd-configmap-name-plural",
+  "description": "The api loads ConfigMap api-configs with envFrom; the namespace has api-config, so the kubelet cannot create the container (CreateContainerConfigError).",
+  "rule": "KD130",
+  "object": "Deployment/api",
+  "keywords": [
+    [
+      "api-configs"
+    ],
+    [
+      "has ConfigMap api-config"
+    ]
+  ]
+}

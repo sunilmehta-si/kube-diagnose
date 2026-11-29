@@ -148,6 +148,15 @@ func roleMissingText(ix *index, b kube.RoleBinding, have []string) (cause, fix s
 	if other != "" {
 		cause += fmt.Sprintf("; there is a %s %s, so the roleRef's kind is wrong", other, role)
 		fix = fmt.Sprintf("Bind %s %s: a binding's roleRef cannot be changed, so delete RoleBinding %s and create it again with roleRef kind %s.", other, role, b.Metadata.Name, other)
+		return cause, fix
+	}
+	names := have
+	if b.RoleRef.Kind == "ClusterRole" {
+		names = ix.s.ClusterRoles
+	}
+	if meant := nearestName(role, names); meant != "" {
+		cause += fmt.Sprintf("; %s %s, which differs by a letter or its spelling, was most likely meant", b.RoleRef.Kind, meant)
+		fix = fmt.Sprintf("Bind %s %s: a binding's roleRef cannot be changed, so delete RoleBinding %s and create it again with roleRef name %s.", b.RoleRef.Kind, meant, b.Metadata.Name, meant)
 	}
 	return cause, fix
 }
@@ -173,8 +182,8 @@ func rbacFindings(ix *index) []Finding {
 		}
 		if sa, ok := missingSubject(ix, b); ok {
 			out = append(out, Finding{Rule: "KD228", Title: "RoleBinding names a ServiceAccount that does not exist", Severity: Warning, Object: b.Ref(),
-				Cause: fmt.Sprintf("RoleBinding %s grants %s %s to ServiceAccount %s, and there is no ServiceAccount %s in namespace %s, so nothing receives the permission%s",
-					b.Metadata.Name, b.RoleRef.Kind, b.RoleRef.Name, sa, sa, ns, unboundAccounts(ix, ns)),
+				Cause: fmt.Sprintf("RoleBinding %s grants %s %s to ServiceAccount %s, and there is no ServiceAccount %s in namespace %s, so nothing receives the permission%s%s",
+					b.Metadata.Name, b.RoleRef.Kind, b.RoleRef.Name, sa, sa, ns, meantAccount(ix, ns, sa), unboundAccounts(ix, ns)),
 				Fix: fmt.Sprintf("Set the subject of RoleBinding %s to the ServiceAccount the pods run as (a binding's subjects can be edited), or create ServiceAccount %s and run the pods as it.", b.Metadata.Name, sa),
 				Evidence: []Evidence{bindingEvidence(b), {Object: kube.Ref{Kind: "ServiceAccount", Namespace: ns, Name: sa},
 					What: "there is no ServiceAccount " + sa, Command: "kubectl get serviceaccounts -n " + ns}}})
@@ -192,6 +201,20 @@ func nsFlagFor(b kube.RoleBinding) string {
 
 // unboundAccounts names the ServiceAccounts that pods of the namespace run as and that no RoleBinding of the
 // namespace names: where a binding with a mistyped subject was most likely meant to go.
+// meantAccount names the ServiceAccount of the namespace a binding's missing subject was most likely meant to be.
+func meantAccount(ix *index, ns, ghost string) string {
+	var names []string
+	for _, a := range ix.s.ServiceAccounts {
+		if a.Metadata.Namespace == ns {
+			names = append(names, a.Metadata.Name)
+		}
+	}
+	if meant := nearestName(ghost, names); meant != "" {
+		return fmt.Sprintf("; ServiceAccount %s, which differs by a letter or its spelling, exists and was most likely meant", meant)
+	}
+	return ""
+}
+
 func unboundAccounts(ix *index, ns string) string {
 	seen := map[string]bool{}
 	var out []string
@@ -254,8 +277,8 @@ func rbacBroken(ix *index, p kube.Pod, cs kube.ContainerStatus, lines []string, 
 		}
 		if ghost, ok := missingSubject(ix, b); ok {
 			return newProblem(p, cs.Name, "KD228", "RoleBinding names a ServiceAccount that does not exist", Critical,
-				fmt.Sprintf("container %s exits because the API server refuses its ServiceAccount %s, which no RoleBinding of namespace %s names: RoleBinding %s grants %s %s to ServiceAccount %s, and there is no ServiceAccount %s, so nothing receives the permission; its log says: %q",
-					cs.Name, sa, ns, b.Metadata.Name, b.RoleRef.Kind, b.RoleRef.Name, ghost, ghost, clip(line, 200)),
+				fmt.Sprintf("container %s exits because the API server refuses its ServiceAccount %s, which no RoleBinding of namespace %s names: RoleBinding %s grants %s %s to ServiceAccount %s, and there is no ServiceAccount %s, so nothing receives the permission%s; its log says: %q",
+					cs.Name, sa, ns, b.Metadata.Name, b.RoleRef.Kind, b.RoleRef.Name, ghost, ghost, meantAccount(ix, ns, ghost), clip(line, 200)),
 				"rbacsubject|"+b.Metadata.Name,
 				fmt.Sprintf("Set the subject of RoleBinding %s to ServiceAccount %s (a binding's subjects can be edited), if that is who it was meant for; or run the pods as ServiceAccount %s after creating it.", b.Metadata.Name, sa, ghost),
 				append(ev, bindingEvidence(b), Evidence{Object: p.Ref(), What: "the pod runs as ServiceAccount " + sa, Command: cmdGet("pod", ns, p.Metadata.Name, "{.spec.serviceAccountName}")})...)

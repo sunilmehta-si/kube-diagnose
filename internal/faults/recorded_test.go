@@ -117,8 +117,8 @@ func TestReadmeDescribesK8sGPTsOutput(t *testing.T) {
 		t.Errorf("node selector: %s", sel)
 	}
 	gateway, _ := filepath.Glob("../../results/faults/k8sgpt/kd-gateway-*.json")
-	if len(gateway) != 15 {
-		t.Errorf("the README says fifteen Gateway API scenarios; results hold %d", len(gateway))
+	if len(gateway) != 18 {
+		t.Errorf("the README says eighteen Gateway API scenarios; results hold %d", len(gateway))
 	}
 	// The device-claim scenarios: k8sgpt names the Deployment short of replicas, and nothing of the claim.
 	dra, _ := filepath.Glob("../../results/faults/k8sgpt/kd-dra-*.json")
@@ -143,6 +143,12 @@ func TestReadmeDescribesK8sGPTsOutput(t *testing.T) {
 	nss := []string{"kd-networkpolicy-deny-all"}
 	for _, f := range gateway {
 		ns := strings.TrimSuffix(filepath.Base(f), ".json")
+		if ns == "kd-gateway-class-name-near" {
+			if got, n := text(ns); n != 1 || !strings.Contains(got, "kube-root-ca.crt is not used by any pods") {
+				t.Errorf("%s: the README says k8sgpt named only the namespace's kube-root-ca.crt: %s", ns, got)
+			}
+			continue
+		}
 		if strings.HasPrefix(ns, "kd-gateway-backend-tls-") {
 			if got, n := text(ns); n != 1 || !strings.Contains(got, "is not used by any pods") {
 				t.Errorf("%s: the README says k8sgpt said only that the CA ConfigMap is not used by any pods: %s", ns, got)

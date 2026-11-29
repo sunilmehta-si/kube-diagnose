@@ -1,0 +1,29 @@
+# The web pods' nodeSelector asks for kubernetes.io/os: Linux; node labels are case-sensitive and the nodes are labelled kubernetes.io/os=linux, so no node matches and the pods stay Pending.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: kd-node-selector-case
+
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: web
+  namespace: kd-node-selector-case
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: web
+  template:
+    metadata:
+      labels:
+        app: web
+    spec:
+      # Copied from a values file where the OS was written as a word, not as the label's value.
+      nodeSelector:
+        kubernetes.io/os: Linux
+      containers:
+        - name: web
+          image: docker.io/library/busybox:1.37.0@sha256:a7dbc319b1438115a207e11930dc4bb3e643dcb3ec0bdd694bb36cd8fad289ec
+          command: ["sh", "-c", "sleep 3600"]

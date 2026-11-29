@@ -1113,6 +1113,8 @@ type ResourceQuota struct {
 type ServiceAccount struct {
 	Metadata                     ObjectMeta `json:"metadata"`
 	AutomountServiceAccountToken *bool      `json:"automountServiceAccountToken,omitempty"`
+	// ImagePullSecrets are copied into every pod that runs as the ServiceAccount and names none of its own.
+	ImagePullSecrets []LocalObjectReference `json:"imagePullSecrets,omitempty"`
 }
 
 // Role is a namespaced set of RBAC rules.
@@ -1469,6 +1471,12 @@ func OfficialBaseImage(repo string) string {
 		return repo
 	}
 	return ""
+}
+
+// PriorityClass is a name pods take their scheduling priority from; only its name and value are read.
+type PriorityClass struct {
+	Metadata ObjectMeta `json:"metadata"`
+	Value    int32      `json:"value"`
 }
 
 // RuntimeClass names a container runtime handler (gVisor's runsc, Kata). Its scheduling section is merged into every

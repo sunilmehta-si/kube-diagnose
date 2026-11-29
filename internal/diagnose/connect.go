@@ -338,3 +338,39 @@ func mentions(lines []string, ip string) bool {
 	}
 	return false
 }
+
+// sidecarNotYetStarted finds an init container that exits because nothing listens on a localhost port that a sidecar
+// of the pod serves, while that sidecar is declared after it: init containers, sidecars among them, start one at a
+// time in the order written, so a sidecar listed later has not started when the init container runs. The migration
+// that needs the database proxy, declared above the proxy, is the usual case.
+func sidecarNotYetStarted(p kube.Pod, cs kube.ContainerStatus, lines []string, ev []Evidence) *problem {
+	if !isInit(p, cs.Name) || p.IsSidecar(cs.Name) {
+		return nil
+	}
+	host, port, how, line := connectFailure(lines)
+	if port == 0 || how != "refused" || (host != "localhost" && host != "127.0.0.1" && host != "::1") {
+		return nil
+	}
+	after := false
+	for _, c := range p.Spec.InitContainers {
+		if c.Name == cs.Name {
+			after = true
+			continue
+		}
+		if !after || c.RestartPolicy != "Always" {
+			continue
+		}
+		for _, cp := range c.Ports {
+			if cp.ContainerPort != port {
+				continue
+			}
+			cause := fmt.Sprintf("init container %s exits because its connection to %s:%d is refused: sidecar %s serves that port, and it is declared after %s in initContainers; init containers, sidecars among them, start one at a time in the order written, so %s has not started when %s runs; its log says: %q",
+				cs.Name, host, port, c.Name, cs.Name, c.Name, cs.Name, clip(line, 200))
+			fix := fmt.Sprintf("Move sidecar %s above %s in initContainers, so it starts first, and give it a startupProbe on port %d, so %s starts only once %s listens.", c.Name, cs.Name, port, cs.Name, c.Name)
+			ev = append(ev, Evidence{Object: p.Ref(), What: fmt.Sprintf("the pod's init containers, in order; %s has restartPolicy Always and port %d", c.Name, port),
+				Command: cmdGet("pod", p.Metadata.Namespace, p.Metadata.Name, `{range .spec.initContainers[*]}{.name}{" "}{.restartPolicy}{" "}{.ports[*].containerPort}{"\n"}{end}`)})
+			return newProblem(p, cs.Name, "KD115", "Init container fails", Critical, cause, "sidecarorder|"+c.Name, fix, ev...)
+		}
+	}
+	return nil
+}

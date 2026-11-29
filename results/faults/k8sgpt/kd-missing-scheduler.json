@@ -2,7 +2,7 @@
   "provider": "",
   "errors": null,
   "status": "ProblemDetected",
-  "problems": 2,
+  "problems": 1,
   "results": [
     {
       "kind": "Deployment",
@@ -14,25 +14,11 @@
           "Sensitive": [
             {
               "Unmasked": "kd-missing-scheduler",
-              "Masked": "UjF1UWVuUDRhQk9JYVR9YkYyZUY="
+              "Masked": "TExCQmd9I14se1o0YTp0SyJJKVc="
             },
             {
               "Unmasked": "web",
-              "Masked": "Njdk"
-            }
-          ]
-        },
-        {
-          "Text": "Deployment kd-missing-scheduler/web has condition Progressing=False, reason ProgressDeadlineExceeded: ReplicaSet \"web-86c86bf68\" has timed out progressing.",
-          "KubernetesDoc": "",
-          "Sensitive": [
-            {
-              "Unmasked": "kd-missing-scheduler",
-              "Masked": "KiJ9UFVpZTsjcCE4d2xCaEdYUG4="
-            },
-            {
-              "Unmasked": "web",
-              "Masked": "fVVG"
+              "Masked": "Viom"
             }
           ]
         }

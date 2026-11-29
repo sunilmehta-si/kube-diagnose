@@ -1,0 +1,56 @@
+{
+  "context": "kind-kd-faults",
+  "serverVersion": "v1.37.0",
+  "namespaces": [
+    "kd-args-without-entrypoint"
+  ],
+  "collectedAt": "2026-11-29 11:05 UTC",
+  "findings": [
+    {
+      "rule": "KD318",
+      "title": "args runs as the command: the image has no entrypoint",
+      "severity": "critical",
+      "object": {
+        "kind": "Deployment",
+        "namespace": "kd-args-without-entrypoint",
+        "name": "web"
+      },
+      "cause": "container web sets only args, and image python has no ENTRYPOINT: args replaces the image's CMD, which named the program, so the runtime runs the first arg, \"-m\", as the program and finds none (the image's CMD is python3, which args displaced); Deployment web has 0 of 1 replicas ready",
+      "evidence": [
+        {
+          "object": {
+            "kind": "Pod",
+            "namespace": "kd-args-without-entrypoint",
+            "name": "web-66b468996-82rpx"
+          },
+          "what": "container web did not start",
+          "detail": "failed to create containerd task: failed to create shim task: OCI runtime create failed: runc create failed: unable to start container process: error during container init: exec: \"-m\": executable file not found in $PATH",
+          "command": "kubectl get pod web-66b468996-82rpx -n kd-args-without-entrypoint -o jsonpath='{.status.containerStatuses[?(@.name==\"web\")].state}'"
+        },
+        {
+          "object": {
+            "kind": "Pod",
+            "namespace": "kd-args-without-entrypoint",
+            "name": "web-66b468996-82rpx"
+          },
+          "what": "container web sets args and no command",
+          "command": "kubectl get pod web-66b468996-82rpx -n kd-args-without-entrypoint -o jsonpath='{.spec.containers[?(@.name==\"web\")].command}{\" \"}{.spec.containers[?(@.name==\"web\")].args}'"
+        }
+      ],
+      "fix": "Put the program first: args: [\"python3\", \"-m\", \"http.server\", \"8080\"], or command: [\"python3\"] with the args as they are. args replaces only the image's CMD; with no ENTRYPOINT, nothing comes before it.",
+      "affects": [
+        {
+          "kind": "Pod",
+          "namespace": "kd-args-without-entrypoint",
+          "name": "web-66b468996-82rpx"
+        }
+      ]
+    }
+  ],
+  "checked": {
+    "pods": 1,
+    "services": 0,
+    "persistentVolumeClaims": 0,
+    "nodes": 1
+  }
+}

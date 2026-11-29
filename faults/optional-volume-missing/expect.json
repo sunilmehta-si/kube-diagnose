@@ -1,0 +1,17 @@
+{
+  "namespace": "kd-optional-volume-missing",
+  "description": "The api mounts ConfigMap api-config at /etc/app with optional: true, and the ConfigMap was never created; the kubelet mounts the volume empty and starts the container, which exits because /etc/app/settings.yaml does not exist.",
+  "rule": "KD230",
+  "object": "Deployment/api",
+  "keywords": [
+    [
+      "api-config"
+    ],
+    [
+      "optional"
+    ],
+    [
+      "settings.yaml"
+    ]
+  ]
+}

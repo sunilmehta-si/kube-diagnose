@@ -81,7 +81,9 @@ type Snapshot struct {
 	NamespaceObjects []kube.Namespace    `json:"namespaceObjects,omitempty"`
 	StorageClasses   []kube.StorageClass `json:"storageClasses"`
 	// RuntimeClasses of the cluster; empty in snapshots recorded before 0.16.0.
-	RuntimeClasses  []kube.RuntimeClass   `json:"runtimeClasses,omitempty"`
+	RuntimeClasses []kube.RuntimeClass `json:"runtimeClasses,omitempty"`
+	// PriorityClasses of the cluster, their names and values; empty in snapshots recorded before 0.18.0.
+	PriorityClasses []kube.PriorityClass  `json:"priorityClasses,omitempty"`
 	NetworkPolicies []kube.NetworkPolicy  `json:"networkPolicies"`
 	ResourceQuotas  []kube.ResourceQuota  `json:"resourceQuotas"`
 	ServiceAccounts []kube.ServiceAccount `json:"serviceAccounts"`

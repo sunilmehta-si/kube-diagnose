@@ -1,10 +1,21 @@
 # The fault suite's kind cluster: one node, as kind makes it, with room for every scenario's pods at once. At 125
 # namespaces (some with two replicas, a CronJob that starts a pod a minute, Jobs that retry) the kubelet's default of
-# 110 pods ran out, and pods waited for a slot instead of showing their fault. The node's /24 pod range holds 254
-# addresses, so 250 pods fit.
+# 110 pods ran out, and pods waited for a slot instead of showing their fault. At 266 namespaces the 250 a /24 pod range
+# allows ran out the same way, so the node gets a /23 (510 addresses) and the kubelet 500 pods. kind writes kubeadm's
+# v1beta4 config, whose extraArgs is a list: the controller manager's flag is appended to it, not merged over kind's.
 kind: Cluster
 apiVersion: kind.x-k8s.io/v1alpha4
 kubeadmConfigPatches:
   - |
     kind: KubeletConfiguration
-    maxPods: 250
+    maxPods: 500
+kubeadmConfigPatchesJSON6902:
+  - group: kubeadm.k8s.io
+    version: v1beta4
+    kind: ClusterConfiguration
+    patch: |
+      - op: add
+        path: /controllerManager/extraArgs/-
+        value:
+          name: node-cidr-mask-size
+          value: "23"

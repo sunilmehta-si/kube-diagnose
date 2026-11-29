@@ -1,0 +1,35 @@
+# The api mounts ConfigMap api-config at /etc/app with optional: true, and the ConfigMap was never created; the kubelet mounts the volume empty and starts the container, which exits because /etc/app/settings.yaml does not exist.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: kd-optional-volume-missing
+
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: api
+  namespace: kd-optional-volume-missing
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: api
+  template:
+    metadata:
+      labels:
+        app: api
+    spec:
+      containers:
+        - name: api
+          image: docker.io/library/busybox:1.37.0@sha256:a7dbc319b1438115a207e11930dc4bb3e643dcb3ec0bdd694bb36cd8fad289ec
+          command: ["sh", "-c", "cat /etc/app/settings.yaml || exit 1; sleep 3600"]
+          volumeMounts:
+            - name: config
+              mountPath: /etc/app
+      volumes:
+        # optional so that a namespace without its own settings still starts, which this one cannot.
+        - name: config
+          configMap:
+            name: api-config
+            optional: true

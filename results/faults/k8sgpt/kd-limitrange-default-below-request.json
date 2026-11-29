@@ -2,7 +2,7 @@
   "provider": "",
   "errors": null,
   "status": "ProblemDetected",
-  "problems": 4,
+  "problems": 3,
   "results": [
     {
       "kind": "ConfigMap",
@@ -18,6 +18,19 @@
       "parentObject": ""
     },
     {
+      "kind": "ReplicaSet",
+      "name": "kd-limitrange-default-below-request/web-6c8ddf67c6",
+      "error": [
+        {
+          "Text": "Pod \"web-6c8ddf67c6-xm2xp\" is invalid: spec.containers[0].resources.requests: Invalid value: \"256Mi\": must be less than or equal to memory limit of 128Mi",
+          "KubernetesDoc": "",
+          "Sensitive": []
+        }
+      ],
+      "details": "",
+      "parentObject": "Deployment/web"
+    },
+    {
       "kind": "Deployment",
       "name": "kd-limitrange-default-below-request/web",
       "error": [
@@ -27,44 +40,17 @@
           "Sensitive": [
             {
               "Unmasked": "kd-limitrange-default-below-request",
-              "Masked": "JFpDWU88SSM+R0RucThIazRySlMmX2VtaFgkWkZ9U1ImLkc="
+              "Masked": "KDV5eFc3QWMjUXA4cHVKP3IqJCYwMndPMjN4OCRZQkRhQVg="
             },
             {
               "Unmasked": "web",
-              "Masked": "XjdH"
-            }
-          ]
-        },
-        {
-          "Text": "Deployment kd-limitrange-default-below-request/web has condition Progressing=False, reason ProgressDeadlineExceeded: ReplicaSet \"web-6c8ddf67c6\" has timed out progressing.",
-          "KubernetesDoc": "",
-          "Sensitive": [
-            {
-              "Unmasked": "kd-limitrange-default-below-request",
-              "Masked": "X3h6JnlDXzNqYkReIy8/RD8xLzYxTSlRSzE4Y0VVWmxsTjo="
-            },
-            {
-              "Unmasked": "web",
-              "Masked": "PWhN"
+              "Masked": "Ylgi"
             }
           ]
         }
       ],
       "details": "",
       "parentObject": ""
-    },
-    {
-      "kind": "ReplicaSet",
-      "name": "kd-limitrange-default-below-request/web-6c8ddf67c6",
-      "error": [
-        {
-          "Text": "Pod \"web-6c8ddf67c6-mzk28\" is invalid: spec.containers[0].resources.requests: Invalid value: \"256Mi\": must be less than or equal to memory limit of 128Mi",
-          "KubernetesDoc": "",
-          "Sensitive": []
-        }
-      ],
-      "details": "",
-      "parentObject": "Deployment/web"
     }
   ]
 }

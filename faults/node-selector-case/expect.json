@@ -1,0 +1,14 @@
+{
+  "namespace": "kd-node-selector-case",
+  "description": "The web pods' nodeSelector asks for kubernetes.io/os: Linux; node labels are case-sensitive and the nodes are labelled kubernetes.io/os=linux, so no node matches and the pods stay Pending.",
+  "rule": "KD141",
+  "object": "Deployment/web",
+  "keywords": [
+    [
+      "kubernetes.io/os=Linux"
+    ],
+    [
+      "kubernetes.io/os=linux"
+    ]
+  ]
+}

@@ -1,0 +1,14 @@
+{
+  "namespace": "kd-service-name-typo-in-env",
+  "description": "The api connects to DB_HOST=postgress; the namespace's Service is postgres, so the name does not resolve and the api exits.",
+  "rule": "KD121",
+  "object": "Deployment/api",
+  "keywords": [
+    [
+      "postgress"
+    ],
+    [
+      "has Service postgres"
+    ]
+  ]
+}

@@ -1,0 +1,17 @@
+{
+  "namespace": "kd-init-before-sidecar",
+  "description": "The migrate init container connects to the database proxy on 127.0.0.1:5432, and the proxy is a sidecar declared after it; init containers start in the order written, so the proxy has not started and migrate is refused.",
+  "rule": "KD115",
+  "object": "Deployment/api",
+  "keywords": [
+    [
+      "db-proxy"
+    ],
+    [
+      "declared after"
+    ],
+    [
+      "5432"
+    ]
+  ]
+}

@@ -1,0 +1,65 @@
+{
+  "context": "kind-kd-faults",
+  "serverVersion": "v1.37.0",
+  "namespaces": [
+    "kd-service-name-typo-in-env"
+  ],
+  "collectedAt": "2026-11-29 11:15 UTC",
+  "findings": [
+    {
+      "rule": "KD121",
+      "title": "Container looks up a Service that does not exist",
+      "severity": "critical",
+      "object": {
+        "kind": "Deployment",
+        "namespace": "kd-service-name-typo-in-env",
+        "name": "api"
+      },
+      "cause": "container api exits because it cannot resolve postgress: there is no Service postgress in namespace kd-service-name-typo-in-env; its log says: \"wget: bad address 'postgress:5432'\"; the namespace has Service postgres, which differs by a letter or its spelling; Deployment api has 0 of 1 replicas ready",
+      "evidence": [
+        {
+          "object": {
+            "kind": "Pod",
+            "namespace": "kd-service-name-typo-in-env",
+            "name": "api-7d955fcdc-dnqx8"
+          },
+          "what": "container api exited with code 1 (Error), restarted 7 times",
+          "command": "kubectl get pod api-7d955fcdc-dnqx8 -n kd-service-name-typo-in-env -o jsonpath='{.status.containerStatuses[?(@.name==\"api\")].lastState.terminated}'"
+        },
+        {
+          "object": {
+            "kind": "Pod",
+            "namespace": "kd-service-name-typo-in-env",
+            "name": "api-7d955fcdc-dnqx8"
+          },
+          "what": "last lines of container api's log (run that exited)",
+          "detail": "connecting to postgress:5432\nwget: bad address 'postgress:5432'",
+          "command": "kubectl logs api-7d955fcdc-dnqx8 -n kd-service-name-typo-in-env -c api --tail=20 --previous"
+        },
+        {
+          "object": {
+            "kind": "Service",
+            "namespace": "kd-service-name-typo-in-env",
+            "name": "postgress"
+          },
+          "what": "there is no Service postgress in namespace kd-service-name-typo-in-env",
+          "command": "kubectl get service postgress -n kd-service-name-typo-in-env"
+        }
+      ],
+      "fix": "Correct the host name postgress to postgres in DB_HOST=postgress.",
+      "affects": [
+        {
+          "kind": "Pod",
+          "namespace": "kd-service-name-typo-in-env",
+          "name": "api-7d955fcdc-dnqx8"
+        }
+      ]
+    }
+  ],
+  "checked": {
+    "pods": 2,
+    "services": 1,
+    "persistentVolumeClaims": 0,
+    "nodes": 1
+  }
+}

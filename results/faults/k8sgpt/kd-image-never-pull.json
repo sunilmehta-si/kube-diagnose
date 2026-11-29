@@ -2,7 +2,7 @@
   "provider": "",
   "errors": null,
   "status": "ProblemDetected",
-  "problems": 3,
+  "problems": 2,
   "results": [
     {
       "kind": "Deployment",
@@ -14,25 +14,11 @@
           "Sensitive": [
             {
               "Unmasked": "kd-image-never-pull",
-              "Masked": "SnxAdG9eZlRkRCYlRmx0KDIoQg=="
+              "Masked": "SVYsOHRWJTZYTyVePGpDOlRFXg=="
             },
             {
               "Unmasked": "web",
-              "Masked": "NFEn"
-            }
-          ]
-        },
-        {
-          "Text": "Deployment kd-image-never-pull/web has condition Progressing=False, reason ProgressDeadlineExceeded: ReplicaSet \"web-7859f6669f\" has timed out progressing.",
-          "KubernetesDoc": "",
-          "Sensitive": [
-            {
-              "Unmasked": "kd-image-never-pull",
-              "Masked": "MyldZF5ISWN3NmwqLFZGVT5XUQ=="
-            },
-            {
-              "Unmasked": "web",
-              "Masked": "Rk0r"
+              "Masked": "O1oi"
             }
           ]
         }
@@ -42,7 +28,7 @@
     },
     {
       "kind": "Pod",
-      "name": "kd-image-never-pull/web-7859f6669f-dv8xl",
+      "name": "kd-image-never-pull/web-7859f6669f-9x2rq",
       "error": [
         {
           "Text": "Container image \"ghcr.io/sunilmehta-si/kube-diagnose-missing:1.0.0\" is not present with pull policy of Never",
