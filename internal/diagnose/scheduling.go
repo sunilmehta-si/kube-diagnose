@@ -126,6 +126,7 @@ func classifySched(ix *index, p kube.Pod, r schedReason) (*problem, string) {
 	case strings.Contains(r.text, "didn't match Pod's node affinity/selector"):
 		phrase := nodesVerb(r.nodes, "does not match", "do not match") + " its node selector or affinity"
 		cause := "no node matches the pod's node selector or affinity"
+		nearFix := ""
 		var ev []Evidence
 		if len(p.Spec.NodeSelector) > 0 {
 			sel := kube.FormatMap(p.Spec.NodeSelector)
@@ -137,6 +138,11 @@ func classifySched(ix *index, p kube.Pod, r schedReason) (*problem, string) {
 				ev = append(ev, Evidence{Object: kube.Ref{Kind: "Node", Name: "*"},
 					What:    fmt.Sprintf("none of the %d nodes has %s", len(ix.s.Nodes), sel),
 					Command: "kubectl get nodes -l " + sel})
+				if want, have := nodeLabelNearMiss(ix, p.Spec.NodeSelector); want != "" {
+					cause += fmt.Sprintf(": it asks for %s, and nodes are labelled %s, which differs by a letter or its spelling", want, have)
+					phrase = fmt.Sprintf("it asks for %s and nodes have %s", want, have)
+					nearFix = fmt.Sprintf("Correct the pod's nodeSelector to %s, the label the nodes have, or label the nodes %s if that is the name meant.", have, want)
+				}
 				if host, ok := p.Spec.NodeSelector["kubernetes.io/hostname"]; ok && len(ix.s.Nodes) > 0 && !nodeExists(ix, host) {
 					var names []string
 					for _, n := range ix.s.Nodes {
@@ -158,6 +164,9 @@ func classifySched(ix *index, p kube.Pod, r schedReason) (*problem, string) {
 				Evidence{Object: kube.Ref{Kind: "Node", Name: "*"}, What: "the nodes' labels", Command: "kubectl get nodes --show-labels"})
 		}
 		fix := "Label a node to match (kubectl label node), or correct the pod's nodeSelector or affinity."
+		if nearFix != "" {
+			fix = nearFix
+		}
 		if rc, sel := runtimeClassSelector(ix, p); rc != nil {
 			cause += fmt.Sprintf("; %s comes from RuntimeClass %s (handler %s), whose scheduling.nodeSelector is merged into every pod that uses it, not from the pod's own template", kube.FormatMap(sel), rc.Metadata.Name, rc.Handler)
 			fix = fmt.Sprintf("Label the nodes that have the %s runtime handler with %s (the runtime's installer usually does), or, if none has it, install it on a node pool or stop using RuntimeClass %s; the pod template's own nodeSelector is not where this comes from.", rc.Handler, kube.FormatMap(sel), rc.Metadata.Name)
@@ -172,11 +181,17 @@ func classifySched(ix *index, p kube.Pod, r schedReason) (*problem, string) {
 			taint = m[1]
 		}
 		cause := nodesVerb(r.nodes, "has", "have") + " a taint the pod does not tolerate"
+		fix := "Add a matching toleration to the pod if it belongs on those nodes, or remove the taint from them."
 		if taint != "" {
 			cause = fmt.Sprintf("%s taint %s, which the pod does not tolerate", nodesVerb(r.nodes, "has", "have"), taint)
+			k, v, _ := strings.Cut(taint, ": ")
+			if tol, why := tolerationNearMiss(ix, p, k, v); tol != "" {
+				cause += fmt.Sprintf(": its toleration %s was meant for it and does not match, as %s", tol, why)
+				fix = fmt.Sprintf("Correct the pod's toleration %s to match the taint %s=%s (key, value and effect must all match, or use operator Exists for any value).", tol, k, v)
+			}
 		}
 		return newProblem(p, "", "KD142", "Nodes have taints the pod does not tolerate", Critical, cause, "taint|"+taint,
-			"Add a matching toleration to the pod if it belongs on those nodes, or remove the taint from them.",
+			fix,
 			Evidence{Object: kube.Ref{Kind: "Node", Name: "*"}, What: "node taints",
 				Command: `kubectl get nodes -o custom-columns=NAME:.metadata.name,TAINTS:.spec.taints`}), cause
 	case strings.Contains(r.text, "were unschedulable"):
@@ -601,4 +616,87 @@ func podLimit(ix *index, p kube.Pod, nodes int) (*problem, string) {
 	}
 	return newProblem(p, "", "KD140", "No node has enough of a resource", Critical, "no node can take another pod: "+cause, "res|pods",
 		"Add nodes, or raise the kubelet's maxPods on them (the node's pod CIDR must have addresses for that many), or remove pods the cluster does not need; pods that have finished do not count.", ev...), "at its pod limit"
+}
+
+// near reports whether two names differ only in case and separators, or by a letter or two in names long enough to
+// tell (ssd and sdd, gpu-pool and gpupool).
+func near(a, b string) bool {
+	if a == b {
+		return false
+	}
+	if normalKey(a) == normalKey(b) {
+		return true
+	}
+	return len(a) >= 3 && len(b) >= 3 && editDistance(strings.ToLower(a), strings.ToLower(b)) <= 1+min(len(a), len(b))/8
+}
+
+// nodeLabelNearMiss names a node label that a nodeSelector entry no node has nearly matches: the right key with a
+// value a letter off (disktype=sdd for ssd), or a key spelled another way with the same value.
+func nodeLabelNearMiss(ix *index, sel map[string]string) (want, have string) {
+	keys := make([]string, 0, len(sel))
+	for k := range sel {
+		keys = append(keys, k)
+	}
+	sort.Strings(keys)
+	for _, k := range keys {
+		v := sel[k]
+		matched := false
+		for _, n := range ix.s.Nodes {
+			lv, ok := n.Metadata.Labels[k]
+			matched = matched || ok && lv == v
+		}
+		if matched {
+			continue
+		}
+		for _, n := range ix.s.Nodes {
+			lks := make([]string, 0, len(n.Metadata.Labels))
+			for lk := range n.Metadata.Labels {
+				lks = append(lks, lk)
+			}
+			sort.Strings(lks)
+			for _, lk := range lks {
+				lv := n.Metadata.Labels[lk]
+				if (lk == k && near(lv, v)) || (lv == v && near(lk, k)) {
+					return k + "=" + v, lk + "=" + lv
+				}
+			}
+		}
+	}
+	return "", ""
+}
+
+// tolerationNearMiss names a toleration of the pod that was meant for a taint and does not match it: the same key
+// with another value or effect, or a key spelled another way.
+func tolerationNearMiss(ix *index, p kube.Pod, key, value string) (tol, why string) {
+	effects := map[string]bool{}
+	for _, n := range ix.s.Nodes {
+		for _, t := range n.Spec.Taints {
+			if t.Key == key && t.Value == value {
+				effects[t.Effect] = true
+			}
+		}
+	}
+	for _, t := range p.Spec.Tolerations {
+		desc := t.Key
+		if t.Operator != "Exists" {
+			desc += "=" + t.Value
+		}
+		if t.Effect != "" {
+			desc += ":" + t.Effect
+		}
+		switch {
+		case t.Key == key && t.Operator != "Exists" && t.Value != value:
+			return desc, fmt.Sprintf("its value is %q and the taint's is %q", t.Value, value)
+		case t.Key == key && t.Effect != "" && len(effects) > 0 && !effects[t.Effect]:
+			var es []string
+			for e := range effects {
+				es = append(es, e)
+			}
+			sort.Strings(es)
+			return desc, fmt.Sprintf("it tolerates effect %s and the taint's effect is %s", t.Effect, strings.Join(es, ", "))
+		case t.Key != "" && near(t.Key, key):
+			return desc, fmt.Sprintf("its key is %s and the taint's is %s", t.Key, key)
+		}
+	}
+	return "", ""
 }

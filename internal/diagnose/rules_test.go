@@ -6534,3 +6534,47 @@ func TestArgsRunAsTheCommandWithNoEntrypoint(t *testing.T) {
 	s.Pods[0].Status.ContainerStatuses[0].State.Waiting.Message = `exec: "worker": executable file not found in $PATH`
 	expect(t, only(t, Diagnose(s)), "KD114", "Deployment shop/web", `runs "worker"`)
 }
+
+func TestNodeSelectorAndTolerationNearMisses(t *testing.T) {
+	s := snap()
+	s.Nodes[0].Metadata.Labels["disktype"] = "ssd"
+	p := pod("web", "")
+	p.Spec.NodeName, p.Spec.NodeSelector = "", map[string]string{"disktype": "sdd"}
+	p.Status.Phase = "Pending"
+	p.Status.Conditions = []kube.Condition{{Type: "PodScheduled", Status: "False", Reason: "Unschedulable",
+		Message: "0/1 nodes are available: 1 node(s) didn't match Pod's node affinity/selector. preemption: 0/1 nodes are available: 1 Preemption is not helpful for scheduling."}}
+	p.Status.ContainerStatuses = nil
+	s.Pods = []kube.Pod{p}
+	f := only(t, Diagnose(s))
+	expect(t, f, "KD141", "Pod shop/web", "it asks for disktype=sdd, and nodes are labelled disktype=ssd")
+	if !strings.Contains(f.Fix, "Correct the pod's nodeSelector to disktype=ssd") {
+		t.Errorf("fix: %s", f.Fix)
+	}
+	// The key spelled another way.
+	s.Pods[0].Spec.NodeSelector = map[string]string{"disk-type": "ssd"}
+	expect(t, only(t, Diagnose(s)), "KD141", "Pod shop/web", "it asks for disk-type=ssd, and nodes are labelled disktype=ssd")
+	// Nothing near: no hint.
+	s.Pods[0].Spec.NodeSelector = map[string]string{"zone": "eu-1"}
+	if f := only(t, Diagnose(s)); strings.Contains(f.Cause, "differs by a letter") {
+		t.Errorf("no near label: %s", f.Cause)
+	}
+
+	// A toleration with the taint's key and another value; then with another effect; then a misspelled key.
+	s.Nodes[0].Spec.Taints = []kube.Taint{{Key: "dedicated", Value: "gpu", Effect: "NoSchedule"}}
+	s.Pods[0].Spec.NodeSelector = nil
+	s.Pods[0].Status.Conditions[0].Message = "0/1 nodes are available: 1 node(s) had untolerated taint {dedicated: gpu}. preemption: 0/1 nodes are available: 1 Preemption is not helpful for scheduling."
+	s.Pods[0].Spec.Tolerations = []kube.Toleration{{Key: "dedicated", Operator: "Equal", Value: "gpus", Effect: "NoSchedule"}}
+	f = only(t, Diagnose(s))
+	expect(t, f, "KD142", "Pod shop/web", "taint dedicated: gpu", `its toleration dedicated=gpus:NoSchedule was meant for it and does not match, as its value is "gpus" and the taint's is "gpu"`)
+	if !strings.Contains(f.Fix, "Correct the pod's toleration dedicated=gpus:NoSchedule") {
+		t.Errorf("fix: %s", f.Fix)
+	}
+	s.Pods[0].Spec.Tolerations[0].Value, s.Pods[0].Spec.Tolerations[0].Effect = "gpu", "NoExecute"
+	expect(t, only(t, Diagnose(s)), "KD142", "Pod shop/web", "it tolerates effect NoExecute and the taint's effect is NoSchedule")
+	s.Pods[0].Spec.Tolerations[0] = kube.Toleration{Key: "dedicate", Operator: "Exists"}
+	expect(t, only(t, Diagnose(s)), "KD142", "Pod shop/web", "its key is dedicate and the taint's is dedicated")
+	s.Pods[0].Spec.Tolerations = nil
+	if f := only(t, Diagnose(s)); strings.Contains(f.Cause, "was meant for it") {
+		t.Errorf("no toleration: %s", f.Cause)
+	}
+}
