@@ -800,9 +800,28 @@ func missingObject(ix *index, p kube.Pod, container, kind, name string, ev []Evi
 		ev = append(ev, Evidence{Object: kube.Ref{Kind: k, Namespace: ns, Name: name},
 			What: fmt.Sprintf("there is no %s %s in namespace %s", k, name, ns), Command: cmdGet(k, ns, name, "")})
 	}
-	return newProblem(p, container, rule, title, Critical,
-		fmt.Sprintf("container %s needs %s %s, which does not exist in namespace %s", container, k, name, ns),
-		k+"|"+name, fmt.Sprintf("Create %s %s in namespace %s, or correct the name the pod refers to.", k, name, ns), ev...)
+	cause := fmt.Sprintf("container %s needs %s %s, which does not exist in namespace %s", container, k, name, ns)
+	fix := fmt.Sprintf("Create %s %s in namespace %s, or correct the name the pod refers to.", k, name, ns)
+	if meant := nearestName(name, ix.objectNames(strings.ToLower(k), ns)); meant != "" {
+		cause += fmt.Sprintf("; the namespace has %s %s, which differs by a letter or its spelling", k, meant)
+		fix = fmt.Sprintf("Correct the name the pod refers to, %s, to %s, the %s the namespace has; or create %s %s if it is another.", name, meant, k, k, name)
+	}
+	return newProblem(p, container, rule, title, Critical, cause, k+"|"+name, fix, ev...)
+}
+
+// objectNames lists the ConfigMaps or Secrets of a namespace by name.
+func (ix *index) objectNames(kind, ns string) []string {
+	list := ix.s.ConfigMaps
+	if kind == "secret" {
+		list = ix.s.Secrets
+	}
+	var names []string
+	for _, k := range list {
+		if k.Namespace == ns {
+			names = append(names, k.Name)
+		}
+	}
+	return names
 }
 
 func missingKey(ix *index, p kube.Pod, container, kind, name, key string, ev []Evidence) *problem {

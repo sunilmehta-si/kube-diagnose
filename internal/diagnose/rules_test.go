@@ -6595,3 +6595,28 @@ func TestExtendedResourceNameNearOneTheNodesAdvertise(t *testing.T) {
 		t.Errorf("fix: %s", f.Fix)
 	}
 }
+
+func TestMissingConfigMapOrSecretNamesTheOneMeant(t *testing.T) {
+	s := snap()
+	deployment(s, "api", 1, 0)
+	p := pod("api-rs-a", "api")
+	p.Spec.Containers[0].EnvFrom = []kube.EnvFromSource{{ConfigMapRef: &kube.NameRef{Name: "api-configs"}}}
+	waiting(&p, "CreateContainerConfigError", `configmap "api-configs" not found`)
+	s.Pods = []kube.Pod{p}
+	s.ConfigMaps = []kube.KeySet{keys("shop", "kube-root-ca.crt", "ca.crt"), keys("shop", "api-config", "DB_HOST")}
+	f := only(t, Diagnose(s))
+	expect(t, f, "KD130", "Deployment shop/api", "needs ConfigMap api-configs, which does not exist in namespace shop; the namespace has ConfigMap api-config, which differs by a letter")
+	if !strings.Contains(f.Fix, "Correct the name the pod refers to, api-configs, to api-config") {
+		t.Errorf("fix: %s", f.Fix)
+	}
+	// A Secret named with underscores where the namespace's has dashes.
+	s.Pods[0].Spec.Containers[0].EnvFrom = []kube.EnvFromSource{{SecretRef: &kube.NameRef{Name: "db_creds"}}}
+	s.Pods[0].Status.ContainerStatuses[0].State.Waiting.Message = `secret "db_creds" not found`
+	s.Secrets = []kube.KeySet{keys("shop", "db-creds", "password")}
+	expect(t, only(t, Diagnose(s)), "KD131", "Deployment shop/api", "the namespace has Secret db-creds")
+	// Nothing near: the plain cause.
+	s.Secrets = []kube.KeySet{keys("shop", "tls", "tls.crt")}
+	if f := only(t, Diagnose(s)); strings.Contains(f.Cause, "differs") {
+		t.Errorf("nothing near: %s", f.Cause)
+	}
+}
