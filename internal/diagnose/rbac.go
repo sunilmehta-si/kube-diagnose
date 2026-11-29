@@ -148,6 +148,15 @@ func roleMissingText(ix *index, b kube.RoleBinding, have []string) (cause, fix s
 	if other != "" {
 		cause += fmt.Sprintf("; there is a %s %s, so the roleRef's kind is wrong", other, role)
 		fix = fmt.Sprintf("Bind %s %s: a binding's roleRef cannot be changed, so delete RoleBinding %s and create it again with roleRef kind %s.", other, role, b.Metadata.Name, other)
+		return cause, fix
+	}
+	names := have
+	if b.RoleRef.Kind == "ClusterRole" {
+		names = ix.s.ClusterRoles
+	}
+	if meant := nearestName(role, names); meant != "" {
+		cause += fmt.Sprintf("; %s %s, which differs by a letter or its spelling, was most likely meant", b.RoleRef.Kind, meant)
+		fix = fmt.Sprintf("Bind %s %s: a binding's roleRef cannot be changed, so delete RoleBinding %s and create it again with roleRef name %s.", b.RoleRef.Kind, meant, b.Metadata.Name, meant)
 	}
 	return cause, fix
 }

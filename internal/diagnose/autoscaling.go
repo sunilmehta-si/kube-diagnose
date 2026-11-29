@@ -100,9 +100,20 @@ func hpaTarget(ix *index, h kube.HorizontalPodAutoscaler) *Finding {
 			What:    fmt.Sprintf("there is no %s %s in namespace %s", ref.Kind, ref.Name, h.Metadata.Namespace),
 			Command: cmdGet(ref.Kind, h.Metadata.Namespace, ref.Name, "")})
 	}
+	cause := fmt.Sprintf("HPA %s scales %s %s, which does not exist in namespace %s, so it scales nothing", h.Metadata.Name, ref.Kind, ref.Name, h.Metadata.Namespace)
+	fix := "Correct scaleTargetRef to the workload's kind and name, or delete the HPA if the workload is gone."
+	var names []string
+	for _, w := range ix.s.Workloads {
+		if w.Kind == ref.Kind && w.Metadata.Namespace == h.Metadata.Namespace {
+			names = append(names, w.Metadata.Name)
+		}
+	}
+	if meant := nearestName(ref.Name, names); meant != "" {
+		cause += fmt.Sprintf("; the namespace has %s %s, which differs by a letter or its spelling", ref.Kind, meant)
+		fix = fmt.Sprintf("Correct scaleTargetRef's name, %s, to %s, the %s the namespace has.", ref.Name, meant, ref.Kind)
+	}
 	return &Finding{Rule: "KD178", Title: "HPA targets a workload that does not exist", Severity: Warning, Object: h.Ref(),
-		Cause:    fmt.Sprintf("HPA %s scales %s %s, which does not exist in namespace %s, so it scales nothing", h.Metadata.Name, ref.Kind, ref.Name, h.Metadata.Namespace),
-		Evidence: evs, Fix: "Correct scaleTargetRef to the workload's kind and name, or delete the HPA if the workload is gone."}
+		Cause: cause, Evidence: evs, Fix: fix}
 }
 
 var reNoKind = regexp.MustCompile(`no matches for kind "([^"]+)" in group "([^"]*)"`)

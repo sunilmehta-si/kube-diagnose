@@ -6692,3 +6692,27 @@ func TestMissingBackendServiceNamesTheOneMeant(t *testing.T) {
 		t.Errorf("fix: %s", f.Fix)
 	}
 }
+
+func TestMissingRoleOrHPATargetNamesTheOneMeant(t *testing.T) {
+	s, p := rbacSnapshot()
+	s.RoleBindings[0].RoleRef.Name = "configmaps-reader"
+	*p = pod("worker-5c7d9-qwert", "worker")
+	s.Logs = nil
+	f := only(t, Diagnose(s))
+	expect(t, f, "KD227", "RoleBinding shop/read-config", "there is no Role configmaps-reader", "Role configmap-reader, which differs by a letter or its spelling, was most likely meant")
+	if !strings.Contains(f.Fix, "create it again with roleRef name configmap-reader") {
+		t.Errorf("fix: %s", f.Fix)
+	}
+
+	h := snap()
+	deployment(h, "web-api", 1, 1)
+	h.Pods = []kube.Pod{pod("web-api-rs-a", "web-api")}
+	h.HPAs = []kube.HorizontalPodAutoscaler{hpa("webapi", kube.Condition{Type: "AbleToScale", Status: "False", Reason: "FailedGetScale",
+		Message: `the HPA controller was unable to get the target's current scale: deployments.apps "webapi" not found`})}
+	h.HPAs[0].Spec.ScaleTargetRef.Name = "webapi"
+	f = only(t, Diagnose(h))
+	expect(t, f, "KD178", "HorizontalPodAutoscaler shop/webapi", "scales Deployment webapi, which does not exist", "the namespace has Deployment web-api")
+	if !strings.Contains(f.Fix, "Correct scaleTargetRef's name, webapi, to web-api") {
+		t.Errorf("fix: %s", f.Fix)
+	}
+}
