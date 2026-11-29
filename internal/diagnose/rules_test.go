@@ -6670,3 +6670,25 @@ func TestMissingClaimServiceAccountOrRuntimeClassNamesTheOneMeant(t *testing.T) 
 	f = only(t, Diagnose(s))
 	expect(t, f, "KD183", "Deployment shop/web", "RuntimeClass kata-container, which does not exist", "the cluster has RuntimeClass kata-containers")
 }
+
+func TestMissingBackendServiceNamesTheOneMeant(t *testing.T) {
+	s := snap()
+	defaultIngressClass(s)
+	s.Pods = []kube.Pod{pod("web", "")}
+	s.Services = []kube.Service{service("web", map[string]string{"app": "web"}, named("http"))}
+	s.EndpointSlices = []kube.EndpointSlice{slice("web", 1)}
+	s.Ingresses = []kube.Ingress{ingress("shop", "webs", 80, "")}
+	f := only(t, Diagnose(s))
+	expect(t, f, "KD165", "Ingress shop/shop", "Service webs (for shop.example.com/api), which does not exist", "the namespace has Service web, which differs from webs by a letter")
+	if !strings.Contains(f.Fix, "Correct the backend Service name in Ingress shop (webs to web)") {
+		t.Errorf("fix: %s", f.Fix)
+	}
+
+	g := gatewaySnapshot()
+	g.Routes[0].Spec.Rules[0].BackendRefs[0].Name = "webb"
+	f = only(t, Diagnose(g))
+	expect(t, f, "KD362", "HTTPRoute shop/shop", "Service webb (from rule 1), which does not exist", "the namespace has Service web, which differs from webb")
+	if !strings.Contains(f.Fix, "(webb to web)") {
+		t.Errorf("fix: %s", f.Fix)
+	}
+}

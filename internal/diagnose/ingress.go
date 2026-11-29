@@ -96,9 +96,14 @@ func ingressFindings(ix *index) []Finding {
 		}
 		sort.Strings(parts)
 		ev = append([]Evidence{{Object: ing.Ref(), What: "Ingress backends", Command: cmdGet("ingress", ns, ing.Metadata.Name, "{.spec}")}}, ev...)
+		note, fixes := meantServices(ix, ns, names)
+		fix := "Correct the backend Service name in the Ingress, or create the Service."
+		if len(fixes) > 0 {
+			fix = fmt.Sprintf("Correct the backend Service name in Ingress %s (%s), or create the Service if it is another.", ing.Metadata.Name, strings.Join(fixes, ", "))
+		}
 		out = append(out, Finding{Rule: "KD165", Title: "Ingress sends traffic to a Service that does not exist", Severity: Critical, Object: ing.Ref(),
-			Cause:    fmt.Sprintf("Ingress %s sends traffic to Service %s, which does not exist in namespace %s, so the controller answers those requests with an error (usually 503)", ing.Metadata.Name, strings.Join(parts, " and "), ns),
-			Evidence: ev, Fix: "Correct the backend Service name in the Ingress, or create the Service."})
+			Cause:    fmt.Sprintf("Ingress %s sends traffic to Service %s, which does not exist in namespace %s, so the controller answers those requests with an error (usually 503)%s", ing.Metadata.Name, strings.Join(parts, " and "), ns, note),
+			Evidence: ev, Fix: fix})
 	}
 	return out
 }

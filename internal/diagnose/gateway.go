@@ -274,11 +274,22 @@ func routeBackendFindings(ix *index, rt kube.Route) []Finding {
 		parts = append(parts, fmt.Sprintf("%s (from %s)", n, strings.Join(missing[n], ", ")))
 	}
 	sort.Strings(parts)
+	var local []string
+	for _, n := range sortedKeys(missing) {
+		if !strings.Contains(n, "/") {
+			local = append(local, n)
+		}
+	}
+	note, fixes := meantServices(ix, rt.Metadata.Namespace, local)
+	fix := fmt.Sprintf("Correct the backendRef's name in %s %s, or create the Service.", rt.Kind, rt.Metadata.Name)
+	if len(fixes) > 0 {
+		fix = fmt.Sprintf("Correct the backendRef's name in %s %s (%s), or create the Service if it is another.", rt.Kind, rt.Metadata.Name, strings.Join(fixes, ", "))
+	}
 	return []Finding{{Rule: "KD362", Title: "Route sends traffic to a Service that does not exist", Severity: Critical, Object: rt.Ref(),
-		Cause: fmt.Sprintf("%s %s sends traffic to Service %s, which does not exist, so the Gateway answers the requests that rule matches with an error (HTTP 500, as the Gateway API requires for a backend it cannot resolve)",
-			rt.Kind, rt.Metadata.Name, strings.Join(parts, " and ")),
+		Cause: fmt.Sprintf("%s %s sends traffic to Service %s, which does not exist, so the Gateway answers the requests that rule matches with an error (HTTP 500, as the Gateway API requires for a backend it cannot resolve)%s",
+			rt.Kind, rt.Metadata.Name, strings.Join(parts, " and "), note),
 		Evidence: append([]Evidence{routeEvidence(rt, rt.Kind+" backendRefs", "{.spec.rules[*].backendRefs}")}, ev...),
-		Fix:      fmt.Sprintf("Correct the backendRef's name in %s %s, or create the Service.", rt.Kind, rt.Metadata.Name)}}
+		Fix:      fix}}
 }
 
 // routePortFindings finds a route rule that sends traffic to a port its Service does not expose. A backendRef's port
