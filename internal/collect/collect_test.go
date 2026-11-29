@@ -161,7 +161,7 @@ func TestCollect(t *testing.T) {
 			t.Errorf("secrets must be read as key names only: %v", c)
 		}
 		if c[0] == "get" && c[1] != "nodes" && c[1] != "storageclasses.storage.k8s.io" && c[1] != "persistentvolumes" && c[1] != "ingressclasses.networking.k8s.io" && c[1] != "namespaces" && c[1] != "clusterroles.rbac.authorization.k8s.io" && c[1] != "gatewayclasses.gateway.networking.k8s.io" &&
-			c[1] != "deviceclasses.resource.k8s.io" && c[1] != "resourceslices.resource.k8s.io" && c[1] != "runtimeclasses.node.k8s.io" &&
+			c[1] != "deviceclasses.resource.k8s.io" && c[1] != "resourceslices.resource.k8s.io" && c[1] != "runtimeclasses.node.k8s.io" && c[1] != "priorityclasses.scheduling.k8s.io" &&
 			!(c[len(c)-2] == "-n" && c[len(c)-1] == "shop") {
 			t.Errorf("namespaced read not scoped to the namespace: %v", c)
 		}
@@ -459,6 +459,19 @@ func TestCollectReadsRuntimeClassesAndTheirScheduling(t *testing.T) {
 	}
 	if len(s.RuntimeClasses) != 1 || s.RuntimeClasses[0].Handler != "runsc" || s.RuntimeClasses[0].Scheduling.NodeSelector["sandbox"] != "gvisor" {
 		t.Errorf("runtime classes %+v", s.RuntimeClasses)
+	}
+}
+
+func TestCollectReadsPriorityClasses(t *testing.T) {
+	f := &fake{answers: map[string]string{
+		"get priorityclasses.scheduling.k8s.io": `{"items":[{"metadata":{"name":"high-priority"},"value":100000,"description":"for checkout"}]}`,
+	}}
+	s, err := Collect(context.Background(), f, Options{Namespace: "shop"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(s.PriorityClasses) != 1 || s.PriorityClasses[0].Metadata.Name != "high-priority" || s.PriorityClasses[0].Value != 100000 {
+		t.Errorf("priority classes %+v", s.PriorityClasses)
 	}
 }
 

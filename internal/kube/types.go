@@ -1473,6 +1473,12 @@ func OfficialBaseImage(repo string) string {
 	return ""
 }
 
+// PriorityClass is a name pods take their scheduling priority from; only its name and value are read.
+type PriorityClass struct {
+	Metadata ObjectMeta `json:"metadata"`
+	Value    int32      `json:"value"`
+}
+
 // RuntimeClass names a container runtime handler (gVisor's runsc, Kata). Its scheduling section is merged into every
 // pod that uses it at admission: its nodeSelector into the pod's, its tolerations into the pod's.
 type RuntimeClass struct {
