@@ -6456,3 +6456,29 @@ func TestInitContainerRunsBeforeTheSidecarItNeeds(t *testing.T) {
 		t.Errorf("sidecar first: %s", f.Cause)
 	}
 }
+
+func TestImagePullSecretFromTheServiceAccountIsMissing(t *testing.T) {
+	s := snap()
+	deployment(s, "web", 1, 0)
+	p := pod("web-rs-a", "web")
+	p.Spec.Containers[0].Image = "ghcr.io/acme/web:2.0"
+	p.Spec.ServiceAccountName = "web"
+	// The API server copied the ServiceAccount's pull secret into the pod; the Deployment's template names none.
+	p.Spec.ImagePullSecrets = []kube.LocalObjectReference{{Name: "ghcr-creds"}}
+	waiting(&p, "ImagePullBackOff", "")
+	s.Pods = []kube.Pod{p}
+	sa := kube.ServiceAccount{Metadata: kube.ObjectMeta{Name: "web", Namespace: "shop"}, ImagePullSecrets: []kube.LocalObjectReference{{Name: "ghcr-creds"}}}
+	s.ServiceAccounts = []kube.ServiceAccount{sa}
+	s.Secrets = []kube.KeySet{keys("shop", "default-token", "token")}
+	s.Events = []kube.Event{event("Pod", "web-rs-a", "Failed", `Failed to pull image "ghcr.io/acme/web:2.0": failed to authorize: 401 Unauthorized`, 0)}
+	f := only(t, Diagnose(s))
+	expect(t, f, "KD106", "Deployment shop/web", "imagePullSecret ghcr-creds, which does not exist", "got ghcr-creds from ServiceAccount web, which lists it")
+	if !strings.Contains(f.Fix, "correct ServiceAccount web's imagePullSecrets") {
+		t.Errorf("fix: %s", f.Fix)
+	}
+	// The template names it: the pod's own setting, not the ServiceAccount's.
+	s.Workloads[0].Spec.Template.Spec.ImagePullSecrets = []kube.LocalObjectReference{{Name: "ghcr-creds"}}
+	if f := only(t, Diagnose(s)); strings.Contains(f.Cause, "ServiceAccount") {
+		t.Errorf("template names it: %s", f.Cause)
+	}
+}
