@@ -6716,3 +6716,23 @@ func TestMissingRoleOrHPATargetNamesTheOneMeant(t *testing.T) {
 		t.Errorf("fix: %s", f.Fix)
 	}
 }
+
+func TestCrashOnAServiceNameALetterOff(t *testing.T) {
+	s := snap()
+	deployment(s, "api", 1, 0)
+	p := pod("api-rs-a", "api")
+	p.Spec.Containers[0].Env = []kube.EnvVar{{Name: "DB_HOST", Value: "postgress"}}
+	crashed(&p, 1, "Error", 4)
+	d := pod("postgres-0", "")
+	d.Metadata.Labels = map[string]string{"app": "postgres"}
+	s.Pods = []kube.Pod{p, d}
+	s.Services = []kube.Service{service("postgres", map[string]string{"app": "postgres"}, port(8080))}
+	s.EndpointSlices = []kube.EndpointSlice{slice("postgres", 1)}
+	s.Logs = []snapshot.Log{{Pod: p.Ref(), Container: "web", Previous: true,
+		Lines: []string{`could not translate host name "postgress" to address: Name or service not known`}}}
+	f := only(t, Diagnose(s))
+	expect(t, f, "KD121", "Deployment shop/api", "cannot resolve postgress", "the namespace has Service postgres, which differs by a letter")
+	if !strings.Contains(f.Fix, "Correct the host name postgress to postgres in DB_HOST=postgress") {
+		t.Errorf("fix: %s", f.Fix)
+	}
+}

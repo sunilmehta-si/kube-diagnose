@@ -1443,9 +1443,22 @@ func crash(ix *index, p kube.Pod, cs kube.ContainerStatus) *problem {
 		return pr
 	}
 	if svcNS, svc, line, ok := ix.missingService(p.Metadata.Namespace, log.Lines); ok {
-		return newProblem(p, cs.Name, "KD121", "Container looks up a Service that does not exist", Critical,
-			fmt.Sprintf("container %s exits because it cannot resolve %s: there is no Service %s in namespace %s; its log says: %q", cs.Name, svc, svc, svcNS, clip(line, 200)),
-			"nosvc|"+svcNS+"/"+svc, fmt.Sprintf("Create Service %s in namespace %s (or deploy what it fronts), or correct the host name the app connects to in its configuration.", svc, svcNS),
+		cause := fmt.Sprintf("container %s exits because it cannot resolve %s: there is no Service %s in namespace %s; its log says: %q", cs.Name, svc, svc, svcNS, clip(line, 200))
+		fix := fmt.Sprintf("Create Service %s in namespace %s (or deploy what it fronts), or correct the host name the app connects to in its configuration.", svc, svcNS)
+		if meant := nearestName(svc, ix.serviceNames(svcNS)); meant != "" {
+			cause += fmt.Sprintf("; the namespace has Service %s, which differs by a letter or its spelling", meant)
+			where := "the app's configuration"
+			if c, ok := containerSpec(p, cs.Name); ok {
+				for _, e := range c.Env {
+					if wordIn(e.Value, svc) {
+						where = fmt.Sprintf("%s=%s", e.Name, e.Value)
+						break
+					}
+				}
+			}
+			fix = fmt.Sprintf("Correct the host name %s to %s in %s.", svc, meant, where)
+		}
+		return newProblem(p, cs.Name, "KD121", "Container looks up a Service that does not exist", Critical, cause, "nosvc|"+svcNS+"/"+svc, fix,
 			append(ev, Evidence{Object: kube.Ref{Kind: "Service", Namespace: svcNS, Name: svc},
 				What: fmt.Sprintf("there is no Service %s in namespace %s", svc, svcNS), Command: cmdGet("service", svcNS, svc, "")})...)
 	}
