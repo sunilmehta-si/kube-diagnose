@@ -1,0 +1,14 @@
+{
+  "namespace": "kd-rolebinding-role-name-near",
+  "description": "A RoleBinding grants Role configmaps-reader to the app ServiceAccount; the namespace's Role is configmap-reader, so the binding grants nothing and the API server answers the worker with 403.",
+  "rule": "KD227",
+  "object": "Deployment/worker",
+  "keywords": [
+    [
+      "configmaps-reader"
+    ],
+    [
+      "configmap-reader, which differs"
+    ]
+  ]
+}
