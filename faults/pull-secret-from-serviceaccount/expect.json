@@ -1,0 +1,14 @@
+{
+  "namespace": "kd-pull-secret-from-serviceaccount",
+  "description": "The web pods run as ServiceAccount web, whose imagePullSecrets name ghcr-creds, a Secret that does not exist; the Deployment names no pull secret, and the API server copies the ServiceAccount's into each pod, so the private image is pulled without credentials.",
+  "rule": "KD106",
+  "object": "Deployment/web",
+  "keywords": [
+    [
+      "ghcr-creds"
+    ],
+    [
+      "ServiceAccount web"
+    ]
+  ]
+}
