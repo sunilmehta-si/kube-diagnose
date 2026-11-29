@@ -6,8 +6,8 @@ import (
 	"strings"
 )
 
-// near reports whether two names differ only in case and separators, or by a letter or two in names long enough to
-// tell (ssd and sdd, gpu-pool and gpupool).
+// near reports whether two names differ only in case and separators, by a letter or two in names long enough to
+// tell (ssd and sdd, gpu-pool and gpupool), or by two letters swapped (pubilc and public).
 func near(a, b string) bool {
 	if a == b {
 		return false
@@ -15,7 +15,11 @@ func near(a, b string) bool {
 	if normalKey(a) == normalKey(b) {
 		return true
 	}
-	return len(a) >= 3 && len(b) >= 3 && editDistance(strings.ToLower(a), strings.ToLower(b)) <= 1+min(len(a), len(b))/8
+	if len(a) < 3 || len(b) < 3 {
+		return false
+	}
+	la, lb := strings.ToLower(a), strings.ToLower(b)
+	return editDistance(la, lb) <= 1+min(len(a), len(b))/8 || swapped(la, lb)
 }
 
 // nearestName returns the name, of those that exist, that a name nothing has was most likely meant to be: one that

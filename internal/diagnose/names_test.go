@@ -14,6 +14,7 @@ func TestNearestName(t *testing.T) {
 		{"web", []string{"api", "db"}, ""},
 		{"api", []string{"api"}, ""},
 		{"payments", []string{"payment-gateway"}, ""},
+		{"pubilc", []string{"private", "public"}, "public"},
 	} {
 		if got := nearestName(c.want, c.have); got != c.got {
 			t.Errorf("nearestName(%q, %v) = %q; want %q", c.want, c.have, got, c.got)
