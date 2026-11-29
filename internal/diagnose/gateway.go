@@ -664,16 +664,22 @@ func backendNotGranted(ix *index, rt kube.Route) *Finding {
 
 // granted reports whether a ReferenceGrant in the backend's namespace lets the route refer to its Service.
 func granted(ix *index, rt kube.Route, b routeBackend) bool {
+	return refGranted(ix, rt.Kind, rt.Metadata.Namespace, b.ns, "Service", b.ref.Name)
+}
+
+// refGranted reports whether a ReferenceGrant in namespace toNS lets a Gateway API object of kind fromKind in fromNS
+// refer to a core object (a Service, a Secret) of kind toKind named name there.
+func refGranted(ix *index, fromKind, fromNS, toNS, toKind, name string) bool {
 	for _, g := range ix.s.ReferenceGrants {
-		if g.Metadata.Namespace != b.ns {
+		if g.Metadata.Namespace != toNS {
 			continue
 		}
 		from := false
 		for _, f := range g.Spec.From {
-			from = from || f.Group == "gateway.networking.k8s.io" && f.Kind == rt.Kind && f.Namespace == rt.Metadata.Namespace
+			from = from || f.Group == "gateway.networking.k8s.io" && f.Kind == fromKind && f.Namespace == fromNS
 		}
 		for _, t := range g.Spec.To {
-			if from && t.Group == "" && t.Kind == "Service" && (t.Name == "" || t.Name == b.ref.Name) {
+			if from && t.Group == "" && t.Kind == toKind && (t.Name == "" || t.Name == name) {
 				return true
 			}
 		}
