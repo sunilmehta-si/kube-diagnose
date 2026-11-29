@@ -6386,3 +6386,33 @@ func TestEnvFromKeyNameDiffersFromTheVariable(t *testing.T) {
 		}
 	}
 }
+
+func TestOptionalVolumeWhoseObjectIsMissingMountsEmpty(t *testing.T) {
+	s := snap()
+	deployment(s, "api", 1, 0)
+	p := pod("api-rs-a", "api")
+	p.Spec.Containers[0].VolumeMounts = []kube.VolumeMount{{Name: "config", MountPath: "/etc/app"}}
+	p.Spec.Volumes = []kube.Volume{{Name: "config", ConfigMap: &kube.ConfigMapVolumeSource{Name: "api-config", Optional: yes()}}}
+	crashed(&p, 1, "Error", 4)
+	s.Pods = []kube.Pod{p}
+	s.ConfigMaps = []kube.KeySet{keys("shop", "kube-root-ca.crt", "ca.crt")}
+	s.Logs = []snapshot.Log{{Pod: p.Ref(), Container: "web", Previous: true, Lines: []string{"cat: can't open '/etc/app/settings.yaml': No such file or directory"}}}
+	f := only(t, Diagnose(s))
+	expect(t, f, "KD230", "Deployment shop/api", "/etc/app/settings.yaml does not exist: there is no ConfigMap api-config in namespace shop, and the volume is marked optional, so the kubelet mounted it empty at /etc/app")
+	if !strings.Contains(f.Fix, "Create ConfigMap api-config with key settings.yaml") || !strings.Contains(f.Fix, "drop optional: true") {
+		t.Errorf("fix: %s", f.Fix)
+	}
+	// A volume that is not optional never mounts without its object: the pod waits at mount, which is KD130's.
+	s.Pods[0].Spec.Volumes[0].ConfigMap.Optional = nil
+	if f := only(t, Diagnose(s)); f.Rule == "KD230" && strings.Contains(f.Cause, "optional") {
+		t.Errorf("not optional: %s", f.Cause)
+	}
+	// The ConfigMaps were not read: nothing can be said of one being missing.
+	s.Pods[0].Spec.Volumes[0].ConfigMap.Optional = yes()
+	s.Gaps = []snapshot.Gap{{Resource: "configmaps"}}
+	for _, f := range Diagnose(s).Findings {
+		if f.Rule == "KD230" {
+			t.Errorf("configmaps unread: %s", f.Cause)
+		}
+	}
+}
