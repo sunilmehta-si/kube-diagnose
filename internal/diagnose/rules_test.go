@@ -305,6 +305,9 @@ func TestMissingConfigMapVolume(t *testing.T) {
 	s.Pods = []kube.Pod{p}
 	s.Events = []kube.Event{event("Pod", "web", "FailedMount", `MountVolume.SetUp failed for volume "config" : configmap "nginx-conf" not found`, 0)}
 	expect(t, only(t, Diagnose(s)), "KD130", "Pod shop/web", "a volume of the pod needs ConfigMap nginx-conf")
+	// The near name holds for a volume too.
+	s.ConfigMaps = []kube.KeySet{keys("shop", "nginx-config", "nginx.conf")}
+	expect(t, only(t, Diagnose(s)), "KD130", "Pod shop/web", "a volume of the pod needs ConfigMap nginx-conf", "the namespace has ConfigMap nginx-config")
 }
 
 func TestUnschedulableInsufficientCPU(t *testing.T) {

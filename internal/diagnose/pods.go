@@ -810,7 +810,11 @@ func missingObject(ix *index, p kube.Pod, container, kind, name string, ev []Evi
 		ev = append(ev, Evidence{Object: kube.Ref{Kind: k, Namespace: ns, Name: name},
 			What: fmt.Sprintf("there is no %s %s in namespace %s", k, name, ns), Command: cmdGet(k, ns, name, "")})
 	}
-	cause := fmt.Sprintf("container %s needs %s %s, which does not exist in namespace %s", container, k, name, ns)
+	who := "container " + container
+	if container == "" {
+		who = "a volume of the pod" // a mount fails before any container is created
+	}
+	cause := fmt.Sprintf("%s needs %s %s, which does not exist in namespace %s", who, k, name, ns)
 	fix := fmt.Sprintf("Create %s %s in namespace %s, or correct the name the pod refers to.", k, name, ns)
 	if meant := nearestName(name, ix.objectNames(strings.ToLower(k), ns)); meant != "" {
 		cause += fmt.Sprintf("; the namespace has %s %s, which differs by a letter or its spelling", k, meant)
@@ -931,14 +935,10 @@ func mountProblem(ix *index, p kube.Pod) *problem {
 	for _, e := range ix.eventsFor(p.Ref(), "FailedMount") {
 		ev := []Evidence{eventEvidence(p.Ref(), e)}
 		if m := reMountCM.FindStringSubmatch(e.Message); m != nil {
-			pr := missingObject(ix, p, "", "configmap", m[1], ev)
-			pr.cause = fmt.Sprintf("a volume of the pod needs ConfigMap %s, which does not exist in namespace %s", m[1], p.Metadata.Namespace)
-			return pr
+			return missingObject(ix, p, "", "configmap", m[1], ev)
 		}
 		if m := reMountSecret.FindStringSubmatch(e.Message); m != nil {
-			pr := missingObject(ix, p, "", "secret", m[1], ev)
-			pr.cause = fmt.Sprintf("a volume of the pod needs Secret %s, which does not exist in namespace %s", m[1], p.Metadata.Namespace)
-			return pr
+			return missingObject(ix, p, "", "secret", m[1], ev)
 		}
 		if m := reHostPath.FindStringSubmatch(e.Message); m != nil {
 			node := orNode(p.Spec.NodeName)
