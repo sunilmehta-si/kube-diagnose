@@ -49,12 +49,12 @@ wrong port, on kind ([`testdata/faults`](testdata/faults)). A test keeps this bl
   every push and scores kube-diagnose, k8sgpt and HolmesGPT by the same test.
 
 It knows 239 rules ([docs/rules.md](docs/rules.md)): images that do not exist, cannot be pulled, are rate-limited, have
-no build for the node's platform or are not on the node with pull policy Never, pull secrets that are missing or of the
-wrong type, images named for registry localhost, which on a node is the node itself, commands written as one string, a flag and its value written as one argument, flags written under command
+no build for the node's platform or are not on the node with pull policy Never, pull secrets that are missing (one a ServiceAccount adds to every pod among them) or of
+the wrong type, images named for registry localhost, which on a node is the node itself, commands written as one string, a flag and its value written as one argument, flags written under command
 where args is meant, scripts whose interpreter the image does not have or that were saved with Windows line endings,
 commands using a $(VARIABLE) the container does not define or the shell's $VARIABLE or an operator such as && with no
 shell, env values that refer to a variable defined after them, volumes mounted over the command, Localhost seccomp
-profiles the node does not have, AppArmor profiles it has not loaded, base and language images run with no command,
+profiles the node does not have, AppArmor profiles it has not loaded, base and language images run with no command or with args and no entrypoint,
 whose shell or interpreter (python3, node) exits at once, working directories that are a file in the image, values that
 kept a YAML block's final newline, memory limits without a unit (memory: 512 is bytes), RuntimeClasses whose handler the node's runtime lacks,
 crashes (with the exit code explained and the log line that reads like the error quoted, and traced to the Service the
@@ -70,8 +70,9 @@ or the subresource (pods/log) or only by resourceNames for a list, the permissio
 RoleBinding for a cluster-wide request or to another ServiceAccount than the pod's, the RoleBinding that names a Role or
 a ServiceAccount that does not exist (or a Role bound as a ClusterRole), the IP address it was given in place of the
 Service's name or the hostAliases line that sends the Service's name to an old address, the optional key or pod label
-whose absence left a variable unset, the envFrom key written db-host for the DB_HOST it reads, the file its init container wrote
-where it mounts the volume elsewhere, the key file whose mode lets others read it, the user ID its image's /etc/passwd
+whose absence left a variable unset, the envFrom key written db-host for the DB_HOST it reads, the sidecar it needs declared after it, the ConfigMap
+volume marked optional that mounted empty, the file its init container wrote
+where it mounts the volume elsewhere, the key file whose mode lets others read it (a mode written without its leading zero among them), the user ID its image's /etc/passwd
 lacks, the ConfigMap mounted as a directory where it reads a file, the /dev/shm it filled (the runtime's 64 MiB), the
 API server's 401 for a projected token minted for another audience, the StatefulSet peers it could not resolve because
 their Service publishes ready pods only, or the token automounting turned off), out-of-memory kills (a memory-backed
@@ -129,6 +130,11 @@ startingDeadlineSeconds too short, Jobs left by spec.managedBy to a controller t
 where it is not installed or their LocalQueue does not exist, DaemonSets that match no node, StatefulSets and DaemonSets whose OnDelete strategy,
 or a StatefulSet partition, leaves a template change on no pod, CronJobs whose failed runs are deleted at once, Jobs
 with parallelism 0 or held open by a sidecar that never exits, and nodes that are not ready.
+
+Where a pod, a claim, a route or a binding names an object that does not exist, it also names the one that does and
+was most likely meant: a ConfigMap, Secret, claim, ServiceAccount, StorageClass, PriorityClass, RuntimeClass, Service,
+Gateway, GatewayClass, Role or HPA target a letter off, spelled with other separators or with two letters swapped,
+and the node label, toleration or extended resource a pod nearly asks for.
 
 ## Install
 
