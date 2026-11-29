@@ -1,0 +1,14 @@
+{
+  "namespace": "kd-hpa-target-name-near",
+  "description": "HPA checkout scales Deployment check-out; the namespace's Deployment is checkout, so the HPA scales nothing and checkout stays at one replica.",
+  "rule": "KD178",
+  "object": "HorizontalPodAutoscaler/checkout",
+  "keywords": [
+    [
+      "check-out"
+    ],
+    [
+      "has Deployment checkout"
+    ]
+  ]
+}
