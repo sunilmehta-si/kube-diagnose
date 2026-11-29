@@ -16,7 +16,7 @@
   ConfigMaps and Secrets (KD130, KD131, for env and volumes), claims (KD153), StorageClasses (KD150), ServiceAccounts
   (KD171), PriorityClasses (KD175), RuntimeClasses (KD183), registry Secrets for imagePullSecrets (KD106), Services an
   Ingress, a route or an app's host name names (KD165, KD362, KD121, with the variable that holds the host), Gateways
-  and GatewayClasses (KD364, KD365), Roles (KD227) and HPA targets (KD178). The node label a nodeSelector nearly asks
+  and GatewayClasses (KD364, KD365), Roles and a binding's ServiceAccounts (KD227, KD228) and HPA targets (KD178). The node label a nodeSelector nearly asks
   for (KD141), the toleration nearly matching a taint (KD142) and the extended resource nearly requested (KD140) too.
 - PriorityClasses (names and values) and a ServiceAccount's imagePullSecrets are read; `record --redact` renames both.
 - 20 fault scenarios, 267 broken namespaces in all: one for each cause above that a kind cluster can show.

@@ -133,7 +133,7 @@ with parallelism 0 or held open by a sidecar that never exits, and nodes that ar
 
 Where a pod, a claim, a route or a binding names an object that does not exist, it also names the one that does and
 was most likely meant: a ConfigMap, Secret, claim, ServiceAccount, StorageClass, PriorityClass, RuntimeClass, Service,
-Gateway, GatewayClass, Role or HPA target a letter off, spelled with other separators or with two letters swapped,
+Gateway, GatewayClass, Role, a binding's ServiceAccount or an HPA target a letter off, spelled with other separators or with two letters swapped,
 and the node label, toleration or extended resource a pod nearly asks for.
 
 ## Install
