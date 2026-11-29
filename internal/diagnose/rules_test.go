@@ -6630,3 +6630,43 @@ func TestMissingConfigMapOrSecretNamesTheOneMeant(t *testing.T) {
 		t.Errorf("nothing near: %s", f.Cause)
 	}
 }
+
+func TestMissingClaimServiceAccountOrRuntimeClassNamesTheOneMeant(t *testing.T) {
+	// A claim name a letter off the namespace's claim.
+	s := snap()
+	var pvc kube.PersistentVolumeClaim
+	pvc.Metadata = kube.ObjectMeta{Name: "data", Namespace: "shop"}
+	pvc.Status.Phase = "Bound"
+	s.PVCs = []kube.PersistentVolumeClaim{pvc}
+	p := pod("db", "")
+	p.Spec.NodeName = ""
+	p.Spec.Volumes = []kube.Volume{{Name: "data", PersistentVolumeClaim: &kube.PVCVolumeSource{ClaimName: "date"}}}
+	p.Status.Phase, p.Status.ContainerStatuses = "Pending", nil
+	p.Status.Conditions = []kube.Condition{{Type: "PodScheduled", Status: "False", Reason: "Unschedulable",
+		Message: `0/1 nodes are available: persistentvolumeclaim "date" not found. preemption: 0/1 nodes are available: 1 Preemption is not helpful for scheduling.`}}
+	s.Pods = []kube.Pod{p}
+	f := only(t, Diagnose(s))
+	expect(t, f, "KD153", "Pod shop/db", "PersistentVolumeClaim date, which does not exist in namespace shop; the namespace has claim data")
+	if !strings.Contains(f.Fix, "Correct the pod's claimName, date, to data") {
+		t.Errorf("fix: %s", f.Fix)
+	}
+
+	// A ServiceAccount spelled without one of its dashes.
+	s = snap()
+	deployment(s, "web", 1, 0)
+	s.Workloads[1].Status.Replicas = 0
+	s.ServiceAccounts = []kube.ServiceAccount{{Metadata: kube.ObjectMeta{Name: "default", Namespace: "shop"}}, {Metadata: kube.ObjectMeta{Name: "web-service-account", Namespace: "shop"}}}
+	s.Events = []kube.Event{event("ReplicaSet", "web-rs", "FailedCreate", `Error creating: pods "web-rs-" is forbidden: error looking up service account shop/web-serviceaccount: serviceaccount "web-serviceaccount" not found`, 0)}
+	f = only(t, Diagnose(s))
+	expect(t, f, "KD171", "Deployment shop/web", "ServiceAccount web-serviceaccount, which does not exist", "the namespace has ServiceAccount web-service-account")
+	if !strings.Contains(f.Fix, "Correct the pods' serviceAccountName, web-serviceaccount, to web-service-account") {
+		t.Errorf("fix: %s", f.Fix)
+	}
+
+	// A RuntimeClass a letter short of the cluster's.
+	s.ServiceAccounts = nil
+	s.RuntimeClasses = []kube.RuntimeClass{{Metadata: kube.ObjectMeta{Name: "kata-containers"}, Handler: "kata"}}
+	s.Events = []kube.Event{event("ReplicaSet", "web-rs", "FailedCreate", `Error creating: pods "web-rs-x7k2p" is forbidden: pod rejected: RuntimeClass "kata-container" not found`, 0)}
+	f = only(t, Diagnose(s))
+	expect(t, f, "KD183", "Deployment shop/web", "RuntimeClass kata-container, which does not exist", "the cluster has RuntimeClass kata-containers")
+}

@@ -457,9 +457,19 @@ func pvcBlocked(ix *index, p kube.Pod, text string) *problem {
 		pvc, ok := ix.pvcs[nsName{p.Metadata.Namespace, claim}]
 		ref := kube.Ref{Kind: "PersistentVolumeClaim", Namespace: p.Metadata.Namespace, Name: claim}
 		if !ok && ix.read("persistentvolumeclaims") {
-			return newProblem(p, "", "KD153", "PersistentVolumeClaim does not exist", Critical,
-				fmt.Sprintf("the pod mounts PersistentVolumeClaim %s, which does not exist in namespace %s", claim, p.Metadata.Namespace),
-				"nopvc|"+claim, fmt.Sprintf("Create PersistentVolumeClaim %s, or correct the claimName in the pod spec.", claim),
+			cause := fmt.Sprintf("the pod mounts PersistentVolumeClaim %s, which does not exist in namespace %s", claim, p.Metadata.Namespace)
+			fix := fmt.Sprintf("Create PersistentVolumeClaim %s, or correct the claimName in the pod spec.", claim)
+			var claims []string
+			for _, c := range ix.s.PVCs {
+				if c.Metadata.Namespace == p.Metadata.Namespace {
+					claims = append(claims, c.Metadata.Name)
+				}
+			}
+			if meant := nearestName(claim, claims); meant != "" {
+				cause += fmt.Sprintf("; the namespace has claim %s, which differs by a letter or its spelling", meant)
+				fix = fmt.Sprintf("Correct the pod's claimName, %s, to %s, the claim the namespace has; or create PersistentVolumeClaim %s if it is another.", claim, meant, claim)
+			}
+			return newProblem(p, "", "KD153", "PersistentVolumeClaim does not exist", Critical, cause, "nopvc|"+claim, fix,
 				Evidence{Object: ref, What: "there is no PersistentVolumeClaim " + claim, Command: cmdGet("pvc", p.Metadata.Namespace, claim, "")})
 		}
 		if ok && pvc.Status.Phase != "Bound" {
