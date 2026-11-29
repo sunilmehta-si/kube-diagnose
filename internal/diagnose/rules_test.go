@@ -4151,7 +4151,8 @@ func TestRoleBindingNamesAServiceAccountThatDoesNotExist(t *testing.T) {
 	s.RoleBindings[0].Subjects[0].Name = "apps"
 	f := only(t, Diagnose(s))
 	expect(t, f, "KD228", "ReplicaSet shop/worker-rs", "refuses its ServiceAccount app, which no RoleBinding of namespace shop names",
-		"RoleBinding read-config grants Role configmap-reader to ServiceAccount apps", "there is no ServiceAccount apps")
+		"RoleBinding read-config grants Role configmap-reader to ServiceAccount apps", "there is no ServiceAccount apps",
+		"ServiceAccount app, which differs by a letter or its spelling, exists and was most likely meant")
 	if !strings.HasPrefix(f.Fix, "Set the subject of RoleBinding read-config to ServiceAccount app (a binding's subjects can be edited)") {
 		t.Errorf("fix %q", f.Fix)
 	}
@@ -4164,6 +4165,7 @@ func TestRoleBindingNamesAServiceAccountThatDoesNotExist(t *testing.T) {
 	s.Logs = nil
 	f = only(t, Diagnose(s))
 	expect(t, f, "KD228", "RoleBinding shop/read-config", "there is no ServiceAccount apps in namespace shop, so nothing receives the permission",
+		"ServiceAccount app, which differs by a letter or its spelling, exists and was most likely meant",
 		"pods here run as ServiceAccount app, which no RoleBinding of the namespace names")
 	if f.Severity != Warning {
 		t.Errorf("severity %v", f.Severity)
