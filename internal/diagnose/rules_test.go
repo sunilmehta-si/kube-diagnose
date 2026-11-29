@@ -6753,3 +6753,21 @@ func TestImagePullSecretNameALetterOff(t *testing.T) {
 		t.Errorf("fix: %s", f.Fix)
 	}
 }
+
+func TestMissingGatewayOrGatewayClassNamesTheOneMeant(t *testing.T) {
+	s := gatewaySnapshot()
+	s.Routes[0].Spec.ParentRefs[0].Name = "pubilc"
+	f := only(t, Diagnose(s))
+	expect(t, f, "KD364", "HTTPRoute shop/shop", "attaches to Gateway pubilc, which does not exist", "public, which differs by a letter or its spelling, was most likely meant")
+	if !strings.Contains(f.Fix, "pubilc, to public") {
+		t.Errorf("fix: %s", f.Fix)
+	}
+	s = gatewaySnapshot()
+	s.Gateways[0].Spec.GatewayClassName = "envoy-gateway"
+	s.GatewayClasses[0].Metadata.Name = "envoy-gateways"
+	f = only(t, Diagnose(s))
+	expect(t, f, "KD365", "Gateway shop/public", "names GatewayClass envoy-gateway, which does not exist", "envoy-gateways, which differs by a letter or its spelling, was most likely meant")
+	if !strings.Contains(f.Fix, "Set gatewayClassName to envoy-gateways") {
+		t.Errorf("fix: %s", f.Fix)
+	}
+}

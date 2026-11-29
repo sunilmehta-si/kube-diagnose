@@ -407,12 +407,17 @@ func parentMissing(ix *index, rt kube.Route, p kube.ParentRef, ns string) Findin
 	if len(names) > 0 {
 		have = fmt.Sprintf("the Gateways of namespace %s are %s", ns, strings.Join(names, ", "))
 	}
+	fix := fmt.Sprintf("Correct the parentRef's name in %s %s (and its namespace, for a Gateway in another namespace), or create the Gateway.", rt.Kind, rt.Metadata.Name)
+	if meant := nearestName(p.Name, names); meant != "" {
+		have += fmt.Sprintf(", and %s, which differs by a letter or its spelling, was most likely meant", meant)
+		fix = fmt.Sprintf("Correct the parentRef's name in %s %s, %s, to %s.", rt.Kind, rt.Metadata.Name, p.Name, meant)
+	}
 	return Finding{Rule: "KD364", Title: "Route is attached to a Gateway that does not exist", Severity: Critical, Object: rt.Ref(),
 		Cause: fmt.Sprintf("%s %s attaches to Gateway %s, which does not exist in namespace %s, so no Gateway serves the route and its requests get no answer from the cluster; %s",
 			rt.Kind, rt.Metadata.Name, p.Name, ns, have),
 		Evidence: []Evidence{routeEvidence(rt, rt.Kind+" parentRefs", "{.spec.parentRefs}"),
 			{Object: kube.Ref{Kind: "Gateway", Namespace: ns, Name: p.Name}, What: have, Command: fmt.Sprintf("kubectl get gateways -n %s", ns)}},
-		Fix: fmt.Sprintf("Correct the parentRef's name in %s %s (and its namespace, for a Gateway in another namespace), or create the Gateway.", rt.Kind, rt.Metadata.Name)}
+		Fix: fix}
 }
 
 // gatewayClassMissing is a Gateway whose gatewayClassName names a class the cluster does not have: no controller
@@ -434,13 +439,18 @@ func gatewayClassMissing(ix *index, gw kube.Gateway) *Finding {
 		have = "the cluster's GatewayClasses are " + strings.Join(names, ", ")
 	}
 	ns := gw.Metadata.Namespace
+	fix := "Set gatewayClassName to a class the cluster has (kubectl get gatewayclasses); a Gateway's class cannot be changed, so delete the Gateway and create it again with the right one."
+	if meant := nearestName(gw.Spec.GatewayClassName, names); meant != "" {
+		have += fmt.Sprintf(", and %s, which differs by a letter or its spelling, was most likely meant", meant)
+		fix = fmt.Sprintf("Set gatewayClassName to %s; a Gateway's class cannot be changed, so delete Gateway %s and create it again with that class.", meant, gw.Metadata.Name)
+	}
 	return &Finding{Rule: "KD365", Title: "Gateway names a GatewayClass that does not exist", Severity: Critical, Object: gw.Ref(),
 		Cause: fmt.Sprintf("Gateway %s names GatewayClass %s, which does not exist, so no controller takes the Gateway: it gets no address, and the routes attached to it are served by nothing; %s",
 			gw.Metadata.Name, gw.Spec.GatewayClassName, have),
 		Evidence: []Evidence{{Object: gw.Ref(), What: fmt.Sprintf("Gateway %s has gatewayClassName %s", gw.Metadata.Name, gw.Spec.GatewayClassName),
 			Command: cmdGet("gateway", ns, gw.Metadata.Name, "{.spec.gatewayClassName}")},
 			{Object: kube.Ref{Kind: "GatewayClass", Name: gw.Spec.GatewayClassName}, What: have, Command: "kubectl get gatewayclasses"}},
-		Fix: "Set gatewayClassName to a class the cluster has (kubectl get gatewayclasses); a Gateway's class cannot be changed, so delete the Gateway and create it again with the right one."}
+		Fix: fix}
 }
 
 // listenersFor returns the listeners of a Gateway that a parentRef picks: the one its sectionName names and those on
