@@ -1,0 +1,37 @@
+# The api loads ConfigMap api-configs with envFrom; the namespace has api-config, so the kubelet cannot create the container (CreateContainerConfigError).
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: kd-configmap-name-plural
+
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: api-config
+  namespace: kd-configmap-name-plural
+data:
+  LOG_LEVEL: info
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: api
+  namespace: kd-configmap-name-plural
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: api
+  template:
+    metadata:
+      labels:
+        app: api
+    spec:
+      containers:
+        - name: api
+          image: docker.io/library/busybox:1.37.0@sha256:a7dbc319b1438115a207e11930dc4bb3e643dcb3ec0bdd694bb36cd8fad289ec
+          command: ["sh", "-c", "sleep 3600"]
+          envFrom:
+            - configMapRef:
+                name: api-configs
