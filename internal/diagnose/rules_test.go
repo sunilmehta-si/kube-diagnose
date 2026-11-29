@@ -889,6 +889,14 @@ func TestPriorityClassMissing(t *testing.T) {
 	s.Workloads[1].Status.Replicas = 0
 	s.Events = []kube.Event{event("ReplicaSet", "web-rs", "FailedCreate", `Error creating: pods "web-rs-" is forbidden: no PriorityClass with name business-critical was found`, 0)}
 	expect(t, only(t, Diagnose(s)), "KD175", "Deployment shop/web", "PriorityClass business-critical, which does not exist")
+	// A name a letter off one the cluster has.
+	s.PriorityClasses = []kube.PriorityClass{{Metadata: kube.ObjectMeta{Name: "business-critical"}, Value: 100000}}
+	s.Events = []kube.Event{event("ReplicaSet", "web-rs", "FailedCreate", `Error creating: pods "web-rs-" is forbidden: no PriorityClass with name buisness-critical was found`, 0)}
+	f := only(t, Diagnose(s))
+	expect(t, f, "KD175", "Deployment shop/web", "PriorityClass buisness-critical, which does not exist", "the cluster has PriorityClass business-critical")
+	if !strings.Contains(f.Fix, "Correct the pods' priorityClassName, buisness-critical, to business-critical") {
+		t.Errorf("fix: %s", f.Fix)
+	}
 }
 
 func TestRuntimeClassMissing(t *testing.T) {

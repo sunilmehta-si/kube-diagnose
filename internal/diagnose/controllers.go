@@ -134,6 +134,14 @@ func failedCreate(ix *index, src, owner kube.Ref, e kube.Event) Finding {
 		f.Evidence = append(f.Evidence, Evidence{Object: kube.Ref{Kind: "PriorityClass", Name: pc},
 			What: "the cluster's PriorityClasses", Command: "kubectl get priorityclasses"})
 		f.Fix = fmt.Sprintf("Create PriorityClass %s, or set priorityClassName to one that exists (or remove it).", pc)
+		var pcs []string
+		for _, c := range ix.s.PriorityClasses {
+			pcs = append(pcs, c.Metadata.Name)
+		}
+		if meant := nearestName(pc, pcs); meant != "" {
+			f.Cause += fmt.Sprintf("; the cluster has PriorityClass %s, which differs by a letter or its spelling", meant)
+			f.Fix = fmt.Sprintf("Correct the pods' priorityClassName, %s, to %s, the PriorityClass the cluster has.", pc, meant)
+		}
 	case reRuntimeClass.MatchString(msg):
 		rc := reRuntimeClass.FindStringSubmatch(msg)[1]
 		f.Rule, f.Title = "KD183", "RuntimeClass does not exist"
