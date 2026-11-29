@@ -1,0 +1,37 @@
+# The migrate init container connects to the database proxy on 127.0.0.1:5432, and the proxy is a sidecar declared after it; init containers start in the order written, so the proxy has not started and migrate is refused.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: kd-init-before-sidecar
+
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: api
+  namespace: kd-init-before-sidecar
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: api
+  template:
+    metadata:
+      labels:
+        app: api
+    spec:
+      initContainers:
+        - name: migrate
+          image: docker.io/library/busybox:1.37.0@sha256:a7dbc319b1438115a207e11930dc4bb3e643dcb3ec0bdd694bb36cd8fad289ec
+          command: ["sh", "-c", "wget -T 5 -O /dev/null http://127.0.0.1:5432/ || exit 1"]
+        # The database proxy, as a sidecar, written below the migration that needs it.
+        - name: db-proxy
+          image: docker.io/library/busybox:1.37.0@sha256:a7dbc319b1438115a207e11930dc4bb3e643dcb3ec0bdd694bb36cd8fad289ec
+          restartPolicy: Always
+          command: ["sh", "-c", "mkdir -p /www && echo ok > /www/index.html && exec httpd -f -p 5432 -h /www"]
+          ports:
+            - containerPort: 5432
+      containers:
+        - name: api
+          image: docker.io/library/busybox:1.37.0@sha256:a7dbc319b1438115a207e11930dc4bb3e643dcb3ec0bdd694bb36cd8fad289ec
+          command: ["sh", "-c", "sleep 3600"]
