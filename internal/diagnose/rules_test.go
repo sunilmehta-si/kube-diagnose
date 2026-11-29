@@ -5411,6 +5411,31 @@ func TestGatewayListenersCertificateSecretIsMissing(t *testing.T) {
 	if r := Diagnose(s); len(r.Findings) != 0 {
 		t.Errorf("%+v", r.Findings)
 	}
+	// The certificate in another namespace, which grants the Gateway nothing.
+	s.Namespaces = nil
+	s.Secrets[0].Namespace = "certs"
+	s.Gateways[0].Spec.Listeners[len(s.Gateways[0].Spec.Listeners)-1].TLS.CertificateRefs[0].Namespace = "certs"
+	f = only(t, Diagnose(s))
+	expect(t, f, "KD370", "Gateway shop/public", "Secret shop-tls is in namespace certs, and no ReferenceGrant there lets Gateways of namespace shop refer to it")
+	if !strings.Contains(f.Fix, "Create a ReferenceGrant in namespace certs from group gateway.networking.k8s.io, kind Gateway, namespace shop, to kind Secret") {
+		t.Errorf("fix: %s", f.Fix)
+	}
+	var g kube.ReferenceGrant
+	g.Metadata = kube.ObjectMeta{Name: "gateways-from-shop", Namespace: "certs"}
+	g.Spec.From = append(g.Spec.From, struct {
+		Group     string `json:"group"`
+		Kind      string `json:"kind"`
+		Namespace string `json:"namespace"`
+	}{"gateway.networking.k8s.io", "Gateway", "shop"})
+	g.Spec.To = append(g.Spec.To, struct {
+		Group string `json:"group"`
+		Kind  string `json:"kind"`
+		Name  string `json:"name,omitempty"`
+	}{"", "Secret", "shop-tls"})
+	s.ReferenceGrants = []kube.ReferenceGrant{g}
+	if r := Diagnose(s); len(r.Findings) != 0 {
+		t.Errorf("granted: %+v", r.Findings)
+	}
 }
 
 func TestRouteSendsTrafficToANamespaceThatDoesNotGrantIt(t *testing.T) {
