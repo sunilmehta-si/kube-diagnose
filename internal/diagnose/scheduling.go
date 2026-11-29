@@ -641,18 +641,6 @@ func advertisedNear(ix *index, res string) string {
 	return ""
 }
 
-// near reports whether two names differ only in case and separators, or by a letter or two in names long enough to
-// tell (ssd and sdd, gpu-pool and gpupool).
-func near(a, b string) bool {
-	if a == b {
-		return false
-	}
-	if normalKey(a) == normalKey(b) {
-		return true
-	}
-	return len(a) >= 3 && len(b) >= 3 && editDistance(strings.ToLower(a), strings.ToLower(b)) <= 1+min(len(a), len(b))/8
-}
-
 // nodeLabelNearMiss names a node label that a nodeSelector entry no node has nearly matches: the right key with a
 // value a letter off (disktype=sdd for ssd), or a key spelled another way with the same value.
 func nodeLabelNearMiss(ix *index, sel map[string]string) (want, have string) {
