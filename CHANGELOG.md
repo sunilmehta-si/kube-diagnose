@@ -3,13 +3,14 @@
 ## [Unreleased]
 
 ### Added
-- 20 rules, 259 in all (`docs/rules.md`):
+- 21 rules, 260 in all (`docs/rules.md`):
   - a container's calls to a server over TLS: a certificate the container does not trust, with the CA the pod already
     mounts and does not use (KD331); a certificate issued for another name, with the name of the same Service it does
     cover when the client lists them, and a call by cluster IP (KD332); a certificate that has expired or is not yet
     valid (KD333); TLS sent to a port that serves plain text (KD334) and plain HTTP sent to one that serves TLS, by the
     server's answer, the port's name or a mesh proxy on the far side only (KD335); a server that requires a client
-    certificate (KD336); proxy variables that send a call for a Service to a proxy outside the cluster, because NO_PROXY
+    certificate (KD336); a server that cannot load its own certificate or key, data that is not PEM (a Secret value
+    encoded twice) or a key that is not the certificate's (KD337); proxy variables that send a call for a Service to a proxy outside the cluster, because NO_PROXY
     does not cover the name as written (KD338);
   - model servers and their GPUs: an app that looks for a GPU in a container that requests none (KD340); a GPU
     allocated without its driver in the container, with the nvidia RuntimeClass the pod does not use (KD341); the GPU's

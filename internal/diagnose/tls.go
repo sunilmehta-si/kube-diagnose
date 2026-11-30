@@ -535,3 +535,48 @@ func clientCertRequired(ix *index, p kube.Pod, cs kube.ContainerStatus, f tlsFai
 	}
 	return newProblem(p, cs.Name, "KD336", "Server requires a client certificate", Critical, cause+"; "+said, "tls-client|"+f.host, fix, ev...)
 }
+
+// A server that cannot load the certificate or key it is given, as Go's crypto/tls, OpenSSL (Python, nginx) say it:
+// data that is not PEM, or a key that is not the certificate's.
+var (
+	reCertNotPEM  = regexp.MustCompile(`failed to find any PEM data in (?:certificate|key) input|\[SSL\] PEM lib|PEM routines[^"]*no start line|PEM_read_bio|bad base64 decode|NO_CERTIFICATE_OR_CRL_FOUND|cannot load certificate`)
+	reKeyMismatch = regexp.MustCompile(`(?i)private key does not match public key|key values mismatch`)
+)
+
+// secretCreateCmd makes or replaces a TLS Secret from the two files, which kubectl encodes itself.
+const secretCreateCmd = "kubectl create secret tls %s --cert=<certificate file> --key=<key file> -n %s --dry-run=client -o yaml | kubectl apply -f -"
+
+// serverCertUnusable is KD337: a server exits at startup because the certificate and key mounted for it cannot be
+// loaded. A Secret's values are not read, so the finding cannot say what is in them: it says what the server
+// found, which Secret the files come from, and the usual ways such a Secret is made wrong.
+func serverCertUnusable(ix *index, p kube.Pod, cs kube.ContainerStatus, lines []string, ev []Evidence) *problem {
+	line, m := lastMatch(lines, reKeyMismatch)
+	mismatch := m != nil
+	if !mismatch {
+		if line, m = lastMatch(lines, reCertNotPEM); m == nil {
+			return nil
+		}
+	}
+	secret, dir, mount, mounted := mountedKeyPair(ix, p, cs.Name)
+	from := "the certificate and key it is given"
+	if mounted {
+		from = fmt.Sprintf("the certificate and key of Secret %s, mounted at %s", secret, dir)
+		ev = append(ev, mountEvidence(p, cs.Name, mount))
+	}
+	var cause, fix string
+	if mismatch {
+		cause = fmt.Sprintf("container %s exits because it cannot use %s: the private key is not the one the certificate was issued for, as when a renewed certificate is stored with the old key, or the two come from different issues", cs.Name, from)
+		fix = "Store a certificate with its own key. Compare them: the public key of the certificate (openssl x509 -noout -pubkey) and of the key (openssl pkey -pubout) must be the same."
+	} else {
+		cause = fmt.Sprintf("container %s exits because it cannot read %s: the data is not PEM (no -----BEGIN line). The usual cause is a value encoded twice: under data: a Secret takes the file's base64 once, and under stringData: the file's text itself, so base64 put under stringData:, or base64 of base64 under data:, reaches the app still encoded", cs.Name, from)
+		fix = "Check what the app reads (kubectl exec into a pod of it, or decode the Secret's value once: it should start with -----BEGIN)."
+	}
+	if mounted {
+		fix += " Recreate the Secret from the files themselves, which encodes them correctly: " + fmt.Sprintf(secretCreateCmd, secret, p.Metadata.Namespace) + "; then restart the pods."
+	}
+	key := "certload|notpem"
+	if mismatch {
+		key = "certload|mismatch"
+	}
+	return newProblem(p, cs.Name, "KD337", "Server cannot load its TLS certificate or key", Critical, fmt.Sprintf("%s; its log says: %q", cause, clip(line, 200)), key, fix, ev...)
+}

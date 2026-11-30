@@ -1434,6 +1434,9 @@ func crash(ix *index, p kube.Pod, cs kube.ContainerStatus) *problem {
 	if pr := dnsBlocked(ix, p, cs, log.Lines, ev); pr != nil {
 		return pr
 	}
+	if pr := serverCertUnusable(ix, p, cs, log.Lines, ev); pr != nil {
+		return pr
+	}
 	if pr := tlsProblem(ix, p, cs, log.Lines, ev); pr != nil {
 		return pr
 	}

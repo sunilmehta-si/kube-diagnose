@@ -295,3 +295,41 @@ func TestProxySettingsSendAClusterCallToTheProxy(t *testing.T) {
 		t.Errorf("no proxy set: %s", f.Cause)
 	}
 }
+
+func TestServerCannotLoadItsCertificateOrKey(t *testing.T) {
+	s := tlsSnapshot("cannot load /etc/tls/tls.crt: [SSL] PEM lib (_ssl.c:4163)")
+	s.Pods[0].Spec.Volumes = []kube.Volume{{Name: "tls", Secret: &kube.SecretVolumeSource{SecretName: "web-tls"}}}
+	s.Pods[0].Spec.Containers[0].VolumeMounts = []kube.VolumeMount{{Name: "tls", MountPath: "/etc/tls"}}
+	s.Secrets = []kube.KeySet{keys("shop", "web-tls", "tls.crt", "tls.key")}
+	f := only(t, Diagnose(s))
+	expect(t, f, "KD337", "Deployment shop/web", "cannot read the certificate and key of Secret web-tls, mounted at /etc/tls: the data is not PEM", "a value encoded twice")
+	if !strings.Contains(f.Fix, "kubectl create secret tls web-tls --cert=<certificate file> --key=<key file> -n shop") {
+		t.Errorf("fix %q", f.Fix)
+	}
+	for _, l := range []string{
+		"tls: failed to find any PEM data in certificate input",
+		`nginx: [emerg] cannot load certificate "/etc/tls/tls.crt": PEM_read_bio_X509_AUX() failed (SSL: error:0480006C:PEM routines::no start line:Expecting: TRUSTED CERTIFICATE)`,
+	} {
+		s.Logs[0].Lines = []string{l}
+		expect(t, only(t, Diagnose(s)), "KD337", "Deployment shop/web", "the data is not PEM")
+	}
+	// A key that is not the certificate's.
+	for _, l := range []string{
+		"ssl.SSLError: [X509: KEY_VALUES_MISMATCH] key values mismatch (_ssl.c:4184)",
+		"listen: tls: private key does not match public key",
+	} {
+		s.Logs[0].Lines = []string{l}
+		f = only(t, Diagnose(s))
+		expect(t, f, "KD337", "Deployment shop/web", "the private key is not the one the certificate was issued for")
+		if !strings.Contains(f.Fix, "openssl x509 -noout -pubkey") {
+			t.Errorf("fix %q", f.Fix)
+		}
+	}
+	// With no Secret of that shape mounted, the files are named as given.
+	s.Pods[0].Spec.Volumes, s.Pods[0].Spec.Containers[0].VolumeMounts = nil, nil
+	f = only(t, Diagnose(s))
+	expect(t, f, "KD337", "Deployment shop/web", "cannot use the certificate and key it is given")
+	if strings.Contains(f.Fix, "kubectl create secret") {
+		t.Errorf("fix %q", f.Fix)
+	}
+}
