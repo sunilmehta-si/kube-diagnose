@@ -1,0 +1,14 @@
+{
+  "namespace": "kd-tls-self-signed",
+  "description": "Service api serves TLS with a certificate it issued to itself, and the app that calls it trusts only the authorities in its image, so the handshake fails and the app exits.",
+  "rule": "KD331",
+  "object": "Deployment/web",
+  "keywords": [
+    [
+      "Service api"
+    ],
+    [
+      "self-signed"
+    ]
+  ]
+}
