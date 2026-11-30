@@ -96,9 +96,16 @@ func staleRevision(w *kube.Workload, probs []*problem, f *Finding) {
 	for _, pr := range probs {
 		p := pr.pod
 		hash := p.Metadata.Labels["controller-revision-hash"]
-		ord, err := strconv.Atoi(p.Metadata.Name[strings.LastIndex(p.Metadata.Name, "-")+1:])
-		if hash == "" || hash == update || err != nil || int32(ord) < partition || p.Metadata.DeletionTimestamp != nil {
-			return // a pod of the current template, or one the partition keeps on the old one: the finding stands as it is
+		if hash == "" || hash == update || p.Metadata.DeletionTimestamp != nil {
+			return // a pod of the current template: the finding stands as it is
+		}
+		if partition > 0 {
+			// A partition keeps the pods below it on the old template on purpose. The ordinal is the end of the pod's
+			// name; in a redacted snapshot the name is a pseudonym, and then nothing is claimed.
+			ord, err := strconv.Atoi(p.Metadata.Name[strings.LastIndex(p.Metadata.Name, "-")+1:])
+			if err != nil || int32(ord) < partition {
+				return
+			}
 		}
 		if c, ok := kube.FindCondition(p.Status.Conditions, "Ready"); ok && c.Status == "True" {
 			return
