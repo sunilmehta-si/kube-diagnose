@@ -1371,6 +1371,9 @@ func crash(ix *index, p kube.Pod, cs kube.ContainerStatus) *problem {
 	if pr := readOnlyVolume(p, cs, log.Lines, ev); pr != nil {
 		return pr
 	}
+	if pr := volumeFull(ix, p, cs, log.Lines, ev); pr != nil {
+		return pr
+	}
 	if pr := volumeDenied(p, cs, log.Lines, ev); pr != nil {
 		return pr
 	}

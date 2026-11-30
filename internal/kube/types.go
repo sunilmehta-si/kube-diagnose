@@ -988,6 +988,8 @@ type StorageClass struct {
 	Metadata          ObjectMeta `json:"metadata"`
 	Provisioner       string     `json:"provisioner"`
 	VolumeBindingMode string     `json:"volumeBindingMode,omitempty"`
+	// AllowVolumeExpansion lets a bound claim of the class be made larger; absent in snapshots recorded before 0.19.0.
+	AllowVolumeExpansion *bool `json:"allowVolumeExpansion,omitempty"`
 }
 
 // IsDefault reports whether the class is marked as the cluster default.

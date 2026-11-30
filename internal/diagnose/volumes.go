@@ -590,3 +590,58 @@ func keyFileTooOpen(p kube.Pod, cs kube.ContainerStatus, lines []string, ev []Ev
 	}
 	return nil
 }
+
+// reNoSpace is a write that found its filesystem full.
+var reNoSpace = regexp.MustCompile(`(?i)no space left on device|ENOSPC|disk quota exceeded`)
+
+// volumeFull is KD249: a container exits because a write to one of its volumes finds no space. A memory-backed
+// emptyDir is a tmpfs of its sizeLimit; a claim is as large as the volume bound to it; a disk-backed emptyDir or a
+// hostPath is the node's own disk. (A disk-backed emptyDir over its sizeLimit is evicted instead: KD193.)
+func volumeFull(ix *index, p kube.Pod, cs kube.ContainerStatus, lines []string, ev []Evidence) *problem {
+	for i := len(lines) - 1; i >= 0; i-- {
+		if !reNoSpace.MatchString(lines[i]) {
+			continue
+		}
+		path, m, ok := mountedPath(p, cs.Name, lines[i])
+		if !ok {
+			continue
+		}
+		var why, fix string
+		v := m.Volume
+		switch {
+		case v.EmptyDir != nil && v.EmptyDir.Medium == "Memory" && v.EmptyDir.SizeLimit != "":
+			why = fmt.Sprintf("volume %s is a memory-backed emptyDir with sizeLimit %s, a tmpfs of exactly that size", m.Name, v.EmptyDir.SizeLimit)
+			fix = fmt.Sprintf("Raise volume %s's sizeLimit to what the app writes there (it counts toward the container's memory limit, so raise that with it), or use a disk-backed emptyDir or a claim for data of that size. What is already written stays across the container's restarts, so it fails again until the pod is replaced.", m.Name)
+		case v.EmptyDir != nil && v.EmptyDir.Medium == "Memory":
+			why = fmt.Sprintf("volume %s is a memory-backed emptyDir with no sizeLimit, a tmpfs sized by the pod's memory limit (or the node's memory when there is none)", m.Name)
+			fix = fmt.Sprintf("Use a disk-backed emptyDir or a claim for data of that size, or raise the memory limit that sizes volume %s: every byte written there is memory.", m.Name)
+		case v.PersistentVolumeClaim != nil:
+			claim := v.PersistentVolumeClaim.ClaimName
+			size, class := "", ""
+			if pvc := ix.pvcs[nsName{p.Metadata.Namespace, claim}]; pvc != nil {
+				size = pvc.Status.Capacity["storage"]
+				if pvc.Spec.StorageClassName != nil {
+					class = *pvc.Spec.StorageClassName
+				}
+				ev = append(ev, Evidence{Object: pvc.Ref(), What: fmt.Sprintf("PersistentVolumeClaim %s has capacity %s", claim, orNone(size)),
+					Command: cmdGet("pvc", p.Metadata.Namespace, claim, `{.status.capacity.storage}{" "}{.spec.storageClassName}`)})
+			}
+			why = fmt.Sprintf("PersistentVolumeClaim %s is full", claim)
+			if size != "" {
+				why = fmt.Sprintf("PersistentVolumeClaim %s, of %s, is full", claim, size)
+			}
+			fix = fmt.Sprintf("Free space on the volume, or make it larger: raise spec.resources.requests.storage of claim %s if its StorageClass sets allowVolumeExpansion: true, else copy the data to a new, larger claim.", claim)
+			if sc := ix.classes[class]; sc != nil && sc.AllowVolumeExpansion != nil && *sc.AllowVolumeExpansion {
+				fix = fmt.Sprintf("Free space on the volume, or make it larger: raise spec.resources.requests.storage of claim %s (StorageClass %s allows expansion).", claim, class)
+			}
+		case v.EmptyDir != nil || v.HostPath != nil:
+			why = fmt.Sprintf("volume %s (%s) is on the disk of %s, and that filesystem is full", m.Name, v.Source(), orNode(p.Spec.NodeName))
+			fix = "Free space on the node's disk (unused images, logs, other pods' emptyDirs), or give the app a claim of its own in place of the node's disk."
+		default:
+			continue
+		}
+		cause := fmt.Sprintf("container %s exits because its write to %s finds no space: %s; its log says: %q", cs.Name, path, why, clip(lines[i], 160))
+		return newProblem(p, cs.Name, "KD249", "Volume is full", Critical, cause, "full|"+m.Name, fix, append(ev, mountEvidence(p, cs.Name, m))...)
+	}
+	return nil
+}

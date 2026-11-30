@@ -240,3 +240,42 @@ func TestSubPathNamesAFileTheVolumeLacks(t *testing.T) {
 		t.Errorf("a subPath the ConfigMap has is not missing: %s", f.Cause)
 	}
 }
+
+func TestVolumeIsFull(t *testing.T) {
+	// A memory-backed emptyDir is a tmpfs of its sizeLimit.
+	s := snap()
+	volumePod(s, kube.Volume{EmptyDir: &kube.EmptyDirVolumeSource{Medium: "Memory", SizeLimit: "16Mi"}}, "/cache", false,
+		"downloading model", "dd: error writing '/cache/model.bin': No space left on device")
+	f := only(t, Diagnose(s))
+	expect(t, f, "KD249", "Deployment shop/web", "its write to /cache/model.bin finds no space", "volume data is a memory-backed emptyDir with sizeLimit 16Mi, a tmpfs of exactly that size")
+	if !strings.Contains(f.Fix, "Raise volume data's sizeLimit") {
+		t.Errorf("fix %q", f.Fix)
+	}
+	// A claim is as large as its volume; the fix depends on the class.
+	s = snap()
+	volumePod(s, kube.Volume{PersistentVolumeClaim: &kube.PVCVolumeSource{ClaimName: "models"}}, "/models", false,
+		"OSError: [Errno 28] No space left on device: '/models/hub/blobs/3f1a.incomplete'")
+	claim := kube.PersistentVolumeClaim{Metadata: kube.ObjectMeta{Name: "models", Namespace: "shop"}}
+	claim.Spec.StorageClassName, claim.Status.Phase, claim.Status.Capacity = strp("fast"), "Bound", map[string]string{"storage": "20Gi"}
+	s.PVCs = []kube.PersistentVolumeClaim{claim}
+	s.StorageClasses = []kube.StorageClass{{Metadata: kube.ObjectMeta{Name: "fast"}, Provisioner: "ebs.csi.aws.com"}}
+	f = only(t, Diagnose(s))
+	expect(t, f, "KD249", "Deployment shop/web", "PersistentVolumeClaim models, of 20Gi, is full")
+	if !strings.Contains(f.Fix, "if its StorageClass sets allowVolumeExpansion: true, else copy the data") {
+		t.Errorf("fix %q", f.Fix)
+	}
+	s.StorageClasses[0].AllowVolumeExpansion = yes()
+	if f = only(t, Diagnose(s)); !strings.Contains(f.Fix, "(StorageClass fast allows expansion)") {
+		t.Errorf("fix %q", f.Fix)
+	}
+	// A disk-backed emptyDir is the node's disk.
+	s = snap()
+	volumePod(s, kube.Volume{EmptyDir: &kube.EmptyDirVolumeSource{}}, "/tmp/work", false, "write /tmp/work/part-0007: no space left on device")
+	expect(t, only(t, Diagnose(s)), "KD249", "Deployment shop/web", "volume data (emptyDir) is on the disk of node node-1, and that filesystem is full")
+	// A path outside every volume, or a ConfigMap, is not a full volume.
+	s = snap()
+	volumePod(s, kube.Volume{EmptyDir: &kube.EmptyDirVolumeSource{}}, "/tmp/work", false, "write /var/log/app.log: no space left on device")
+	if f := only(t, Diagnose(s)); f.Rule == "KD249" {
+		t.Errorf("outside the volume: %s", f.Cause)
+	}
+}
