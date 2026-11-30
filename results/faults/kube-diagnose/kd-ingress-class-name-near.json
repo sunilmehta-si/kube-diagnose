@@ -1,0 +1,47 @@
+{
+  "context": "kind-kd-faults",
+  "serverVersion": "v1.37.0",
+  "namespaces": [
+    "kd-ingress-class-name-near"
+  ],
+  "collectedAt": "2026-11-30 10:59 UTC",
+  "findings": [
+    {
+      "rule": "KD167",
+      "title": "Ingress has no controller",
+      "severity": "critical",
+      "object": {
+        "kind": "Ingress",
+        "namespace": "kd-ingress-class-name-near",
+        "name": "web"
+      },
+      "cause": "Ingress web asks for IngressClass kd-fault, which does not exist (the cluster has kd-faults), so no controller serves it; IngressClass kd-faults differs by a letter or its spelling",
+      "evidence": [
+        {
+          "object": {
+            "kind": "Ingress",
+            "namespace": "kd-ingress-class-name-near",
+            "name": "web"
+          },
+          "what": "Ingress class",
+          "command": "kubectl get ingress web -n kd-ingress-class-name-near -o jsonpath='{.spec.ingressClassName}'"
+        },
+        {
+          "object": {
+            "kind": "IngressClass",
+            "name": "*"
+          },
+          "what": "the cluster has kd-faults",
+          "command": "kubectl get ingressclasses"
+        }
+      ],
+      "fix": "Set ingressClassName of Ingress web to kd-faults, the class the cluster has."
+    }
+  ],
+  "checked": {
+    "pods": 1,
+    "services": 1,
+    "persistentVolumeClaims": 0,
+    "nodes": 1
+  }
+}

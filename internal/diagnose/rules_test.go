@@ -435,6 +435,20 @@ func TestServiceNamedTargetPortMissing(t *testing.T) {
 	s.EndpointSlices = []kube.EndpointSlice{slice("web", 0)}
 	f := only(t, Diagnose(s))
 	expect(t, f, "KD161", "Service shop/web", `named port "web"`, "http (8080)")
+	if strings.Contains(f.Cause, "differs") {
+		t.Errorf("web is not near http: %s", f.Cause)
+	}
+	// A name with two letters swapped is matched to the port meant; https for http is another port, not a typo.
+	s.Services[0].Spec.Ports[0].TargetPort = named("htpp")
+	f = only(t, Diagnose(s))
+	expect(t, f, "KD161", "Service shop/web", "their port http differs by a letter or its spelling")
+	if f.Fix != "Set targetPort of Service web's port 80 to http, the name the pods' port has." {
+		t.Errorf("fix %q", f.Fix)
+	}
+	s.Services[0].Spec.Ports[0].TargetPort = named("https")
+	if f = only(t, Diagnose(s)); strings.Contains(f.Cause, "differs") {
+		t.Errorf("https for http: %s", f.Cause)
+	}
 }
 
 func TestServiceNumericTargetPortNotDeclared(t *testing.T) {
@@ -1071,6 +1085,12 @@ func TestIngressClassMissing(t *testing.T) {
 	s.Ingresses = []kube.Ingress{ing}
 	s.IngressClasses = []kube.IngressClass{{Metadata: kube.ObjectMeta{Name: "nginx"}}}
 	expect(t, only(t, Diagnose(s)), "KD167", "Ingress shop/shop", "asks for IngressClass nginx-internal, which does not exist (the cluster has nginx)")
+	// A class a letter off the one asked for is named.
+	s.Ingresses[0].Spec.IngressClassName = strp("ngnix")
+	if f := only(t, Diagnose(s)); !strings.Contains(f.Cause, "IngressClass nginx differs by a letter or its spelling") || f.Fix != "Set ingressClassName of Ingress shop to nginx, the class the cluster has." {
+		t.Errorf("%s / %s", f.Cause, f.Fix)
+	}
+	s.Ingresses[0].Spec.IngressClassName = strp("nginx-internal")
 
 	s.Ingresses[0].Spec.IngressClassName = nil
 	expect(t, only(t, Diagnose(s)), "KD167", "Ingress shop/shop", "names no IngressClass and none is marked default")
@@ -5486,9 +5506,30 @@ func TestRouteSendsTrafficToANamespaceThatDoesNotGrantIt(t *testing.T) {
 	if r := Diagnose(s); len(r.Findings) != 0 {
 		t.Errorf("%+v", r.Findings)
 	}
-	// A grant for another Service only.
+	// A grant for another Service only: the finding says which grant, and what it leaves out.
 	s.ReferenceGrants[0].Spec.To[0].Name = "ledger"
-	expect(t, only(t, Diagnose(s)), "KD369", "HTTPRoute shop/shop")
+	f = only(t, Diagnose(s))
+	expect(t, f, "KD369", "HTTPRoute shop/shop", "ReferenceGrant from-shop there lets HTTPRoutes of namespace shop refer only to Service ledger")
+	if !strings.Contains(f.Fix, `name: web} to the to list of ReferenceGrant from-shop in namespace payments`) {
+		t.Errorf("fix %q", f.Fix)
+	}
+	// A grant to Secrets, a grant with the core group spelled out, one for another namespace, one for another kind,
+	// and one without the Gateway API's group.
+	s.ReferenceGrants[0].Spec.To[0].Name, s.ReferenceGrants[0].Spec.To[0].Kind = "", "Secret"
+	expect(t, only(t, Diagnose(s)), "KD369", "HTTPRoute shop/shop", "refer to its Secrets, not to its Services")
+	s.ReferenceGrants[0].Spec.To[0].Kind, s.ReferenceGrants[0].Spec.To[0].Group = "Service", "core"
+	expect(t, only(t, Diagnose(s)), "KD369", "HTTPRoute shop/shop", `names Services with group "core", and the group of a core kind is the empty string`)
+	s.ReferenceGrants[0].Spec.To[0].Group = ""
+	s.ReferenceGrants[0].Spec.From[0].Namespace = "web"
+	f = only(t, Diagnose(s))
+	expect(t, f, "KD369", "HTTPRoute shop/shop", "lets HTTPRoutes of namespace web refer to it, not those of namespace shop")
+	if !strings.Contains(f.Fix, "kind: HTTPRoute, namespace: shop} to the from list of ReferenceGrant from-shop") {
+		t.Errorf("fix %q", f.Fix)
+	}
+	s.ReferenceGrants[0].Spec.From[0].Namespace, s.ReferenceGrants[0].Spec.From[0].Kind = "shop", "Gateway"
+	expect(t, only(t, Diagnose(s)), "KD369", "HTTPRoute shop/shop", "lets Gateways of namespace shop refer to it, and this is an HTTPRoute")
+	s.ReferenceGrants[0].Spec.From[0].Kind, s.ReferenceGrants[0].Spec.From[0].Group = "HTTPRoute", "networking.k8s.io"
+	expect(t, only(t, Diagnose(s)), "KD369", "HTTPRoute shop/shop", `with group "networking.k8s.io", and their group is gateway.networking.k8s.io`)
 }
 
 func TestRouteIsAttachedToNoGateway(t *testing.T) {
@@ -6782,5 +6823,240 @@ func TestMissingGatewayOrGatewayClassNamesTheOneMeant(t *testing.T) {
 	expect(t, f, "KD365", "Gateway shop/public", "names GatewayClass envoy-gateway, which does not exist", "envoy-gateways, which differs by a letter or its spelling, was most likely meant")
 	if !strings.Contains(f.Fix, "Set gatewayClassName to envoy-gateways") {
 		t.Errorf("fix: %s", f.Fix)
+	}
+}
+
+func TestNamespaceIsStuckTerminating(t *testing.T) {
+	s := snap()
+	gone := t0.Add(-14 * time.Minute)
+	ns := kube.Namespace{Metadata: kube.ObjectMeta{Name: "shop", DeletionTimestamp: &gone}, Status: &kube.NamespaceStatus{Phase: "Terminating", Conditions: []kube.Condition{
+		{Type: "NamespaceDeletionDiscoveryFailure", Status: "False", Reason: "ResourcesDiscovered", Message: "All resources successfully discovered"},
+		{Type: "NamespaceContentRemaining", Status: "True", Reason: "SomeResourcesRemain", Message: "Some resources are remaining: configmaps. has 1 resource instances, widgets.example.com has 2 resource instances"},
+		{Type: "NamespaceFinalizersRemaining", Status: "True", Reason: "SomeFinalizersRemain", Message: "Some content in the namespace has finalizers remaining: example.com/hold in 3 resource instances"},
+	}}}
+	s.NamespaceObjects = []kube.Namespace{ns, {Metadata: kube.ObjectMeta{Name: "other"}}}
+	f := only(t, Diagnose(s))
+	expect(t, f, "KD197", "Namespace shop", "namespace shop was deleted 14m0s ago and is still Terminating", "1 configmaps, 2 widgets.example.com cannot be deleted until finalizer example.com/hold is removed")
+	if f.Severity != Warning || !strings.Contains(f.Fix, "Do not remove the namespace's own finalizer") {
+		t.Errorf("%s fix %q", f.Severity, f.Fix)
+	}
+	// An aggregated API that does not answer.
+	ns.Status.Conditions = []kube.Condition{{Type: "NamespaceDeletionDiscoveryFailure", Status: "True", Reason: "DiscoveryFailed",
+		Message: "Discovery failed for some groups, 1 failing: unable to retrieve the complete list of server APIs: metrics.k8s.io/v1beta1: stale GroupVersion discovery: metrics.k8s.io/v1beta1"}}
+	s.NamespaceObjects[0] = ns
+	f = only(t, Diagnose(s))
+	expect(t, f, "KD197", "Namespace shop", "the aggregated API metrics.k8s.io/v1beta1 does not answer")
+	// Content with no finalizer is given five minutes: pods in their grace period go by themselves.
+	ns.Status.Conditions = []kube.Condition{{Type: "NamespaceContentRemaining", Status: "True", Message: "Some resources are remaining: pods. has 2 resource instances"}}
+	s.NamespaceObjects[0] = ns
+	expect(t, only(t, Diagnose(s)), "KD197", "Namespace shop", "2 pods remain")
+	recent := t0.Add(-3 * time.Minute)
+	s.NamespaceObjects[0].Metadata.DeletionTimestamp = &recent
+	if r := Diagnose(s); len(r.Findings) != 0 {
+		t.Errorf("deleted 3 minutes ago: %s", r.Findings[0].Cause)
+	}
+	// A namespace outside the snapshot's scope is not this run's.
+	s.NamespaceObjects[0].Metadata.DeletionTimestamp = &gone
+	s.Namespaces = []string{"other"}
+	if r := Diagnose(s); len(r.Findings) != 0 {
+		t.Errorf("out of scope: %s", r.Findings[0].Cause)
+	}
+}
+
+func TestDeletedObjectIsHeldByAFinalizer(t *testing.T) {
+	s := snap()
+	deployment(s, "web", 2, 2)
+	gone := t0.Add(-25 * time.Minute)
+	s.Workloads[0].Metadata.DeletionTimestamp, s.Workloads[0].Metadata.Finalizers = &gone, []string{"backups.example.com/snapshot"}
+	s.Pods = []kube.Pod{pod("web-rs-a", "web"), pod("web-rs-b", "web")}
+	f := only(t, Diagnose(s))
+	expect(t, f, "KD198", "Deployment shop/web", "Deployment web was deleted 25m0s ago and is still there", "finalizer backups.example.com/snapshot has not been removed", "its 2 pods keep running, but nothing manages them now")
+	if f.Severity != Warning || !strings.Contains(f.Fix, "kubectl patch deployment web -n shop --type=merge") {
+		t.Errorf("%s fix %q", f.Severity, f.Fix)
+	}
+	// Deleted a moment ago, or with no finalizer left: it is on its way.
+	recent := t0.Add(-30 * time.Second)
+	s.Workloads[0].Metadata.DeletionTimestamp = &recent
+	if r := Diagnose(s); len(r.Findings) != 0 {
+		t.Errorf("just deleted: %s", r.Findings[0].Cause)
+	}
+	// A LoadBalancer Service the cloud controller has not released.
+	s.Workloads[0].Metadata.DeletionTimestamp, s.Workloads[0].Metadata.Finalizers = nil, nil
+	lb := service("web", map[string]string{"app": "web"}, port(8080))
+	lb.Metadata.DeletionTimestamp, lb.Metadata.Finalizers = &gone, []string{"service.kubernetes.io/load-balancer-cleanup"}
+	s.Services, s.EndpointSlices = []kube.Service{lb}, []kube.EndpointSlice{slice("web", 2)}
+	f = only(t, Diagnose(s))
+	expect(t, f, "KD198", "Service shop/web", "waits for the cloud controller manager to delete the cloud load balancer")
+	// A claim that running pods still mount.
+	s.Services, s.EndpointSlices = nil, nil
+	claim := kube.PersistentVolumeClaim{Metadata: kube.ObjectMeta{Name: "data", Namespace: "shop", DeletionTimestamp: &gone, Finalizers: []string{"kubernetes.io/pvc-protection"}}}
+	claim.Status.Phase = "Bound"
+	s.PVCs = []kube.PersistentVolumeClaim{claim}
+	s.Pods[0].Spec.Volumes = []kube.Volume{{Name: "data", PersistentVolumeClaim: &kube.PVCVolumeSource{ClaimName: "data"}}}
+	f = only(t, Diagnose(s))
+	expect(t, f, "KD198", "PersistentVolumeClaim shop/data", "pod web-rs-a still mounts it", "kubernetes.io/pvc-protection")
+	if len(f.Affects) != 1 {
+		t.Errorf("affects %v", f.Affects)
+	}
+	// With no pod on it, the claim goes by itself.
+	s.Pods[0].Spec.Volumes = nil
+	if r := Diagnose(s); len(r.Findings) != 0 {
+		t.Errorf("unused claim: %s", r.Findings[0].Cause)
+	}
+	// In a namespace that is being deleted, the namespace's finding covers it.
+	s.PVCs = nil
+	s.Workloads[0].Metadata.DeletionTimestamp, s.Workloads[0].Metadata.Finalizers = &gone, []string{"backups.example.com/snapshot"}
+	s.NamespaceObjects = []kube.Namespace{{Metadata: kube.ObjectMeta{Name: "shop", DeletionTimestamp: &gone}, Status: &kube.NamespaceStatus{Phase: "Terminating", Conditions: []kube.Condition{
+		{Type: "NamespaceFinalizersRemaining", Status: "True", Message: "Some content in the namespace has finalizers remaining: backups.example.com/snapshot in 1 resource instances"}}}}}
+	expect(t, only(t, Diagnose(s)), "KD197", "Namespace shop", "backups.example.com/snapshot")
+}
+
+func TestMissingSecretIsAServiceAccountsOldTokenSecret(t *testing.T) {
+	s := snap()
+	deployment(s, "builder", 1, 0)
+	p := pod("builder-rs-a", "builder")
+	p.Spec.Containers[0].Env = []kube.EnvVar{{Name: "TOKEN", ValueFrom: &kube.EnvVarSource{SecretKeyRef: &kube.KeyRef{Name: "builder-token-x7k2p", Key: "token"}}}}
+	waiting(&p, "CreateContainerConfigError", `secret "builder-token-x7k2p" not found`)
+	s.Pods = []kube.Pod{p}
+	s.ServiceAccounts = []kube.ServiceAccount{{Metadata: kube.ObjectMeta{Name: "default", Namespace: "shop"}}, {Metadata: kube.ObjectMeta{Name: "builder", Namespace: "shop"}}}
+	f := only(t, Diagnose(s))
+	expect(t, f, "KD131", "Deployment shop/builder", "needs Secret builder-token-x7k2p, which does not exist in namespace shop", "the name is that of ServiceAccount builder's token Secret, and Kubernetes has not made those since 1.24")
+	if !strings.Contains(f.Fix, "serviceAccountName: builder") || !strings.Contains(f.Fix, "kubernetes.io/service-account.name: builder") {
+		t.Errorf("fix %q", f.Fix)
+	}
+	// Without the random suffix, as hand-written manifests name it.
+	s.Pods[0].Spec.Containers[0].Env[0].ValueFrom.SecretKeyRef.Name = "builder-token"
+	s.Pods[0].Status.ContainerStatuses[0].State.Waiting.Message = `secret "builder-token" not found`
+	expect(t, only(t, Diagnose(s)), "KD131", "Deployment shop/builder", "ServiceAccount builder's token Secret")
+	// A name that only looks like one: no such ServiceAccount.
+	s.Pods[0].Spec.Containers[0].Env[0].ValueFrom.SecretKeyRef.Name = "api-token"
+	s.Pods[0].Status.ContainerStatuses[0].State.Waiting.Message = `secret "api-token" not found`
+	if f := only(t, Diagnose(s)); strings.Contains(f.Cause, "1.24") {
+		t.Errorf("no ServiceAccount api: %s", f.Cause)
+	}
+}
+
+func TestHPAScalesOnAContainerThePodsDoNotHave(t *testing.T) {
+	s := snap()
+	deployment(s, "web", 2, 2)
+	s.Workloads[0].Spec.Template.Spec.Containers = []kube.Container{{Name: "web"}, {Name: "envoy"}}
+	s.Pods = []kube.Pod{pod("web-rs-a", "web"), pod("web-rs-b", "web")}
+	h := hpa("web")
+	h.Spec.Metrics = []kube.HPAMetric{{Type: "Resource"}, {Type: "ContainerResource"}}
+	h.Spec.Metrics[1].ContainerResource = &struct {
+		Name      string `json:"name"`
+		Container string `json:"container"`
+	}{"cpu", "app"}
+	s.HPAs = []kube.HorizontalPodAutoscaler{h}
+	f := only(t, Diagnose(s))
+	expect(t, f, "KD299", "HorizontalPodAutoscaler shop/web", "scales Deployment web on the cpu of container app", "have no container of that name (they have web, envoy)")
+	if f.Severity != Warning || !strings.Contains(f.Fix, "metrics[1].containerResource.container") {
+		t.Errorf("%s fix %q", f.Severity, f.Fix)
+	}
+	// A name that is a letter off one of them.
+	s.HPAs[0].Spec.Metrics[1].ContainerResource.Container = "wbe"
+	f = only(t, Diagnose(s))
+	expect(t, f, "KD299", "HorizontalPodAutoscaler shop/web", "container web differs by a letter or its spelling")
+	if f.Fix != "Set metrics[1].containerResource.container of HPA web to web." {
+		t.Errorf("fix %q", f.Fix)
+	}
+	// The right name is no finding.
+	s.HPAs[0].Spec.Metrics[1].ContainerResource.Container = "envoy"
+	if r := Diagnose(s); len(r.Findings) != 0 {
+		t.Errorf("%s %s", r.Findings[0].Rule, r.Findings[0].Cause)
+	}
+}
+
+func TestGatewayListenersOnOnePortCannotShareIt(t *testing.T) {
+	s := gatewaySnapshot()
+	s.Secrets = []kube.KeySet{keys("shop", "shop-tls", "tls.crt", "tls.key")}
+	https := kube.Listener{Name: "https", Port: 80, Protocol: "HTTPS"}
+	https.TLS = &struct {
+		Mode            string `json:"mode,omitempty"`
+		CertificateRefs []struct {
+			Group     string `json:"group,omitempty"`
+			Kind      string `json:"kind,omitempty"`
+			Name      string `json:"name"`
+			Namespace string `json:"namespace,omitempty"`
+		} `json:"certificateRefs,omitempty"`
+	}{}
+	s.Gateways[0].Spec.Listeners = append(s.Gateways[0].Spec.Listeners, https)
+	f := only(t, Diagnose(s))
+	expect(t, f, "KD381", "Gateway shop/public", "listeners http (HTTP) and https (HTTPS) of Gateway public are both on port 80", "marks both listeners Conflicted and serves neither")
+	if f.Fix != "Give listener https of Gateway public a port of its own: HTTPS is usually served on 443." || len(f.Affects) != 1 || f.Affects[0].Name != "shop" {
+		t.Errorf("fix %q affects %v", f.Fix, f.Affects)
+	}
+	// HTTPS and TLS share a port by server name, and UDP is another transport.
+	s.Gateways[0].Spec.Listeners = []kube.Listener{{Name: "https", Port: 443, Protocol: "HTTPS"}, {Name: "tls", Port: 443, Protocol: "TLS"}, {Name: "dns", Port: 53, Protocol: "UDP"}, {Name: "dns-tcp", Port: 53, Protocol: "TCP"}}
+	s.Routes = nil
+	if r := Diagnose(s); len(r.Findings) != 0 {
+		t.Errorf("%s %s", r.Findings[0].Rule, r.Findings[0].Cause)
+	}
+	// TCP and HTTP on one port: neither has a usual port to move to.
+	s.Gateways[0].Spec.Listeners = []kube.Listener{{Name: "web", Port: 8080, Protocol: "HTTP"}, {Name: "raw", Port: 8080, Protocol: "TCP"}}
+	f = only(t, Diagnose(s))
+	expect(t, f, "KD381", "Gateway shop/public", "listeners web (HTTP) and raw (TCP)")
+	if f.Fix != "Give listener web of Gateway public a port of its own: HTTP is usually served on 80." {
+		t.Errorf("fix %q", f.Fix)
+	}
+}
+
+func TestStatefulSetDoesNotReplaceItsBrokenPodWithTheChangedTemplate(t *testing.T) {
+	s := snap()
+	two := int32(2)
+	sts := kube.Workload{Kind: "StatefulSet", Metadata: kube.ObjectMeta{Name: "db", Namespace: "shop"}}
+	sts.Spec.Replicas, sts.Spec.ServiceName = &two, "db"
+	sts.Status.Replicas, sts.Status.CurrentRevision, sts.Status.UpdateRevision = 1, "db-7d4b9c", "db-5f6c8d"
+	s.Workloads = []kube.Workload{sts}
+	headless := service("db", map[string]string{"app": "web"}, port(8080))
+	headless.Spec.ClusterIP = "None"
+	s.Services = []kube.Service{headless}
+	p := pod("db-0", "")
+	p.Metadata.OwnerReferences = []kube.OwnerReference{{Kind: "StatefulSet", Name: "db", Controller: yes()}}
+	p.Metadata.Labels["controller-revision-hash"] = "db-7d4b9c"
+	crashed(&p, 1, "Error", 7)
+	s.Pods = []kube.Pod{p}
+	s.Logs = []snapshot.Log{{Pod: p.Ref(), Container: "web", Previous: true, Lines: []string{"fatal: unknown option --data-dri"}}}
+	var f Finding
+	for _, x := range Diagnose(s).Findings {
+		if x.Object.Kind == "StatefulSet" {
+			f = x
+		}
+	}
+	expect(t, f, "KD281", "StatefulSet shop/db", "pod db-0 of StatefulSet db is of an earlier revision of its template (db-7d4b9c) and not Ready",
+		"the template has since been changed (revision db-5f6c8d)", "does nothing while one of them is not Ready", "What the pod fails of: container web exits with code 1", "unknown option --data-dri")
+	if !strings.HasPrefix(f.Fix, "Delete pod db-0 (kubectl delete pod db-0 -n shop): the StatefulSet recreates it from the template it has now.") {
+		t.Errorf("fix %q", f.Fix)
+	}
+	rule := func() string {
+		for _, x := range Diagnose(s).Findings {
+			if x.Object.Kind == "StatefulSet" {
+				return x.Rule
+			}
+		}
+		return ""
+	}
+	// A pod of the current template fails of its own cause, and so does one where pods are replaced in parallel, on
+	// deletion only, or below the partition.
+	s.Pods[0].Metadata.Labels["controller-revision-hash"] = "db-5f6c8d"
+	if r := rule(); r != "KD110" {
+		t.Errorf("current revision: %s", r)
+	}
+	s.Pods[0].Metadata.Labels["controller-revision-hash"] = "db-7d4b9c"
+	s.Workloads[0].Spec.PodManagementPolicy = "Parallel"
+	if r := rule(); r != "KD110" {
+		t.Errorf("Parallel: %s", r)
+	}
+	s.Workloads[0].Spec.PodManagementPolicy, s.Workloads[0].Spec.UpdateStrategy.Type = "", "OnDelete"
+	if r := rule(); r == "KD281" {
+		t.Errorf("OnDelete: %s", r)
+	}
+	one := int32(1)
+	s.Workloads[0].Spec.UpdateStrategy.Type = "RollingUpdate"
+	s.Workloads[0].Spec.UpdateStrategy.RollingUpdate = &struct {
+		Partition *int32 `json:"partition,omitempty"`
+	}{&one}
+	if r := rule(); r == "KD281" {
+		t.Errorf("below the partition: %s", r)
 	}
 }

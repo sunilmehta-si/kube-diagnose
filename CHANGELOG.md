@@ -2,6 +2,49 @@
 
 ## [Unreleased]
 
+## [0.19.0] - 2026-11-30
+
+- The fault suite's committed run (46403732042): kube-diagnose names the root cause in its first finding, with the
+  exact rule and object, for 285 of 285 faults and raises no false alarm; k8sgpt v0.4.41 names 37, 8 of them first.
+
+### Added
+- 21 rules, 260 in all (`docs/rules.md`):
+  - a container's calls to a server over TLS: a certificate the container does not trust, with the CA the pod already
+    mounts and does not use (KD331); a certificate issued for another name, with the name of the same Service it does
+    cover when the client lists them, and a call by cluster IP (KD332); a certificate that has expired or is not yet
+    valid (KD333); TLS sent to a port that serves plain text (KD334) and plain HTTP sent to one that serves TLS, by the
+    server's answer, the port's name or a mesh proxy on the far side only (KD335); a server that requires a client
+    certificate (KD336); a server that cannot load its own certificate or key, data that is not PEM (a Secret value
+    encoded twice) or a key that is not the certificate's (KD337); proxy variables that send a call for a Service to a proxy outside the cluster, because NO_PROXY
+    does not cover the name as written (KD338);
+  - model servers and their GPUs: an app that looks for a GPU in a container that requests none (KD340); a GPU
+    allocated without its driver in the container, with the nvidia RuntimeClass the pod does not use (KD341); the GPU's
+    own memory running out, apart from the container's limit (KD342); vLLM's KV cache too small for the model's context,
+    with the --max-model-len that fits (KD343); a download the Hugging Face Hub refuses for want of a token or of access
+    to a gated model (KD344); a Hub the pod cannot reach, or offline mode with a cache that lacks the model (KD345); a
+    model larger than the memory the container may use (KD346);
+  - deletion: a namespace stuck Terminating, with the finalizer, the content or the unanswering API its conditions name
+    (KD197); a deleted Deployment, Service, claim or other object that a finalizer still holds (KD198);
+  - volumes: a write that finds its volume full, a memory-backed emptyDir of its sizeLimit, a claim of its capacity or
+    the node's disk (KD249);
+  - workloads: a StatefulSet whose failing pod is of an earlier template revision, which it does not replace with the
+    changed template (KD281); an HPA whose ContainerResource metric names a container the pods do not have (KD299);
+  - Services and networking: a Gateway with two listeners on one port whose protocols cannot share it (KD381).
+- A deleted namespace's status, StorageClasses' allowVolumeExpansion and an HPA's metrics are read. `record --redact`
+  renames an operator's finalizers (Kubernetes' own are kept), the custom resources a deleted namespace's conditions
+  list and the container an HPA's metric names.
+- 18 fault scenarios, 285 broken namespaces in all: one for each new rule a kind cluster can show (it has no GPU, so
+  KD340 to KD346 are held by unit tests on the servers' own messages), and one each for the new causes of KD131,
+  KD161, KD167 and KD214 below.
+
+### Changed
+- KD131 says when the missing Secret is a ServiceAccount's token Secret, which Kubernetes has not created since 1.24.
+- KD214 also names a script, module or jar the command runs that a volume mounted over its directory hides, and is
+  titled "Volume mount hides the program the container runs".
+- KD369 and KD370 name the ReferenceGrant that comes near and the part that leaves the reference out: another
+  namespace, another kind, a group that is not the Gateway API's, another name, or Secrets where Services are meant.
+- KD167 names the IngressClass, and KD161 the pods' port, that is a letter off the one asked for.
+
 ## [0.18.0] - 2026-11-29
 
 - The fault suite's committed run (46255049121): kube-diagnose names the root cause in its first finding, with the

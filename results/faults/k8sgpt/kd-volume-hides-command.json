@@ -14,11 +14,11 @@
           "Sensitive": [
             {
               "Unmasked": "kd-volume-hides-command",
-              "Masked": "P3d2bnd4UDFHUGwnJmEzJlJOQEd8elI="
+              "Masked": "ez9iejNBLUxYLF0oQXBHN0xrMmtHSFc="
             },
             {
               "Unmasked": "api",
-              "Masked": "d0hx"
+              "Masked": "d2py"
             }
           ]
         },
@@ -28,11 +28,11 @@
           "Sensitive": [
             {
               "Unmasked": "kd-volume-hides-command",
-              "Masked": "VipeKi1DTFRhbCQzZlRIdzlKek1aSUM="
+              "Masked": "J14pTTZxakRKOTdnX3IjLVZLIyU6OVQ="
             },
             {
               "Unmasked": "api",
-              "Masked": "XiMx"
+              "Masked": "UmlB"
             }
           ]
         }
@@ -42,10 +42,10 @@
     },
     {
       "kind": "Pod",
-      "name": "kd-volume-hides-command/api-544f5fbdf4-426cj",
+      "name": "kd-volume-hides-command/api-544f5fbdf4-4qwrh",
       "error": [
         {
-          "Text": "the last termination reason is StartError container=api pod=api-544f5fbdf4-426cj",
+          "Text": "the last termination reason is StartError container=api pod=api-544f5fbdf4-4qwrh",
           "KubernetesDoc": "",
           "Sensitive": []
         }

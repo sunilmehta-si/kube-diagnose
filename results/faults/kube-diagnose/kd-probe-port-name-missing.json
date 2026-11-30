@@ -4,7 +4,7 @@
   "namespaces": [
     "kd-probe-port-name-missing"
   ],
-  "collectedAt": "2026-11-29 11:13 UTC",
+  "collectedAt": "2026-11-30 11:02 UTC",
   "findings": [
     {
       "rule": "KD203",
@@ -21,29 +21,29 @@
           "object": {
             "kind": "Pod",
             "namespace": "kd-probe-port-name-missing",
-            "name": "api-c688bf54b-x4dwp"
+            "name": "api-c688bf54b-t4npf"
           },
-          "what": "event Unhealthy (125 times)",
+          "what": "event Unhealthy (127 times)",
           "detail": "Readiness probe errored and resulted in unknown state: port \"health\" not found",
-          "command": "kubectl get events -n kd-probe-port-name-missing --field-selector involvedObject.kind=Pod,involvedObject.name=api-c688bf54b-x4dwp"
+          "command": "kubectl get events -n kd-probe-port-name-missing --field-selector involvedObject.kind=Pod,involvedObject.name=api-c688bf54b-t4npf"
         },
         {
           "object": {
             "kind": "Pod",
             "namespace": "kd-probe-port-name-missing",
-            "name": "api-c688bf54b-x4dwp"
+            "name": "api-c688bf54b-t4npf"
           },
           "what": "container api's readiness probe",
-          "command": "kubectl get pod api-c688bf54b-x4dwp -n kd-probe-port-name-missing -o jsonpath='{.spec.containers[?(@.name==\"api\")].readinessProbe}'"
+          "command": "kubectl get pod api-c688bf54b-t4npf -n kd-probe-port-name-missing -o jsonpath='{.spec.containers[?(@.name==\"api\")].readinessProbe}'"
         },
         {
           "object": {
             "kind": "Pod",
             "namespace": "kd-probe-port-name-missing",
-            "name": "api-c688bf54b-x4dwp"
+            "name": "api-c688bf54b-t4npf"
           },
           "what": "container api declares ports http (8080)",
-          "command": "kubectl get pod api-c688bf54b-x4dwp -n kd-probe-port-name-missing -o jsonpath='{.spec.containers[?(@.name==\"api\")].ports}'"
+          "command": "kubectl get pod api-c688bf54b-t4npf -n kd-probe-port-name-missing -o jsonpath='{.spec.containers[?(@.name==\"api\")].ports}'"
         }
       ],
       "fix": "Name a port the container declares, or give the number; or add a ports entry named \"health\".",
@@ -51,7 +51,7 @@
         {
           "kind": "Pod",
           "namespace": "kd-probe-port-name-missing",
-          "name": "api-c688bf54b-x4dwp"
+          "name": "api-c688bf54b-t4npf"
         }
       ]
     }

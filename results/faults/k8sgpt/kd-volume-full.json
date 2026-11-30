@@ -1,0 +1,43 @@
+{
+  "provider": "",
+  "errors": null,
+  "status": "ProblemDetected",
+  "problems": 2,
+  "results": [
+    {
+      "kind": "Deployment",
+      "name": "kd-volume-full/web",
+      "error": [
+        {
+          "Text": "Deployment kd-volume-full/web has 1 replicas but 0 are available with status running",
+          "KubernetesDoc": "",
+          "Sensitive": [
+            {
+              "Unmasked": "kd-volume-full",
+              "Masked": "KXo/TSl6SSlVe1t1TCI="
+            },
+            {
+              "Unmasked": "web",
+              "Masked": "QGZq"
+            }
+          ]
+        }
+      ],
+      "details": "",
+      "parentObject": ""
+    },
+    {
+      "kind": "Pod",
+      "name": "kd-volume-full/web-79bdf7bdcf-f5dqj",
+      "error": [
+        {
+          "Text": "the last termination reason is Error container=web pod=web-79bdf7bdcf-f5dqj",
+          "KubernetesDoc": "",
+          "Sensitive": []
+        }
+      ],
+      "details": "",
+      "parentObject": "Deployment/web"
+    }
+  ]
+}

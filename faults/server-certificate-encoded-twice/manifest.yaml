@@ -1,0 +1,66 @@
+# Secret web-tls holds its certificate base64-encoded twice, so the file the server reads is base64 text, not PEM, and the server exits when it loads it.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: kd-server-certificate-encoded-twice
+
+---
+# The certificate was encoded to base64 by hand and then put under data:, which wants base64 of the file itself:
+# what is stored is base64 of base64. (The certificate is a throwaway made for this scenario.)
+apiVersion: v1
+kind: Secret
+metadata:
+  name: web-tls
+  namespace: kd-server-certificate-encoded-twice
+type: kubernetes.io/tls
+data:
+  tls.crt: TFMwdExTMUNSVWRKVGlCRFJWSlVTVVpKUTBGVVJTMHRMUzB0Q2sxSlNVSlpSRU5EUVZGaFowRjNTVUpCWjBsVlJEWmtNV3g2ZW5Sd1dsSXZWakY0ZFVWT1FuZERLM1I0Wm5CamQwTm5XVWxMYjFwSmVtb3dSVUYzU1hjS1JHcEZUVTFCYjBkQk1WVkZRWGQzUkdReVZtbE5RalJZUkZSSk1rMVVSWHBOUkVWM1RYcE5lVTVXYjFoRVZFMHlUVlJGZVU1NlJYZE5lazE1VGxadmR3cEVha1ZOVFVGdlIwRXhWVVZCZDNkRVpESldhVTFHYTNkRmQxbElTMjlhU1hwcU1FTkJVVmxKUzI5YVNYcHFNRVJCVVdORVVXZEJSWHAxTUVSNFZqSkNDalpHVjNOM1RWWlBUbTk0Ym1RMmRsRlVkRkptS3pocVNXUjJaVEJPT1UxWU1VbEliRnB3T1hWTk9GWldabmhZTVZBeFRIWkZhbWRSTVZaalduaEpaV1lLYjBzMlNscGlOamxpY2xveVlqWk9RMDFGUVhkSVVWbEVWbEl3VDBKQ1dVVkdUVlpoTUV4NGJqYzVWV3QzUzJ0UFZrTTRUV2xKYmxCUFUwZFdUVUU0UndwQk1WVmtSWGRGUWk5M1VVWk5RVTFDUVdZNGQwUm5XVVJXVWpCU1FrRmpkMEpaU1VSa01sWnBUVUZ2UjBORGNVZFRUVFE1UWtGTlEwRXdaMEZOUlZWRENrbFJSRlZKVEVkdkwwZG5hVTlKWTNGWlUwUTRSM1pZZWtWS2NWTjNSVXdyUm5SUWJIWkpiV0ZMVjBaVk0yZEpaMk0xT1U5SVNWVTNjM1J4UkVwd2NEUUtkVmt3VkhWaVNETlRSRlpFZVV0R01VUXdjM0ZyV25CdlFsaEpQUW90TFMwdExVVk9SQ0JEUlZKVVNVWkpRMEZVUlMwdExTMHRDZz09
+  tls.key: cGxhY2Vob2xkZXI6IHRoZSBzZXJ2ZXIgc3RvcHMgYXQgdGhlIGNlcnRpZmljYXRlIGFuZCBuZXZlciByZWFkcyB0aGUga2V5
+
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: web
+  namespace: kd-server-certificate-encoded-twice
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: web
+  template:
+    metadata:
+      labels:
+        app: web
+    spec:
+      containers:
+        - name: web
+          image: docker.io/library/python:3.14.9-slim@sha256:35caba83af2fe6da9a5d922f9b0156f21d1246a48278c58a08bd253303ba42e8
+          command:
+            - python3
+            - -u
+            - -c
+            - |-
+              import http.server, ssl, sys
+              class Hello(http.server.BaseHTTPRequestHandler):
+                  def do_GET(self):
+                      self.send_response(200); self.end_headers(); self.wfile.write(b"ok\n")
+              ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+              try:
+                  ctx.load_cert_chain("/etc/tls/tls.crt", "/etc/tls/tls.key")
+              except Exception as e:
+                  sys.exit(f"cannot load /etc/tls/tls.crt: {e}")
+              srv = http.server.ThreadingHTTPServer(("", 8443), Hello)
+              srv.socket = ctx.wrap_socket(srv.socket, server_side=True)
+              srv.serve_forever()
+          ports:
+            - name: https
+              containerPort: 8443
+          volumeMounts:
+            - name: tls
+              mountPath: /etc/tls
+              readOnly: true
+      volumes:
+        - name: tls
+          secret:
+            secretName: web-tls

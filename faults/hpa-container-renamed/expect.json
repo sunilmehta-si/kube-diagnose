@@ -1,0 +1,16 @@
+{
+  "namespace": "kd-hpa-container-renamed",
+  "description": "The HPA scales Deployment web on the CPU of container app, and the Deployment's container was renamed to web, so the HPA has nothing to measure and never scales.",
+  "rule": "KD299",
+  "object": "HorizontalPodAutoscaler/web",
+  "keywords": [
+    [
+      "container app"
+    ],
+    [
+      "no container",
+      "do not have",
+      "not have"
+    ]
+  ]
+}

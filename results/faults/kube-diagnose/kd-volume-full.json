@@ -1,0 +1,65 @@
+{
+  "context": "kind-kd-faults",
+  "serverVersion": "v1.37.0",
+  "namespaces": [
+    "kd-volume-full"
+  ],
+  "collectedAt": "2026-11-30 11:07 UTC",
+  "findings": [
+    {
+      "rule": "KD249",
+      "title": "Volume is full",
+      "severity": "critical",
+      "object": {
+        "kind": "Deployment",
+        "namespace": "kd-volume-full",
+        "name": "web"
+      },
+      "cause": "container web exits because its write to /cache/model.bin finds no space: volume cache is a memory-backed emptyDir with sizeLimit 16Mi, a tmpfs of exactly that size; its log says: \"dd: error writing '/cache/model.bin': No space left on device\"; Deployment web has 0 of 1 replicas ready",
+      "evidence": [
+        {
+          "object": {
+            "kind": "Pod",
+            "namespace": "kd-volume-full",
+            "name": "web-79bdf7bdcf-f5dqj"
+          },
+          "what": "container web exited with code 1 (Error), restarted 7 times",
+          "command": "kubectl get pod web-79bdf7bdcf-f5dqj -n kd-volume-full -o jsonpath='{.status.containerStatuses[?(@.name==\"web\")].lastState.terminated}'"
+        },
+        {
+          "object": {
+            "kind": "Pod",
+            "namespace": "kd-volume-full",
+            "name": "web-79bdf7bdcf-f5dqj"
+          },
+          "what": "last lines of container web's log (run that exited)",
+          "detail": "downloading to /cache/model.bin\ndd: error writing '/cache/model.bin': No space left on device\n17+0 records in\n16+0 records out\n16777216 bytes (16.0MB) copied, 0.043350 seconds, 369.1MB/s",
+          "command": "kubectl logs web-79bdf7bdcf-f5dqj -n kd-volume-full -c web --tail=20 --previous"
+        },
+        {
+          "object": {
+            "kind": "Pod",
+            "namespace": "kd-volume-full",
+            "name": "web-79bdf7bdcf-f5dqj"
+          },
+          "what": "container web mounts volume cache (emptyDir) at /cache",
+          "command": "kubectl get pod web-79bdf7bdcf-f5dqj -n kd-volume-full -o jsonpath='{.spec.volumes[?(@.name==\"cache\")]}'"
+        }
+      ],
+      "fix": "Raise volume cache's sizeLimit to what the app writes there (it counts toward the container's memory limit, so raise that with it), or use a disk-backed emptyDir or a claim for data of that size. What is already written stays across the container's restarts, so it fails again until the pod is replaced.",
+      "affects": [
+        {
+          "kind": "Pod",
+          "namespace": "kd-volume-full",
+          "name": "web-79bdf7bdcf-f5dqj"
+        }
+      ]
+    }
+  ],
+  "checked": {
+    "pods": 1,
+    "services": 0,
+    "persistentVolumeClaims": 0,
+    "nodes": 1
+  }
+}

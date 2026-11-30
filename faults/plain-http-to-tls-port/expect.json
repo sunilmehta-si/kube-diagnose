@@ -1,0 +1,17 @@
+{
+  "namespace": "kd-plain-http-to-tls-port",
+  "description": "The app calls http://api:8443, and Service api's port 8443 (https) serves TLS, so the server drops the plain-text request and the app exits.",
+  "rule": "KD335",
+  "object": "Deployment/web",
+  "keywords": [
+    [
+      "Service api"
+    ],
+    [
+      "plain HTTP"
+    ],
+    [
+      "serves TLS"
+    ]
+  ]
+}

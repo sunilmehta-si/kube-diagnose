@@ -1,0 +1,55 @@
+{
+  "context": "kind-kd-faults",
+  "serverVersion": "v1.37.0",
+  "namespaces": [
+    "kd-gateway-listener-protocol-conflict"
+  ],
+  "collectedAt": "2026-11-30 10:58 UTC",
+  "findings": [
+    {
+      "rule": "KD381",
+      "title": "Gateway listeners on one port speak protocols that cannot share it",
+      "severity": "critical",
+      "object": {
+        "kind": "Gateway",
+        "namespace": "kd-gateway-listener-protocol-conflict",
+        "name": "public"
+      },
+      "cause": "listeners http (HTTP) and https (HTTPS) of Gateway public are both on port 80, and those protocols cannot share a port: the API accepts the Gateway, and the controller marks both listeners Conflicted and serves neither, so the routes attached to them get no traffic",
+      "evidence": [
+        {
+          "object": {
+            "kind": "Gateway",
+            "namespace": "kd-gateway-listener-protocol-conflict",
+            "name": "public"
+          },
+          "what": "Gateway public has listeners http (port 80, HTTP), https (port 80, HTTPS)",
+          "command": "kubectl get gateway public -n kd-gateway-listener-protocol-conflict -o jsonpath='{.spec.listeners}'"
+        },
+        {
+          "object": {
+            "kind": "Gateway",
+            "namespace": "kd-gateway-listener-protocol-conflict",
+            "name": "public"
+          },
+          "what": "the listeners' Conflicted conditions",
+          "command": "kubectl get gateway public -n kd-gateway-listener-protocol-conflict -o jsonpath='{range .status.listeners[*]}{.name}{\": \"}{.conditions[?(@.type==\"Conflicted\")].reason}{\"\\n\"}{end}'"
+        }
+      ],
+      "fix": "Give listener https of Gateway public a port of its own: HTTPS is usually served on 443.",
+      "affects": [
+        {
+          "kind": "HTTPRoute",
+          "namespace": "kd-gateway-listener-protocol-conflict",
+          "name": "shop"
+        }
+      ]
+    }
+  ],
+  "checked": {
+    "pods": 1,
+    "services": 1,
+    "persistentVolumeClaims": 0,
+    "nodes": 1
+  }
+}

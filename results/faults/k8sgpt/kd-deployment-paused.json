@@ -14,11 +14,11 @@
           "Sensitive": [
             {
               "Unmasked": "kd-deployment-paused",
-              "Masked": "em1XJENXMEtCdmJOTWZLNXFwMl8="
+              "Masked": "UzEmeCpfTjJDIWVBXkNNNTN5aCE="
             },
             {
               "Unmasked": "web",
-              "Masked": "RzAy"
+              "Masked": "V0Jq"
             }
           ]
         }

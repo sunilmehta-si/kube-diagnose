@@ -820,8 +820,17 @@ func missingObject(ix *index, p kube.Pod, container, kind, name string, ev []Evi
 		cause += fmt.Sprintf("; the namespace has %s %s, which differs by a letter or its spelling", k, meant)
 		fix = fmt.Sprintf("Correct the name the pod refers to, %s, to %s, the %s the namespace has; or create %s %s if it is another.", name, meant, k, k, name)
 	}
+	if m := reTokenSecret.FindStringSubmatch(name); m != nil && k == "Secret" && ix.sas[nsName{ns, m[1]}] {
+		// Before Kubernetes 1.24 every ServiceAccount had such a Secret, and manifests of that time mount it by name.
+		cause = fmt.Sprintf("%s needs Secret %s, which does not exist in namespace %s: the name is that of ServiceAccount %s's token Secret, and Kubernetes has not made those since 1.24", who, name, ns, m[1])
+		fix = fmt.Sprintf("Use the token the pod is given instead: /var/run/secrets/kubernetes.io/serviceaccount/token, or a projected serviceAccountToken volume, with serviceAccountName: %s. If something outside the cluster needs a token that does not expire, create the Secret yourself: type kubernetes.io/service-account-token, annotation kubernetes.io/service-account.name: %s.", m[1], m[1])
+	}
 	return newProblem(p, container, rule, title, Critical, cause, k+"|"+name, fix, ev...)
 }
+
+// reTokenSecret is the name the token controller gave a ServiceAccount's Secret: the account's name, -token, and
+// five random characters (or none, in manifests that made their own).
+var reTokenSecret = regexp.MustCompile(`^(.+)-token(?:-[a-z0-9]{5})?$`)
 
 // objectNames lists the ConfigMaps or Secrets of a namespace by name.
 func (ix *index) objectNames(kind, ns string) []string {
@@ -1220,7 +1229,7 @@ func volumeHidesCommand(p kube.Pod, cs kube.ContainerStatus, cmd string, ev []Ev
 	}
 	ev = append(ev, Evidence{Object: p.Ref(), What: fmt.Sprintf("container %s mounts volume %s at %s, and its command is %s", cs.Name, m.Name, m.MountPath, cmd),
 		Command: cmdGet("pod", p.Metadata.Namespace, p.Metadata.Name, fmt.Sprintf(`{.spec.containers[?(@.name=="%s")].volumeMounts}`, cs.Name))})
-	return newProblem(p, cs.Name, "KD214", "Volume mount hides the command", Critical,
+	return newProblem(p, cs.Name, "KD214", "Volume mount hides the program the container runs", Critical,
 		fmt.Sprintf("container %s runs %s, but volume %s (%s) is mounted at %s and replaces everything the image has there, so the command is not in the container", cs.Name, cmd, m.Name, kind, m.MountPath),
 		"hidden|"+m.MountPath,
 		fmt.Sprintf("Mount volume %s somewhere the image keeps no files (a subdirectory such as %s/data), or use subPath to mount only the directory the app writes to.", m.Name, strings.TrimRight(m.MountPath, "/")), ev...)
@@ -1323,6 +1332,24 @@ func crash(ix *index, p kube.Pod, cs kube.ContainerStatus) *problem {
 	if pr := shmTooSmall(p, cs, log.Lines, ev); pr != nil {
 		return pr
 	}
+	if pr := noGPU(ix, p, cs, log.Lines, ev); pr != nil {
+		return pr
+	}
+	if pr := kvCacheTooSmall(p, cs, log.Lines, ev); pr != nil {
+		return pr
+	}
+	if pr := gpuOutOfMemory(p, cs, log.Lines, ev); pr != nil {
+		return pr
+	}
+	if pr := modelRefused(ix, p, cs, log.Lines, ev); pr != nil {
+		return pr
+	}
+	if pr := modelHubUnreachable(ix, p, cs, log.Lines, ev); pr != nil {
+		return pr
+	}
+	if pr := modelNeedsMoreMemory(p, cs, log.Lines, ev); pr != nil {
+		return pr
+	}
 	if pr := undefinedVar(ix, p, cs, log.Lines, ev); pr != nil {
 		return pr
 	}
@@ -1368,7 +1395,13 @@ func crash(ix *index, p kube.Pod, cs kube.ContainerStatus) *problem {
 	if pr := fileNotInVolume(ix, p, cs, log.Lines, ev); pr != nil {
 		return pr
 	}
+	if pr := volumeHidesProgram(p, cs, log.Lines, ev); pr != nil {
+		return pr
+	}
 	if pr := readOnlyVolume(p, cs, log.Lines, ev); pr != nil {
+		return pr
+	}
+	if pr := volumeFull(ix, p, cs, log.Lines, ev); pr != nil {
 		return pr
 	}
 	if pr := volumeDenied(p, cs, log.Lines, ev); pr != nil {
@@ -1389,6 +1422,9 @@ func crash(ix *index, p kube.Pod, cs kube.ContainerStatus) *problem {
 	if pr := portInUse(p, cs, log.Lines, ev); pr != nil {
 		return pr
 	}
+	if pr := proxiedClusterCall(ix, p, cs, log.Lines, ev); pr != nil {
+		return pr
+	}
 	if pr := nodeDNS(ix, p, cs, log.Lines, ev); pr != nil {
 		return pr
 	}
@@ -1396,6 +1432,15 @@ func crash(ix *index, p kube.Pod, cs kube.ContainerStatus) *problem {
 		return pr
 	}
 	if pr := dnsBlocked(ix, p, cs, log.Lines, ev); pr != nil {
+		return pr
+	}
+	if pr := serverCertUnusable(ix, p, cs, log.Lines, ev); pr != nil {
+		return pr
+	}
+	if pr := tlsProblem(ix, p, cs, log.Lines, ev); pr != nil {
+		return pr
+	}
+	if pr := plainToTLSPort(ix, p, cs, log.Lines, ev); pr != nil {
 		return pr
 	}
 	if pr := hostAliasService(ix, p, &cs, log.Lines, ev...); pr != nil {

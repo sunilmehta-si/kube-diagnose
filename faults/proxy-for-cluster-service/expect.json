@@ -1,0 +1,17 @@
+{
+  "namespace": "kd-proxy-for-cluster-service",
+  "description": "The app's env sends HTTP through proxy.corp.example and its no_proxy lists .svc, which does not cover the bare name api it calls, so the request for Service api goes to the proxy, whose name does not resolve, and the app exits.",
+  "rule": "KD338",
+  "object": "Deployment/web",
+  "keywords": [
+    [
+      "Service api"
+    ],
+    [
+      "proxy"
+    ],
+    [
+      "NO_PROXY"
+    ]
+  ]
+}

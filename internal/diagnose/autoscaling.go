@@ -3,6 +3,7 @@ package diagnose
 import (
 	"fmt"
 	"regexp"
+	"slices"
 	"sort"
 	"strings"
 
@@ -25,6 +26,8 @@ func hpaFindings(ix *index) []Finding {
 				out = append(out, *f)
 			}
 		} else if f := hpaDisabled(h); f != nil {
+			out = append(out, *f)
+		} else if f := hpaContainer(ix, h); f != nil {
 			out = append(out, *f)
 		} else if f := hpaMetrics(h); f != nil {
 			out = append(out, *f)
@@ -235,4 +238,45 @@ func hpaShared(ix *index, h kube.HorizontalPodAutoscaler) (f *Finding, shared bo
 	}
 	return &Finding{Rule: "KD291", Title: "More than one HPA controls the same pods", Severity: Warning, Object: h.Ref(), Cause: cause, Evidence: ev, Fix: fix,
 		Affects: []kube.Ref{{Kind: ref.Kind, Namespace: ns, Name: ref.Name}}}, true
+}
+
+// hpaContainer finds an HPA with a ContainerResource metric that names a container its target's pods do not have
+// (KD299): the metric is the usage of that one container, so with no such container there is nothing to average and
+// the HPA does not scale. Renaming a container, or adding a sidecar and pointing the HPA at the wrong one, does it.
+func hpaContainer(ix *index, h kube.HorizontalPodAutoscaler) *Finding {
+	ref := kube.Ref{Kind: h.Spec.ScaleTargetRef.Kind, Namespace: h.Metadata.Namespace, Name: h.Spec.ScaleTargetRef.Name}
+	w, ok := ix.workloads[ref]
+	if !ok {
+		return nil
+	}
+	var have []string
+	for _, c := range w.Spec.Template.Spec.Containers {
+		have = append(have, c.Name)
+	}
+	for _, c := range w.Spec.Template.Spec.InitContainers {
+		if c.RestartPolicy == "Always" {
+			have = append(have, c.Name) // a sidecar runs beside the app and has metrics of its own
+		}
+	}
+	for i, m := range h.Spec.Metrics {
+		if m.ContainerResource == nil || m.ContainerResource.Container == "" || slices.Contains(have, m.ContainerResource.Container) {
+			continue
+		}
+		want, res := m.ContainerResource.Container, m.ContainerResource.Name
+		target := ref.Kind + " " + ref.Name
+		cause := fmt.Sprintf("HPA %s scales %s on the %s of container %s, and the pods of %s have no container of that name (they have %s), so the HPA has nothing to measure and does not scale",
+			h.Metadata.Name, target, res, want, target, strings.Join(have, ", "))
+		fix := fmt.Sprintf("Set metrics[%d].containerResource.container of HPA %s to the container to scale on (%s), or scale on the whole pod with a Resource metric.", i, h.Metadata.Name, strings.Join(have, ", "))
+		if meant := nearestName(want, have); meant != "" {
+			cause += fmt.Sprintf("; container %s differs by a letter or its spelling", meant)
+			fix = fmt.Sprintf("Set metrics[%d].containerResource.container of HPA %s to %s.", i, h.Metadata.Name, meant)
+		}
+		return &Finding{Rule: "KD299", Title: "HPA scales on a container its target's pods do not have", Severity: Warning, Object: h.Ref(), Cause: cause, Fix: fix,
+			Affects: []kube.Ref{ref},
+			Evidence: []Evidence{{Object: h.Ref(), What: fmt.Sprintf("the HPA's metric names container %s", want),
+				Command: cmdGet("hpa", h.Metadata.Namespace, h.Metadata.Name, `{.spec.metrics[*].containerResource}`)},
+				{Object: ref, What: fmt.Sprintf("%s's containers are %s", target, strings.Join(have, ", ")),
+					Command: cmdGet(strings.ToLower(ref.Kind), ref.Namespace, ref.Name, `{.spec.template.spec.containers[*].name}`)}}}
+	}
+	return nil
 }

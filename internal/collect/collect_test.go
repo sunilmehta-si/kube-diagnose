@@ -103,7 +103,7 @@ func TestCollect(t *testing.T) {
 			"get rolebindings.rbac.authorization.k8s.io": `{"items":[{"metadata":{"name":"read-config","namespace":"shop"},"subjects":[{"kind":"ServiceAccount","name":"app","namespace":"shop"}],"roleRef":{"apiGroup":"rbac.authorization.k8s.io","kind":"Role","name":"config-reader"}}]}`,
 			"get roles.rbac.authorization.k8s.io":        `{"items":[{"metadata":{"name":"config-reader","namespace":"shop"},"rules":[{"apiGroups":[""],"resources":["configmaps"],"verbs":["get","list"]}]}]}`,
 			"get clusterroles.rbac.authorization.k8s.io": "view\nedit\nadmin\n",
-			"get namespaces":                             `{"items":[{"metadata":{"name":"shop","uid":"1f0c","labels":{"kubernetes.io/metadata.name":"shop","team":"web"},"annotations":{"owner":"someone@example.com"}}},{"metadata":{"name":"kube-system","labels":{"kubernetes.io/metadata.name":"kube-system"}}}]}`,
+			"get namespaces":                             `{"items":[{"metadata":{"name":"shop","uid":"1f0c","labels":{"kubernetes.io/metadata.name":"shop","team":"web"},"annotations":{"owner":"someone@example.com"}}},{"metadata":{"name":"kube-system","labels":{"kubernetes.io/metadata.name":"kube-system"}}},{"metadata":{"name":"old","deletionTimestamp":"2026-11-30T08:00:00Z"},"spec":{"finalizers":["kubernetes"]},"status":{"phase":"Terminating","conditions":[{"type":"NamespaceFinalizersRemaining","status":"True","reason":"SomeFinalizersRemain","message":"Some content in the namespace has finalizers remaining: example.com/hold in 1 resource instances"}]}}]}`,
 			"get secrets":                                "shop\tdb\tOpaque\tpassword,user,\n",
 			"logs web-1 web":                             "\x1b[31mstarting\x1b[0m\nerror: DATABASE_URL is not set\n",
 		},
@@ -149,8 +149,11 @@ func TestCollect(t *testing.T) {
 		s.RoleBindings[0].RoleRef.Kind != "Role" || s.RoleBindings[0].RoleRef.Name != "config-reader" || strings.Join(s.ClusterRoles, ",") != "admin,edit,view" {
 		t.Errorf("rbac: %+v %+v %v", s.Roles, s.RoleBindings, s.ClusterRoles)
 	}
-	// Namespaces are kept as a name and labels, nothing else.
-	if len(s.NamespaceObjects) != 2 || s.NamespaceObjects[0].Metadata.Labels["team"] != "web" || s.NamespaceObjects[0].Metadata.UID != "" || len(s.NamespaceObjects[0].Metadata.Annotations) != 0 {
+	// Namespaces are kept as a name and labels, nothing else, but for one that is being deleted: when, and why not yet.
+	if old := s.NamespaceObjects[2]; old.Metadata.DeletionTimestamp == nil || old.Status == nil || old.Status.Conditions[0].Type != "NamespaceFinalizersRemaining" || s.NamespaceObjects[0].Status != nil {
+		t.Errorf("deleted namespace %+v", old)
+	}
+	if len(s.NamespaceObjects) != 3 || s.NamespaceObjects[0].Metadata.Labels["team"] != "web" || s.NamespaceObjects[0].Metadata.UID != "" || len(s.NamespaceObjects[0].Metadata.Annotations) != 0 {
 		t.Errorf("namespaces %+v", s.NamespaceObjects)
 	}
 	if len(s.Logs) != 1 || !s.Logs[0].Previous || s.Logs[0].Lines[0] != "starting" || len(s.Logs[0].Lines) != 2 {

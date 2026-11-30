@@ -1,0 +1,65 @@
+{
+  "context": "kind-kd-faults",
+  "serverVersion": "v1.37.0",
+  "namespaces": [
+    "kd-tls-certificate-other-name"
+  ],
+  "collectedAt": "2026-11-30 11:06 UTC",
+  "findings": [
+    {
+      "rule": "KD332",
+      "title": "Server's certificate is for another name",
+      "severity": "critical",
+      "object": {
+        "kind": "Deployment",
+        "namespace": "kd-tls-certificate-other-name",
+        "name": "web"
+      },
+      "cause": "container web exits because the TLS certificate of Service api does not name api, the host the container asks for; its log says: \"GET https://api:8443/ failed: \u003curlopen error [SSL: CERTIFICATE_VERIFY_FAILED] certificate verify failed: Hostname mismatch, certificate is not valid for 'api'. (_ssl.c:1082)\u003e\"; Deployment web has 0 of 1 replicas ready",
+      "evidence": [
+        {
+          "object": {
+            "kind": "Pod",
+            "namespace": "kd-tls-certificate-other-name",
+            "name": "web-5bf4b7445c-9gx5l"
+          },
+          "what": "container web exited with code 1 (Error), restarted 7 times",
+          "command": "kubectl get pod web-5bf4b7445c-9gx5l -n kd-tls-certificate-other-name -o jsonpath='{.status.containerStatuses[?(@.name==\"web\")].lastState.terminated}'"
+        },
+        {
+          "object": {
+            "kind": "Pod",
+            "namespace": "kd-tls-certificate-other-name",
+            "name": "web-5bf4b7445c-9gx5l"
+          },
+          "what": "last lines of container web's log (run that exited)",
+          "detail": "GET https://api:8443/ failed: \u003curlopen error [SSL: CERTIFICATE_VERIFY_FAILED] certificate verify failed: Hostname mismatch, certificate is not valid for 'api'. (_ssl.c:1082)\u003e",
+          "command": "kubectl logs web-5bf4b7445c-9gx5l -n kd-tls-certificate-other-name -c web --tail=20 --previous"
+        },
+        {
+          "object": {
+            "kind": "Service",
+            "namespace": "kd-tls-certificate-other-name",
+            "name": "api"
+          },
+          "what": "the container calls api, which is Service api",
+          "command": "kubectl get service api -n kd-tls-certificate-other-name -o jsonpath='{.spec.ports}'"
+        }
+      ],
+      "fix": "Issue the server a certificate whose subject alternative names include the name clients use (api; a Service answers to api, api.kd-tls-certificate-other-name, api.kd-tls-certificate-other-name.svc, api.kd-tls-certificate-other-name.svc.cluster.local), or call it by a name the certificate covers (API_URL=https://api:8443/).",
+      "affects": [
+        {
+          "kind": "Pod",
+          "namespace": "kd-tls-certificate-other-name",
+          "name": "web-5bf4b7445c-9gx5l"
+        }
+      ]
+    }
+  ],
+  "checked": {
+    "pods": 2,
+    "services": 1,
+    "persistentVolumeClaims": 0,
+    "nodes": 1
+  }
+}

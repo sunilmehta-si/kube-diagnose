@@ -1,0 +1,43 @@
+# The pod mounts Secret builder-token, the token Secret that Kubernetes made for every ServiceAccount until 1.24 and makes no longer, so the volume cannot be mounted and the pod never starts.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: kd-serviceaccount-token-secret-missing
+
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: builder
+  namespace: kd-serviceaccount-token-secret-missing
+
+---
+# A manifest written for Kubernetes 1.23 or earlier, where ServiceAccount builder came with a Secret of this name.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: builder
+  namespace: kd-serviceaccount-token-secret-missing
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: builder
+  template:
+    metadata:
+      labels:
+        app: builder
+    spec:
+      serviceAccountName: builder
+      containers:
+        - name: builder
+          image: docker.io/library/busybox:1.37.0@sha256:a7dbc319b1438115a207e11930dc4bb3e643dcb3ec0bdd694bb36cd8fad289ec
+          command: ["sh", "-c", "wc -c /var/run/builder/token && sleep 3600"]
+          volumeMounts:
+            - name: token
+              mountPath: /var/run/builder
+              readOnly: true
+      volumes:
+        - name: token
+          secret:
+            secretName: builder-token

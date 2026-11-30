@@ -1,0 +1,17 @@
+{
+  "namespace": "kd-tls-client-certificate-required",
+  "description": "Service api asks every client for a certificate (mutual TLS), and the app, which trusts the server, presents none, so the server ends the connection and the app exits.",
+  "rule": "KD336",
+  "object": "Deployment/web",
+  "keywords": [
+    [
+      "Service api"
+    ],
+    [
+      "client"
+    ],
+    [
+      "presents none"
+    ]
+  ]
+}

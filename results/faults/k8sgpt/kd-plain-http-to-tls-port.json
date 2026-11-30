@@ -1,0 +1,43 @@
+{
+  "provider": "",
+  "errors": null,
+  "status": "ProblemDetected",
+  "problems": 2,
+  "results": [
+    {
+      "kind": "Deployment",
+      "name": "kd-plain-http-to-tls-port/web",
+      "error": [
+        {
+          "Text": "Deployment kd-plain-http-to-tls-port/web has 1 replicas but 0 are available with status running",
+          "KubernetesDoc": "",
+          "Sensitive": [
+            {
+              "Unmasked": "kd-plain-http-to-tls-port",
+              "Masked": "YnhfMjN2NS8raixpV3gqYy5QXzNTOVlrTw=="
+            },
+            {
+              "Unmasked": "web",
+              "Masked": "Zk9L"
+            }
+          ]
+        }
+      ],
+      "details": "",
+      "parentObject": ""
+    },
+    {
+      "kind": "Pod",
+      "name": "kd-plain-http-to-tls-port/web-b5d94648d-jjbf9",
+      "error": [
+        {
+          "Text": "the last termination reason is Error container=web pod=web-b5d94648d-jjbf9",
+          "KubernetesDoc": "",
+          "Sensitive": []
+        }
+      ],
+      "details": "",
+      "parentObject": "Deployment/web"
+    }
+  ]
+}

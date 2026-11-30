@@ -1,0 +1,17 @@
+{
+  "namespace": "kd-tls-to-plain-port",
+  "description": "The app calls https://api:8080, and Service api's port 8080 serves plain HTTP, so the app's TLS handshake reads an HTTP response and the app exits.",
+  "rule": "KD334",
+  "object": "Deployment/web",
+  "keywords": [
+    [
+      "Service api"
+    ],
+    [
+      "speaks TLS"
+    ],
+    [
+      "plain text"
+    ]
+  ]
+}

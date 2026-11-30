@@ -1,0 +1,43 @@
+{
+  "provider": "",
+  "errors": null,
+  "status": "ProblemDetected",
+  "problems": 2,
+  "results": [
+    {
+      "kind": "Deployment",
+      "name": "kd-volume-hides-script/web",
+      "error": [
+        {
+          "Text": "Deployment kd-volume-hides-script/web has 1 replicas but 0 are available with status running",
+          "KubernetesDoc": "",
+          "Sensitive": [
+            {
+              "Unmasked": "kd-volume-hides-script",
+              "Masked": "X3p1OEItP0JbPkJhQkRpfVhqM1M6Yg=="
+            },
+            {
+              "Unmasked": "web",
+              "Masked": "dlpO"
+            }
+          ]
+        }
+      ],
+      "details": "",
+      "parentObject": ""
+    },
+    {
+      "kind": "Pod",
+      "name": "kd-volume-hides-script/web-7db5bbd44b-gh6f2",
+      "error": [
+        {
+          "Text": "the last termination reason is Error container=web pod=web-7db5bbd44b-gh6f2",
+          "KubernetesDoc": "",
+          "Sensitive": []
+        }
+      ],
+      "details": "",
+      "parentObject": "Deployment/web"
+    }
+  ]
+}

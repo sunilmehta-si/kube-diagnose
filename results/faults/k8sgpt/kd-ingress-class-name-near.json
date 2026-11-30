@@ -1,0 +1,26 @@
+{
+  "provider": "",
+  "errors": null,
+  "status": "ProblemDetected",
+  "problems": 1,
+  "results": [
+    {
+      "kind": "Ingress",
+      "name": "kd-ingress-class-name-near/web",
+      "error": [
+        {
+          "Text": "Ingress uses the ingress class kd-fault which does not exist.",
+          "KubernetesDoc": "",
+          "Sensitive": [
+            {
+              "Unmasked": "kd-fault",
+              "Masked": "KHdmOW1WOFA="
+            }
+          ]
+        }
+      ],
+      "details": "",
+      "parentObject": ""
+    }
+  ]
+}

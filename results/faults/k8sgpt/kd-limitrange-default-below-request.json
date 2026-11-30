@@ -5,13 +5,22 @@
   "problems": 3,
   "results": [
     {
-      "kind": "ConfigMap",
-      "name": "kd-limitrange-default-below-request/kube-root-ca.crt",
+      "kind": "Deployment",
+      "name": "kd-limitrange-default-below-request/web",
       "error": [
         {
-          "Text": "ConfigMap kube-root-ca.crt is not used by any pods in the namespace",
+          "Text": "Deployment kd-limitrange-default-below-request/web has 2 replicas but 0 are available with status running",
           "KubernetesDoc": "",
-          "Sensitive": []
+          "Sensitive": [
+            {
+              "Unmasked": "kd-limitrange-default-below-request",
+              "Masked": "cXF0ITlPWTd6I3F5IU4jZyF0Vl5UIVVjLnJaLHhTbGdzZ0c="
+            },
+            {
+              "Unmasked": "web",
+              "Masked": "ZShE"
+            }
+          ]
         }
       ],
       "details": "",
@@ -22,7 +31,7 @@
       "name": "kd-limitrange-default-below-request/web-6c8ddf67c6",
       "error": [
         {
-          "Text": "Pod \"web-6c8ddf67c6-xm2xp\" is invalid: spec.containers[0].resources.requests: Invalid value: \"256Mi\": must be less than or equal to memory limit of 128Mi",
+          "Text": "Pod \"web-6c8ddf67c6-bw4kx\" is invalid: spec.containers[0].resources.requests: Invalid value: \"256Mi\": must be less than or equal to memory limit of 128Mi",
           "KubernetesDoc": "",
           "Sensitive": []
         }
@@ -31,22 +40,13 @@
       "parentObject": "Deployment/web"
     },
     {
-      "kind": "Deployment",
-      "name": "kd-limitrange-default-below-request/web",
+      "kind": "ConfigMap",
+      "name": "kd-limitrange-default-below-request/kube-root-ca.crt",
       "error": [
         {
-          "Text": "Deployment kd-limitrange-default-below-request/web has 2 replicas but 0 are available with status running",
+          "Text": "ConfigMap kube-root-ca.crt is not used by any pods in the namespace",
           "KubernetesDoc": "",
-          "Sensitive": [
-            {
-              "Unmasked": "kd-limitrange-default-below-request",
-              "Masked": "KDV5eFc3QWMjUXA4cHVKP3IqJCYwMndPMjN4OCRZQkRhQVg="
-            },
-            {
-              "Unmasked": "web",
-              "Masked": "Ylgi"
-            }
-          ]
+          "Sensitive": []
         }
       ],
       "details": "",

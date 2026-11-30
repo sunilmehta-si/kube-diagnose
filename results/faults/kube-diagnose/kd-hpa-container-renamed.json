@@ -1,0 +1,55 @@
+{
+  "context": "kind-kd-faults",
+  "serverVersion": "v1.37.0",
+  "namespaces": [
+    "kd-hpa-container-renamed"
+  ],
+  "collectedAt": "2026-11-30 10:59 UTC",
+  "findings": [
+    {
+      "rule": "KD299",
+      "title": "HPA scales on a container its target's pods do not have",
+      "severity": "warning",
+      "object": {
+        "kind": "HorizontalPodAutoscaler",
+        "namespace": "kd-hpa-container-renamed",
+        "name": "web"
+      },
+      "cause": "HPA web scales Deployment web on the cpu of container app, and the pods of Deployment web have no container of that name (they have web), so the HPA has nothing to measure and does not scale",
+      "evidence": [
+        {
+          "object": {
+            "kind": "HorizontalPodAutoscaler",
+            "namespace": "kd-hpa-container-renamed",
+            "name": "web"
+          },
+          "what": "the HPA's metric names container app",
+          "command": "kubectl get hpa web -n kd-hpa-container-renamed -o jsonpath='{.spec.metrics[*].containerResource}'"
+        },
+        {
+          "object": {
+            "kind": "Deployment",
+            "namespace": "kd-hpa-container-renamed",
+            "name": "web"
+          },
+          "what": "Deployment web's containers are web",
+          "command": "kubectl get deployment web -n kd-hpa-container-renamed -o jsonpath='{.spec.template.spec.containers[*].name}'"
+        }
+      ],
+      "fix": "Set metrics[0].containerResource.container of HPA web to the container to scale on (web), or scale on the whole pod with a Resource metric.",
+      "affects": [
+        {
+          "kind": "Deployment",
+          "namespace": "kd-hpa-container-renamed",
+          "name": "web"
+        }
+      ]
+    }
+  ],
+  "checked": {
+    "pods": 1,
+    "services": 0,
+    "persistentVolumeClaims": 0,
+    "nodes": 1
+  }
+}

@@ -5,28 +5,6 @@
   "problems": 3,
   "results": [
     {
-      "kind": "Deployment",
-      "name": "kd-rolebinding-subject-missing/worker",
-      "error": [
-        {
-          "Text": "Deployment kd-rolebinding-subject-missing/worker has 1 replicas but 0 are available with status running",
-          "KubernetesDoc": "",
-          "Sensitive": [
-            {
-              "Unmasked": "kd-rolebinding-subject-missing",
-              "Masked": "WH00QXEzKTlxQnNtRSc5QnR0Ii5hdCxMSll2Kkpn"
-            },
-            {
-              "Unmasked": "worker",
-              "Masked": "QEptZzdf"
-            }
-          ]
-        }
-      ],
-      "details": "",
-      "parentObject": ""
-    },
-    {
       "kind": "ConfigMap",
       "name": "kd-rolebinding-subject-missing/settings",
       "error": [
@@ -40,11 +18,33 @@
       "parentObject": ""
     },
     {
-      "kind": "Pod",
-      "name": "kd-rolebinding-subject-missing/worker-7ff79c9999-qhvxv",
+      "kind": "Deployment",
+      "name": "kd-rolebinding-subject-missing/worker",
       "error": [
         {
-          "Text": "the last termination reason is Error container=worker pod=worker-7ff79c9999-qhvxv",
+          "Text": "Deployment kd-rolebinding-subject-missing/worker has 1 replicas but 0 are available with status running",
+          "KubernetesDoc": "",
+          "Sensitive": [
+            {
+              "Unmasked": "kd-rolebinding-subject-missing",
+              "Masked": "WFFKM211bTx1K0ZRdTd0ZmN4MyZNbjV2bEVudDww"
+            },
+            {
+              "Unmasked": "worker",
+              "Masked": "RipxeWFT"
+            }
+          ]
+        }
+      ],
+      "details": "",
+      "parentObject": ""
+    },
+    {
+      "kind": "Pod",
+      "name": "kd-rolebinding-subject-missing/worker-7ff79c9999-njplx",
+      "error": [
+        {
+          "Text": "the termination reason is Error exitCode=1 container=worker pod=worker-7ff79c9999-njplx",
           "KubernetesDoc": "",
           "Sensitive": []
         }

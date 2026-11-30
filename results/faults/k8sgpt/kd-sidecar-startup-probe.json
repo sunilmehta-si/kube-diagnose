@@ -5,19 +5,6 @@
   "problems": 3,
   "results": [
     {
-      "kind": "Pod",
-      "name": "kd-sidecar-startup-probe/web-6cf79ccb5b-s8wlv",
-      "error": [
-        {
-          "Text": "the last termination reason is Error container=proxy pod=web-6cf79ccb5b-s8wlv",
-          "KubernetesDoc": "",
-          "Sensitive": []
-        }
-      ],
-      "details": "",
-      "parentObject": "Deployment/web"
-    },
-    {
       "kind": "Deployment",
       "name": "kd-sidecar-startup-probe/web",
       "error": [
@@ -27,11 +14,11 @@
           "Sensitive": [
             {
               "Unmasked": "kd-sidecar-startup-probe",
-              "Masked": "NkNJZlMwMDZmNmolMiQvLXk0UzIlazlW"
+              "Masked": "UlR9ZXhNV3RZcER3SE83N05AMVE0UnBB"
             },
             {
               "Unmasked": "web",
-              "Masked": "QmdP"
+              "Masked": "RXt4"
             }
           ]
         },
@@ -41,17 +28,30 @@
           "Sensitive": [
             {
               "Unmasked": "kd-sidecar-startup-probe",
-              "Masked": "YVAmV0pZeEJXemtPZ15FRE8/UX10YVs+"
+              "Masked": "SlliZXQobyFHNl9Mc0QqTylnQHU8Rmt9"
             },
             {
               "Unmasked": "web",
-              "Masked": "PnFj"
+              "Masked": "Q1sj"
             }
           ]
         }
       ],
       "details": "",
       "parentObject": ""
+    },
+    {
+      "kind": "Pod",
+      "name": "kd-sidecar-startup-probe/web-6cf79ccb5b-cj7j2",
+      "error": [
+        {
+          "Text": "the last termination reason is Error container=proxy pod=web-6cf79ccb5b-cj7j2",
+          "KubernetesDoc": "",
+          "Sensitive": []
+        }
+      ],
+      "details": "",
+      "parentObject": "Deployment/web"
     }
   ]
 }

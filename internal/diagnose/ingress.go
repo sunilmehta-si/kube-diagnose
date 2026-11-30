@@ -152,6 +152,7 @@ func ingressClassMissing(ix *index, ing kube.Ingress) *Finding {
 		have = "the cluster has " + strings.Join(names, ", ")
 	}
 	var cause string
+	fix := "Set ingressClassName to an installed class, or install the ingress controller the class belongs to (and mark one class default if Ingresses omit it)."
 	switch name := ing.Spec.IngressClassName; {
 	case name != nil && *name != "":
 		for _, c := range ix.s.IngressClasses {
@@ -160,6 +161,14 @@ func ingressClassMissing(ix *index, ing kube.Ingress) *Finding {
 			}
 		}
 		cause = fmt.Sprintf("Ingress %s asks for IngressClass %s, which does not exist (%s), so no controller serves it", ing.Metadata.Name, *name, have)
+		var bare []string
+		for _, c := range ix.s.IngressClasses {
+			bare = append(bare, c.Metadata.Name)
+		}
+		if meant := nearestName(*name, bare); meant != "" {
+			cause += fmt.Sprintf("; IngressClass %s differs by a letter or its spelling", meant)
+			fix = fmt.Sprintf("Set ingressClassName of Ingress %s to %s, the class the cluster has.", ing.Metadata.Name, meant)
+		}
 	case def == "":
 		cause = fmt.Sprintf("Ingress %s names no IngressClass and none is marked default (%s), so no controller serves it", ing.Metadata.Name, have)
 	default:
@@ -169,7 +178,7 @@ func ingressClassMissing(ix *index, ing kube.Ingress) *Finding {
 		Evidence: []Evidence{
 			{Object: ing.Ref(), What: "Ingress class", Command: cmdGet("ingress", ing.Metadata.Namespace, ing.Metadata.Name, "{.spec.ingressClassName}")},
 			{Object: kube.Ref{Kind: "IngressClass", Name: "*"}, What: have, Command: "kubectl get ingressclasses"}},
-		Fix: "Set ingressClassName to an installed class, or install the ingress controller the class belongs to (and mark one class default if Ingresses omit it)."}
+		Fix: fix}
 }
 
 // ingressTLSSecret finds an Ingress whose TLS Secret does not exist or holds no certificate and key. The controller

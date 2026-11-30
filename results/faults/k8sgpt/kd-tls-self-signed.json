@@ -1,0 +1,43 @@
+{
+  "provider": "",
+  "errors": null,
+  "status": "ProblemDetected",
+  "problems": 2,
+  "results": [
+    {
+      "kind": "Deployment",
+      "name": "kd-tls-self-signed/web",
+      "error": [
+        {
+          "Text": "Deployment kd-tls-self-signed/web has 1 replicas but 0 are available with status running",
+          "KubernetesDoc": "",
+          "Sensitive": [
+            {
+              "Unmasked": "kd-tls-self-signed",
+              "Masked": "cztUcis3XmZpVj1mZSJISEEp"
+            },
+            {
+              "Unmasked": "web",
+              "Masked": "MEhH"
+            }
+          ]
+        }
+      ],
+      "details": "",
+      "parentObject": ""
+    },
+    {
+      "kind": "Pod",
+      "name": "kd-tls-self-signed/web-95cbd686f-x9fq7",
+      "error": [
+        {
+          "Text": "the last termination reason is Error container=web pod=web-95cbd686f-x9fq7",
+          "KubernetesDoc": "",
+          "Sensitive": []
+        }
+      ],
+      "details": "",
+      "parentObject": "Deployment/web"
+    }
+  ]
+}

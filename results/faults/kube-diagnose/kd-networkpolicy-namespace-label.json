@@ -4,7 +4,7 @@
   "namespaces": [
     "kd-networkpolicy-namespace-label"
   ],
-  "collectedAt": "2026-11-29 11:11 UTC",
+  "collectedAt": "2026-11-30 11:01 UTC",
   "findings": [
     {
       "rule": "KD274",
@@ -21,20 +21,20 @@
           "object": {
             "kind": "Pod",
             "namespace": "kd-networkpolicy-namespace-label",
-            "name": "client-5858c98f74-k92dh"
+            "name": "client-5858c98f74-6rvn5"
           },
           "what": "container client exited with code 1 (Error), restarted 6 times",
-          "command": "kubectl get pod client-5858c98f74-k92dh -n kd-networkpolicy-namespace-label -o jsonpath='{.status.containerStatuses[?(@.name==\"client\")].lastState.terminated}'"
+          "command": "kubectl get pod client-5858c98f74-6rvn5 -n kd-networkpolicy-namespace-label -o jsonpath='{.status.containerStatuses[?(@.name==\"client\")].lastState.terminated}'"
         },
         {
           "object": {
             "kind": "Pod",
             "namespace": "kd-networkpolicy-namespace-label",
-            "name": "client-5858c98f74-k92dh"
+            "name": "client-5858c98f74-6rvn5"
           },
           "what": "last lines of container client's log (run that exited)",
-          "detail": "Connecting to web (10.96.28.56:80)\nwget: download timed out",
-          "command": "kubectl logs client-5858c98f74-k92dh -n kd-networkpolicy-namespace-label -c client --tail=20 --previous"
+          "detail": "Connecting to web (10.96.49.68:80)\nwget: download timed out",
+          "command": "kubectl logs client-5858c98f74-6rvn5 -n kd-networkpolicy-namespace-label -c client --tail=20 --previous"
         },
         {
           "object": {
@@ -50,7 +50,7 @@
             "kind": "Namespace",
             "name": "*"
           },
-          "what": "none of the 273 namespaces has labels name=kd-networkpolicy-namespace-label",
+          "what": "none of the 291 namespaces has labels name=kd-networkpolicy-namespace-label",
           "command": "kubectl get namespaces --show-labels"
         }
       ],
@@ -59,7 +59,7 @@
         {
           "kind": "Pod",
           "namespace": "kd-networkpolicy-namespace-label",
-          "name": "client-5858c98f74-k92dh"
+          "name": "client-5858c98f74-6rvn5"
         }
       ]
     }

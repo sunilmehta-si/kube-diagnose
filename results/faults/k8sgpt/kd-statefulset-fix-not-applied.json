@@ -1,0 +1,34 @@
+{
+  "provider": "",
+  "errors": null,
+  "status": "ProblemDetected",
+  "problems": 2,
+  "results": [
+    {
+      "kind": "Pod",
+      "name": "kd-statefulset-fix-not-applied/db-0",
+      "error": [
+        {
+          "Text": "the last termination reason is Error container=db pod=db-0",
+          "KubernetesDoc": "",
+          "Sensitive": []
+        }
+      ],
+      "details": "",
+      "parentObject": "StatefulSet/db"
+    },
+    {
+      "kind": "Service",
+      "name": "kd-statefulset-fix-not-applied/db",
+      "error": [
+        {
+          "Text": "Service has not ready endpoints, pods: [Pod/db-0], expected 1",
+          "KubernetesDoc": "",
+          "Sensitive": []
+        }
+      ],
+      "details": "",
+      "parentObject": ""
+    }
+  ]
+}

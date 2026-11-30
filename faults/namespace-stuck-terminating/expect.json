@@ -1,0 +1,14 @@
+{
+  "namespace": "kd-namespace-stuck-terminating",
+  "description": "The namespace was deleted while ConfigMap tenant-settings still carries the finalizer tenants.example.com/cleanup, whose controller is not installed, so the ConfigMap is never deleted and the namespace stays Terminating.",
+  "rule": "KD197",
+  "object": "Namespace/kd-namespace-stuck-terminating",
+  "keywords": [
+    [
+      "finalizer"
+    ],
+    [
+      "tenants.example.com/cleanup"
+    ]
+  ]
+}

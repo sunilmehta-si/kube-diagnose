@@ -1,0 +1,20 @@
+{
+  "namespace": "kd-volume-hides-script",
+  "description": "The container runs the web server script the image keeps at /usr/local/lib/python3.14/http/server.py, and an emptyDir mounted on that directory hides it, so python finds no file to run and exits.",
+  "rule": "KD214",
+  "object": "Deployment/web",
+  "keywords": [
+    [
+      "volume scratch",
+      "emptyDir"
+    ],
+    [
+      "/usr/local/lib/python3.14/http"
+    ],
+    [
+      "replaces",
+      "hides",
+      "not in the container"
+    ]
+  ]
+}

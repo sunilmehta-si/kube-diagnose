@@ -7,6 +7,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/sunilmehta-si/kube-diagnose/internal/kube"
 )
@@ -360,3 +361,46 @@ func TestRedactKeepsACronJobsRunsNamedForIt(t *testing.T) {
 }
 
 var reWellKnownKey = regexp.MustCompile(`"[a-z0-9.-]*kubernetes\.io/([^"]*)":`)
+
+// TestRedactRenamesFinalizersAndWhatADeletedNamespaceNames covers the names 0.19.0 began to read: an operator's
+// finalizer, the custom resources a deleted namespace's conditions list, and the container an HPA's metric names.
+func TestRedactRenamesFinalizersAndWhatADeletedNamespaceNames(t *testing.T) {
+	gone := time.Date(2026, 11, 30, 8, 0, 0, 0, time.UTC)
+	var w kube.Workload
+	w.Kind, w.Metadata = "Deployment", kube.ObjectMeta{Name: "web", Namespace: "shop", DeletionTimestamp: &gone,
+		Finalizers: []string{"backups.acme.example/snapshot", "foregroundDeletion"}}
+	var claim kube.PersistentVolumeClaim
+	claim.Metadata = kube.ObjectMeta{Name: "data", Namespace: "shop", Finalizers: []string{"kubernetes.io/pvc-protection"}}
+	ns := kube.Namespace{Metadata: kube.ObjectMeta{Name: "old", DeletionTimestamp: &gone}, Status: &kube.NamespaceStatus{Phase: "Terminating", Conditions: []kube.Condition{
+		{Type: "NamespaceContentRemaining", Status: "True", Message: "Some resources are remaining: configmaps. has 1 resource instances, tenants.acme.example has 2 resource instances"},
+		{Type: "NamespaceFinalizersRemaining", Status: "True", Message: "Some content in the namespace has finalizers remaining: tenants.acme.example/cleanup in 3 resource instances"}}}}
+	var h kube.HorizontalPodAutoscaler
+	h.Metadata = kube.ObjectMeta{Name: "web", Namespace: "shop"}
+	h.Spec.ScaleTargetRef.Kind, h.Spec.ScaleTargetRef.Name = "Deployment", "web"
+	h.Spec.Metrics = []kube.HPAMetric{{Type: "ContainerResource"}}
+	h.Spec.Metrics[0].ContainerResource = &struct {
+		Name      string `json:"name"`
+		Container string `json:"container"`
+	}{"cpu", "storefront-app"}
+	s := &Snapshot{SchemaVersion: SchemaVersion, Workloads: []kube.Workload{w}, PVCs: []kube.PersistentVolumeClaim{claim},
+		NamespaceObjects: []kube.Namespace{ns}, HPAs: []kube.HorizontalPodAutoscaler{h}}
+	red, err := redactWithKey(s, []byte("k"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, _ := json.Marshal(red)
+	for _, name := range []string{"acme", "storefront-app"} {
+		if strings.Contains(string(b), name) {
+			t.Errorf("redacted snapshot still contains %q: %s", name, b)
+		}
+	}
+	// Kubernetes' own finalizers and kinds are what the rules read, and name no one.
+	for _, kept := range []string{"foregroundDeletion", "kubernetes.io/pvc-protection", "configmaps. has 1 resource instances", " in 3 resource instances", " has 2 resource instances"} {
+		if !strings.Contains(string(b), kept) {
+			t.Errorf("redaction changed %q: %s", kept, b)
+		}
+	}
+	if f := red.Workloads[0].Metadata.Finalizers[0]; !strings.Contains(red.NamespaceObjects[0].Status.Conditions[1].Message, "finalizer-") || !strings.HasPrefix(f, "finalizer-") {
+		t.Errorf("finalizers %q / %q", f, red.NamespaceObjects[0].Status.Conditions[1].Message)
+	}
+}

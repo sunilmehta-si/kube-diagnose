@@ -4,7 +4,7 @@
   "namespaces": [
     "kd-rolebinding-subject-missing"
   ],
-  "collectedAt": "2026-11-29 11:14 UTC",
+  "collectedAt": "2026-11-30 11:04 UTC",
   "findings": [
     {
       "rule": "KD228",
@@ -15,26 +15,26 @@
         "namespace": "kd-rolebinding-subject-missing",
         "name": "worker"
       },
-      "cause": "container worker exits because the API server refuses its ServiceAccount app, which no RoleBinding of namespace kd-rolebinding-subject-missing names: RoleBinding read-config grants Role configmap-reader to ServiceAccount apps, and there is no ServiceAccount apps, so nothing receives the permission; its log says: \"wget: server returned error: HTTP/1.1 403 Forbidden\"; Deployment worker has 0 of 1 replicas ready",
+      "cause": "container worker exits because the API server refuses its ServiceAccount app, which no RoleBinding of namespace kd-rolebinding-subject-missing names: RoleBinding read-config grants Role configmap-reader to ServiceAccount apps, and there is no ServiceAccount apps, so nothing receives the permission; ServiceAccount app, which differs by a letter or its spelling, exists and was most likely meant; its log says: \"wget: server returned error: HTTP/1.1 403 Forbidden\"; Deployment worker has 0 of 1 replicas ready",
       "evidence": [
         {
           "object": {
             "kind": "Pod",
             "namespace": "kd-rolebinding-subject-missing",
-            "name": "worker-7ff79c9999-qhvxv"
+            "name": "worker-7ff79c9999-njplx"
           },
           "what": "container worker exited with code 1 (Error), restarted 7 times",
-          "command": "kubectl get pod worker-7ff79c9999-qhvxv -n kd-rolebinding-subject-missing -o jsonpath='{.status.containerStatuses[?(@.name==\"worker\")].lastState.terminated}'"
+          "command": "kubectl get pod worker-7ff79c9999-njplx -n kd-rolebinding-subject-missing -o jsonpath='{.status.containerStatuses[?(@.name==\"worker\")].state.terminated}'"
         },
         {
           "object": {
             "kind": "Pod",
             "namespace": "kd-rolebinding-subject-missing",
-            "name": "worker-7ff79c9999-qhvxv"
+            "name": "worker-7ff79c9999-njplx"
           },
-          "what": "last lines of container worker's log (run that exited)",
+          "what": "last lines of container worker's log (current run)",
           "detail": "Connecting to kubernetes.default.svc (10.96.0.1:443)\nwget: server returned error: HTTP/1.1 403 Forbidden",
-          "command": "kubectl logs worker-7ff79c9999-qhvxv -n kd-rolebinding-subject-missing -c worker --tail=20 --previous"
+          "command": "kubectl logs worker-7ff79c9999-njplx -n kd-rolebinding-subject-missing -c worker --tail=20"
         },
         {
           "object": {
@@ -49,10 +49,10 @@
           "object": {
             "kind": "Pod",
             "namespace": "kd-rolebinding-subject-missing",
-            "name": "worker-7ff79c9999-qhvxv"
+            "name": "worker-7ff79c9999-njplx"
           },
           "what": "the pod runs as ServiceAccount app",
-          "command": "kubectl get pod worker-7ff79c9999-qhvxv -n kd-rolebinding-subject-missing -o jsonpath='{.spec.serviceAccountName}'"
+          "command": "kubectl get pod worker-7ff79c9999-njplx -n kd-rolebinding-subject-missing -o jsonpath='{.spec.serviceAccountName}'"
         }
       ],
       "fix": "Set the subject of RoleBinding read-config to ServiceAccount app (a binding's subjects can be edited), if that is who it was meant for; or run the pods as ServiceAccount apps after creating it.",
@@ -60,7 +60,7 @@
         {
           "kind": "Pod",
           "namespace": "kd-rolebinding-subject-missing",
-          "name": "worker-7ff79c9999-qhvxv"
+          "name": "worker-7ff79c9999-njplx"
         }
       ]
     }

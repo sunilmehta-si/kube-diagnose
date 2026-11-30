@@ -240,3 +240,79 @@ func TestSubPathNamesAFileTheVolumeLacks(t *testing.T) {
 		t.Errorf("a subPath the ConfigMap has is not missing: %s", f.Cause)
 	}
 }
+
+func TestVolumeIsFull(t *testing.T) {
+	// A memory-backed emptyDir is a tmpfs of its sizeLimit.
+	s := snap()
+	volumePod(s, kube.Volume{EmptyDir: &kube.EmptyDirVolumeSource{Medium: "Memory", SizeLimit: "16Mi"}}, "/cache", false,
+		"downloading model", "dd: error writing '/cache/model.bin': No space left on device")
+	f := only(t, Diagnose(s))
+	expect(t, f, "KD249", "Deployment shop/web", "its write to /cache/model.bin finds no space", "volume data is a memory-backed emptyDir with sizeLimit 16Mi, a tmpfs of exactly that size")
+	if !strings.Contains(f.Fix, "Raise volume data's sizeLimit") {
+		t.Errorf("fix %q", f.Fix)
+	}
+	// A claim is as large as its volume; the fix depends on the class.
+	s = snap()
+	volumePod(s, kube.Volume{PersistentVolumeClaim: &kube.PVCVolumeSource{ClaimName: "models"}}, "/models", false,
+		"OSError: [Errno 28] No space left on device: '/models/hub/blobs/3f1a.incomplete'")
+	claim := kube.PersistentVolumeClaim{Metadata: kube.ObjectMeta{Name: "models", Namespace: "shop"}}
+	claim.Spec.StorageClassName, claim.Status.Phase, claim.Status.Capacity = strp("fast"), "Bound", map[string]string{"storage": "20Gi"}
+	s.PVCs = []kube.PersistentVolumeClaim{claim}
+	s.StorageClasses = []kube.StorageClass{{Metadata: kube.ObjectMeta{Name: "fast"}, Provisioner: "ebs.csi.aws.com"}}
+	f = only(t, Diagnose(s))
+	expect(t, f, "KD249", "Deployment shop/web", "PersistentVolumeClaim models, of 20Gi, is full")
+	if !strings.Contains(f.Fix, "if its StorageClass sets allowVolumeExpansion: true, else copy the data") {
+		t.Errorf("fix %q", f.Fix)
+	}
+	s.StorageClasses[0].AllowVolumeExpansion = yes()
+	if f = only(t, Diagnose(s)); !strings.Contains(f.Fix, "(StorageClass fast allows expansion)") {
+		t.Errorf("fix %q", f.Fix)
+	}
+	// A disk-backed emptyDir is the node's disk.
+	s = snap()
+	volumePod(s, kube.Volume{EmptyDir: &kube.EmptyDirVolumeSource{}}, "/tmp/work", false, "write /tmp/work/part-0007: no space left on device")
+	expect(t, only(t, Diagnose(s)), "KD249", "Deployment shop/web", "volume data (emptyDir) is on the disk of node node-1, and that filesystem is full")
+	// A path outside every volume, or a ConfigMap, is not a full volume.
+	s = snap()
+	volumePod(s, kube.Volume{EmptyDir: &kube.EmptyDirVolumeSource{}}, "/tmp/work", false, "write /var/log/app.log: no space left on device")
+	if f := only(t, Diagnose(s)); f.Rule == "KD249" {
+		t.Errorf("outside the volume: %s", f.Cause)
+	}
+}
+
+func TestVolumeMountHidesTheScriptTheCommandRuns(t *testing.T) {
+	s := snap()
+	p := volumePod(s, kube.Volume{EmptyDir: &kube.EmptyDirVolumeSource{}}, "/app", false,
+		"python3: can't open file '/app/main.py': [Errno 2] No such file or directory")
+	p.Spec.Containers[0].Command = []string{"python3", "/app/main.py"}
+	p.Status.ContainerStatuses[0].LastTerminationState.Terminated.ExitCode = 2
+	f := only(t, Diagnose(s))
+	expect(t, f, "KD214", "Deployment shop/web", "runs /app/main.py, but volume data (an emptyDir, which starts empty) is mounted at /app and replaces everything the image has there", "its log says")
+	if !strings.Contains(f.Fix, "a subdirectory such as /app/data") {
+		t.Errorf("fix %q", f.Fix)
+	}
+	// Node, a jar and a script named inside sh -c.
+	for _, c := range []struct {
+		cmd  []string
+		line string
+		file string
+	}{
+		{[]string{"node", "/app/server.js"}, "Error: Cannot find module '/app/server.js'", "/app/server.js"},
+		{[]string{"java", "-jar", "/app/service.jar"}, "Error: Unable to access jarfile /app/service.jar", "/app/service.jar"},
+		{[]string{"sh", "-c", "exec /app/bin/start.sh --port 8080"}, "sh: /app/bin/start.sh: No such file or directory", "/app/bin/start.sh"},
+	} {
+		p.Spec.Containers[0].Command = c.cmd
+		s.Logs[0].Lines = []string{c.line}
+		expect(t, only(t, Diagnose(s)), "KD214", "Deployment shop/web", "runs "+c.file)
+	}
+	// A file the command does not name, or a volume mounted beside the program, is not this.
+	s.Logs[0].Lines = []string{"FileNotFoundError: [Errno 2] No such file or directory: '/app/cache/index.db'"}
+	if f := only(t, Diagnose(s)); f.Rule == "KD214" {
+		t.Errorf("a file the command does not name: %s", f.Cause)
+	}
+	p.Spec.Containers[0].Command = []string{"python3", "/srv/main.py"}
+	s.Logs[0].Lines = []string{"python3: can't open file '/srv/main.py': [Errno 2] No such file or directory"}
+	if f := only(t, Diagnose(s)); f.Rule == "KD214" {
+		t.Errorf("no volume over /srv: %s", f.Cause)
+	}
+}

@@ -1,0 +1,70 @@
+{
+  "context": "kind-kd-faults",
+  "serverVersion": "v1.37.0",
+  "namespaces": [
+    "kd-statefulset-fix-not-applied"
+  ],
+  "collectedAt": "2026-11-30 11:06 UTC",
+  "findings": [
+    {
+      "rule": "KD281",
+      "title": "StatefulSet does not replace its broken pod with the changed template",
+      "severity": "critical",
+      "object": {
+        "kind": "StatefulSet",
+        "namespace": "kd-statefulset-fix-not-applied",
+        "name": "db"
+      },
+      "cause": "pod db-0 of StatefulSet db is of an earlier revision of its template (db-b45b76d96) and not Ready, and the template has since been changed (revision db-6965fd69df): a StatefulSet that creates its pods in order does nothing while one of them is not Ready, so the pod is not replaced with the changed template. What the pod fails of: container db exits with code 1 (the app reported an error); its log says: \"-d STRING\\tURL decode STRING\"; StatefulSet db has 0 of 2 replicas ready, and it creates its pods in order, each once the one before is ready, so db-1 is not created yet",
+      "evidence": [
+        {
+          "object": {
+            "kind": "Pod",
+            "namespace": "kd-statefulset-fix-not-applied",
+            "name": "db-0"
+          },
+          "what": "container db exited with code 1 (Error), restarted 7 times",
+          "command": "kubectl get pod db-0 -n kd-statefulset-fix-not-applied -o jsonpath='{.status.containerStatuses[?(@.name==\"db\")].lastState.terminated}'"
+        },
+        {
+          "object": {
+            "kind": "Pod",
+            "namespace": "kd-statefulset-fix-not-applied",
+            "name": "db-0"
+          },
+          "what": "last lines of container db's log (run that exited)",
+          "detail": "\t-r REALM\tAuthentication Realm for Basic Authentication\n\t-h HOME\t\tHome directory (default .)\n\t-c FILE\t\tConfiguration file (default {/etc,HOME}/httpd.conf)\n\t-m STRING\tMD5 crypt STRING\n\t-e STRING\tHTML encode STRING\n\t-d STRING\tURL decode STRING",
+          "command": "kubectl logs db-0 -n kd-statefulset-fix-not-applied -c db --tail=20 --previous"
+        },
+        {
+          "object": {
+            "kind": "StatefulSet",
+            "namespace": "kd-statefulset-fix-not-applied",
+            "name": "db"
+          },
+          "what": "StatefulSet db's template is at revision db-6965fd69df, and pod db-0 at db-b45b76d96",
+          "command": "kubectl get statefulset db -n kd-statefulset-fix-not-applied -o jsonpath='{.status.currentRevision}{\" \"}{.status.updateRevision}'"
+        }
+      ],
+      "fix": "Delete pod db-0 (kubectl delete pod db-0 -n kd-statefulset-fix-not-applied): the StatefulSet recreates it from the template it has now. If that template still has the fault, fix it first: Fix what the log reports; the process exits on its own, so the cause is in the app or its configuration.",
+      "affects": [
+        {
+          "kind": "Pod",
+          "namespace": "kd-statefulset-fix-not-applied",
+          "name": "db-0"
+        },
+        {
+          "kind": "Service",
+          "namespace": "kd-statefulset-fix-not-applied",
+          "name": "db"
+        }
+      ]
+    }
+  ],
+  "checked": {
+    "pods": 2,
+    "services": 1,
+    "persistentVolumeClaims": 0,
+    "nodes": 1
+  }
+}

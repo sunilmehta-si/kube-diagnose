@@ -4,7 +4,7 @@
   "namespaces": [
     "kd-pvc-selector-dynamic"
   ],
-  "collectedAt": "2026-11-29 11:13 UTC",
+  "collectedAt": "2026-11-30 11:03 UTC",
   "findings": [
     {
       "rule": "KD253",
@@ -51,7 +51,7 @@
         {
           "kind": "Pod",
           "namespace": "kd-pvc-selector-dynamic",
-          "name": "cache-65d9d4b888-q2frq"
+          "name": "cache-65d9d4b888-vhk8w"
         }
       ]
     }

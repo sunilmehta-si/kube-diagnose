@@ -1,0 +1,57 @@
+{
+  "context": "kind-kd-faults",
+  "serverVersion": "v1.37.0",
+  "namespaces": [
+    "kd-service-target-port-name-swapped"
+  ],
+  "collectedAt": "2026-11-30 11:05 UTC",
+  "findings": [
+    {
+      "rule": "KD161",
+      "title": "Service targets a port the pods do not have",
+      "severity": "critical",
+      "object": {
+        "kind": "Service",
+        "namespace": "kd-service-target-port-name-swapped",
+        "name": "web"
+      },
+      "cause": "Service web sends traffic to the named port \"htpp\", which no selected pod declares (they have named ports http (8080)), so it has no endpoints; their port http differs by a letter or its spelling",
+      "evidence": [
+        {
+          "object": {
+            "kind": "Service",
+            "namespace": "kd-service-target-port-name-swapped",
+            "name": "web"
+          },
+          "what": "Service port 80 targets the named port \"htpp\"",
+          "command": "kubectl get service web -n kd-service-target-port-name-swapped -o jsonpath='{.spec.ports}'"
+        },
+        {
+          "object": {
+            "kind": "Pod",
+            "namespace": "kd-service-target-port-name-swapped",
+            "name": "web-7b9bbb8fcd-djrbm"
+          },
+          "what": "the selected pods declare named ports http (8080)",
+          "command": "kubectl get pod web-7b9bbb8fcd-djrbm -n kd-service-target-port-name-swapped -o jsonpath='{.spec.containers[*].ports}'"
+        },
+        {
+          "object": {
+            "kind": "Service",
+            "namespace": "kd-service-target-port-name-swapped",
+            "name": "web"
+          },
+          "what": "Service has 1 ready endpoints although 1 of its pods are ready",
+          "command": "kubectl get endpointslices -n kd-service-target-port-name-swapped -l kubernetes.io/service-name=web"
+        }
+      ],
+      "fix": "Set targetPort of Service web's port 80 to http, the name the pods' port has."
+    }
+  ],
+  "checked": {
+    "pods": 1,
+    "services": 1,
+    "persistentVolumeClaims": 0,
+    "nodes": 1
+  }
+}

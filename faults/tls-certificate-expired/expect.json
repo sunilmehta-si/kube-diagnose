@@ -1,0 +1,14 @@
+{
+  "namespace": "kd-tls-certificate-expired",
+  "description": "Service api serves a certificate whose last day was 1 January 2025, so the app that calls it, which trusts the certificate, refuses it and exits.",
+  "rule": "KD333",
+  "object": "Deployment/web",
+  "keywords": [
+    [
+      "Service api"
+    ],
+    [
+      "has expired"
+    ]
+  ]
+}

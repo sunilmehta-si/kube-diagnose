@@ -1,0 +1,17 @@
+{
+  "namespace": "kd-serviceaccount-token-secret-missing",
+  "description": "The pod mounts Secret builder-token, the token Secret that Kubernetes made for every ServiceAccount until 1.24 and makes no longer, so the volume cannot be mounted and the pod never starts.",
+  "rule": "KD131",
+  "object": "Deployment/builder",
+  "keywords": [
+    [
+      "Secret builder-token"
+    ],
+    [
+      "1.24",
+      "no longer",
+      "not made",
+      "not created"
+    ]
+  ]
+}

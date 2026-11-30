@@ -29,6 +29,9 @@ func gatewayFindings(ix *index) []Finding {
 		if f := listenerCertificate(ix, gw); f != nil {
 			out = append(out, *f)
 		}
+		if f := listenerConflict(ix, gw); f != nil {
+			out = append(out, *f)
+		}
 	}
 	out = append(out, routeConflicts(ix)...)
 	for _, rt := range ix.s.Routes {
@@ -655,6 +658,10 @@ func listenerCertificate(ix *index, gw kube.Gateway) *Finding {
 				if cert {
 					why = fmt.Sprintf("Secret %s is in namespace %s, and no ReferenceGrant there lets Gateways of namespace %s refer to it: a Gateway may use a Secret of another namespace only when that namespace grants it", c.Name, ns, gw.Metadata.Namespace)
 					fix = fmt.Sprintf("Create a ReferenceGrant in namespace %s from group gateway.networking.k8s.io, kind Gateway, namespace %s, to kind Secret (name %s); or copy the certificate into namespace %s.", ns, gw.Metadata.Namespace, c.Name, gw.Metadata.Namespace)
+					if miss, missFix := grantMiss(ix, "Gateway", gw.Metadata.Namespace, ns, "Secret", c.Name); miss != "" {
+						why = fmt.Sprintf("Secret %s is in namespace %s, and %s: a Gateway may use a Secret of another namespace only when that namespace grants it", c.Name, ns, miss)
+						fix = missFix
+					}
 				}
 			}
 			return &Finding{Rule: "KD370", Title: "Gateway listener cannot use its certificate Secret", Severity: Critical, Object: gw.Ref(),
@@ -678,13 +685,19 @@ func backendNotGranted(ix *index, rt kube.Route) *Finding {
 		if b.ns == rt.Metadata.Namespace || !ix.nsRead(b.ns) || granted(ix, rt, b) {
 			continue
 		}
-		return &Finding{Rule: "KD369", Title: "Route sends traffic to another namespace that does not grant it", Severity: Critical, Object: rt.Ref(),
+		f := &Finding{Rule: "KD369", Title: "Route sends traffic to another namespace that does not grant it", Severity: Critical, Object: rt.Ref(),
 			Cause: fmt.Sprintf("%s %s sends traffic to Service %s in namespace %s (from rule %d), and no ReferenceGrant in namespace %s lets %ss of namespace %s refer to its Services, so the controller does not resolve the reference and answers that rule's requests with an error",
 				rt.Kind, rt.Metadata.Name, b.ref.Name, b.ns, b.rule, b.ns, rt.Kind, rt.Metadata.Namespace),
 			Evidence: []Evidence{routeEvidence(rt, rt.Kind+" backendRefs", "{.spec.rules[*].backendRefs}"),
 				{Object: kube.Ref{Kind: "ReferenceGrant", Namespace: b.ns, Name: "*"}, What: fmt.Sprintf("the ReferenceGrants of namespace %s", b.ns), Command: "kubectl get referencegrants -n " + b.ns + " -o yaml"}},
 			Fix: fmt.Sprintf("Create a ReferenceGrant in namespace %s with from: [{group: gateway.networking.k8s.io, kind: %s, namespace: %s}] and to: [{group: \"\", kind: Service}] (name: %s to allow that Service only).",
 				b.ns, rt.Kind, rt.Metadata.Namespace, b.ref.Name)}
+		if why, fix := grantMiss(ix, rt.Kind, rt.Metadata.Namespace, b.ns, "Service", b.ref.Name); why != "" {
+			f.Cause = fmt.Sprintf("%s %s sends traffic to Service %s in namespace %s (from rule %d), and %s, so the controller does not resolve the reference and answers that rule's requests with an error",
+				rt.Kind, rt.Metadata.Name, b.ref.Name, b.ns, b.rule, why)
+			f.Fix = fix
+		}
+		return f
 	}
 	return nil
 }
@@ -712,6 +725,65 @@ func refGranted(ix *index, fromKind, fromNS, toNS, toKind, name string) bool {
 		}
 	}
 	return false
+}
+
+// grantMiss explains why the ReferenceGrants of namespace toNS do not cover a reference that refGranted refused:
+// the grant that comes nearest, and the one part of it that differs. It returns "" when the namespace has no grant
+// at all, or none near.
+func grantMiss(ix *index, fromKind, fromNS, toNS, toKind, name string) (why, fix string) {
+	kinds := func(k string) string { return k + "s" }
+	best := 0
+	for _, g := range ix.s.ReferenceGrants {
+		if g.Metadata.Namespace != toNS {
+			continue
+		}
+		gn := g.Metadata.Name
+		fromOK, fromScore, fromWhy, fromFix := false, 0, "", ""
+		for _, f := range g.Spec.From {
+			switch {
+			case f.Group == "gateway.networking.k8s.io" && f.Kind == fromKind && f.Namespace == fromNS:
+				fromOK = true
+			case f.Group == "gateway.networking.k8s.io" && f.Kind == fromKind && fromScore < 3:
+				fromScore, fromWhy = 3, fmt.Sprintf("ReferenceGrant %s there lets %s of namespace %s refer to it, not those of namespace %s", gn, kinds(fromKind), f.Namespace, fromNS)
+				fromFix = fmt.Sprintf("Add {group: gateway.networking.k8s.io, kind: %s, namespace: %s} to the from list of ReferenceGrant %s in namespace %s.", fromKind, fromNS, gn, toNS)
+			case f.Namespace == fromNS && f.Kind == fromKind && fromScore < 2:
+				fromScore, fromWhy = 2, fmt.Sprintf("ReferenceGrant %s there names %s of namespace %s with group %q, and their group is gateway.networking.k8s.io", gn, kinds(fromKind), fromNS, f.Group)
+				fromFix = fmt.Sprintf("Set group: gateway.networking.k8s.io in the from entry of ReferenceGrant %s in namespace %s.", gn, toNS)
+			case f.Namespace == fromNS && fromScore < 1:
+				fromScore, fromWhy = 1, fmt.Sprintf("ReferenceGrant %s there lets %s of namespace %s refer to it, and this is %s", gn, kinds(f.Kind), fromNS, article(fromKind))
+				fromFix = fmt.Sprintf("Add {group: gateway.networking.k8s.io, kind: %s, namespace: %s} to the from list of ReferenceGrant %s in namespace %s: a grant covers only the kinds it lists.", fromKind, fromNS, gn, toNS)
+			}
+		}
+		if !fromOK {
+			if fromScore > best {
+				best, why, fix = fromScore, fromWhy, fromFix
+			}
+			continue
+		}
+		// The from side fits, so it is the to side that leaves this reference out.
+		for _, t := range g.Spec.To {
+			switch {
+			case t.Kind == toKind && t.Group == "" && best < 6:
+				best, why = 6, fmt.Sprintf("ReferenceGrant %s there lets %s of namespace %s refer only to %s %s", gn, kinds(fromKind), fromNS, toKind, t.Name)
+				fix = fmt.Sprintf("Add {group: \"\", kind: %s, name: %s} to the to list of ReferenceGrant %s in namespace %s, or drop the name there to allow every %s.", toKind, name, gn, toNS, toKind)
+			case t.Kind == toKind && best < 5:
+				best, why = 5, fmt.Sprintf("ReferenceGrant %s there names %s with group %q, and the group of a core kind is the empty string", gn, kinds(toKind), t.Group)
+				fix = fmt.Sprintf("Set group: \"\" in the to entry of ReferenceGrant %s in namespace %s.", gn, toNS)
+			case best < 4:
+				best, why = 4, fmt.Sprintf("ReferenceGrant %s there lets %s of namespace %s refer to its %s, not to its %s", gn, kinds(fromKind), fromNS, kinds(t.Kind), kinds(toKind))
+				fix = fmt.Sprintf("Add {group: \"\", kind: %s} to the to list of ReferenceGrant %s in namespace %s.", toKind, gn, toNS)
+			}
+		}
+	}
+	return why, fix
+}
+
+// article puts a or an before a kind.
+func article(kind string) string {
+	if strings.ContainsRune("AEIOU", rune(kind[0])) || strings.HasPrefix(kind, "HTTP") {
+		return "an " + kind
+	}
+	return "a " + kind
 }
 
 // routeClaim is one HTTPRoute rule's claim on a hostname and path of a Gateway.
@@ -876,4 +948,73 @@ func routePathPatterns(rt kube.Route) []Finding {
 		}
 	}
 	return out
+}
+
+// protocolFamily groups the listener protocols that can share a port: HTTPS and TLS both start with a TLS
+// handshake and are told apart by server name; HTTP, TCP and UDP each stand alone (UDP on another transport).
+func protocolFamily(protocol string) string {
+	switch protocol {
+	case "HTTPS", "TLS":
+		return "TLS"
+	}
+	return protocol
+}
+
+// listenerConflict is a Gateway with two listeners on one port whose protocols cannot share it (KD381): HTTP and
+// HTTPS both on 443, as when a listener is copied and its port not changed. The API accepts the Gateway; the
+// controller marks both listeners Conflicted and serves neither, so every route attached to them is down.
+func listenerConflict(ix *index, gw kube.Gateway) *Finding {
+	ls := gw.Spec.Listeners
+	for i := range ls {
+		for j := i + 1; j < len(ls); j++ {
+			a, b := ls[i], ls[j]
+			fa, fb := protocolFamily(a.Protocol), protocolFamily(b.Protocol)
+			if a.Port != b.Port || fa == fb || fa == "UDP" || fb == "UDP" {
+				continue
+			}
+			var affects []kube.Ref
+			for _, rt := range ix.s.Routes {
+				for _, p := range rt.Spec.ParentRefs {
+					ns := p.Namespace
+					if ns == "" {
+						ns = rt.Metadata.Namespace
+					}
+					if p.Name != gw.Metadata.Name || ns != gw.Metadata.Namespace || (p.Kind != "" && p.Kind != "Gateway") {
+						continue
+					}
+					if p.SectionName == "" || p.SectionName == a.Name || p.SectionName == b.Name {
+						affects = append(affects, rt.Ref())
+						break
+					}
+				}
+			}
+			// The listener to move is the one whose port is not its protocol's usual one.
+			move, to := b, usualPort(b.Protocol)
+			if (to == 0 || to == b.Port) && usualPort(a.Protocol) != 0 && usualPort(a.Protocol) != a.Port {
+				move, to = a, usualPort(a.Protocol)
+			}
+			fix := fmt.Sprintf("Give listener %s or listener %s of Gateway %s a port of its own.", a.Name, b.Name, gw.Metadata.Name)
+			if to != 0 && to != move.Port {
+				fix = fmt.Sprintf("Give listener %s of Gateway %s a port of its own: %s is usually served on %d.", move.Name, gw.Metadata.Name, move.Protocol, to)
+			}
+			return &Finding{Rule: "KD381", Title: "Gateway listeners on one port speak protocols that cannot share it", Severity: Critical, Object: gw.Ref(),
+				Cause: fmt.Sprintf("listeners %s (%s) and %s (%s) of Gateway %s are both on port %d, and those protocols cannot share a port: the API accepts the Gateway, and the controller marks both listeners Conflicted and serves neither, so the routes attached to them get no traffic",
+					a.Name, a.Protocol, b.Name, b.Protocol, gw.Metadata.Name, a.Port),
+				Evidence: []Evidence{gatewayEvidence(gw), {Object: gw.Ref(), What: "the listeners' Conflicted conditions",
+					Command: cmdGet("gateway", gw.Metadata.Namespace, gw.Metadata.Name, `{range .status.listeners[*]}{.name}{": "}{.conditions[?(@.type=="Conflicted")].reason}{"\n"}{end}`)}},
+				Fix: fix, Affects: affects}
+		}
+	}
+	return nil
+}
+
+// usualPort is the port a listener protocol is served on by convention; 0 when it has none.
+func usualPort(protocol string) int32 {
+	switch protocol {
+	case "HTTP":
+		return 80
+	case "HTTPS", "TLS":
+		return 443
+	}
+	return 0
 }

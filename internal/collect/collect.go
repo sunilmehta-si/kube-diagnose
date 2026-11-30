@@ -200,15 +200,20 @@ func names(ctx context.Context, r Runner, s *snapshot.Snapshot, resource string,
 	return nil
 }
 
-// namespaces reads every namespace of the cluster and keeps its name and labels only: a NetworkPolicy's
-// namespaceSelector is judged against the labels, and nothing else of a namespace is needed or kept.
+// namespaces reads every namespace of the cluster and keeps its name and labels: a NetworkPolicy's
+// namespaceSelector is judged against the labels. Of a namespace that is being deleted it also keeps when, and the
+// conditions that say what the deletion waits for.
 func namespaces(ctx context.Context, r Runner, s *snapshot.Snapshot, out *[]kube.Namespace) error {
 	var all []kube.Namespace
 	if err := list(ctx, r, s, "namespaces", "", nil, &all); err != nil {
 		return err
 	}
 	for _, n := range all {
-		*out = append(*out, kube.Namespace{Metadata: kube.ObjectMeta{Name: n.Metadata.Name, Labels: n.Metadata.Labels}})
+		kept := kube.Namespace{Metadata: kube.ObjectMeta{Name: n.Metadata.Name, Labels: n.Metadata.Labels}}
+		if n.Metadata.DeletionTimestamp != nil {
+			kept.Metadata.DeletionTimestamp, kept.Status = n.Metadata.DeletionTimestamp, n.Status
+		}
+		*out = append(*out, kept)
 	}
 	return nil
 }

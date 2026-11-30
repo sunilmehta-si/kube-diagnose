@@ -1,0 +1,14 @@
+{
+  "namespace": "kd-deleted-deployment-finalizer",
+  "description": "Deployment web was deleted and still carries the finalizer backups.example.com/snapshot, whose controller is not installed, so the Deployment stays, half deleted, and its pods run with nothing managing them.",
+  "rule": "KD198",
+  "object": "Deployment/web",
+  "keywords": [
+    [
+      "finalizer"
+    ],
+    [
+      "backups.example.com/snapshot"
+    ]
+  ]
+}

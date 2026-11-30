@@ -1,0 +1,14 @@
+{
+  "namespace": "kd-tls-certificate-other-name",
+  "description": "Service api's certificate names only api.kd-tls-certificate-other-name.svc.cluster.local, and the app, which trusts it, calls https://api:8443, a name the certificate does not cover, so the handshake fails and the app exits.",
+  "rule": "KD332",
+  "object": "Deployment/web",
+  "keywords": [
+    [
+      "Service api"
+    ],
+    [
+      "does not name api"
+    ]
+  ]
+}

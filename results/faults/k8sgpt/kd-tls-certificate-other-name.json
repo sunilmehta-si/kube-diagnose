@@ -1,0 +1,43 @@
+{
+  "provider": "",
+  "errors": null,
+  "status": "ProblemDetected",
+  "problems": 2,
+  "results": [
+    {
+      "kind": "Deployment",
+      "name": "kd-tls-certificate-other-name/web",
+      "error": [
+        {
+          "Text": "Deployment kd-tls-certificate-other-name/web has 1 replicas but 0 are available with status running",
+          "KubernetesDoc": "",
+          "Sensitive": [
+            {
+              "Unmasked": "kd-tls-certificate-other-name",
+              "Masked": "LXFjOytmV0ZeP31qJ1E3IWgxTGo0bjUrd3NMJm0="
+            },
+            {
+              "Unmasked": "web",
+              "Masked": "cmpp"
+            }
+          ]
+        }
+      ],
+      "details": "",
+      "parentObject": ""
+    },
+    {
+      "kind": "Pod",
+      "name": "kd-tls-certificate-other-name/web-5bf4b7445c-9gx5l",
+      "error": [
+        {
+          "Text": "the last termination reason is Error container=web pod=web-5bf4b7445c-9gx5l",
+          "KubernetesDoc": "",
+          "Sensitive": []
+        }
+      ],
+      "details": "",
+      "parentObject": "Deployment/web"
+    }
+  ]
+}

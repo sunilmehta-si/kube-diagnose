@@ -4,7 +4,7 @@
   "namespaces": [
     "kd-admission-policy-denies"
   ],
-  "collectedAt": "2026-11-29 11:05 UTC",
+  "collectedAt": "2026-11-30 10:55 UTC",
   "findings": [
     {
       "rule": "KD279",
@@ -24,7 +24,7 @@
             "name": "web-5478fd465b"
           },
           "what": "event FailedCreate (6 times)",
-          "detail": "(combined from similar events): Error creating: pods \"web-5478fd465b-qtp2v\" is forbidden: ValidatingAdmissionPolicy 'kd-faults-require-team-label' with binding 'kd-faults-require-team-label' denied request: every pod needs a team label",
+          "detail": "(combined from similar events): Error creating: pods \"web-5478fd465b-7hr5v\" is forbidden: ValidatingAdmissionPolicy 'kd-faults-require-team-label' with binding 'kd-faults-require-team-label' denied request: every pod needs a team label",
           "command": "kubectl get events -n kd-admission-policy-denies --field-selector involvedObject.kind=ReplicaSet,involvedObject.name=web-5478fd465b"
         },
         {

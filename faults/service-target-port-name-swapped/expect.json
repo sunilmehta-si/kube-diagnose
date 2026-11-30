@@ -1,0 +1,19 @@
+{
+  "namespace": "kd-service-target-port-name-swapped",
+  "description": "Service web's targetPort is the name htpp, and the pods' port is named http, so the Service has no endpoints though its pod is ready.",
+  "rule": "KD161",
+  "object": "Service/web",
+  "keywords": [
+    [
+      "htpp"
+    ],
+    [
+      "http"
+    ],
+    [
+      "no endpoints",
+      "no selected pod declares",
+      "not declare"
+    ]
+  ]
+}

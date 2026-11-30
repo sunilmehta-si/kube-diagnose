@@ -1,0 +1,15 @@
+{
+  "namespace": "kd-server-certificate-encoded-twice",
+  "description": "Secret web-tls holds its certificate base64-encoded twice, so the file the server reads is base64 text, not PEM, and the server exits when it loads it.",
+  "rule": "KD337",
+  "object": "Deployment/web",
+  "keywords": [
+    [
+      "Secret web-tls"
+    ],
+    [
+      "not PEM",
+      "encoded twice"
+    ]
+  ]
+}

@@ -128,6 +128,8 @@ func Diagnose(s *snapshot.Snapshot) Report {
 	}
 	r.Findings = append(r.Findings, statefulSetFindings(ix)...)
 	r.Findings = append(r.Findings, nodeFindings(ix)...)
+	r.Findings = append(r.Findings, namespaceFindings(ix)...)
+	r.Findings = append(r.Findings, heldByFinalizer(ix)...)
 	sort.SliceStable(r.Findings, func(i, j int) bool {
 		a, b := r.Findings[i], r.Findings[j]
 		if a.Severity != b.Severity {
@@ -162,6 +164,9 @@ func fromProblems(ix *index, owner kube.Ref, probs []*problem) Finding {
 		}
 		if owner.Kind != "Pod" {
 			f.Cause += fmt.Sprintf("; %s %s has %d of %d replicas ready", owner.Kind, owner.Name, ready, desired)
+		}
+		if owner.Kind == "StatefulSet" {
+			staleRevision(w, probs, &f)
 		}
 		if owner.Kind == "StatefulSet" && w.Spec.PodManagementPolicy != "Parallel" {
 			if missing := uncreatedOrdinals(ix, owner, desired); len(missing) > 0 {

@@ -2,14 +2,14 @@
   "provider": "",
   "errors": null,
   "status": "ProblemDetected",
-  "problems": 5,
+  "problems": 4,
   "results": [
     {
       "kind": "Pod",
-      "name": "kd-subdomain-no-headless-service/train-1-97jmz",
+      "name": "kd-subdomain-no-headless-service/train-0-88vlz",
       "error": [
         {
-          "Text": "the termination reason is Error exitCode=1 container=worker pod=train-1-97jmz",
+          "Text": "the termination reason is Error exitCode=1 container=worker pod=train-0-88vlz",
           "KubernetesDoc": "",
           "Sensitive": []
         }
@@ -19,10 +19,10 @@
     },
     {
       "kind": "Pod",
-      "name": "kd-subdomain-no-headless-service/train-1-zgr4z",
+      "name": "kd-subdomain-no-headless-service/train-0-lq7kj",
       "error": [
         {
-          "Text": "the termination reason is Error exitCode=1 container=worker pod=train-1-zgr4z",
+          "Text": "the termination reason is Error exitCode=1 container=worker pod=train-0-lq7kj",
           "KubernetesDoc": "",
           "Sensitive": []
         }
@@ -32,23 +32,10 @@
     },
     {
       "kind": "Pod",
-      "name": "kd-subdomain-no-headless-service/train-0-2jqjj",
+      "name": "kd-subdomain-no-headless-service/train-1-pwdl8",
       "error": [
         {
-          "Text": "the termination reason is Error exitCode=1 container=worker pod=train-0-2jqjj",
-          "KubernetesDoc": "",
-          "Sensitive": []
-        }
-      ],
-      "details": "",
-      "parentObject": ""
-    },
-    {
-      "kind": "Pod",
-      "name": "kd-subdomain-no-headless-service/train-0-lhlcn",
-      "error": [
-        {
-          "Text": "the termination reason is Error exitCode=1 container=worker pod=train-0-lhlcn",
+          "Text": "the termination reason is Error exitCode=1 container=worker pod=train-1-pwdl8",
           "KubernetesDoc": "",
           "Sensitive": []
         }
@@ -66,11 +53,11 @@
           "Sensitive": [
             {
               "Unmasked": "kd-subdomain-no-headless-service",
-              "Masked": "YyM8KSljb2NnSDJIVCRrbiF0VFoyeV4jJFFANCpuN14="
+              "Masked": "InRlNihDVS43Lk14QEcob3xYIVM5TnokOFs+MHhtQVc="
             },
             {
               "Unmasked": "train",
-              "Masked": "SCMqNG0="
+              "Masked": "THE/Uyg="
             }
           ]
         }

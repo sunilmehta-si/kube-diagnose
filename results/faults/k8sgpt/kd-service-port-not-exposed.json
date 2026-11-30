@@ -14,11 +14,11 @@
           "Sensitive": [
             {
               "Unmasked": "kd-service-port-not-exposed",
-              "Masked": "VWksaTkucnA7RGVAXkNecTU3MWswTXVUR01U"
+              "Masked": "K18qRi01LCFaIkkwNSdwUUNOWUJrSUhKUT1d"
             },
             {
               "Unmasked": "client",
-              "Masked": "VXVKWGZX"
+              "Masked": "XzQ6Xl8k"
             }
           ]
         }
@@ -28,10 +28,10 @@
     },
     {
       "kind": "Pod",
-      "name": "kd-service-port-not-exposed/client-5d4f8f9d6-n6gcn",
+      "name": "kd-service-port-not-exposed/client-5d4f8f9d6-k8jxw",
       "error": [
         {
-          "Text": "the termination reason is Error exitCode=1 container=client pod=client-5d4f8f9d6-n6gcn",
+          "Text": "the termination reason is Error exitCode=1 container=client pod=client-5d4f8f9d6-k8jxw",
           "KubernetesDoc": "",
           "Sensitive": []
         }

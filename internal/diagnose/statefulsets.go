@@ -2,6 +2,8 @@ package diagnose
 
 import (
 	"fmt"
+	"strconv"
+	"strings"
 
 	"github.com/sunilmehta-si/kube-diagnose/internal/kube"
 )
@@ -73,4 +75,56 @@ func serviceByName(ix *index, ns, name string) kube.Service {
 		}
 	}
 	return kube.Service{}
+}
+
+// staleRevision turns the finding for a StatefulSet's failing pods into KD281 when those pods are of an earlier
+// revision than the StatefulSet's template: the template was changed after the pods broke, most often to fix them,
+// and the fix never arrives. A StatefulSet that creates its pods in order (OrderedReady, the default) does nothing
+// to any pod while one is not Ready, replacing the broken one included, so it waits for a pod that only it could
+// repair. What the pod fails of stays in the cause: it is what the old template had wrong.
+func staleRevision(w *kube.Workload, probs []*problem, f *Finding) {
+	update := w.Status.UpdateRevision
+	if update == "" || w.Spec.PodManagementPolicy == "Parallel" || w.Spec.UpdateStrategy.Type == "OnDelete" {
+		return
+	}
+	partition := int32(0)
+	if ru := w.Spec.UpdateStrategy.RollingUpdate; ru != nil && ru.Partition != nil {
+		partition = *ru.Partition
+	}
+	var stale []string
+	rev := ""
+	for _, pr := range probs {
+		p := pr.pod
+		hash := p.Metadata.Labels["controller-revision-hash"]
+		if hash == "" || hash == update || p.Metadata.DeletionTimestamp != nil {
+			return // a pod of the current template: the finding stands as it is
+		}
+		if partition > 0 {
+			// A partition keeps the pods below it on the old template on purpose. The ordinal is the end of the pod's
+			// name; in a redacted snapshot the name is a pseudonym, and then nothing is claimed.
+			ord, err := strconv.Atoi(p.Metadata.Name[strings.LastIndex(p.Metadata.Name, "-")+1:])
+			if err != nil || int32(ord) < partition {
+				return
+			}
+		}
+		if c, ok := kube.FindCondition(p.Status.Conditions, "Ready"); ok && c.Status == "True" {
+			return
+		}
+		stale, rev = append(stale, p.Metadata.Name), hash
+	}
+	if len(stale) == 0 {
+		return
+	}
+	name := w.Metadata.Name
+	pods := "pod " + stale[0]
+	if len(stale) > 1 {
+		pods = "pods " + strings.Join(stale, ", ")
+	}
+	was := f.Cause
+	f.Rule, f.Title = "KD281", "StatefulSet does not replace its broken pod with the changed template"
+	f.Cause = fmt.Sprintf("%s of StatefulSet %s %s of an earlier revision of its template (%s) and not Ready, and the template has since been changed (revision %s): a StatefulSet that creates its pods in order does nothing while one of them is not Ready, so the pod is not replaced with the changed template. What the pod fails of: %s",
+		pods, name, oneOrMany(len(stale), "is", "are"), rev, update, was)
+	f.Fix = fmt.Sprintf("Delete %s (kubectl delete pod %s%s): the StatefulSet recreates it from the template it has now. If that template still has the fault, fix it first: %s", pods, strings.Join(stale, " "), nsFlag(w.Metadata.Namespace), f.Fix)
+	f.Evidence = append(f.Evidence, Evidence{Object: w.Ref(), What: fmt.Sprintf("StatefulSet %s's template is at revision %s, and %s at %s", name, update, pods, rev),
+		Command: cmdGet("statefulset", w.Metadata.Namespace, name, `{.status.currentRevision}{" "}{.status.updateRevision}`)})
 }
