@@ -16,6 +16,7 @@ var reTLSFailed = []struct {
 	re   *regexp.Regexp
 }{
 	{"untrusted", regexp.MustCompile(`x509: certificate signed by unknown authority|certificate verify failed: (?:self[- ]signed certificate|unable to get (?:local )?issuer certificate)|SSL certificate problem: (?:self[- ]signed certificate|unable to get local issuer certificate)|SELF_SIGNED_CERT|UNABLE_TO_VERIFY_LEAF_SIGNATURE|unable to verify the first certificate|unable to find valid certification path to requested target`)},
+	{"name", regexp.MustCompile(`x509: certificate is valid for (.+?), not ([A-Za-z0-9.:-]+)|x509: cannot validate certificate for ([0-9a-fA-F.:]+) because it doesn't contain any IP SANs|x509: certificate is not valid for any names, but wanted to match ([A-Za-z0-9.-]+)|(?:Hostname|IP address) mismatch, certificate is not valid for '([^']+)'|no alternative certificate subject name matches target host ?name '([^']+)'|does not match certificate's altnames: (?:Host|IP): ([A-Za-z0-9.:-]+?)\.? is not in the cert's (?:altnames|list): ?(.*)|No (?:subject alternative (?:DNS )?names? matching|name matching) (?:IP address )?([A-Za-z0-9.:-]+) found`)},
 }
 
 // Where a client was connecting, as the line that failed or the ones just before it say: a URL, or the host and
@@ -144,6 +145,8 @@ func tlsProblem(ix *index, p kube.Pod, cs kube.ContainerStatus, lines []string, 
 	switch f.kind {
 	case "untrusted":
 		return certUntrusted(ix, p, cs, f, peer, said, ev)
+	case "name":
+		return certForAnotherName(ix, p, cs, f, svc, said, ev)
 	}
 	return nil
 }
@@ -180,4 +183,114 @@ func certUntrusted(ix *index, p kube.Pod, cs kube.ContainerStatus, f tlsFailure,
 		fix = fmt.Sprintf("Put the authority (CA) that signed the server's certificate in the file %s names, or issue the server a certificate from the authority that file holds. Do not switch verification off: that accepts any server.", told)
 	}
 	return newProblem(p, cs.Name, "KD331", "Container does not trust the server's certificate", Critical, cause+"; "+said, "tls-untrusted|"+f.host, fix, ev...)
+}
+
+// certNames reads, from a matched name failure, the name the client asked for and the names the certificate covers
+// (Go and Node print them; the others do not).
+func certNames(f tlsFailure) (wanted string, covers []string) {
+	m := f.match
+	list := ""
+	switch {
+	case m[2] != "":
+		wanted, list = m[2], m[1]
+	case m[7] != "":
+		wanted, list = m[7], m[8]
+	default:
+		for _, g := range []string{m[3], m[4], m[5], m[6], m[9]} {
+			if g != "" {
+				wanted = g
+			}
+		}
+	}
+	for _, n := range strings.FieldsFunc(list, func(r rune) bool { return r == ',' || r == ' ' }) {
+		n = strings.TrimPrefix(strings.TrimPrefix(strings.Trim(n, `"'`), "DNS:"), "IP Address:")
+		if n != "" {
+			covers = append(covers, n)
+		}
+	}
+	return strings.TrimSuffix(wanted, "."), covers
+}
+
+// certCovers reports whether a certificate name covers a host: the same name, or a wildcard for its first label.
+func certCovers(name, host string) bool {
+	if strings.EqualFold(name, host) {
+		return true
+	}
+	rest, ok := strings.CutPrefix(name, "*.")
+	_, after, dotted := strings.Cut(host, ".")
+	return ok && dotted && strings.EqualFold(rest, after)
+}
+
+// envNaming returns the variable of a container whose value holds a host name, as NAME=value.
+func envNaming(c kube.Container, host string) string {
+	for _, e := range c.Env {
+		if host != "" && wordIn(e.Value, host) {
+			return fmt.Sprintf("%s=%s", e.Name, e.Value)
+		}
+	}
+	return ""
+}
+
+// certForAnotherName is KD332: the server's certificate is trusted and names other hosts than the one the client
+// asked for. A Service answers to four names (db, db.shop, db.shop.svc, db.shop.svc.cluster.local) and to its
+// cluster IP; a certificate covers only the ones written into it.
+func certForAnotherName(ix *index, p kube.Pod, cs kube.ContainerStatus, f tlsFailure, svc *kube.Service, said string, ev []Evidence) *problem {
+	ns := p.Metadata.Namespace
+	wanted, covers := certNames(f)
+	if wanted == "" {
+		wanted = f.host
+	}
+	if svc == nil {
+		svcNS, _, ok := serviceName(ns, wanted)
+		if !ok {
+			svcNS = ns
+		}
+		if found, ok := serviceByHost(ix, svcNS, wanted); ok {
+			svc = &found
+			ev = append(ev, Evidence{Object: svc.Ref(), What: fmt.Sprintf("the container calls %s, which is Service %s", wanted, svc.Metadata.Name),
+				Command: cmdGet("service", svc.Metadata.Namespace, svc.Metadata.Name, `{.spec.clusterIP}`)})
+		}
+	}
+	server := "the server"
+	var forms []string
+	if svc != nil {
+		server = "Service " + svc.Metadata.Name
+		n, sns := svc.Metadata.Name, svc.Metadata.Namespace
+		forms = []string{n, n + "." + sns, n + "." + sns + ".svc", n + "." + sns + ".svc.cluster.local"}
+	}
+	c, _ := containerSpec(p, cs.Name)
+	where := "the app's configuration"
+	if e := envNaming(c, wanted); e != "" {
+		where = e
+	}
+	// The name of the same Service that the certificate does cover.
+	better := ""
+	for _, form := range forms {
+		for _, n := range covers {
+			if better == "" && certCovers(n, form) {
+				better = form
+			}
+		}
+	}
+	byIP := regexp.MustCompile(`^[0-9.]+$|:`).MatchString(wanted)
+	cause := fmt.Sprintf("container %s exits because the TLS certificate of %s does not name %s, the host the container asks for", cs.Name, server, wanted)
+	if byIP {
+		cause = fmt.Sprintf("container %s exits because it calls %s by its address %s, and the server's TLS certificate names no such address", cs.Name, server, wanted)
+	}
+	if len(covers) > 0 {
+		cause += fmt.Sprintf("; the certificate covers %s", strings.Join(covers, ", "))
+	}
+	var fix string
+	switch {
+	case better != "":
+		cause += fmt.Sprintf(", and %s is the same Service", better)
+		fix = fmt.Sprintf("Call the Service as %s, the name its certificate covers, in place of %s (%s).", better, wanted, where)
+	case svc != nil && byIP:
+		fix = fmt.Sprintf("Call the Service by a name its certificate covers (%s, if the certificate was issued for the Service) in place of the address %s (%s): certificates name hosts, and a cluster IP changes when the Service is recreated.", forms[3], wanted, where)
+	case svc != nil:
+		fix = fmt.Sprintf("Issue the server a certificate whose subject alternative names include the name clients use (%s; a Service answers to %s), or call it by a name the certificate covers (%s).", wanted, strings.Join(forms, ", "), where)
+	default:
+		fix = fmt.Sprintf("Call the server by a name its certificate covers, or issue it a certificate whose subject alternative names include %s (%s).", wanted, where)
+	}
+	return newProblem(p, cs.Name, "KD332", "Server's certificate is for another name", Critical, cause+"; "+said, "tls-name|"+wanted, fix, ev...)
 }

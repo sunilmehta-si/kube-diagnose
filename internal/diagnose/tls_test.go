@@ -73,3 +73,50 @@ func TestContainerDoesNotTrustTheServersCertificate(t *testing.T) {
 		t.Errorf("no TLS failure: %s %s", f.Rule, f.Cause)
 	}
 }
+
+func TestServersCertificateIsForAnotherName(t *testing.T) {
+	// Go lists the names the certificate covers: one of them is the same Service.
+	s := tlsSnapshot(`Get "https://db:8443/": tls: failed to verify certificate: x509: certificate is valid for db.shop.svc, db.shop.svc.cluster.local, not db`)
+	s.Pods[0].Spec.Containers[0].Env = []kube.EnvVar{{Name: "DB_URL", Value: "https://db:8443"}}
+	f := only(t, Diagnose(s))
+	expect(t, f, "KD332", "Deployment shop/web", "the TLS certificate of Service db does not name db", "the certificate covers db.shop.svc, db.shop.svc.cluster.local, and db.shop.svc is the same Service")
+	if f.Fix != "Call the Service as db.shop.svc, the name its certificate covers, in place of db (DB_URL=https://db:8443)." {
+		t.Errorf("fix %q", f.Fix)
+	}
+	// A wildcard covers one label.
+	s.Logs[0].Lines = []string{`Get "https://db:8443/": tls: failed to verify certificate: x509: certificate is valid for *.shop.svc.cluster.local, not db`}
+	expect(t, only(t, Diagnose(s)), "KD332", "Deployment shop/web", "db.shop.svc.cluster.local is the same Service")
+	// Python does not list them: the fix is the certificate, or another name.
+	s.Logs[0].Lines = []string{"calling https://db:8443/", "ssl.SSLCertVerificationError: [SSL: CERTIFICATE_VERIFY_FAILED] certificate verify failed: Hostname mismatch, certificate is not valid for 'db'. (_ssl.c:1082)"}
+	f = only(t, Diagnose(s))
+	expect(t, f, "KD332", "Deployment shop/web", "the TLS certificate of Service db does not name db, the host the container asks for")
+	if !strings.Contains(f.Fix, "a Service answers to db, db.shop, db.shop.svc, db.shop.svc.cluster.local") {
+		t.Errorf("fix %q", f.Fix)
+	}
+	// A certificate for some other host entirely.
+	s.Logs[0].Lines = []string{`Error: Hostname/IP does not match certificate's altnames: Host: db. is not in the cert's altnames: DNS:legacy-db.corp.example`}
+	f = only(t, Diagnose(s))
+	expect(t, f, "KD332", "Deployment shop/web", "the certificate covers legacy-db.corp.example")
+	if strings.Contains(f.Cause, "same Service") {
+		t.Errorf("cause %q", f.Cause)
+	}
+	// By cluster IP: certificates name hosts.
+	s.Services[0].Spec.ClusterIP = "10.96.37.4"
+	s.Pods[0].Spec.Containers[0].Env = []kube.EnvVar{{Name: "DB_URL", Value: "https://10.96.37.4:8443"}}
+	for _, l := range []string{
+		`Get "https://10.96.37.4:8443/": tls: failed to verify certificate: x509: cannot validate certificate for 10.96.37.4 because it doesn't contain any IP SANs`,
+		`ssl.SSLCertVerificationError: [SSL: CERTIFICATE_VERIFY_FAILED] certificate verify failed: IP address mismatch, certificate is not valid for '10.96.37.4'. (_ssl.c:1082)`,
+		`javax.net.ssl.SSLHandshakeException: No subject alternative names matching IP address 10.96.37.4 found`,
+	} {
+		s.Logs[0].Lines = []string{l}
+		f = only(t, Diagnose(s))
+		expect(t, f, "KD332", "Deployment shop/web", "it calls Service db by its address 10.96.37.4", "names no such address")
+		if !strings.Contains(f.Fix, "db.shop.svc.cluster.local") || !strings.Contains(f.Fix, "DB_URL=https://10.96.37.4:8443") {
+			t.Errorf("fix %q", f.Fix)
+		}
+	}
+	// curl, against a host outside the cluster.
+	s.Logs[0].Lines = []string{`curl: (60) SSL: no alternative certificate subject name matches target host name 'api.partner.example'`}
+	f = only(t, Diagnose(s))
+	expect(t, f, "KD332", "Deployment shop/web", "the TLS certificate of the server does not name api.partner.example")
+}
