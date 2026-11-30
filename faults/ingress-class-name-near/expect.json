@@ -1,0 +1,18 @@
+{
+  "namespace": "kd-ingress-class-name-near",
+  "description": "The Ingress asks for IngressClass kd-fault, and the cluster's class is kd-faults, so no controller serves it.",
+  "rule": "KD167",
+  "object": "Ingress/web",
+  "keywords": [
+    [
+      "IngressClass kd-fault"
+    ],
+    [
+      "kd-faults"
+    ],
+    [
+      "does not exist",
+      "no controller"
+    ]
+  ]
+}
