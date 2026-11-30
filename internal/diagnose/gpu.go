@@ -286,3 +286,97 @@ func modelRefused(ix *index, p kube.Pod, cs kube.ContainerStatus, lines []string
 	return newProblem(p, cs.Name, "KD344", "Model hub refuses the download: no token, or no access to a gated model", Critical,
 		fmt.Sprintf("%s; its log says: %q", cause, clip(line, 220)), "hub|"+model, fix, ev...)
 }
+
+// huggingface_hub failing to reach the Hub at all, or forbidden to try.
+var reHubUnreachable = regexp.MustCompile(`We couldn't connect to 'https?://[^']+'|LocalEntryNotFoundError|cannot find the requested files in the (?:disk|local) cache|OfflineModeIsEnabled|outgoing traffic has been disabled|host='(?:[\w.-]*huggingface\.co|[\w.-]*hf\.co)'[^\n]*(?:Max retries exceeded|timed out|Failed to resolve)`)
+
+// externalEgressBlocked names an egress NetworkPolicy that selects the pod when no egress rule could let a
+// connection to an address outside the cluster on port 443 through: pod and namespace selectors match only pods,
+// so that takes a rule with an ipBlock or with no peers at all.
+func externalEgressBlocked(ix *index, p kube.Pod) string {
+	first := ""
+	for _, np := range ix.s.NetworkPolicies {
+		if np.Metadata.Namespace != p.Metadata.Namespace || !np.AppliesToEgress() || !np.Spec.PodSelector.Matches(p.Metadata.Labels) {
+			continue
+		}
+		if first == "" {
+			first = np.Metadata.Name
+		}
+		for _, r := range np.Spec.Egress {
+			portOK := len(r.Ports) == 0
+			for _, pp := range r.Ports {
+				portOK = portOK || pp.Port == nil || (!pp.Port.IsName && pp.Port.Int == 443)
+			}
+			peerOK := len(r.To) == 0
+			for _, pe := range r.To {
+				peerOK = peerOK || pe.IPBlock != nil
+			}
+			if portOK && peerOK {
+				return ""
+			}
+		}
+	}
+	return first
+}
+
+// envValue returns a variable's literal value in a container's env.
+func envValue(c kube.Container, name string) string {
+	for _, e := range c.Env {
+		if e.Name == name {
+			return e.Value
+		}
+	}
+	return ""
+}
+
+// modelHubUnreachable is KD345: a model server that cannot reach the model hub to download what it serves, or is
+// told to work offline with a cache that does not hold the model.
+func modelHubUnreachable(ix *index, p kube.Pod, cs kube.ContainerStatus, lines []string, ev []Evidence) *problem {
+	line, m := lastMatch(lines, reHubUnreachable)
+	if m == nil {
+		return nil
+	}
+	c, _ := containerSpec(p, cs.Name)
+	model, _ := argValue(c, "--model")
+	what := "the model it serves"
+	if model != "" {
+		what = "model " + model
+	}
+	home := envValue(c, "HF_HOME")
+	if home == "" {
+		home = "/root/.cache/huggingface"
+	}
+	_, cached := p.MountAt(cs.Name, home)
+	cacheNote := fmt.Sprintf("nothing is mounted at its cache directory %s, so every new pod starts with an empty cache", home)
+	if cached {
+		cacheNote = fmt.Sprintf("the volume at its cache directory %s does not hold the model", home)
+	}
+	offline := ""
+	for _, v := range []string{"HF_HUB_OFFLINE", "TRANSFORMERS_OFFLINE"} {
+		if x := envValue(c, v); x != "" && x != "0" && !strings.EqualFold(x, "false") {
+			offline = v + "=" + x
+		}
+	}
+	cause := fmt.Sprintf("container %s exits because it cannot download %s: the Hugging Face Hub cannot be reached from the pod, and %s", cs.Name, what, cacheNote)
+	fix := "Give the pod a way to the model: egress to the Hub (huggingface.co and its CDN, port 443), a mirror inside the network named in HF_ENDPOINT, or a volume that already holds the model, mounted at the cache directory with HF_HUB_OFFLINE=1."
+	key := "hub-unreachable"
+	policy := externalEgressBlocked(ix, p)
+	_, proxy, _ := proxyOf(c)
+	switch {
+	case offline != "":
+		cause = fmt.Sprintf("container %s exits because it is told to work offline (%s) and %s is not in its cache: %s", cs.Name, offline, what, cacheNote)
+		fix = fmt.Sprintf("Mount a volume that holds the model at %s (a claim filled once by a download Job), or remove %s so the server may download it.", home, strings.SplitN(offline, "=", 2)[0])
+	case policy != "":
+		cause += fmt.Sprintf("; NetworkPolicy %s selects the pod and no egress rule lets a connection leave the cluster on port 443", policy)
+		fix = fmt.Sprintf("Allow the pod's egress to the Hub in NetworkPolicy %s (an ipBlock rule for port 443; pod and namespace selectors match only pods), or serve the model from a volume or an in-cluster mirror (HF_ENDPOINT).", policy)
+		ev = append(ev, Evidence{Object: kube.Ref{Kind: "NetworkPolicy", Namespace: p.Metadata.Namespace, Name: policy}, What: fmt.Sprintf("NetworkPolicy %s restricts the pod's egress", policy),
+			Command: cmdGet("networkpolicy", p.Metadata.Namespace, policy, "{.spec.egress}")})
+	case envValue(c, "HF_ENDPOINT") != "":
+		cause += fmt.Sprintf("; the container is told to use the mirror HF_ENDPOINT=%s, which is what does not answer", envValue(c, "HF_ENDPOINT"))
+		fix = "Check the mirror's address in HF_ENDPOINT and that the pod can reach it; or mount a volume that already holds the model."
+	case proxy != "":
+		cause += fmt.Sprintf("; its traffic goes through the proxy %s", proxy)
+		fix = "Check that the proxy answers and lets huggingface.co and its CDN through; or serve the model from a volume or an in-cluster mirror (HF_ENDPOINT)."
+	}
+	return newProblem(p, cs.Name, "KD345", "Model server cannot reach the model hub", Critical, fmt.Sprintf("%s; its log says: %q", cause, clip(line, 220)), key, fix, ev...)
+}

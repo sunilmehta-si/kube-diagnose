@@ -156,3 +156,42 @@ func TestModelHubRefusesTheDownload(t *testing.T) {
 	f = only(t, Diagnose(s))
 	expect(t, f, "KD344", "Deployment shop/llm", "model acme/private-llm", "the model's name is wrong")
 }
+
+func TestModelServerCannotReachTheModelHub(t *testing.T) {
+	s := modelServer("OSError: We couldn't connect to 'https://huggingface.co' to load this file, couldn't find it in the cached files and it looks like meta-llama/Llama-3.1-8B-Instruct is not the path to a directory containing a file named config.json.")
+	f := only(t, Diagnose(s))
+	expect(t, f, "KD345", "Deployment shop/llm", "cannot download model meta-llama/Llama-3.1-8B-Instruct: the Hugging Face Hub cannot be reached from the pod",
+		"nothing is mounted at its cache directory /root/.cache/huggingface")
+	if !strings.Contains(f.Fix, "HF_ENDPOINT") {
+		t.Errorf("fix %q", f.Fix)
+	}
+	// An egress policy with rules for pods only.
+	var np kube.NetworkPolicy
+	np.Metadata = kube.ObjectMeta{Name: "default-deny-egress", Namespace: "shop"}
+	np.Spec.PolicyTypes = []string{"Egress"}
+	np.Spec.Egress = []kube.NetworkPolicyRule{{To: []kube.NetworkPolicyPeer{{NamespaceSelector: &kube.LabelSelector{}}}}}
+	s.NetworkPolicies = []kube.NetworkPolicy{np}
+	f = only(t, Diagnose(s))
+	expect(t, f, "KD345", "Deployment shop/llm", "NetworkPolicy default-deny-egress selects the pod and no egress rule lets a connection leave the cluster on port 443")
+	// An ipBlock rule for 443 lets it out: the policy is not the cause.
+	https := port(443)
+	s.NetworkPolicies[0].Spec.Egress = append(s.NetworkPolicies[0].Spec.Egress, kube.NetworkPolicyRule{
+		To: []kube.NetworkPolicyPeer{{IPBlock: &kube.IPBlock{CIDR: "0.0.0.0/0"}}}, Ports: []kube.NetworkPolicyPort{{Port: &https}}})
+	if f = only(t, Diagnose(s)); strings.Contains(f.Cause, "NetworkPolicy") {
+		t.Errorf("egress allowed: %s", f.Cause)
+	}
+	// Offline mode with a cache volume that lacks the model.
+	s.NetworkPolicies = nil
+	s.Pods[0].Spec.Containers[0].Env = []kube.EnvVar{{Name: "HF_HUB_OFFLINE", Value: "1"}, {Name: "HF_HOME", Value: "/models"}}
+	s.Pods[0].Spec.Volumes = []kube.Volume{{Name: "models", PersistentVolumeClaim: &kube.PVCVolumeSource{ClaimName: "models"}}}
+	s.Pods[0].Spec.Containers[0].VolumeMounts = []kube.VolumeMount{{Name: "models", MountPath: "/models"}}
+	claim := kube.PersistentVolumeClaim{Metadata: kube.ObjectMeta{Name: "models", Namespace: "shop"}}
+	claim.Status.Phase = "Bound"
+	s.PVCs = []kube.PersistentVolumeClaim{claim}
+	s.Logs[0].Lines = []string{"huggingface_hub.errors.LocalEntryNotFoundError: Cannot find the requested files in the disk cache and outgoing traffic has been disabled. To enable hf.co look-ups and downloads online, set 'local_files_only' to False."}
+	f = only(t, Diagnose(s))
+	expect(t, f, "KD345", "Deployment shop/llm", "told to work offline (HF_HUB_OFFLINE=1)", "the volume at its cache directory /models does not hold the model")
+	if !strings.Contains(f.Fix, "Mount a volume that holds the model at /models") || !strings.Contains(f.Fix, "remove HF_HUB_OFFLINE") {
+		t.Errorf("fix %q", f.Fix)
+	}
+}
