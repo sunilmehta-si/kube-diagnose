@@ -19,6 +19,7 @@ var reTLSFailed = []struct {
 	{"name", regexp.MustCompile(`x509: certificate is valid for (.+?), not ([A-Za-z0-9.:-]+)|x509: cannot validate certificate for ([0-9a-fA-F.:]+) because it doesn't contain any IP SANs|x509: certificate is not valid for any names, but wanted to match ([A-Za-z0-9.-]+)|(?:Hostname|IP address) mismatch, certificate is not valid for '([^']+)'|no alternative certificate subject name matches target host ?name '([^']+)'|does not match certificate's altnames: (?:Host|IP): ([A-Za-z0-9.:-]+?)\.? is not in the cert's (?:altnames|list): ?(.*)|No (?:subject alternative (?:DNS )?names? matching|name matching) (?:IP address )?([A-Za-z0-9.:-]+) found`)},
 	{"expired", regexp.MustCompile(`x509: certificate has expired or is not yet valid(?:: current time (\S+) is (after|before) (\S+))?|certificate verify failed: certificate (has expired|is not yet valid)|SSL certificate problem: certificate (has expired|is not yet valid)|CERT_HAS_EXPIRED|CERT_NOT_YET_VALID|CertificateExpiredException|CertificateNotYetValidException|certificate has expired`)},
 	{"plain", regexp.MustCompile(`server gave HTTP response to HTTPS client|first record does not look like a TLS handshake|WRONG_VERSION_NUMBER|wrong version number|Unsupported or unrecognized SSL message|record layer failure|packet length too long`)},
+	{"clientcert", regexp.MustCompile(`(?i)tls: certificate required|CERTIFICATE_REQUIRED|alert certificate required|No required SSL certificate was sent|remote error: tls: (bad certificate|unknown certificate authority)|ALERT_(BAD_CERTIFICATE|UNKNOWN_CA)|alert (bad certificate|unknown ca)`)},
 }
 
 // Where a client was connecting, as the line that failed or the ones just before it say: a URL, or the host and
@@ -153,6 +154,8 @@ func tlsProblem(ix *index, p kube.Pod, cs kube.ContainerStatus, lines []string, 
 		return certExpired(p, cs, f, peer, svc, said, ev)
 	case "plain":
 		return tlsToPlainPort(p, cs, f, peer, svc, said, ev)
+	case "clientcert":
+		return clientCertRequired(ix, p, cs, f, peer, svc, said, ev)
 	}
 	return nil
 }
@@ -480,4 +483,55 @@ func plainToTLSPort(ix *index, p kube.Pod, cs kube.ContainerStatus, lines []stri
 			fmt.Sprintf("%s; its log says: %q", cause, clip(lines[i], 220)), "plain-tls|"+host, fix, ev...)
 	}
 	return nil
+}
+
+// mountedKeyPair finds a client certificate the container already has: a Secret volume with tls.crt and tls.key
+// (or client.crt and client.key), and the directory it is mounted at.
+func mountedKeyPair(ix *index, p kube.Pod, container string) (secret, dir string, m kube.Mount, ok bool) {
+	c, _ := containerSpec(p, container)
+	for _, vm := range c.VolumeMounts {
+		mt, found := p.MountAt(container, vm.MountPath)
+		if !found || mt.Volume.Secret == nil {
+			continue
+		}
+		ks, exists, _ := ix.keySet("secret", p.Metadata.Namespace, mt.Volume.Secret.SecretName)
+		if exists && (ks.Has("tls.crt") && ks.Has("tls.key") || ks.Has("client.crt") && ks.Has("client.key")) {
+			return mt.Volume.Secret.SecretName, strings.TrimRight(vm.MountPath, "/"), mt, true
+		}
+	}
+	return "", "", kube.Mount{}, false
+}
+
+// clientCertRequired is KD336: the server asks every client for a certificate (mutual TLS) and the container sends
+// none, or sends one the server does not accept.
+func clientCertRequired(ix *index, p kube.Pod, cs kube.ContainerStatus, f tlsFailure, peer string, svc *kube.Service, said string, ev []Evidence) *problem {
+	low := strings.ToLower(f.line)
+	rejected := strings.Contains(low, "bad certificate") || strings.Contains(low, "bad_certificate")
+	unknownCA := strings.Contains(low, "unknown ca") || strings.Contains(low, "unknown_ca") || strings.Contains(low, "unknown certificate authority")
+	cause := fmt.Sprintf("container %s exits because %s asks every client for a certificate (mutual TLS)", cs.Name, peer)
+	fix := "Issue the client a certificate from the authority the server trusts for clients, mount it as a Secret, and have the client present it (curl --cert and --key, cert= in Python's requests, tls.Config.Certificates in Go)."
+	switch {
+	case unknownCA:
+		cause += ", and the one the container presents is signed by an authority the server does not trust"
+	case rejected:
+		cause += ", and does not accept the one the container presents"
+	default:
+		cause += ", and the container presents none"
+	}
+	secret, dir, m, mounted := mountedKeyPair(ix, p, cs.Name)
+	mesh := meshOnlyBehind(ix, p, svc)
+	switch {
+	case mesh != "":
+		cause += fmt.Sprintf("; the Service's pods run the mesh proxy %s, which takes only certificates the mesh issued, and this pod has no proxy", mesh)
+		fix = fmt.Sprintf("Add this pod to the mesh (enable sidecar injection for it, then recreate it) and call the Service in plain HTTP: the proxies do the TLS. Or allow connections from outside the mesh in its policy (PERMISSIVE mode for %s).", mesh)
+	case mounted && !rejected && !unknownCA:
+		cause += fmt.Sprintf("; Secret %s, with a certificate and its key, is mounted at %s, and the client is not told to use it", secret, dir)
+		fix = fmt.Sprintf("Have the client present the certificate and key under %s (curl --cert and --key, cert= in Python's requests, tls.Config.Certificates in Go).", dir)
+		ev = append(ev, mountEvidence(p, cs.Name, m))
+	case mounted:
+		cause += fmt.Sprintf("; it comes from Secret %s, mounted at %s", secret, dir)
+		fix = fmt.Sprintf("Issue the certificate in Secret %s from the authority the server trusts for clients (its client CA), or add this certificate's issuer to that authority bundle.", secret)
+		ev = append(ev, mountEvidence(p, cs.Name, m))
+	}
+	return newProblem(p, cs.Name, "KD336", "Server requires a client certificate", Critical, cause+"; "+said, "tls-client|"+f.host, fix, ev...)
 }

@@ -214,3 +214,42 @@ func TestContainerSendsPlainHTTPToATLSPort(t *testing.T) {
 		t.Errorf("https: %s", f.Cause)
 	}
 }
+
+func TestServerRequiresAClientCertificate(t *testing.T) {
+	s := tlsSnapshot("calling https://db:8443/", "ssl.SSLError: [SSL: TLSV13_ALERT_CERTIFICATE_REQUIRED] tlsv13 alert certificate required (_ssl.c:2713)")
+	f := only(t, Diagnose(s))
+	expect(t, f, "KD336", "Deployment shop/web", "Service db (db:8443) asks every client for a certificate (mutual TLS), and the container presents none")
+	if !strings.Contains(f.Fix, "Issue the client a certificate") {
+		t.Errorf("fix %q", f.Fix)
+	}
+	for _, l := range []string{
+		`Get "https://db:8443/": remote error: tls: certificate required`,
+		`curl: (56) OpenSSL SSL_read: error:0A00045C:SSL routines::tlsv13 alert certificate required, errno 0`,
+		`<html><head><title>400 No required SSL certificate was sent</title></head>`,
+	} {
+		s.Logs[0].Lines = []string{"GET https://db:8443/", l}
+		expect(t, only(t, Diagnose(s)), "KD336", "Deployment shop/web", "the container presents none")
+	}
+	// A key pair that is mounted and not presented.
+	s.Pods[0].Spec.Volumes = []kube.Volume{{Name: "client-tls", Secret: &kube.SecretVolumeSource{SecretName: "web-client-tls"}}}
+	s.Pods[0].Spec.Containers[0].VolumeMounts = []kube.VolumeMount{{Name: "client-tls", MountPath: "/etc/client-tls/"}}
+	s.Secrets = []kube.KeySet{keys("shop", "web-client-tls", "ca.crt", "tls.crt", "tls.key")}
+	f = only(t, Diagnose(s))
+	expect(t, f, "KD336", "Deployment shop/web", "Secret web-client-tls, with a certificate and its key, is mounted at /etc/client-tls, and the client is not told to use it")
+	// One that is presented and refused.
+	s.Logs[0].Lines = []string{`Get "https://db:8443/": remote error: tls: unknown certificate authority`}
+	f = only(t, Diagnose(s))
+	expect(t, f, "KD336", "Deployment shop/web", "the one the container presents is signed by an authority the server does not trust", "it comes from Secret web-client-tls")
+	if !strings.Contains(f.Fix, "its client CA") {
+		t.Errorf("fix %q", f.Fix)
+	}
+	s.Logs[0].Lines = []string{"ssl.SSLError: [SSL: SSLV3_ALERT_BAD_CERTIFICATE] sslv3 alert bad certificate (_ssl.c:2713)"}
+	expect(t, only(t, Diagnose(s)), "KD336", "Deployment shop/web", "does not accept the one the container presents")
+	// A mesh proxy on the far side only.
+	s.Pods[0].Spec.Volumes, s.Pods[0].Spec.Containers[0].VolumeMounts = nil, nil
+	s.Pods[1].Spec.Containers = append(s.Pods[1].Spec.Containers, kube.Container{Name: "linkerd-proxy", Image: "cr.l5d.io/linkerd/proxy:stable-2.14.10"})
+	s.Pods[1].Status.ContainerStatuses = append(s.Pods[1].Status.ContainerStatuses, kube.ContainerStatus{Name: "linkerd-proxy", Ready: true, State: s.Pods[1].Status.ContainerStatuses[0].State})
+	s.Logs[0].Lines = []string{`Get "https://db:8443/": remote error: tls: certificate required`}
+	f = only(t, Diagnose(s))
+	expect(t, f, "KD336", "Deployment shop/web", "run the mesh proxy linkerd-proxy, which takes only certificates the mesh issued")
+}
