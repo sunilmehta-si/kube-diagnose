@@ -51,3 +51,30 @@ func TestAppNeedsAGPUAndRequestsNone(t *testing.T) {
 		t.Errorf("GPU requested: %s", f.Cause)
 	}
 }
+
+func TestGPUIsAllocatedButItsDriverIsNotInTheContainer(t *testing.T) {
+	s := modelServer("Failed to initialize NVML: Unknown Error")
+	s.Nodes[0].Status.Allocatable["nvidia.com/gpu"] = "1"
+	s.Pods[0].Spec.Containers[0].Resources.Limits = map[string]string{"nvidia.com/gpu": "1"}
+	f := only(t, Diagnose(s))
+	expect(t, f, "KD341", "Deployment shop/llm", "has a GPU allocated (nvidia.com/gpu: 1) and the app still finds no driver", "the container runtime on node node-1 did not mount")
+	if !strings.Contains(f.Fix, "Check the NVIDIA container toolkit on node node-1") {
+		t.Errorf("fix %q", f.Fix)
+	}
+	// A RuntimeClass for the nvidia runtime that the pod does not use.
+	s.RuntimeClasses = []kube.RuntimeClass{{Metadata: kube.ObjectMeta{Name: "kata"}, Handler: "kata-qemu"}, {Metadata: kube.ObjectMeta{Name: "nvidia"}, Handler: "nvidia"}}
+	f = only(t, Diagnose(s))
+	expect(t, f, "KD341", "Deployment shop/llm", "the cluster has RuntimeClass nvidia for that runtime and the pod does not use it")
+	if !strings.Contains(f.Fix, "Set runtimeClassName: nvidia") {
+		t.Errorf("fix %q", f.Fix)
+	}
+	// With the class set, it is the node's toolkit again.
+	s.Pods[0].Spec.RuntimeClassName = "nvidia"
+	if f = only(t, Diagnose(s)); strings.Contains(f.Cause, "does not use it") || f.Rule != "KD341" {
+		t.Errorf("%s %s", f.Rule, f.Cause)
+	}
+	// The container's own variable hides the device.
+	s.Pods[0].Spec.Containers[0].Env = []kube.EnvVar{{Name: "NVIDIA_VISIBLE_DEVICES", Value: "void"}}
+	f = only(t, Diagnose(s))
+	expect(t, f, "KD341", "Deployment shop/llm", "sets NVIDIA_VISIBLE_DEVICES=void, which tells the runtime to expose no GPU")
+}
