@@ -1,0 +1,104 @@
+# Gateway public's https listener was copied from its http listener and still has port 80, and HTTP and HTTPS cannot share a port, so a controller serves neither listener and the route attached to them gets no traffic.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: kd-gateway-listener-protocol-conflict
+
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: GatewayClass
+metadata:
+  # The suite's class, shared by its Gateway scenarios; no controller runs it.
+  name: kd-faults
+spec:
+  controllerName: example.com/kd-faults
+
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: shop-tls
+  namespace: kd-gateway-listener-protocol-conflict
+type: Opaque
+stringData:
+  # Stands for a certificate and its key; no controller in the suite reads them.
+  tls.crt: placeholder
+  tls.key: placeholder
+
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: Gateway
+metadata:
+  name: public
+  namespace: kd-gateway-listener-protocol-conflict
+spec:
+  gatewayClassName: kd-faults
+  listeners:
+    - name: http
+      port: 80
+      protocol: HTTP
+    # Copied from the listener above; the port was meant to become 443.
+    - name: https
+      port: 80
+      protocol: HTTPS
+      tls:
+        certificateRefs:
+          - name: shop-tls
+
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: web
+  namespace: kd-gateway-listener-protocol-conflict
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: web
+  template:
+    metadata:
+      labels:
+        app: web
+    spec:
+      containers:
+        - name: web
+          image: docker.io/library/busybox:1.37.0@sha256:a7dbc319b1438115a207e11930dc4bb3e643dcb3ec0bdd694bb36cd8fad289ec
+          command: ["sh", "-c", "mkdir -p /www && echo ok > /www/index.html && exec httpd -f -p 8080 -h /www"]
+          ports:
+            - name: http
+              containerPort: 8080
+          readinessProbe:
+            httpGet:
+              path: /
+              port: http
+
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: web
+  namespace: kd-gateway-listener-protocol-conflict
+spec:
+  selector:
+    app: web
+  ports:
+    - name: http
+      port: 80
+      targetPort: http
+
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: shop
+  namespace: kd-gateway-listener-protocol-conflict
+spec:
+  parentRefs:
+    - name: public
+  hostnames:
+    - shop.example.com
+  rules:
+    - backendRefs:
+        - name: web
+          port: 80

@@ -1,0 +1,19 @@
+{
+  "namespace": "kd-gateway-listener-protocol-conflict",
+  "description": "Gateway public's https listener was copied from its http listener and still has port 80, and HTTP and HTTPS cannot share a port, so a controller serves neither listener and the route attached to them gets no traffic.",
+  "rule": "KD381",
+  "object": "Gateway/public",
+  "keywords": [
+    [
+      "listener"
+    ],
+    [
+      "port 80"
+    ],
+    [
+      "cannot share",
+      "Conflicted",
+      "conflict"
+    ]
+  ]
+}
