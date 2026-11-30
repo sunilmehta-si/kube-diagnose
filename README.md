@@ -136,6 +136,27 @@ was most likely meant: a ConfigMap, Secret, claim, ServiceAccount, StorageClass,
 Gateway, GatewayClass, Role, a binding's ServiceAccount or an HPA target a letter off, spelled with other separators or with two letters swapped,
 and the node label, toleration or extended resource a pod nearly asks for.
 
+When a container exits on a failed TLS handshake with a server it calls, the finding says which failure it is, since
+each has its own fix: a certificate the container does not trust (with the CA it already mounts and does not use), a
+certificate issued for another name (with the name of the same Service that the certificate does cover, when the client
+lists them), one that has expired, TLS sent to a port that serves plain text or plain HTTP to one that serves TLS, and a
+server that requires a client certificate. The Service behind the host is named, and so is a mesh proxy that only the
+server's pods run. A proxy variable that sends a call for a Service to a proxy outside the cluster, because NO_PROXY
+does not cover the name as the app writes it, is found the same way.
+
+For model servers it tells apart what their logs run together: an app that needs a GPU in a container that requests
+none, a GPU that is allocated without its driver in the container (the nvidia RuntimeClass the pod does not use is
+named), the GPU's own memory running out, which no memory limit changes, vLLM's context length that does not fit in the
+GPU memory left after the weights (with the --max-model-len that does), a download the Hugging Face Hub refuses for want
+of a token or of access to a gated model, a Hub the pod cannot reach, and a model larger than the memory the container
+may use. A kind cluster has no GPU, so these rules are held by unit tests on the servers' own messages, not by the
+fault suite.
+
+It also reports what was deleted and has not gone: a namespace stuck Terminating, with the finalizer, the content or
+the unanswering API its own conditions name, and a Deployment, Service or claim that a finalizer still holds; and what
+was fixed and has not arrived: a StatefulSet whose crash-looping pod is of an earlier template, which a StatefulSet
+that creates its pods in order never replaces.
+
 ## Install
 
 Download an archive for your platform from the [releases](https://github.com/sunilmehta-si/kube-diagnose/releases),
