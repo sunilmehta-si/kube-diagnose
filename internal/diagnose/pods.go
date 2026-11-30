@@ -1347,6 +1347,9 @@ func crash(ix *index, p kube.Pod, cs kube.ContainerStatus) *problem {
 	if pr := modelHubUnreachable(ix, p, cs, log.Lines, ev); pr != nil {
 		return pr
 	}
+	if pr := modelNeedsMoreMemory(p, cs, log.Lines, ev); pr != nil {
+		return pr
+	}
 	if pr := undefinedVar(ix, p, cs, log.Lines, ev); pr != nil {
 		return pr
 	}

@@ -380,3 +380,28 @@ func modelHubUnreachable(ix *index, p kube.Pod, cs kube.ContainerStatus, lines [
 	}
 	return newProblem(p, cs.Name, "KD345", "Model server cannot reach the model hub", Critical, fmt.Sprintf("%s; its log says: %q", cause, clip(line, 220)), key, fix, ev...)
 }
+
+// Ollama refusing to load a model that needs more memory than it may use.
+var reModelMemory = regexp.MustCompile(`model requires more system memory \(([0-9.]+ [KMGT]iB)\) than is available \(([0-9.]+ [KMGT]iB)\)`)
+
+// modelNeedsMoreMemory is KD346: the model server checks the model's size against the memory it may use and
+// refuses to load it. Nothing is OOMKilled: the server never tries.
+func modelNeedsMoreMemory(p kube.Pod, cs kube.ContainerStatus, lines []string, ev []Evidence) *problem {
+	line, m := lastMatch(lines, reModelMemory)
+	if m == nil {
+		return nil
+	}
+	c, _ := containerSpec(p, cs.Name)
+	cause := fmt.Sprintf("container %s cannot load its model: the model needs %s of memory and the container has %s available", cs.Name, m[1], m[2])
+	fix := fmt.Sprintf("Raise container %s's memory limit above %s, with room for the server itself, or serve a smaller or more heavily quantized model.", cs.Name, m[1])
+	if limit := c.Resources.Limits["memory"]; limit != "" {
+		cause += fmt.Sprintf(" under its memory limit of %s", limit)
+	} else {
+		cause += fmt.Sprintf(", and it has no memory limit, so that is what %s has free", orNode(p.Spec.NodeName))
+		fix = fmt.Sprintf("Run the pod on a node with more than %s of free memory (a memory request of that size makes the scheduler find one), or serve a smaller or more heavily quantized model.", m[1])
+	}
+	if res, _ := gpuAsked(c); res == "" {
+		fix += " With a GPU, the model loads into the GPU's memory instead."
+	}
+	return newProblem(p, cs.Name, "KD346", "Model needs more memory than the container has", Critical, fmt.Sprintf("%s; its log says: %q", cause, clip(line, 200)), "modelmem|"+cs.Name, fix, ev...)
+}

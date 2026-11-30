@@ -195,3 +195,20 @@ func TestModelServerCannotReachTheModelHub(t *testing.T) {
 		t.Errorf("fix %q", f.Fix)
 	}
 }
+
+func TestModelNeedsMoreMemoryThanTheContainerHas(t *testing.T) {
+	s := modelServer("Error: model requires more system memory (8.4 GiB) than is available (3.9 GiB)")
+	c := &s.Pods[0].Spec.Containers[0]
+	c.Name, c.Image, c.Args = "ollama", "docker.io/ollama/ollama:0.12.6", nil
+	s.Pods[0].Status.ContainerStatuses[0].Name, s.Logs[0].Container = "ollama", "ollama"
+	c.Resources.Limits = map[string]string{"memory": "4Gi"}
+	f := only(t, Diagnose(s))
+	expect(t, f, "KD346", "Deployment shop/llm", "the model needs 8.4 GiB of memory and the container has 3.9 GiB available under its memory limit of 4Gi")
+	if !strings.Contains(f.Fix, "Raise container ollama's memory limit above 8.4 GiB") || !strings.Contains(f.Fix, "With a GPU") {
+		t.Errorf("fix %q", f.Fix)
+	}
+	// No limit: it is the node that is short.
+	c.Resources.Limits = nil
+	f = only(t, Diagnose(s))
+	expect(t, f, "KD346", "Deployment shop/llm", "it has no memory limit, so that is what node node-1 has free")
+}
