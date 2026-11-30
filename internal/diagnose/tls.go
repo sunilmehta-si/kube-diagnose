@@ -17,6 +17,7 @@ var reTLSFailed = []struct {
 }{
 	{"untrusted", regexp.MustCompile(`x509: certificate signed by unknown authority|certificate verify failed: (?:self[- ]signed certificate|unable to get (?:local )?issuer certificate)|SSL certificate problem: (?:self[- ]signed certificate|unable to get local issuer certificate)|SELF_SIGNED_CERT|UNABLE_TO_VERIFY_LEAF_SIGNATURE|unable to verify the first certificate|unable to find valid certification path to requested target`)},
 	{"name", regexp.MustCompile(`x509: certificate is valid for (.+?), not ([A-Za-z0-9.:-]+)|x509: cannot validate certificate for ([0-9a-fA-F.:]+) because it doesn't contain any IP SANs|x509: certificate is not valid for any names, but wanted to match ([A-Za-z0-9.-]+)|(?:Hostname|IP address) mismatch, certificate is not valid for '([^']+)'|no alternative certificate subject name matches target host ?name '([^']+)'|does not match certificate's altnames: (?:Host|IP): ([A-Za-z0-9.:-]+?)\.? is not in the cert's (?:altnames|list): ?(.*)|No (?:subject alternative (?:DNS )?names? matching|name matching) (?:IP address )?([A-Za-z0-9.:-]+) found`)},
+	{"expired", regexp.MustCompile(`x509: certificate has expired or is not yet valid(?:: current time (\S+) is (after|before) (\S+))?|certificate verify failed: certificate (has expired|is not yet valid)|SSL certificate problem: certificate (has expired|is not yet valid)|CERT_HAS_EXPIRED|CERT_NOT_YET_VALID|CertificateExpiredException|CertificateNotYetValidException|certificate has expired`)},
 }
 
 // Where a client was connecting, as the line that failed or the ones just before it say: a URL, or the host and
@@ -147,6 +148,8 @@ func tlsProblem(ix *index, p kube.Pod, cs kube.ContainerStatus, lines []string, 
 		return certUntrusted(ix, p, cs, f, peer, said, ev)
 	case "name":
 		return certForAnotherName(ix, p, cs, f, svc, said, ev)
+	case "expired":
+		return certExpired(p, cs, f, peer, svc, said, ev)
 	}
 	return nil
 }
@@ -293,4 +296,30 @@ func certForAnotherName(ix *index, p kube.Pod, cs kube.ContainerStatus, f tlsFai
 		fix = fmt.Sprintf("Call the server by a name its certificate covers, or issue it a certificate whose subject alternative names include %s (%s).", wanted, where)
 	}
 	return newProblem(p, cs.Name, "KD332", "Server's certificate is for another name", Critical, cause+"; "+said, "tls-name|"+wanted, fix, ev...)
+}
+
+// certExpired is KD333: the server's certificate is past its last day, or not yet at its first. Go prints both
+// times; the others say only which.
+func certExpired(p kube.Pod, cs kube.ContainerStatus, f tlsFailure, peer string, svc *kube.Service, said string, ev []Evidence) *problem {
+	m := f.match
+	early := m[2] == "before" || strings.Contains(f.line, "not yet valid") && m[2] != "after" || strings.Contains(f.line, "NOT_YET_VALID") || strings.Contains(f.line, "NotYetValid")
+	what := "has expired"
+	if early {
+		what = "is not valid yet"
+	}
+	cause := fmt.Sprintf("container %s exits because the TLS certificate of %s %s", cs.Name, peer, what)
+	switch {
+	case m[2] == "after":
+		cause += fmt.Sprintf(": its last day was %s, and the container's clock read %s", m[3], m[1])
+	case m[2] == "before":
+		cause += fmt.Sprintf(": its first day is %s, and the container's clock read %s", m[3], m[1])
+	}
+	fix := "Renew the server's certificate and restart the server so that it serves the new one; if cert-manager or another issuer renews it, see why the renewal did not happen (kubectl describe certificate) and whether the server reloads the Secret."
+	if early {
+		fix = "Check the clocks: a certificate issued a moment ago is not valid yet on a node whose clock runs behind the issuer's. If the first day is far ahead, the certificate was issued with the wrong dates."
+	}
+	if svc != nil {
+		fix += fmt.Sprintf(" The certificate is the one the pods behind Service %s serve.", svc.Metadata.Name)
+	}
+	return newProblem(p, cs.Name, "KD333", "Server's certificate has expired or is not yet valid", Critical, cause+"; "+said, "tls-expired|"+f.host, fix, ev...)
 }

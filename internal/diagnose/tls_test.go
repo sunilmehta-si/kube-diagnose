@@ -120,3 +120,34 @@ func TestServersCertificateIsForAnotherName(t *testing.T) {
 	f = only(t, Diagnose(s))
 	expect(t, f, "KD332", "Deployment shop/web", "the TLS certificate of the server does not name api.partner.example")
 }
+
+func TestServersCertificateHasExpired(t *testing.T) {
+	s := tlsSnapshot(`Get "https://db:8443/": tls: failed to verify certificate: x509: certificate has expired or is not yet valid: current time 2026-11-30T08:15:02Z is after 2026-11-01T00:00:00Z`)
+	f := only(t, Diagnose(s))
+	expect(t, f, "KD333", "Deployment shop/web", "the TLS certificate of Service db (db:8443) has expired", "its last day was 2026-11-01T00:00:00Z, and the container's clock read 2026-11-30T08:15:02Z")
+	if !strings.Contains(f.Fix, "Renew the server's certificate") || !strings.Contains(f.Fix, "the pods behind Service db") {
+		t.Errorf("fix %q", f.Fix)
+	}
+	for _, l := range []string{
+		"urllib.error.URLError: <urlopen error [SSL: CERTIFICATE_VERIFY_FAILED] certificate verify failed: certificate has expired (_ssl.c:1082)>",
+		"curl: (60) SSL certificate problem: certificate has expired",
+		"Error: certificate has expired",
+		"code: 'CERT_HAS_EXPIRED'",
+		"java.security.cert.CertificateExpiredException: NotAfter: Sun Nov 01 00:00:00 UTC 2026",
+	} {
+		s.Logs[0].Lines = []string{"calling https://db:8443/", l}
+		expect(t, only(t, Diagnose(s)), "KD333", "Deployment shop/web", "Service db (db:8443) has expired")
+	}
+	// Not yet valid: the clocks.
+	for _, l := range []string{
+		`Get "https://db:8443/": tls: failed to verify certificate: x509: certificate has expired or is not yet valid: current time 2026-11-30T08:15:02Z is before 2026-11-30T08:20:00Z`,
+		"ssl.SSLCertVerificationError: [SSL: CERTIFICATE_VERIFY_FAILED] certificate verify failed: certificate is not yet valid (_ssl.c:1082)",
+	} {
+		s.Logs[0].Lines = []string{"calling https://db:8443/", l}
+		f = only(t, Diagnose(s))
+		expect(t, f, "KD333", "Deployment shop/web", "is not valid yet")
+		if !strings.Contains(f.Fix, "Check the clocks") {
+			t.Errorf("fix %q", f.Fix)
+		}
+	}
+}
