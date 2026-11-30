@@ -18,6 +18,7 @@ var reTLSFailed = []struct {
 	{"untrusted", regexp.MustCompile(`x509: certificate signed by unknown authority|certificate verify failed: (?:self[- ]signed certificate|unable to get (?:local )?issuer certificate)|SSL certificate problem: (?:self[- ]signed certificate|unable to get local issuer certificate)|SELF_SIGNED_CERT|UNABLE_TO_VERIFY_LEAF_SIGNATURE|unable to verify the first certificate|unable to find valid certification path to requested target`)},
 	{"name", regexp.MustCompile(`x509: certificate is valid for (.+?), not ([A-Za-z0-9.:-]+)|x509: cannot validate certificate for ([0-9a-fA-F.:]+) because it doesn't contain any IP SANs|x509: certificate is not valid for any names, but wanted to match ([A-Za-z0-9.-]+)|(?:Hostname|IP address) mismatch, certificate is not valid for '([^']+)'|no alternative certificate subject name matches target host ?name '([^']+)'|does not match certificate's altnames: (?:Host|IP): ([A-Za-z0-9.:-]+?)\.? is not in the cert's (?:altnames|list): ?(.*)|No (?:subject alternative (?:DNS )?names? matching|name matching) (?:IP address )?([A-Za-z0-9.:-]+) found`)},
 	{"expired", regexp.MustCompile(`x509: certificate has expired or is not yet valid(?:: current time (\S+) is (after|before) (\S+))?|certificate verify failed: certificate (has expired|is not yet valid)|SSL certificate problem: certificate (has expired|is not yet valid)|CERT_HAS_EXPIRED|CERT_NOT_YET_VALID|CertificateExpiredException|CertificateNotYetValidException|certificate has expired`)},
+	{"plain", regexp.MustCompile(`server gave HTTP response to HTTPS client|first record does not look like a TLS handshake|WRONG_VERSION_NUMBER|wrong version number|Unsupported or unrecognized SSL message|record layer failure|packet length too long`)},
 }
 
 // Where a client was connecting, as the line that failed or the ones just before it say: a URL, or the host and
@@ -150,6 +151,8 @@ func tlsProblem(ix *index, p kube.Pod, cs kube.ContainerStatus, lines []string, 
 		return certForAnotherName(ix, p, cs, f, svc, said, ev)
 	case "expired":
 		return certExpired(p, cs, f, peer, svc, said, ev)
+	case "plain":
+		return tlsToPlainPort(p, cs, f, peer, svc, said, ev)
 	}
 	return nil
 }
@@ -322,4 +325,49 @@ func certExpired(p kube.Pod, cs kube.ContainerStatus, f tlsFailure, peer string,
 		fix += fmt.Sprintf(" The certificate is the one the pods behind Service %s serve.", svc.Metadata.Name)
 	}
 	return newProblem(p, cs.Name, "KD333", "Server's certificate has expired or is not yet valid", Critical, cause+"; "+said, "tls-expired|"+f.host, fix, ev...)
+}
+
+// looksTLS reports whether a port's name or number says it serves TLS.
+func looksTLS(name string, port int32) bool {
+	name = strings.ToLower(name)
+	return strings.Contains(name, "https") || strings.Contains(name, "tls") || strings.Contains(name, "ssl") || port == 443 || port == 8443 || port == 6443
+}
+
+// servicePort returns the port of a Service that a client connected to; a Service with one port has only that one.
+func servicePort(svc *kube.Service, port int32) (kube.ServicePort, bool) {
+	for _, sp := range svc.Spec.Ports {
+		if sp.Port == port {
+			return sp, true
+		}
+	}
+	return kube.ServicePort{}, false
+}
+
+// tlsToPlainPort is KD334: the client opens a TLS handshake and the port answers in plain text, so the first bytes
+// it reads are not a TLS record. The URL says https and the port serves http.
+func tlsToPlainPort(p kube.Pod, cs kube.ContainerStatus, f tlsFailure, peer string, svc *kube.Service, said string, ev []Evidence) *problem {
+	cause := fmt.Sprintf("container %s exits because it speaks TLS to %s, and that port answers in plain text", cs.Name, peer)
+	c, _ := containerSpec(p, cs.Name)
+	where := "the app's configuration"
+	if e := envNaming(c, f.host); e != "" {
+		where = e
+	}
+	fix := fmt.Sprintf("Call the port with http:// in place of https:// (%s), or have the server serve TLS on it.", where)
+	if svc != nil {
+		if sp, ok := servicePort(svc, f.port); ok && sp.Name != "" {
+			cause += fmt.Sprintf(" (Service %s's port %d is named %s)", svc.Metadata.Name, sp.Port, sp.Name)
+		}
+		for _, sp := range svc.Spec.Ports {
+			if sp.Port != f.port && looksTLS(sp.Name, sp.Port) {
+				name := ""
+				if sp.Name != "" {
+					name = sp.Name + ", "
+				}
+				cause += fmt.Sprintf("; the Service's TLS port is %d", sp.Port)
+				fix = fmt.Sprintf("Call the Service's TLS port (%s%d) in place of %d, or call port %d with http:// (%s).", name, sp.Port, f.port, f.port, where)
+				break
+			}
+		}
+	}
+	return newProblem(p, cs.Name, "KD334", "Container speaks TLS to a port that serves plain text", Critical, cause+"; "+said, "tls-plain|"+f.host, fix, ev...)
 }

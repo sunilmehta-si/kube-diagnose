@@ -151,3 +151,31 @@ func TestServersCertificateHasExpired(t *testing.T) {
 		}
 	}
 }
+
+func TestContainerSpeaksTLSToAPlainTextPort(t *testing.T) {
+	s := tlsSnapshot("calling https://db:8080/health",
+		"urllib.error.URLError: <urlopen error [SSL: WRONG_VERSION_NUMBER] wrong version number (_ssl.c:1082)>")
+	s.Services[0].Spec.Ports = []kube.ServicePort{{Name: "http", Port: 8080, TargetPort: port(8080)}, {Name: "https", Port: 8443, TargetPort: port(8443)}}
+	s.Pods[0].Spec.Containers[0].Env = []kube.EnvVar{{Name: "DB_URL", Value: "https://db:8080"}}
+	s.Pods[1].Spec.Containers[0].Ports = []kube.ContainerPort{{Name: "http", ContainerPort: 8080}, {Name: "https", ContainerPort: 8443}}
+	f := only(t, Diagnose(s))
+	expect(t, f, "KD334", "Deployment shop/web", "speaks TLS to Service db (db:8080), and that port answers in plain text", "Service db's port 8080 is named http", "the Service's TLS port is 8443")
+	if f.Fix != "Call the Service's TLS port (https, 8443) in place of 8080, or call port 8080 with http:// (DB_URL=https://db:8080)." {
+		t.Errorf("fix %q", f.Fix)
+	}
+	// A Service with no TLS port: the scheme is wrong, or the server should serve TLS.
+	s.Services[0].Spec.Ports = s.Services[0].Spec.Ports[:1]
+	for _, l := range []string{
+		`Get "https://db:8080/": http: server gave HTTP response to HTTPS client`,
+		`dial: tls: first record does not look like a TLS handshake (https://db:8080)`,
+		`curl: (35) error:0A00010B:SSL routines::wrong version number`,
+		`javax.net.ssl.SSLException: Unsupported or unrecognized SSL message`,
+	} {
+		s.Logs[0].Lines = []string{"GET https://db:8080/", l}
+		f = only(t, Diagnose(s))
+		expect(t, f, "KD334", "Deployment shop/web", "speaks TLS to Service db (db:8080)")
+		if !strings.Contains(f.Fix, "http:// in place of https:// (DB_URL=https://db:8080)") {
+			t.Errorf("fix %q", f.Fix)
+		}
+	}
+}
