@@ -926,12 +926,23 @@ type HorizontalPodAutoscaler struct {
 		} `json:"scaleTargetRef"`
 		MinReplicas *int32 `json:"minReplicas,omitempty"`
 		MaxReplicas int32  `json:"maxReplicas"`
+		// Metrics are what the HPA scales on; absent in snapshots recorded before 0.19.0.
+		Metrics []HPAMetric `json:"metrics,omitempty"`
 	} `json:"spec"`
 	Status struct {
 		CurrentReplicas int32       `json:"currentReplicas,omitempty"`
 		DesiredReplicas int32       `json:"desiredReplicas,omitempty"`
 		Conditions      []Condition `json:"conditions,omitempty"`
 	} `json:"status"`
+}
+
+// HPAMetric is one metric of an HPA; of its sources only the one that names a container is kept in full.
+type HPAMetric struct {
+	Type              string `json:"type"`
+	ContainerResource *struct {
+		Name      string `json:"name"`
+		Container string `json:"container"`
+	} `json:"containerResource,omitempty"`
 }
 
 func (h HorizontalPodAutoscaler) Ref() Ref {

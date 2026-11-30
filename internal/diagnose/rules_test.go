@@ -6894,3 +6894,34 @@ func TestMissingSecretIsAServiceAccountsOldTokenSecret(t *testing.T) {
 		t.Errorf("no ServiceAccount api: %s", f.Cause)
 	}
 }
+
+func TestHPAScalesOnAContainerThePodsDoNotHave(t *testing.T) {
+	s := snap()
+	deployment(s, "web", 2, 2)
+	s.Workloads[0].Spec.Template.Spec.Containers = []kube.Container{{Name: "web"}, {Name: "envoy"}}
+	s.Pods = []kube.Pod{pod("web-rs-a", "web"), pod("web-rs-b", "web")}
+	h := hpa("web")
+	h.Spec.Metrics = []kube.HPAMetric{{Type: "Resource"}, {Type: "ContainerResource"}}
+	h.Spec.Metrics[1].ContainerResource = &struct {
+		Name      string `json:"name"`
+		Container string `json:"container"`
+	}{"cpu", "app"}
+	s.HPAs = []kube.HorizontalPodAutoscaler{h}
+	f := only(t, Diagnose(s))
+	expect(t, f, "KD299", "HorizontalPodAutoscaler shop/web", "scales Deployment web on the cpu of container app", "have no container of that name (they have web, envoy)")
+	if f.Severity != Warning || !strings.Contains(f.Fix, "metrics[1].containerResource.container") {
+		t.Errorf("%s fix %q", f.Severity, f.Fix)
+	}
+	// A name that is a letter off one of them.
+	s.HPAs[0].Spec.Metrics[1].ContainerResource.Container = "wbe"
+	f = only(t, Diagnose(s))
+	expect(t, f, "KD299", "HorizontalPodAutoscaler shop/web", "container web differs by a letter or its spelling")
+	if f.Fix != "Set metrics[1].containerResource.container of HPA web to web." {
+		t.Errorf("fix %q", f.Fix)
+	}
+	// The right name is no finding.
+	s.HPAs[0].Spec.Metrics[1].ContainerResource.Container = "envoy"
+	if r := Diagnose(s); len(r.Findings) != 0 {
+		t.Errorf("%s %s", r.Findings[0].Rule, r.Findings[0].Cause)
+	}
+}
