@@ -6821,3 +6821,51 @@ func TestNamespaceIsStuckTerminating(t *testing.T) {
 		t.Errorf("out of scope: %s", r.Findings[0].Cause)
 	}
 }
+
+func TestDeletedObjectIsHeldByAFinalizer(t *testing.T) {
+	s := snap()
+	deployment(s, "web", 2, 2)
+	gone := t0.Add(-25 * time.Minute)
+	s.Workloads[0].Metadata.DeletionTimestamp, s.Workloads[0].Metadata.Finalizers = &gone, []string{"backups.example.com/snapshot"}
+	s.Pods = []kube.Pod{pod("web-rs-a", "web"), pod("web-rs-b", "web")}
+	f := only(t, Diagnose(s))
+	expect(t, f, "KD198", "Deployment shop/web", "Deployment web was deleted 25m0s ago and is still there", "finalizer backups.example.com/snapshot has not been removed", "its 2 pods keep running, but nothing manages them now")
+	if f.Severity != Warning || !strings.Contains(f.Fix, "kubectl patch deployment web -n shop --type=merge") {
+		t.Errorf("%s fix %q", f.Severity, f.Fix)
+	}
+	// Deleted a moment ago, or with no finalizer left: it is on its way.
+	recent := t0.Add(-30 * time.Second)
+	s.Workloads[0].Metadata.DeletionTimestamp = &recent
+	if r := Diagnose(s); len(r.Findings) != 0 {
+		t.Errorf("just deleted: %s", r.Findings[0].Cause)
+	}
+	// A LoadBalancer Service the cloud controller has not released.
+	s.Workloads[0].Metadata.DeletionTimestamp, s.Workloads[0].Metadata.Finalizers = nil, nil
+	lb := service("web", map[string]string{"app": "web"}, port(8080))
+	lb.Metadata.DeletionTimestamp, lb.Metadata.Finalizers = &gone, []string{"service.kubernetes.io/load-balancer-cleanup"}
+	s.Services, s.EndpointSlices = []kube.Service{lb}, []kube.EndpointSlice{slice("web", 2)}
+	f = only(t, Diagnose(s))
+	expect(t, f, "KD198", "Service shop/web", "waits for the cloud controller manager to delete the cloud load balancer")
+	// A claim that running pods still mount.
+	s.Services, s.EndpointSlices = nil, nil
+	claim := kube.PersistentVolumeClaim{Metadata: kube.ObjectMeta{Name: "data", Namespace: "shop", DeletionTimestamp: &gone, Finalizers: []string{"kubernetes.io/pvc-protection"}}}
+	claim.Status.Phase = "Bound"
+	s.PVCs = []kube.PersistentVolumeClaim{claim}
+	s.Pods[0].Spec.Volumes = []kube.Volume{{Name: "data", PersistentVolumeClaim: &kube.PVCVolumeSource{ClaimName: "data"}}}
+	f = only(t, Diagnose(s))
+	expect(t, f, "KD198", "PersistentVolumeClaim shop/data", "pod web-rs-a still mounts it", "kubernetes.io/pvc-protection")
+	if len(f.Affects) != 1 {
+		t.Errorf("affects %v", f.Affects)
+	}
+	// With no pod on it, the claim goes by itself.
+	s.Pods[0].Spec.Volumes = nil
+	if r := Diagnose(s); len(r.Findings) != 0 {
+		t.Errorf("unused claim: %s", r.Findings[0].Cause)
+	}
+	// In a namespace that is being deleted, the namespace's finding covers it.
+	s.PVCs = nil
+	s.Workloads[0].Metadata.DeletionTimestamp, s.Workloads[0].Metadata.Finalizers = &gone, []string{"backups.example.com/snapshot"}
+	s.NamespaceObjects = []kube.Namespace{{Metadata: kube.ObjectMeta{Name: "shop", DeletionTimestamp: &gone}, Status: &kube.NamespaceStatus{Phase: "Terminating", Conditions: []kube.Condition{
+		{Type: "NamespaceFinalizersRemaining", Status: "True", Message: "Some content in the namespace has finalizers remaining: backups.example.com/snapshot in 1 resource instances"}}}}}
+	expect(t, only(t, Diagnose(s)), "KD197", "Namespace shop", "backups.example.com/snapshot")
+}
