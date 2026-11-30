@@ -645,3 +645,54 @@ func volumeFull(ix *index, p kube.Pod, cs kube.ContainerStatus, lines []string, 
 	}
 	return nil
 }
+
+// reMissingProgram is an interpreter or shell that cannot find the file it was told to run.
+var reMissingProgram = regexp.MustCompile(`(?i)no such file or directory|can't open|cannot find module|unable to access jarfile|could not open input file|cannot load such file`)
+
+// volumeHidesProgram finds a container that exits because the script, module or archive its command runs is not
+// there: an emptyDir, a claim or a hostPath is mounted on the directory the image keeps it in, and a volume replaces
+// everything the image has at its mount point. The command itself starts (python, node, java are elsewhere), so the
+// runtime reports nothing: the interpreter says the file is missing and exits.
+func volumeHidesProgram(p kube.Pod, cs kube.ContainerStatus, lines []string, ev []Evidence) *problem {
+	c, ok := containerSpec(p, cs.Name)
+	if !ok {
+		return nil
+	}
+	var words []string
+	for _, w := range append(append([]string{}, c.Command...), c.Args...) {
+		words = append(words, strings.Fields(w)...)
+	}
+	for _, w := range words {
+		w = strings.Trim(w, `"';`)
+		if !strings.HasPrefix(w, "/") {
+			continue
+		}
+		m, ok := p.MountAt(cs.Name, w)
+		if !ok || m.Rel == "" {
+			continue
+		}
+		kind := ""
+		switch {
+		case m.Volume.EmptyDir != nil:
+			kind = "an emptyDir, which starts empty"
+		case m.Volume.PersistentVolumeClaim != nil:
+			kind = "PersistentVolumeClaim " + m.Volume.PersistentVolumeClaim.ClaimName
+		case m.Volume.HostPath != nil:
+			kind = "hostPath " + m.Volume.HostPath.Path
+		default:
+			continue
+		}
+		for i := len(lines) - 1; i >= 0; i-- {
+			if !strings.Contains(lines[i], w) || !reMissingProgram.MatchString(lines[i]) {
+				continue
+			}
+			ev = append(ev, Evidence{Object: p.Ref(), What: fmt.Sprintf("container %s mounts volume %s at %s, and its command runs %s", cs.Name, m.Name, m.MountPath, w),
+				Command: cmdGet("pod", p.Metadata.Namespace, p.Metadata.Name, fmt.Sprintf(`{.spec.containers[?(@.name=="%s")].volumeMounts}`, cs.Name))})
+			return newProblem(p, cs.Name, "KD214", "Volume mount hides the program the container runs", Critical,
+				fmt.Sprintf("container %s runs %s, but volume %s (%s) is mounted at %s and replaces everything the image has there, so the file is not in the container; its log says: %q", cs.Name, w, m.Name, kind, m.MountPath, clip(lines[i], 160)),
+				"hidden|"+m.MountPath,
+				fmt.Sprintf("Mount volume %s somewhere the image keeps no files (a subdirectory such as %s/data), or use subPath to mount only the directory the app writes to.", m.Name, strings.TrimRight(m.MountPath, "/")), ev...)
+		}
+	}
+	return nil
+}

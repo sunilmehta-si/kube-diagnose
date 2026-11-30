@@ -1229,7 +1229,7 @@ func volumeHidesCommand(p kube.Pod, cs kube.ContainerStatus, cmd string, ev []Ev
 	}
 	ev = append(ev, Evidence{Object: p.Ref(), What: fmt.Sprintf("container %s mounts volume %s at %s, and its command is %s", cs.Name, m.Name, m.MountPath, cmd),
 		Command: cmdGet("pod", p.Metadata.Namespace, p.Metadata.Name, fmt.Sprintf(`{.spec.containers[?(@.name=="%s")].volumeMounts}`, cs.Name))})
-	return newProblem(p, cs.Name, "KD214", "Volume mount hides the command", Critical,
+	return newProblem(p, cs.Name, "KD214", "Volume mount hides the program the container runs", Critical,
 		fmt.Sprintf("container %s runs %s, but volume %s (%s) is mounted at %s and replaces everything the image has there, so the command is not in the container", cs.Name, cmd, m.Name, kind, m.MountPath),
 		"hidden|"+m.MountPath,
 		fmt.Sprintf("Mount volume %s somewhere the image keeps no files (a subdirectory such as %s/data), or use subPath to mount only the directory the app writes to.", m.Name, strings.TrimRight(m.MountPath, "/")), ev...)
@@ -1387,6 +1387,9 @@ func crash(ix *index, p kube.Pod, cs kube.ContainerStatus) *problem {
 		return pr
 	}
 	if pr := fileNotInVolume(ix, p, cs, log.Lines, ev); pr != nil {
+		return pr
+	}
+	if pr := volumeHidesProgram(p, cs, log.Lines, ev); pr != nil {
 		return pr
 	}
 	if pr := readOnlyVolume(p, cs, log.Lines, ev); pr != nil {

@@ -279,3 +279,40 @@ func TestVolumeIsFull(t *testing.T) {
 		t.Errorf("outside the volume: %s", f.Cause)
 	}
 }
+
+func TestVolumeMountHidesTheScriptTheCommandRuns(t *testing.T) {
+	s := snap()
+	p := volumePod(s, kube.Volume{EmptyDir: &kube.EmptyDirVolumeSource{}}, "/app", false,
+		"python3: can't open file '/app/main.py': [Errno 2] No such file or directory")
+	p.Spec.Containers[0].Command = []string{"python3", "/app/main.py"}
+	p.Status.ContainerStatuses[0].LastTerminationState.Terminated.ExitCode = 2
+	f := only(t, Diagnose(s))
+	expect(t, f, "KD214", "Deployment shop/web", "runs /app/main.py, but volume data (an emptyDir, which starts empty) is mounted at /app and replaces everything the image has there", "its log says")
+	if !strings.Contains(f.Fix, "a subdirectory such as /app/data") {
+		t.Errorf("fix %q", f.Fix)
+	}
+	// Node, a jar and a script named inside sh -c.
+	for _, c := range []struct {
+		cmd  []string
+		line string
+		file string
+	}{
+		{[]string{"node", "/app/server.js"}, "Error: Cannot find module '/app/server.js'", "/app/server.js"},
+		{[]string{"java", "-jar", "/app/service.jar"}, "Error: Unable to access jarfile /app/service.jar", "/app/service.jar"},
+		{[]string{"sh", "-c", "exec /app/bin/start.sh --port 8080"}, "sh: /app/bin/start.sh: No such file or directory", "/app/bin/start.sh"},
+	} {
+		p.Spec.Containers[0].Command = c.cmd
+		s.Logs[0].Lines = []string{c.line}
+		expect(t, only(t, Diagnose(s)), "KD214", "Deployment shop/web", "runs "+c.file)
+	}
+	// A file the command does not name, or a volume mounted beside the program, is not this.
+	s.Logs[0].Lines = []string{"FileNotFoundError: [Errno 2] No such file or directory: '/app/cache/index.db'"}
+	if f := only(t, Diagnose(s)); f.Rule == "KD214" {
+		t.Errorf("a file the command does not name: %s", f.Cause)
+	}
+	p.Spec.Containers[0].Command = []string{"python3", "/srv/main.py"}
+	s.Logs[0].Lines = []string{"python3: can't open file '/srv/main.py': [Errno 2] No such file or directory"}
+	if f := only(t, Diagnose(s)); f.Rule == "KD214" {
+		t.Errorf("no volume over /srv: %s", f.Cause)
+	}
+}
