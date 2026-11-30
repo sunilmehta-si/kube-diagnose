@@ -128,6 +128,7 @@ func Diagnose(s *snapshot.Snapshot) Report {
 	}
 	r.Findings = append(r.Findings, statefulSetFindings(ix)...)
 	r.Findings = append(r.Findings, nodeFindings(ix)...)
+	r.Findings = append(r.Findings, namespaceFindings(ix)...)
 	sort.SliceStable(r.Findings, func(i, j int) bool {
 		a, b := r.Findings[i], r.Findings[j]
 		if a.Severity != b.Severity {

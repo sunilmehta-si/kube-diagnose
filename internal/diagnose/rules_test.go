@@ -6784,3 +6784,40 @@ func TestMissingGatewayOrGatewayClassNamesTheOneMeant(t *testing.T) {
 		t.Errorf("fix: %s", f.Fix)
 	}
 }
+
+func TestNamespaceIsStuckTerminating(t *testing.T) {
+	s := snap()
+	gone := t0.Add(-14 * time.Minute)
+	ns := kube.Namespace{Metadata: kube.ObjectMeta{Name: "shop", DeletionTimestamp: &gone}, Status: &kube.NamespaceStatus{Phase: "Terminating", Conditions: []kube.Condition{
+		{Type: "NamespaceDeletionDiscoveryFailure", Status: "False", Reason: "ResourcesDiscovered", Message: "All resources successfully discovered"},
+		{Type: "NamespaceContentRemaining", Status: "True", Reason: "SomeResourcesRemain", Message: "Some resources are remaining: configmaps. has 1 resource instances, widgets.example.com has 2 resource instances"},
+		{Type: "NamespaceFinalizersRemaining", Status: "True", Reason: "SomeFinalizersRemain", Message: "Some content in the namespace has finalizers remaining: example.com/hold in 3 resource instances"},
+	}}}
+	s.NamespaceObjects = []kube.Namespace{ns, {Metadata: kube.ObjectMeta{Name: "other"}}}
+	f := only(t, Diagnose(s))
+	expect(t, f, "KD197", "Namespace shop", "namespace shop was deleted 14m0s ago and is still Terminating", "1 configmaps, 2 widgets.example.com cannot be deleted until finalizer example.com/hold is removed")
+	if f.Severity != Warning || !strings.Contains(f.Fix, "Do not remove the namespace's own finalizer") {
+		t.Errorf("%s fix %q", f.Severity, f.Fix)
+	}
+	// An aggregated API that does not answer.
+	ns.Status.Conditions = []kube.Condition{{Type: "NamespaceDeletionDiscoveryFailure", Status: "True", Reason: "DiscoveryFailed",
+		Message: "Discovery failed for some groups, 1 failing: unable to retrieve the complete list of server APIs: metrics.k8s.io/v1beta1: stale GroupVersion discovery: metrics.k8s.io/v1beta1"}}
+	s.NamespaceObjects[0] = ns
+	f = only(t, Diagnose(s))
+	expect(t, f, "KD197", "Namespace shop", "the aggregated API metrics.k8s.io/v1beta1 does not answer")
+	// Content with no finalizer is given five minutes: pods in their grace period go by themselves.
+	ns.Status.Conditions = []kube.Condition{{Type: "NamespaceContentRemaining", Status: "True", Message: "Some resources are remaining: pods. has 2 resource instances"}}
+	s.NamespaceObjects[0] = ns
+	expect(t, only(t, Diagnose(s)), "KD197", "Namespace shop", "2 pods remain")
+	recent := t0.Add(-3 * time.Minute)
+	s.NamespaceObjects[0].Metadata.DeletionTimestamp = &recent
+	if r := Diagnose(s); len(r.Findings) != 0 {
+		t.Errorf("deleted 3 minutes ago: %s", r.Findings[0].Cause)
+	}
+	// A namespace outside the snapshot's scope is not this run's.
+	s.NamespaceObjects[0].Metadata.DeletionTimestamp = &gone
+	s.Namespaces = []string{"other"}
+	if r := Diagnose(s); len(r.Findings) != 0 {
+		t.Errorf("out of scope: %s", r.Findings[0].Cause)
+	}
+}

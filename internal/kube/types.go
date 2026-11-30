@@ -1034,6 +1034,13 @@ type TopologySpreadConstraint struct {
 // against. The collector keeps nothing else of it.
 type Namespace struct {
 	Metadata ObjectMeta `json:"metadata"`
+	// Status is kept for a namespace that is being deleted: its conditions say what the deletion waits for.
+	Status *NamespaceStatus `json:"status,omitempty"`
+}
+
+type NamespaceStatus struct {
+	Phase      string      `json:"phase,omitempty"`
+	Conditions []Condition `json:"conditions,omitempty"`
 }
 
 // ---- Policy and quota ----
