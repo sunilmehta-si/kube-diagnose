@@ -40,6 +40,7 @@ func redactWithKey(s *Snapshot, key []byte) (*Snapshot, error) {
 		return nil, err
 	}
 	r.gatherLabels(tree, false)
+	r.gatherFinalizers(tree)
 	r.build()
 	tree = r.walk(tree)
 	b, err = json.Marshal(tree)
@@ -164,6 +165,21 @@ func (r *redactor) collect(s *Snapshot) {
 	}
 	for _, ns := range s.NamespaceObjects {
 		r.addName("ns", ns.Metadata.Name)
+		if ns.Status == nil {
+			continue
+		}
+		for _, c := range ns.Status.Conditions {
+			for _, m := range reLeftFinalizer.FindAllStringSubmatch(c.Message, -1) {
+				if !ownFinalizer(m[1]) {
+					r.addName("finalizer", m[1])
+				}
+			}
+			for _, m := range reLeftKind.FindAllStringSubmatch(c.Message, -1) {
+				if !strings.HasSuffix(m[1], "k8s.io") {
+					r.addName("resource", m[1])
+				}
+			}
+		}
 	}
 	for _, p := range s.Pods {
 		r.addName("ns", p.Metadata.Namespace)
@@ -383,6 +399,11 @@ func (r *redactor) collect(s *Snapshot) {
 	for _, x := range s.HPAs {
 		r.addName("hpa", x.Metadata.Name)
 		r.addName("target", x.Spec.ScaleTargetRef.Name)
+		for _, m := range x.Spec.Metrics {
+			if m.ContainerResource != nil {
+				r.addName("ctr", m.ContainerResource.Container) // one the pods do not have is still a name (KD299)
+			}
+		}
 	}
 	for _, x := range s.PDBs {
 		r.addName("pdb", x.Metadata.Name)
@@ -501,6 +522,43 @@ func (r *redactor) gatherLabels(v any, inLabels bool) {
 		}
 	}
 }
+
+// ownFinalizer reports whether a finalizer is one of Kubernetes' own (foregroundDeletion,
+// kubernetes.io/pvc-protection, anything under k8s.io), which name no one and which the rules read.
+func ownFinalizer(f string) bool {
+	domain, _, _ := strings.Cut(f, "/")
+	return !strings.Contains(domain, ".") || strings.HasSuffix(domain, "kubernetes.io") || strings.HasSuffix(domain, "k8s.io")
+}
+
+// gatherFinalizers pseudonymises the finalizers that objects carry, other than Kubernetes' own: an operator's
+// finalizer is named for its maker's domain (backups.acme.example/snapshot).
+func (r *redactor) gatherFinalizers(v any) {
+	switch x := v.(type) {
+	case map[string]any:
+		for k, val := range x {
+			if list, ok := val.([]any); ok && k == "finalizers" {
+				for _, e := range list {
+					if f, ok := e.(string); ok && !ownFinalizer(f) {
+						r.addName("finalizer", f)
+					}
+				}
+				continue
+			}
+			r.gatherFinalizers(val)
+		}
+	case []any:
+		for _, e := range x {
+			r.gatherFinalizers(e)
+		}
+	}
+}
+
+// What a deleted namespace's conditions name: the finalizers on what is left in it, and the kinds left, which for a
+// custom resource carry its maker's API group.
+var (
+	reLeftFinalizer = regexp.MustCompile(`(\S+) in \d+ resource instances`)
+	reLeftKind      = regexp.MustCompile(`([a-z0-9-]+\.[a-z0-9.-]*[a-z0-9]) has \d+ resource instances`)
+)
 
 // build compiles one pattern that matches any collected name as a whole token, longest first, so that "web-rs-a"
 // is replaced as a whole before "web".
