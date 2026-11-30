@@ -119,3 +119,58 @@ func gpuDriverMissing(ix *index, p kube.Pod, cs kube.ContainerStatus, c kube.Con
 	}
 	return newProblem(p, cs.Name, "KD341", "GPU is allocated, but its driver is not in the container", Critical, cause+"; "+said, "nodriver|"+cs.Name, fix, ev...)
 }
+
+// The GPU's own memory running out, as PyTorch, the CUDA runtime, TensorFlow and llama.cpp say it. PyTorch adds how
+// much it wanted and what the device has.
+var (
+	reGPUOOM     = regexp.MustCompile(`CUDA out of memory|CUDA error: out of memory|CUDA_ERROR_OUT_OF_MEMORY|cudaMalloc failed: out of memory|OOM when allocating tensor|HIP out of memory`)
+	reGPUOOMSize = regexp.MustCompile(`Tried to allocate ([0-9.]+ [KMG]iB)\. GPU (\d+) has a total capacity of ([0-9.]+ [KMG]iB) of which ([0-9.]+ [KMG]iB) is free`)
+)
+
+// argValue returns the value of a command-line flag of a container, written --flag value or --flag=value.
+func argValue(c kube.Container, flag string) (string, bool) {
+	words := append(append([]string{}, c.Command...), c.Args...)
+	for i, w := range words {
+		if v, ok := strings.CutPrefix(w, flag+"="); ok {
+			return v, true
+		}
+		if w == flag && i+1 < len(words) {
+			return words[i+1], true
+		}
+	}
+	return "", false
+}
+
+// isVLLM reports whether a container runs vLLM: its image or its command says so.
+func isVLLM(c kube.Container) bool {
+	return strings.Contains(strings.ToLower(c.Image+" "+strings.Join(c.Command, " ")+" "+strings.Join(c.Args, " ")), "vllm")
+}
+
+// gpuOutOfMemory is KD342: the app exits because the GPU's memory is used up. This is not the container's memory
+// limit: the kernel kills nothing, the exit code is the app's own, and raising the limit changes nothing.
+func gpuOutOfMemory(p kube.Pod, cs kube.ContainerStatus, lines []string, ev []Evidence) *problem {
+	line, m := lastMatch(lines, reGPUOOM)
+	if m == nil {
+		return nil
+	}
+	c, _ := containerSpec(p, cs.Name)
+	res, count := gpuAsked(c)
+	cause := fmt.Sprintf("container %s exits because its GPU runs out of memory: the device's own memory, not the container's memory limit, so the kernel kills nothing and the app exits by itself", cs.Name)
+	if sz := reGPUOOMSize.FindStringSubmatch(strings.Join(lines, " ")); sz != nil {
+		cause += fmt.Sprintf("; it wanted %s more on GPU %s, which has %s in all and %s free", sz[1], sz[2], sz[3], sz[4])
+	}
+	if res != "" {
+		cause += fmt.Sprintf("; the container has %s: %s", res, count)
+	}
+	fix := "Fit the work to the GPU: a smaller or quantized model, a smaller batch or context, or a GPU with more memory (a nodeSelector for the GPU product label picks one)."
+	if isVLLM(c) {
+		fix = "Fit the model to the GPU: a quantized or smaller model, a lower --max-model-len, or more GPUs with --tensor-parallel-size and a matching nvidia.com/gpu limit; or run it on a GPU with more memory (a nodeSelector for the GPU product label picks one)."
+		if v, ok := argValue(c, "--gpu-memory-utilization"); ok {
+			cause += fmt.Sprintf("; vLLM runs with --gpu-memory-utilization %s", v)
+		}
+	}
+	if res != "" && count == "1" {
+		fix += " If the GPU is shared (time-slicing or MPS), other pods' memory on the same device counts too."
+	}
+	return newProblem(p, cs.Name, "KD342", "GPU runs out of memory", Critical, fmt.Sprintf("%s; its log says: %q", cause, clip(line, 200)), "gpuoom|"+cs.Name, fix, ev...)
+}

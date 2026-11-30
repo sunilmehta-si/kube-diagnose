@@ -78,3 +78,26 @@ func TestGPUIsAllocatedButItsDriverIsNotInTheContainer(t *testing.T) {
 	f = only(t, Diagnose(s))
 	expect(t, f, "KD341", "Deployment shop/llm", "sets NVIDIA_VISIBLE_DEVICES=void, which tells the runtime to expose no GPU")
 }
+
+func TestGPURunsOutOfMemory(t *testing.T) {
+	s := modelServer("torch.OutOfMemoryError: CUDA out of memory. Tried to allocate 1.20 GiB. GPU 0 has a total capacity of 15.57 GiB of which 512.00 MiB is free. Including non-PyTorch memory, this process has 15.06 GiB memory in use.")
+	s.Pods[0].Spec.Containers[0].Resources.Limits = map[string]string{"nvidia.com/gpu": "1", "memory": "32Gi"}
+	s.Pods[0].Spec.Containers[0].Args = append(s.Pods[0].Spec.Containers[0].Args, "--gpu-memory-utilization=0.95")
+	f := only(t, Diagnose(s))
+	expect(t, f, "KD342", "Deployment shop/llm", "its GPU runs out of memory: the device's own memory, not the container's memory limit",
+		"it wanted 1.20 GiB more on GPU 0, which has 15.57 GiB in all and 512.00 MiB free", "the container has nvidia.com/gpu: 1", "vLLM runs with --gpu-memory-utilization 0.95")
+	if !strings.Contains(f.Fix, "--max-model-len") || !strings.Contains(f.Fix, "If the GPU is shared") {
+		t.Errorf("fix %q", f.Fix)
+	}
+	// Another framework: no vLLM flags.
+	s.Pods[0].Spec.Containers[0].Image, s.Pods[0].Spec.Containers[0].Args = "registry.example.com/ml/trainer:2.1", nil
+	s.Pods[0].Spec.Containers[0].Name, s.Pods[0].Status.ContainerStatuses[0].Name, s.Logs[0].Container = "train", "train", "train"
+	for _, l := range []string{"RuntimeError: CUDA error: out of memory", "tensorflow.python.framework.errors_impl.ResourceExhaustedError: OOM when allocating tensor with shape[64,512,512,3]", "ggml_backend_cuda_buffer_type_alloc_buffer: allocating 9012.00 MiB on device 0: cudaMalloc failed: out of memory"} {
+		s.Logs[0].Lines = []string{l}
+		f = only(t, Diagnose(s))
+		expect(t, f, "KD342", "Deployment shop/llm", "container train exits because its GPU runs out of memory")
+		if strings.Contains(f.Fix, "vLLM") || strings.Contains(f.Fix, "--max-model-len") {
+			t.Errorf("fix %q", f.Fix)
+		}
+	}
+}
