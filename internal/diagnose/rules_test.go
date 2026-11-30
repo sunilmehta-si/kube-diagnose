@@ -5486,9 +5486,30 @@ func TestRouteSendsTrafficToANamespaceThatDoesNotGrantIt(t *testing.T) {
 	if r := Diagnose(s); len(r.Findings) != 0 {
 		t.Errorf("%+v", r.Findings)
 	}
-	// A grant for another Service only.
+	// A grant for another Service only: the finding says which grant, and what it leaves out.
 	s.ReferenceGrants[0].Spec.To[0].Name = "ledger"
-	expect(t, only(t, Diagnose(s)), "KD369", "HTTPRoute shop/shop")
+	f = only(t, Diagnose(s))
+	expect(t, f, "KD369", "HTTPRoute shop/shop", "ReferenceGrant from-shop there lets HTTPRoutes of namespace shop refer only to Service ledger")
+	if !strings.Contains(f.Fix, `name: web} to the to list of ReferenceGrant from-shop in namespace payments`) {
+		t.Errorf("fix %q", f.Fix)
+	}
+	// A grant to Secrets, a grant with the core group spelled out, one for another namespace, one for another kind,
+	// and one without the Gateway API's group.
+	s.ReferenceGrants[0].Spec.To[0].Name, s.ReferenceGrants[0].Spec.To[0].Kind = "", "Secret"
+	expect(t, only(t, Diagnose(s)), "KD369", "HTTPRoute shop/shop", "refer to its Secrets, not to its Services")
+	s.ReferenceGrants[0].Spec.To[0].Kind, s.ReferenceGrants[0].Spec.To[0].Group = "Service", "core"
+	expect(t, only(t, Diagnose(s)), "KD369", "HTTPRoute shop/shop", `names Services with group "core", and the group of a core kind is the empty string`)
+	s.ReferenceGrants[0].Spec.To[0].Group = ""
+	s.ReferenceGrants[0].Spec.From[0].Namespace = "web"
+	f = only(t, Diagnose(s))
+	expect(t, f, "KD369", "HTTPRoute shop/shop", "lets HTTPRoutes of namespace web refer to it, not those of namespace shop")
+	if !strings.Contains(f.Fix, "kind: HTTPRoute, namespace: shop} to the from list of ReferenceGrant from-shop") {
+		t.Errorf("fix %q", f.Fix)
+	}
+	s.ReferenceGrants[0].Spec.From[0].Namespace, s.ReferenceGrants[0].Spec.From[0].Kind = "shop", "Gateway"
+	expect(t, only(t, Diagnose(s)), "KD369", "HTTPRoute shop/shop", "lets Gateways of namespace shop refer to it, and this is an HTTPRoute")
+	s.ReferenceGrants[0].Spec.From[0].Kind, s.ReferenceGrants[0].Spec.From[0].Group = "HTTPRoute", "networking.k8s.io"
+	expect(t, only(t, Diagnose(s)), "KD369", "HTTPRoute shop/shop", `with group "networking.k8s.io", and their group is gateway.networking.k8s.io`)
 }
 
 func TestRouteIsAttachedToNoGateway(t *testing.T) {
