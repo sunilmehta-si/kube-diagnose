@@ -6869,3 +6869,28 @@ func TestDeletedObjectIsHeldByAFinalizer(t *testing.T) {
 		{Type: "NamespaceFinalizersRemaining", Status: "True", Message: "Some content in the namespace has finalizers remaining: backups.example.com/snapshot in 1 resource instances"}}}}}
 	expect(t, only(t, Diagnose(s)), "KD197", "Namespace shop", "backups.example.com/snapshot")
 }
+
+func TestMissingSecretIsAServiceAccountsOldTokenSecret(t *testing.T) {
+	s := snap()
+	deployment(s, "builder", 1, 0)
+	p := pod("builder-rs-a", "builder")
+	p.Spec.Containers[0].Env = []kube.EnvVar{{Name: "TOKEN", ValueFrom: &kube.EnvVarSource{SecretKeyRef: &kube.KeyRef{Name: "builder-token-x7k2p", Key: "token"}}}}
+	waiting(&p, "CreateContainerConfigError", `secret "builder-token-x7k2p" not found`)
+	s.Pods = []kube.Pod{p}
+	s.ServiceAccounts = []kube.ServiceAccount{{Metadata: kube.ObjectMeta{Name: "default", Namespace: "shop"}}, {Metadata: kube.ObjectMeta{Name: "builder", Namespace: "shop"}}}
+	f := only(t, Diagnose(s))
+	expect(t, f, "KD131", "Deployment shop/builder", "needs Secret builder-token-x7k2p, which does not exist in namespace shop", "the name is that of ServiceAccount builder's token Secret, and Kubernetes has not made those since 1.24")
+	if !strings.Contains(f.Fix, "serviceAccountName: builder") || !strings.Contains(f.Fix, "kubernetes.io/service-account.name: builder") {
+		t.Errorf("fix %q", f.Fix)
+	}
+	// Without the random suffix, as hand-written manifests name it.
+	s.Pods[0].Spec.Containers[0].Env[0].ValueFrom.SecretKeyRef.Name = "builder-token"
+	s.Pods[0].Status.ContainerStatuses[0].State.Waiting.Message = `secret "builder-token" not found`
+	expect(t, only(t, Diagnose(s)), "KD131", "Deployment shop/builder", "ServiceAccount builder's token Secret")
+	// A name that only looks like one: no such ServiceAccount.
+	s.Pods[0].Spec.Containers[0].Env[0].ValueFrom.SecretKeyRef.Name = "api-token"
+	s.Pods[0].Status.ContainerStatuses[0].State.Waiting.Message = `secret "api-token" not found`
+	if f := only(t, Diagnose(s)); strings.Contains(f.Cause, "1.24") {
+		t.Errorf("no ServiceAccount api: %s", f.Cause)
+	}
+}

@@ -820,8 +820,17 @@ func missingObject(ix *index, p kube.Pod, container, kind, name string, ev []Evi
 		cause += fmt.Sprintf("; the namespace has %s %s, which differs by a letter or its spelling", k, meant)
 		fix = fmt.Sprintf("Correct the name the pod refers to, %s, to %s, the %s the namespace has; or create %s %s if it is another.", name, meant, k, k, name)
 	}
+	if m := reTokenSecret.FindStringSubmatch(name); m != nil && k == "Secret" && ix.sas[nsName{ns, m[1]}] {
+		// Before Kubernetes 1.24 every ServiceAccount had such a Secret, and manifests of that time mount it by name.
+		cause = fmt.Sprintf("%s needs Secret %s, which does not exist in namespace %s: the name is that of ServiceAccount %s's token Secret, and Kubernetes has not made those since 1.24", who, name, ns, m[1])
+		fix = fmt.Sprintf("Use the token the pod is given instead: /var/run/secrets/kubernetes.io/serviceaccount/token, or a projected serviceAccountToken volume, with serviceAccountName: %s. If something outside the cluster needs a token that does not expire, create the Secret yourself: type kubernetes.io/service-account-token, annotation kubernetes.io/service-account.name: %s.", m[1], m[1])
+	}
 	return newProblem(p, container, rule, title, Critical, cause, k+"|"+name, fix, ev...)
 }
+
+// reTokenSecret is the name the token controller gave a ServiceAccount's Secret: the account's name, -token, and
+// five random characters (or none, in manifests that made their own).
+var reTokenSecret = regexp.MustCompile(`^(.+)-token(?:-[a-z0-9]{5})?$`)
 
 // objectNames lists the ConfigMaps or Secrets of a namespace by name.
 func (ix *index) objectNames(kind, ns string) []string {
