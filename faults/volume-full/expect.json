@@ -1,0 +1,19 @@
+{
+  "namespace": "kd-volume-full",
+  "description": "The app downloads 64 MiB into a memory-backed emptyDir whose sizeLimit is 16Mi, a tmpfs of that size, so the write finds no space left and the app exits.",
+  "rule": "KD249",
+  "object": "Deployment/web",
+  "keywords": [
+    [
+      "volume cache",
+      "emptyDir"
+    ],
+    [
+      "16Mi"
+    ],
+    [
+      "no space",
+      "full"
+    ]
+  ]
+}

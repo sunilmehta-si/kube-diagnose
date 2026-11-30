@@ -1,0 +1,40 @@
+# The app downloads 64 MiB into a memory-backed emptyDir whose sizeLimit is 16Mi, a tmpfs of that size, so the write finds no space left and the app exits.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: kd-volume-full
+
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: web
+  namespace: kd-volume-full
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: web
+  template:
+    metadata:
+      labels:
+        app: web
+    spec:
+      containers:
+        - name: web
+          image: docker.io/library/busybox:1.37.0@sha256:a7dbc319b1438115a207e11930dc4bb3e643dcb3ec0bdd694bb36cd8fad289ec
+          # Stands for a model or dataset download into a cache directory.
+          command: ["sh", "-c", "echo 'downloading to /cache/model.bin'; dd if=/dev/zero of=/cache/model.bin bs=1M count=64 || exit 1; sleep 3600"]
+          resources:
+            requests:
+              memory: 32Mi
+            limits:
+              memory: 128Mi
+          volumeMounts:
+            - name: cache
+              mountPath: /cache
+      volumes:
+        - name: cache
+          emptyDir:
+            medium: Memory
+            sizeLimit: 16Mi
