@@ -165,6 +165,9 @@ func fromProblems(ix *index, owner kube.Ref, probs []*problem) Finding {
 		if owner.Kind != "Pod" {
 			f.Cause += fmt.Sprintf("; %s %s has %d of %d replicas ready", owner.Kind, owner.Name, ready, desired)
 		}
+		if owner.Kind == "StatefulSet" {
+			staleRevision(w, probs, &f)
+		}
 		if owner.Kind == "StatefulSet" && w.Spec.PodManagementPolicy != "Parallel" {
 			if missing := uncreatedOrdinals(ix, owner, desired); len(missing) > 0 {
 				verb := "are"

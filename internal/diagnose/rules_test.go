@@ -6986,3 +6986,63 @@ func TestGatewayListenersOnOnePortCannotShareIt(t *testing.T) {
 		t.Errorf("fix %q", f.Fix)
 	}
 }
+
+func TestStatefulSetDoesNotReplaceItsBrokenPodWithTheChangedTemplate(t *testing.T) {
+	s := snap()
+	two := int32(2)
+	sts := kube.Workload{Kind: "StatefulSet", Metadata: kube.ObjectMeta{Name: "db", Namespace: "shop"}}
+	sts.Spec.Replicas, sts.Spec.ServiceName = &two, "db"
+	sts.Status.Replicas, sts.Status.CurrentRevision, sts.Status.UpdateRevision = 1, "db-7d4b9c", "db-5f6c8d"
+	s.Workloads = []kube.Workload{sts}
+	headless := service("db", map[string]string{"app": "web"}, port(8080))
+	headless.Spec.ClusterIP = "None"
+	s.Services = []kube.Service{headless}
+	p := pod("db-0", "")
+	p.Metadata.OwnerReferences = []kube.OwnerReference{{Kind: "StatefulSet", Name: "db", Controller: yes()}}
+	p.Metadata.Labels["controller-revision-hash"] = "db-7d4b9c"
+	crashed(&p, 1, "Error", 7)
+	s.Pods = []kube.Pod{p}
+	s.Logs = []snapshot.Log{{Pod: p.Ref(), Container: "web", Previous: true, Lines: []string{"fatal: unknown option --data-dri"}}}
+	var f Finding
+	for _, x := range Diagnose(s).Findings {
+		if x.Object.Kind == "StatefulSet" {
+			f = x
+		}
+	}
+	expect(t, f, "KD281", "StatefulSet shop/db", "pod db-0 of StatefulSet db is of an earlier revision of its template (db-7d4b9c) and not Ready",
+		"the template has since been changed (revision db-5f6c8d)", "does nothing while one of them is not Ready", "What the pod fails of: container web exits with code 1", "unknown option --data-dri")
+	if !strings.HasPrefix(f.Fix, "Delete pod db-0 (kubectl delete pod db-0 -n shop): the StatefulSet recreates it from the template it has now.") {
+		t.Errorf("fix %q", f.Fix)
+	}
+	rule := func() string {
+		for _, x := range Diagnose(s).Findings {
+			if x.Object.Kind == "StatefulSet" {
+				return x.Rule
+			}
+		}
+		return ""
+	}
+	// A pod of the current template fails of its own cause, and so does one where pods are replaced in parallel, on
+	// deletion only, or below the partition.
+	s.Pods[0].Metadata.Labels["controller-revision-hash"] = "db-5f6c8d"
+	if r := rule(); r != "KD110" {
+		t.Errorf("current revision: %s", r)
+	}
+	s.Pods[0].Metadata.Labels["controller-revision-hash"] = "db-7d4b9c"
+	s.Workloads[0].Spec.PodManagementPolicy = "Parallel"
+	if r := rule(); r != "KD110" {
+		t.Errorf("Parallel: %s", r)
+	}
+	s.Workloads[0].Spec.PodManagementPolicy, s.Workloads[0].Spec.UpdateStrategy.Type = "", "OnDelete"
+	if r := rule(); r == "KD281" {
+		t.Errorf("OnDelete: %s", r)
+	}
+	one := int32(1)
+	s.Workloads[0].Spec.UpdateStrategy.Type = "RollingUpdate"
+	s.Workloads[0].Spec.UpdateStrategy.RollingUpdate = &struct {
+		Partition *int32 `json:"partition,omitempty"`
+	}{&one}
+	if r := rule(); r == "KD281" {
+		t.Errorf("below the partition: %s", r)
+	}
+}
