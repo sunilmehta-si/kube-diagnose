@@ -1,0 +1,43 @@
+{
+  "provider": "",
+  "errors": null,
+  "status": "ProblemDetected",
+  "problems": 2,
+  "results": [
+    {
+      "kind": "Deployment",
+      "name": "kd-tls-certificate-expired/web",
+      "error": [
+        {
+          "Text": "Deployment kd-tls-certificate-expired/web has 1 replicas but 0 are available with status running",
+          "KubernetesDoc": "",
+          "Sensitive": [
+            {
+              "Unmasked": "kd-tls-certificate-expired",
+              "Masked": "NmQwVW45RV5yOy1BY2V6NmduTCgxOHJFUDI="
+            },
+            {
+              "Unmasked": "web",
+              "Masked": "VzBe"
+            }
+          ]
+        }
+      ],
+      "details": "",
+      "parentObject": ""
+    },
+    {
+      "kind": "Pod",
+      "name": "kd-tls-certificate-expired/web-5bf4b7445c-ttthx",
+      "error": [
+        {
+          "Text": "the last termination reason is Error container=web pod=web-5bf4b7445c-ttthx",
+          "KubernetesDoc": "",
+          "Sensitive": []
+        }
+      ],
+      "details": "",
+      "parentObject": "Deployment/web"
+    }
+  ]
+}

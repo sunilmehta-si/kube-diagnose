@@ -4,7 +4,7 @@
   "namespaces": [
     "kd-pvc-access-mode"
   ],
-  "collectedAt": "2026-11-29 11:13 UTC",
+  "collectedAt": "2026-11-30 11:03 UTC",
   "findings": [
     {
       "rule": "KD156",
@@ -51,7 +51,7 @@
         {
           "kind": "Pod",
           "namespace": "kd-pvc-access-mode",
-          "name": "web-dd5864d49-trq4d"
+          "name": "web-dd5864d49-fqqjd"
         }
       ]
     }

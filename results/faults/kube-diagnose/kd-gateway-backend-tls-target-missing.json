@@ -4,7 +4,7 @@
   "namespaces": [
     "kd-gateway-backend-tls-target-missing"
   ],
-  "collectedAt": "2026-11-29 11:08 UTC",
+  "collectedAt": "2026-11-30 10:57 UTC",
   "findings": [
     {
       "rule": "KD377",

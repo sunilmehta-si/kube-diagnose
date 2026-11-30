@@ -4,7 +4,7 @@
   "namespaces": [
     "kd-subdomain-no-headless-service"
   ],
-  "collectedAt": "2026-11-29 11:16 UTC",
+  "collectedAt": "2026-11-30 11:06 UTC",
   "findings": [
     {
       "rule": "KD266",
@@ -21,29 +21,29 @@
           "object": {
             "kind": "Pod",
             "namespace": "kd-subdomain-no-headless-service",
-            "name": "train-0-2jqjj"
+            "name": "train-0-88vlz"
           },
           "what": "container worker exited with code 1 (Error)",
-          "command": "kubectl get pod train-0-2jqjj -n kd-subdomain-no-headless-service -o jsonpath='{.status.containerStatuses[?(@.name==\"worker\")].state.terminated}'"
+          "command": "kubectl get pod train-0-88vlz -n kd-subdomain-no-headless-service -o jsonpath='{.status.containerStatuses[?(@.name==\"worker\")].state.terminated}'"
         },
         {
           "object": {
             "kind": "Pod",
             "namespace": "kd-subdomain-no-headless-service",
-            "name": "train-0-2jqjj"
+            "name": "train-0-88vlz"
           },
           "what": "last lines of container worker's log (current run)",
           "detail": "rank 0 waiting for train-1.workers\nwget: bad address 'train-1.workers:29500'",
-          "command": "kubectl logs train-0-2jqjj -n kd-subdomain-no-headless-service -c worker --tail=20"
+          "command": "kubectl logs train-0-88vlz -n kd-subdomain-no-headless-service -c worker --tail=20"
         },
         {
           "object": {
             "kind": "Pod",
             "namespace": "kd-subdomain-no-headless-service",
-            "name": "train-0-2jqjj"
+            "name": "train-0-88vlz"
           },
           "what": "the pod sets subdomain workers; there is no Service workers in namespace kd-subdomain-no-headless-service",
-          "command": "kubectl get pod train-0-2jqjj -n kd-subdomain-no-headless-service -o jsonpath='{.spec.hostname}{\" \"}{.spec.subdomain}'"
+          "command": "kubectl get pod train-0-88vlz -n kd-subdomain-no-headless-service -o jsonpath='{.spec.hostname}{\" \"}{.spec.subdomain}'"
         },
         {
           "object": {
@@ -60,28 +60,23 @@
         {
           "kind": "Pod",
           "namespace": "kd-subdomain-no-headless-service",
-          "name": "train-0-2jqjj"
+          "name": "train-0-88vlz"
         },
         {
           "kind": "Pod",
           "namespace": "kd-subdomain-no-headless-service",
-          "name": "train-0-lhlcn"
+          "name": "train-0-lq7kj"
         },
         {
           "kind": "Pod",
           "namespace": "kd-subdomain-no-headless-service",
-          "name": "train-1-97jmz"
-        },
-        {
-          "kind": "Pod",
-          "namespace": "kd-subdomain-no-headless-service",
-          "name": "train-1-zgr4z"
+          "name": "train-1-pwdl8"
         }
       ]
     }
   ],
   "checked": {
-    "pods": 4,
+    "pods": 3,
     "services": 0,
     "persistentVolumeClaims": 0,
     "nodes": 1

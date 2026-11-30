@@ -1,0 +1,65 @@
+{
+  "context": "kind-kd-faults",
+  "serverVersion": "v1.37.0",
+  "namespaces": [
+    "kd-plain-http-to-tls-port"
+  ],
+  "collectedAt": "2026-11-30 11:02 UTC",
+  "findings": [
+    {
+      "rule": "KD335",
+      "title": "Container sends plain HTTP to a port that serves TLS",
+      "severity": "critical",
+      "object": {
+        "kind": "Deployment",
+        "namespace": "kd-plain-http-to-tls-port",
+        "name": "web"
+      },
+      "cause": "container web exits because it sends plain HTTP to Service api (api:8443), and that port serves TLS (Service api's port 8443 (https)): the server drops the connection at the first plain-text byte; its log says: \"GET http://api:8443/ failed: [Errno 104] Connection reset by peer\"; Deployment web has 0 of 1 replicas ready",
+      "evidence": [
+        {
+          "object": {
+            "kind": "Pod",
+            "namespace": "kd-plain-http-to-tls-port",
+            "name": "web-b5d94648d-jjbf9"
+          },
+          "what": "container web exited with code 1 (Error), restarted 6 times",
+          "command": "kubectl get pod web-b5d94648d-jjbf9 -n kd-plain-http-to-tls-port -o jsonpath='{.status.containerStatuses[?(@.name==\"web\")].lastState.terminated}'"
+        },
+        {
+          "object": {
+            "kind": "Pod",
+            "namespace": "kd-plain-http-to-tls-port",
+            "name": "web-b5d94648d-jjbf9"
+          },
+          "what": "last lines of container web's log (run that exited)",
+          "detail": "GET http://api:8443/ failed: [Errno 104] Connection reset by peer",
+          "command": "kubectl logs web-b5d94648d-jjbf9 -n kd-plain-http-to-tls-port -c web --tail=20 --previous"
+        },
+        {
+          "object": {
+            "kind": "Service",
+            "namespace": "kd-plain-http-to-tls-port",
+            "name": "api"
+          },
+          "what": "the container calls api, which is Service api",
+          "command": "kubectl get service api -n kd-plain-http-to-tls-port -o jsonpath='{.spec.ports}'"
+        }
+      ],
+      "fix": "Call the port with https:// in place of http:// (API_URL=http://api:8443/), and give the client the authority (CA) that signed the server's certificate.",
+      "affects": [
+        {
+          "kind": "Pod",
+          "namespace": "kd-plain-http-to-tls-port",
+          "name": "web-b5d94648d-jjbf9"
+        }
+      ]
+    }
+  ],
+  "checked": {
+    "pods": 2,
+    "services": 1,
+    "persistentVolumeClaims": 0,
+    "nodes": 1
+  }
+}

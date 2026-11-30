@@ -54,7 +54,7 @@ func rulesDoc() string {
 	b.WriteString("`kube-diagnose rules KD101` prints one. This file is generated from `internal/diagnose/catalog.go` ")
 	b.WriteString("(`make docs`).\n\nThe tens digit says where the problem is: x00-x29 pulling the image and running the container, ")
 	b.WriteString("x30-x39 its configuration and volumes, x40-x49 scheduling, x50-x59 storage, x60-x69 Services and ")
-	b.WriteString("networking, x70-x79 creating pods, x80-x89 workloads and x90-x99 nodes. KD2xx continues an area once its KD1xx ")
+	b.WriteString("networking, x70-x79 creating pods, x80-x89 workloads and x90-x99 nodes, and pods, namespaces and objects that are being removed. KD2xx continues an area once its KD1xx ")
 	b.WriteString("numbers are used up, and two areas ran past their ten there: KD270-KD274 and KD278 are Services and ")
 	b.WriteString("networking, and KD290-KD298 are workloads. KD3xx continues an area whose KD2xx numbers are used up: KD300 ")
 	b.WriteString("and on are running the container, KD360 and on Services and networking, and KD380 and on creating pods. KD320-KD330 are an area of ")

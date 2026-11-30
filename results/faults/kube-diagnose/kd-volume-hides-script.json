@@ -1,0 +1,65 @@
+{
+  "context": "kind-kd-faults",
+  "serverVersion": "v1.37.0",
+  "namespaces": [
+    "kd-volume-hides-script"
+  ],
+  "collectedAt": "2026-11-30 11:07 UTC",
+  "findings": [
+    {
+      "rule": "KD214",
+      "title": "Volume mount hides the program the container runs",
+      "severity": "critical",
+      "object": {
+        "kind": "Deployment",
+        "namespace": "kd-volume-hides-script",
+        "name": "web"
+      },
+      "cause": "container web runs /usr/local/lib/python3.14/http/server.py, but volume scratch (an emptyDir, which starts empty) is mounted at /usr/local/lib/python3.14/http and replaces everything the image has there, so the file is not in the container; its log says: \"python3: can't open file '/usr/local/lib/python3.14/http/server.py': [Errno 2] No such file or directory\"; Deployment web has 0 of 1 replicas ready",
+      "evidence": [
+        {
+          "object": {
+            "kind": "Pod",
+            "namespace": "kd-volume-hides-script",
+            "name": "web-7db5bbd44b-gh6f2"
+          },
+          "what": "container web exited with code 2 (Error), restarted 7 times",
+          "command": "kubectl get pod web-7db5bbd44b-gh6f2 -n kd-volume-hides-script -o jsonpath='{.status.containerStatuses[?(@.name==\"web\")].lastState.terminated}'"
+        },
+        {
+          "object": {
+            "kind": "Pod",
+            "namespace": "kd-volume-hides-script",
+            "name": "web-7db5bbd44b-gh6f2"
+          },
+          "what": "last lines of container web's log (run that exited)",
+          "detail": "python3: can't open file '/usr/local/lib/python3.14/http/server.py': [Errno 2] No such file or directory",
+          "command": "kubectl logs web-7db5bbd44b-gh6f2 -n kd-volume-hides-script -c web --tail=20 --previous"
+        },
+        {
+          "object": {
+            "kind": "Pod",
+            "namespace": "kd-volume-hides-script",
+            "name": "web-7db5bbd44b-gh6f2"
+          },
+          "what": "container web mounts volume scratch at /usr/local/lib/python3.14/http, and its command runs /usr/local/lib/python3.14/http/server.py",
+          "command": "kubectl get pod web-7db5bbd44b-gh6f2 -n kd-volume-hides-script -o jsonpath='{.spec.containers[?(@.name==\"web\")].volumeMounts}'"
+        }
+      ],
+      "fix": "Mount volume scratch somewhere the image keeps no files (a subdirectory such as /usr/local/lib/python3.14/http/data), or use subPath to mount only the directory the app writes to.",
+      "affects": [
+        {
+          "kind": "Pod",
+          "namespace": "kd-volume-hides-script",
+          "name": "web-7db5bbd44b-gh6f2"
+        }
+      ]
+    }
+  ],
+  "checked": {
+    "pods": 1,
+    "services": 0,
+    "persistentVolumeClaims": 0,
+    "nodes": 1
+  }
+}

@@ -117,8 +117,8 @@ func TestReadmeDescribesK8sGPTsOutput(t *testing.T) {
 		t.Errorf("node selector: %s", sel)
 	}
 	gateway, _ := filepath.Glob("../../results/faults/k8sgpt/kd-gateway-*.json")
-	if len(gateway) != 18 {
-		t.Errorf("the README says eighteen Gateway API scenarios; results hold %d", len(gateway))
+	if len(gateway) != 19 {
+		t.Errorf("the README says nineteen Gateway API scenarios; results hold %d", len(gateway))
 	}
 	// The device-claim scenarios: k8sgpt names the Deployment short of replicas, and nothing of the claim.
 	dra, _ := filepath.Glob("../../results/faults/k8sgpt/kd-dra-*.json")

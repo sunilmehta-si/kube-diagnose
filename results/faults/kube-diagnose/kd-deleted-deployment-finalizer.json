@@ -1,0 +1,39 @@
+{
+  "context": "kind-kd-faults",
+  "serverVersion": "v1.37.0",
+  "namespaces": [
+    "kd-deleted-deployment-finalizer"
+  ],
+  "collectedAt": "2026-11-30 10:56 UTC",
+  "findings": [
+    {
+      "rule": "KD198",
+      "title": "Deleted object is held by a finalizer",
+      "severity": "warning",
+      "object": {
+        "kind": "Deployment",
+        "namespace": "kd-deleted-deployment-finalizer",
+        "name": "web"
+      },
+      "cause": "Deployment web was deleted 5m0s ago and is still there: finalizer backups.example.com/snapshot has not been removed, and an object with a finalizer is not deleted until it is; its 2 pods keep running, but nothing manages them now: a deleted Deployment is not scaled, rolled out or repaired",
+      "evidence": [
+        {
+          "object": {
+            "kind": "Deployment",
+            "namespace": "kd-deleted-deployment-finalizer",
+            "name": "web"
+          },
+          "what": "Deployment web has a deletionTimestamp (2026-11-30T10:51:48Z) and finalizers backups.example.com/snapshot",
+          "command": "kubectl get deployment web -n kd-deleted-deployment-finalizer -o jsonpath='{.metadata.deletionTimestamp}{\" \"}{.metadata.finalizers}'"
+        }
+      ],
+      "fix": "Find the controller that owns finalizer backups.example.com/snapshot and why it has not finished: it may not be running, or was uninstalled. Only when it is gone for good, remove the finalizer by hand (kubectl patch deployment web -n kd-deleted-deployment-finalizer --type=merge -p '{\"metadata\":{\"finalizers\":null}}'), which skips whatever cleanup it stood for."
+    }
+  ],
+  "checked": {
+    "pods": 3,
+    "services": 0,
+    "persistentVolumeClaims": 0,
+    "nodes": 1
+  }
+}

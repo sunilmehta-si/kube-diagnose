@@ -14,11 +14,11 @@
           "Sensitive": [
             {
               "Unmasked": "kd-node-affinity-no-match",
-              "Masked": "QldzQSxeVnRxKHN2RjRpLXc/Xk4/SmtiUw=="
+              "Masked": "YmdmXlctb3daXmM0SG97YzYzLDxYJDN7aA=="
             },
             {
               "Unmasked": "web",
-              "Masked": "YS44"
+              "Masked": "RW9V"
             }
           ]
         }
@@ -28,7 +28,7 @@
     },
     {
       "kind": "Pod",
-      "name": "kd-node-affinity-no-match/web-d6f4d45d-hsp77",
+      "name": "kd-node-affinity-no-match/web-d6f4d45d-qgf97",
       "error": [
         {
           "Text": "0/1 nodes are available: 1 node(s) didn't match Pod's node affinity/selector. preemption: 0/1 nodes are available: 1 Preemption is not helpful for scheduling.",

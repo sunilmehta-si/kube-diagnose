@@ -14,11 +14,11 @@
           "Sensitive": [
             {
               "Unmasked": "kd-command-shell-operator-no-shell",
-              "Masked": "Unprby1RY0wpO2UjVXYyaVtdNXs5UUlSVElfIio8LVNDeQ=="
+              "Masked": "VVhbVFFxcVpDN24qIV9Gbm44PjVqciEyM3Q0UCJfS0hZOQ=="
             },
             {
               "Unmasked": "worker",
-              "Masked": "dz0wLDBE"
+              "Masked": "djB4PU9V"
             }
           ]
         }

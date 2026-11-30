@@ -14,11 +14,11 @@
           "Sensitive": [
             {
               "Unmasked": "kd-dnspolicy-none",
-              "Masked": "fHJBMjAtcU5DRXU9J2toME0="
+              "Masked": "MmNzWDdQNz5KR2ZJaHVWRzI="
             },
             {
               "Unmasked": "api",
-              "Masked": "JkxB"
+              "Masked": "b1hs"
             }
           ]
         }
@@ -28,10 +28,10 @@
     },
     {
       "kind": "Pod",
-      "name": "kd-dnspolicy-none/api-5c4f64b4b7-27gnp",
+      "name": "kd-dnspolicy-none/api-5c4f64b4b7-lqb64",
       "error": [
         {
-          "Text": "the last termination reason is Error container=api pod=api-5c4f64b4b7-27gnp",
+          "Text": "the last termination reason is Error container=api pod=api-5c4f64b4b7-lqb64",
           "KubernetesDoc": "",
           "Sensitive": []
         }

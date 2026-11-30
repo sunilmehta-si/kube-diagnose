@@ -14,11 +14,11 @@
           "Sensitive": [
             {
               "Unmasked": "kd-missing-configmap-env",
-              "Masked": "LmIvaEBiaE57U1IyViNfMTtmPzk0V2VM"
+              "Masked": "dzMhaUp1U2whJ2YnJ19yZCRmWlFYLUoq"
             },
             {
               "Unmasked": "web",
-              "Masked": "JlFO"
+              "Masked": "QUBI"
             }
           ]
         }
@@ -28,7 +28,7 @@
     },
     {
       "kind": "Pod",
-      "name": "kd-missing-configmap-env/web-797b746fc4-wmdqd",
+      "name": "kd-missing-configmap-env/web-797b746fc4-rv5jd",
       "error": [
         {
           "Text": "configmap \"app-config\" not found",

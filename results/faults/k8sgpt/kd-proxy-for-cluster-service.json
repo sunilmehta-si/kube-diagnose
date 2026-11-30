@@ -1,0 +1,43 @@
+{
+  "provider": "",
+  "errors": null,
+  "status": "ProblemDetected",
+  "problems": 2,
+  "results": [
+    {
+      "kind": "Deployment",
+      "name": "kd-proxy-for-cluster-service/web",
+      "error": [
+        {
+          "Text": "Deployment kd-proxy-for-cluster-service/web has 1 replicas but 0 are available with status running",
+          "KubernetesDoc": "",
+          "Sensitive": [
+            {
+              "Unmasked": "kd-proxy-for-cluster-service",
+              "Masked": "MHBVUWZ7czRVKnNtb1JNM3QoLjhWTSR3bWZYZw=="
+            },
+            {
+              "Unmasked": "web",
+              "Masked": "Llo7"
+            }
+          ]
+        }
+      ],
+      "details": "",
+      "parentObject": ""
+    },
+    {
+      "kind": "Pod",
+      "name": "kd-proxy-for-cluster-service/web-55fc5445cc-xxr5s",
+      "error": [
+        {
+          "Text": "the last termination reason is Error container=web pod=web-55fc5445cc-xxr5s",
+          "KubernetesDoc": "",
+          "Sensitive": []
+        }
+      ],
+      "details": "",
+      "parentObject": "Deployment/web"
+    }
+  ]
+}

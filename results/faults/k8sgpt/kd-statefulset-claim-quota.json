@@ -27,11 +27,11 @@
           "Sensitive": [
             {
               "Unmasked": "app",
-              "Masked": "QSU1"
+              "Masked": "enkk"
             },
             {
               "Unmasked": "db",
-              "Masked": "Iyg="
+              "Masked": "ZkI="
             }
           ]
         }

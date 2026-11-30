@@ -14,11 +14,11 @@
           "Sensitive": [
             {
               "Unmasked": "kd-exec-format-error",
-              "Masked": "Ji56NkRebVUzISZteiwubVN1fCc="
+              "Masked": "LE5HUiZsaylHYUAueyxRM1RqOHk="
             },
             {
               "Unmasked": "web",
-              "Masked": "UWVZ"
+              "Masked": "Rk49"
             }
           ]
         }
@@ -28,10 +28,10 @@
     },
     {
       "kind": "Pod",
-      "name": "kd-exec-format-error/web-5b987f687b-fgs6h",
+      "name": "kd-exec-format-error/web-5b987f687b-jmln5",
       "error": [
         {
-          "Text": "the termination reason is Error exitCode=255 container=web pod=web-5b987f687b-fgs6h",
+          "Text": "the termination reason is Error exitCode=255 container=web pod=web-5b987f687b-jmln5",
           "KubernetesDoc": "",
           "Sensitive": []
         }

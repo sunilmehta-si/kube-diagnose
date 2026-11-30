@@ -1,0 +1,43 @@
+{
+  "provider": "",
+  "errors": null,
+  "status": "ProblemDetected",
+  "problems": 2,
+  "results": [
+    {
+      "kind": "Deployment",
+      "name": "kd-tls-client-certificate-required/web",
+      "error": [
+        {
+          "Text": "Deployment kd-tls-client-certificate-required/web has 1 replicas but 0 are available with status running",
+          "KubernetesDoc": "",
+          "Sensitive": [
+            {
+              "Unmasked": "kd-tls-client-certificate-required",
+              "Masked": "JVpmQ1NZX0IsMChlMW9jP0YjX0Q2dFg1MnRWOkNfZVFaNA=="
+            },
+            {
+              "Unmasked": "web",
+              "Masked": "dVBm"
+            }
+          ]
+        }
+      ],
+      "details": "",
+      "parentObject": ""
+    },
+    {
+      "kind": "Pod",
+      "name": "kd-tls-client-certificate-required/web-5bf4b7445c-wr4nr",
+      "error": [
+        {
+          "Text": "the last termination reason is Error container=web pod=web-5bf4b7445c-wr4nr",
+          "KubernetesDoc": "",
+          "Sensitive": []
+        }
+      ],
+      "details": "",
+      "parentObject": "Deployment/web"
+    }
+  ]
+}

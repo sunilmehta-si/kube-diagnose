@@ -1,0 +1,43 @@
+{
+  "provider": "",
+  "errors": null,
+  "status": "ProblemDetected",
+  "problems": 2,
+  "results": [
+    {
+      "kind": "Deployment",
+      "name": "kd-server-certificate-encoded-twice/web",
+      "error": [
+        {
+          "Text": "Deployment kd-server-certificate-encoded-twice/web has 1 replicas but 0 are available with status running",
+          "KubernetesDoc": "",
+          "Sensitive": [
+            {
+              "Unmasked": "kd-server-certificate-encoded-twice",
+              "Masked": "WWt4O25vTGE5ck0oPitZRjRsM3VxeFcqfHVTcSt5SkBMYic="
+            },
+            {
+              "Unmasked": "web",
+              "Masked": "KSM4"
+            }
+          ]
+        }
+      ],
+      "details": "",
+      "parentObject": ""
+    },
+    {
+      "kind": "Pod",
+      "name": "kd-server-certificate-encoded-twice/web-5756ccbdf5-gnwj2",
+      "error": [
+        {
+          "Text": "the last termination reason is Error container=web pod=web-5756ccbdf5-gnwj2",
+          "KubernetesDoc": "",
+          "Sensitive": []
+        }
+      ],
+      "details": "",
+      "parentObject": "Deployment/web"
+    }
+  ]
+}

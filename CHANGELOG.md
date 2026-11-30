@@ -28,7 +28,7 @@
 - A deleted namespace's status, StorageClasses' allowVolumeExpansion and an HPA's metrics are read. `record --redact`
   renames an operator's finalizers (Kubernetes' own are kept), the custom resources a deleted namespace's conditions
   list and the container an HPA's metric names.
-- 17 fault scenarios, 284 broken namespaces in all: one for each new rule a kind cluster can show (it has no GPU, so
+- 18 fault scenarios, 285 broken namespaces in all: one for each new rule a kind cluster can show (it has no GPU, so
   KD340 to KD346 are held by unit tests on the servers' own messages), and one each for the new causes of KD131,
   KD161, KD167 and KD214 below.
 

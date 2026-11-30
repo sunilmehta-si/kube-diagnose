@@ -14,11 +14,11 @@
           "Sensitive": [
             {
               "Unmasked": "kd-quota-requires-limits",
-              "Masked": "ejg2V3ZofCh8PSl3eHV0aGYtSCp1ZzZ3"
+              "Masked": "Xy89cFRXPTEpQDNBUlA5W3otRCJ0ailt"
             },
             {
               "Unmasked": "web",
-              "Masked": "K0Q5"
+              "Masked": "KXNq"
             }
           ]
         },
@@ -28,11 +28,11 @@
           "Sensitive": [
             {
               "Unmasked": "kd-quota-requires-limits",
-              "Masked": "bUh4OFtYTSM1e3ZPV1dDR2J4MDFTbzxM"
+              "Masked": "SHJ3REN1bHBpbm9qbGslKlU4eV1uOW05"
             },
             {
               "Unmasked": "web",
-              "Masked": "KGwt"
+              "Masked": "XlYv"
             }
           ]
         }
@@ -58,7 +58,7 @@
       "name": "kd-quota-requires-limits/web-6d754df847",
       "error": [
         {
-          "Text": "pods \"web-6d754df847-prvtn\" is forbidden: failed quota: compute: must specify limits.memory for: web",
+          "Text": "pods \"web-6d754df847-mvc58\" is forbidden: failed quota: compute: must specify limits.memory for: web",
           "KubernetesDoc": "",
           "Sensitive": []
         }

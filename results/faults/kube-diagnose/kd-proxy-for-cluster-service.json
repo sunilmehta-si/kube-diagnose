@@ -1,0 +1,74 @@
+{
+  "context": "kind-kd-faults",
+  "serverVersion": "v1.37.0",
+  "namespaces": [
+    "kd-proxy-for-cluster-service"
+  ],
+  "collectedAt": "2026-11-30 11:03 UTC",
+  "findings": [
+    {
+      "rule": "KD338",
+      "title": "Container's proxy settings send its calls to a proxy that fails them",
+      "severity": "critical",
+      "object": {
+        "kind": "Deployment",
+        "namespace": "kd-proxy-for-cluster-service",
+        "name": "web"
+      },
+      "cause": "container web exits because its call to Service api (api:80) goes to the proxy proxy.corp.example (http_proxy) and fails there: NO_PROXY (localhost,127.0.0.1,.svc,.cluster.local) does not cover api, and a proxy outside the cluster cannot resolve or reach a Service; NO_PROXY is matched against the host as the app writes it, so a bare Service name must be listed itself; its log says: \"GET http://api/ failed: \u003curlopen error [Errno -2] Name or service not known\u003e\"; Deployment web has 0 of 1 replicas ready",
+      "evidence": [
+        {
+          "object": {
+            "kind": "Pod",
+            "namespace": "kd-proxy-for-cluster-service",
+            "name": "web-55fc5445cc-xxr5s"
+          },
+          "what": "container web exited with code 1 (Error), restarted 6 times",
+          "command": "kubectl get pod web-55fc5445cc-xxr5s -n kd-proxy-for-cluster-service -o jsonpath='{.status.containerStatuses[?(@.name==\"web\")].lastState.terminated}'"
+        },
+        {
+          "object": {
+            "kind": "Pod",
+            "namespace": "kd-proxy-for-cluster-service",
+            "name": "web-55fc5445cc-xxr5s"
+          },
+          "what": "last lines of container web's log (run that exited)",
+          "detail": "GET http://api/ failed: \u003curlopen error [Errno -2] Name or service not known\u003e",
+          "command": "kubectl logs web-55fc5445cc-xxr5s -n kd-proxy-for-cluster-service -c web --tail=20 --previous"
+        },
+        {
+          "object": {
+            "kind": "Service",
+            "namespace": "kd-proxy-for-cluster-service",
+            "name": "api"
+          },
+          "what": "api is Service api of the cluster",
+          "command": "kubectl get service api -n kd-proxy-for-cluster-service -o jsonpath='{.spec.clusterIP}'"
+        },
+        {
+          "object": {
+            "kind": "Pod",
+            "namespace": "kd-proxy-for-cluster-service",
+            "name": "web-55fc5445cc-xxr5s"
+          },
+          "what": "container web sets http_proxy=http://proxy.corp.example:3128 and NO_PROXY=localhost,127.0.0.1,.svc,.cluster.local",
+          "command": "kubectl get pod web-55fc5445cc-xxr5s -n kd-proxy-for-cluster-service -o jsonpath='{.spec.containers[?(@.name==\"web\")].env}'"
+        }
+      ],
+      "fix": "Keep cluster traffic off the proxy: add api,.svc,.cluster.local to NO_PROXY (and no_proxy; some clients read only one), with the Service address range for calls by cluster IP.",
+      "affects": [
+        {
+          "kind": "Pod",
+          "namespace": "kd-proxy-for-cluster-service",
+          "name": "web-55fc5445cc-xxr5s"
+        }
+      ]
+    }
+  ],
+  "checked": {
+    "pods": 2,
+    "services": 1,
+    "persistentVolumeClaims": 0,
+    "nodes": 1
+  }
+}

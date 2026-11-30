@@ -14,11 +14,11 @@
           "Sensitive": [
             {
               "Unmasked": "kd-image-never-pull",
-              "Masked": "SVYsOHRWJTZYTyVePGpDOlRFXg=="
+              "Masked": "U044bE1ELl4hZ2U1NV48NmtJOQ=="
             },
             {
               "Unmasked": "web",
-              "Masked": "O1oi"
+              "Masked": "M289"
             }
           ]
         }
@@ -28,7 +28,7 @@
     },
     {
       "kind": "Pod",
-      "name": "kd-image-never-pull/web-7859f6669f-9x2rq",
+      "name": "kd-image-never-pull/web-7859f6669f-hmd68",
       "error": [
         {
           "Text": "Container image \"ghcr.io/sunilmehta-si/kube-diagnose-missing:1.0.0\" is not present with pull policy of Never",
