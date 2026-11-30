@@ -1,0 +1,18 @@
+{
+  "namespace": "kd-statefulset-fix-not-applied",
+  "description": "StatefulSet db's first template had a mistyped flag, so db-0 crash-loops; the template was then corrected, and the StatefulSet, which does nothing while a pod is not Ready, never replaces db-0 with it.",
+  "rule": "KD281",
+  "object": "StatefulSet/db",
+  "keywords": [
+    [
+      "earlier revision",
+      "old template",
+      "old revision"
+    ],
+    [
+      "never replaced",
+      "does not replace",
+      "not replaced"
+    ]
+  ]
+}
