@@ -179,3 +179,38 @@ func TestContainerSpeaksTLSToAPlainTextPort(t *testing.T) {
 		}
 	}
 }
+
+func TestContainerSendsPlainHTTPToATLSPort(t *testing.T) {
+	// The connection is dropped, and the Service's pods name the port https.
+	s := tlsSnapshot("calling http://db:8443/health", "ConnectionResetError: [Errno 104] Connection reset by peer")
+	s.Pods[0].Spec.Containers[0].Env = []kube.EnvVar{{Name: "DB_URL", Value: "http://db:8443"}}
+	f := only(t, Diagnose(s))
+	expect(t, f, "KD335", "Deployment shop/web", "sends plain HTTP to Service db (db:8443), and that port serves TLS", "Service db's port 8443", "drops the connection at the first plain-text byte")
+	if !strings.Contains(f.Fix, "https:// in place of http:// (DB_URL=http://db:8443)") {
+		t.Errorf("fix %q", f.Fix)
+	}
+	// A server that says so, on a port nothing marks as TLS.
+	s.Services[0].Spec.Ports[0].Port = 9000
+	s.Services[0].Spec.Ports[0].TargetPort = port(9000)
+	s.Pods[1].Spec.Containers[0].Ports = []kube.ContainerPort{{Name: "api", ContainerPort: 9000}}
+	s.Logs[0].Lines = []string{"GET http://db:9000/ -> 400 Client sent an HTTP request to an HTTPS server."}
+	expect(t, only(t, Diagnose(s)), "KD335", "Deployment shop/web", "the server answers that the request was not TLS")
+	// A dropped connection on such a port is not known to be this: another rule's.
+	s.Logs[0].Lines = []string{"calling http://db:9000/", "http.client.RemoteDisconnected: Remote end closed connection without response"}
+	if f := only(t, Diagnose(s)); f.Rule == "KD335" {
+		t.Errorf("unmarked port: %s", f.Cause)
+	}
+	// Unless the Service's pods sit behind a mesh proxy and this pod has none.
+	s.Pods[1].Spec.Containers = append(s.Pods[1].Spec.Containers, kube.Container{Name: "istio-proxy", Image: "docker.io/istio/proxyv2:1.28.0"})
+	s.Pods[1].Status.ContainerStatuses = append(s.Pods[1].Status.ContainerStatuses, kube.ContainerStatus{Name: "istio-proxy", Ready: true, State: s.Pods[1].Status.ContainerStatuses[0].State})
+	f = only(t, Diagnose(s))
+	expect(t, f, "KD335", "Deployment shop/web", "its plain HTTP request to Service db (db:9000) is dropped", "run the mesh proxy istio-proxy", "this pod has no proxy")
+	if !strings.Contains(f.Fix, "Add this pod to the mesh") {
+		t.Errorf("fix %q", f.Fix)
+	}
+	// An https URL that is dropped is not plain HTTP.
+	s.Logs[0].Lines = []string{"calling https://db:9000/", "ConnectionResetError: [Errno 104] Connection reset by peer"}
+	if f := only(t, Diagnose(s)); f.Rule == "KD335" {
+		t.Errorf("https: %s", f.Cause)
+	}
+}

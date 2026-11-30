@@ -371,3 +371,113 @@ func tlsToPlainPort(p kube.Pod, cs kube.ContainerStatus, f tlsFailure, peer stri
 	}
 	return newProblem(p, cs.Name, "KD334", "Container speaks TLS to a port that serves plain text", Critical, cause+"; "+said, "tls-plain|"+f.host, fix, ev...)
 }
+
+// A server that got a plain HTTP request on its TLS port and said so (Go, nginx, Apache, Tomcat), and what a
+// client sees when the server just drops the connection instead.
+var (
+	rePlainToTLS = regexp.MustCompile(`Client sent an HTTP request to an HTTPS server|plain HTTP request was sent to HTTPS port|speaking plain HTTP to an SSL-enabled server port|This combination of host and port requires TLS`)
+	reDropped    = regexp.MustCompile(`(?i)connection reset by peer|Remote end closed connection without response|Empty reply from server|socket hang up|malformed HTTP response|unexpected EOF|: EOF\b|BadStatusLine|ECONNRESET`)
+)
+
+// backendPods are the pods a Service selects.
+func backendPods(ix *index, svc *kube.Service) []kube.Pod {
+	var out []kube.Pod
+	if len(svc.Spec.Selector) == 0 {
+		return nil
+	}
+	for _, q := range ix.s.Pods {
+		if q.Metadata.Namespace == svc.Metadata.Namespace && kube.MatchesMap(svc.Spec.Selector, q.Metadata.Labels) {
+			out = append(out, q)
+		}
+	}
+	return out
+}
+
+// meshSidecar names a pod's service-mesh proxy, which speaks the mesh's mutual TLS for the pod.
+func meshSidecar(p kube.Pod) string {
+	for _, c := range append(append([]kube.Container{}, p.Spec.InitContainers...), p.Spec.Containers...) {
+		switch c.Name {
+		case "istio-proxy", "linkerd-proxy", "kuma-sidecar", "consul-dataplane":
+			return c.Name
+		}
+	}
+	return ""
+}
+
+// meshOnlyBehind returns the mesh proxy the Service's pods run when the calling pod runs none: in the mesh's strict
+// mode such a port takes only connections from other proxies.
+func meshOnlyBehind(ix *index, p kube.Pod, svc *kube.Service) string {
+	if svc == nil || meshSidecar(p) != "" {
+		return ""
+	}
+	for _, q := range backendPods(ix, svc) {
+		if m := meshSidecar(q); m != "" {
+			return m
+		}
+	}
+	return ""
+}
+
+// plainToTLSPort is KD335: the client sends plain HTTP (an http:// URL) to a port that serves TLS. Some servers
+// answer 400 and say so; most drop the connection, which the client reports as a reset or an empty reply, so that
+// case needs the port to be known as TLS: by its name or number, or because the Service's pods sit behind a mesh
+// proxy that takes only the mesh's mutual TLS and this pod has no proxy.
+func plainToTLSPort(ix *index, p kube.Pod, cs kube.ContainerStatus, lines []string, ev []Evidence) *problem {
+	for i := len(lines) - 1; i >= 0; i-- {
+		said := rePlainToTLS.MatchString(lines[i])
+		if !said && !reDropped.MatchString(lines[i]) {
+			continue
+		}
+		scheme, host, port := peerNear(lines, i)
+		if scheme == "https" || (!said && scheme != "http") {
+			return nil
+		}
+		peer, svc := peerText(ix, p.Metadata.Namespace, host, port)
+		mesh := meshOnlyBehind(ix, p, svc)
+		tlsPort := ""
+		if svc != nil {
+			if sp, ok := servicePort(svc, port); ok {
+				for _, q := range backendPods(ix, svc) {
+					if n, name := backendPort(*svc, port, q); looksTLS(name, n) && tlsPort == "" {
+						tlsPort = fmt.Sprintf("the pods' port %d", n)
+						if name != "" {
+							tlsPort += " (" + name + ")"
+						}
+					}
+				}
+				if looksTLS(sp.Name, sp.Port) {
+					tlsPort = fmt.Sprintf("Service %s's port %d", svc.Metadata.Name, sp.Port)
+					if sp.Name != "" {
+						tlsPort += " (" + sp.Name + ")"
+					}
+				}
+			}
+		}
+		if !said && tlsPort == "" && mesh == "" {
+			return nil
+		}
+		c, _ := containerSpec(p, cs.Name)
+		where := "the app's configuration"
+		if e := envNaming(c, host); e != "" {
+			where = e
+		}
+		cause := fmt.Sprintf("container %s exits because it sends plain HTTP to %s, and that port serves TLS", cs.Name, peer)
+		fix := fmt.Sprintf("Call the port with https:// in place of http:// (%s), and give the client the authority (CA) that signed the server's certificate.", where)
+		switch {
+		case said:
+			cause += ": the server answers that the request was not TLS"
+		case mesh != "":
+			cause = fmt.Sprintf("container %s exits because its plain HTTP request to %s is dropped: the Service's pods run the mesh proxy %s, which in strict mode takes only the mesh's mutual TLS, and this pod has no proxy", cs.Name, peer, mesh)
+			fix = fmt.Sprintf("Add this pod to the mesh (enable sidecar injection for it, then recreate it), so its proxy speaks the mesh's TLS for it; or allow plain text to that workload in the mesh's policy (PERMISSIVE mode for %s).", mesh)
+		default:
+			cause += fmt.Sprintf(" (%s): the server drops the connection at the first plain-text byte", tlsPort)
+		}
+		if svc != nil {
+			ev = append(ev, Evidence{Object: svc.Ref(), What: fmt.Sprintf("the container calls %s, which is Service %s", host, svc.Metadata.Name),
+				Command: cmdGet("service", svc.Metadata.Namespace, svc.Metadata.Name, `{.spec.ports}`)})
+		}
+		return newProblem(p, cs.Name, "KD335", "Container sends plain HTTP to a port that serves TLS", Critical,
+			fmt.Sprintf("%s; its log says: %q", cause, clip(lines[i], 220)), "plain-tls|"+host, fix, ev...)
+	}
+	return nil
+}
