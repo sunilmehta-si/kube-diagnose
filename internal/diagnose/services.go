@@ -301,10 +301,20 @@ func missingNamedPort(ix *index, svc kube.Service, matching, ready []kube.Pod) *
 			ev = append(ev, Evidence{Object: svc.Ref(), What: fmt.Sprintf("Service has %d ready endpoints although %d of its pods are ready",
 				readyEndpoints(ix, svc), len(ready)), Command: "kubectl get endpointslices -n " + ns + " -l kubernetes.io/service-name=" + svc.Metadata.Name})
 		}
+		cause := fmt.Sprintf("Service %s sends traffic to the named port %q, which no selected pod declares (they have %s), so it has no endpoints",
+			svc.Metadata.Name, sp.TargetPort.Str, have)
+		fix := fmt.Sprintf("Set the Service's targetPort to a port the pods declare, or name the container port %q.", sp.TargetPort.Str)
+		var bare []string
+		for _, n := range names {
+			bare = append(bare, strings.SplitN(n, " ", 2)[0])
+		}
+		// http and https are a letter apart and are different ports: neither is a misspelling of the other.
+		if meant := nearestName(sp.TargetPort.Str, bare); meant != "" && strings.TrimSuffix(meant, "s") != strings.TrimSuffix(sp.TargetPort.Str, "s") {
+			cause += fmt.Sprintf("; their port %s differs by a letter or its spelling", meant)
+			fix = fmt.Sprintf("Set targetPort of Service %s's port %d to %s, the name the pods' port has.", svc.Metadata.Name, sp.Port, meant)
+		}
 		return &Finding{Rule: "KD161", Title: "Service targets a port the pods do not have", Severity: Critical, Object: svc.Ref(),
-			Cause: fmt.Sprintf("Service %s sends traffic to the named port %q, which no selected pod declares (they have %s), so it has no endpoints",
-				svc.Metadata.Name, sp.TargetPort.Str, have),
-			Evidence: ev, Fix: fmt.Sprintf("Set the Service's targetPort to a port the pods declare, or name the container port %q.", sp.TargetPort.Str)}
+			Cause: cause, Evidence: ev, Fix: fix}
 	}
 	return nil
 }

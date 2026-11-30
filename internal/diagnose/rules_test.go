@@ -435,6 +435,20 @@ func TestServiceNamedTargetPortMissing(t *testing.T) {
 	s.EndpointSlices = []kube.EndpointSlice{slice("web", 0)}
 	f := only(t, Diagnose(s))
 	expect(t, f, "KD161", "Service shop/web", `named port "web"`, "http (8080)")
+	if strings.Contains(f.Cause, "differs") {
+		t.Errorf("web is not near http: %s", f.Cause)
+	}
+	// A name with two letters swapped is matched to the port meant; https for http is another port, not a typo.
+	s.Services[0].Spec.Ports[0].TargetPort = named("htpp")
+	f = only(t, Diagnose(s))
+	expect(t, f, "KD161", "Service shop/web", "their port http differs by a letter or its spelling")
+	if f.Fix != "Set targetPort of Service web's port 80 to http, the name the pods' port has." {
+		t.Errorf("fix %q", f.Fix)
+	}
+	s.Services[0].Spec.Ports[0].TargetPort = named("https")
+	if f = only(t, Diagnose(s)); strings.Contains(f.Cause, "differs") {
+		t.Errorf("https for http: %s", f.Cause)
+	}
 }
 
 func TestServiceNumericTargetPortNotDeclared(t *testing.T) {
