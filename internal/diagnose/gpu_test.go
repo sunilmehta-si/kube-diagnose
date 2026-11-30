@@ -120,3 +120,39 @@ func TestModelsContextDoesNotFitInTheGPUMemoryLeft(t *testing.T) {
 		t.Errorf("fix %q", f.Fix)
 	}
 }
+
+func TestModelHubRefusesTheDownload(t *testing.T) {
+	// No token at all.
+	s := modelServer("huggingface_hub.errors.GatedRepoError: 401 Client Error. (Request ID: Root=1-67a)",
+		"Cannot access gated repo for url https://huggingface.co/meta-llama/Llama-3.1-8B-Instruct/resolve/main/config.json.",
+		"Access to model meta-llama/Llama-3.1-8B-Instruct is restricted. You must have access to it and be authenticated to access it. Please log in.")
+	f := only(t, Diagnose(s))
+	expect(t, f, "KD344", "Deployment shop/llm", "the Hugging Face Hub refuses the download of model meta-llama/Llama-3.1-8B-Instruct", "the container has no token")
+	if !strings.Contains(f.Fix, "set HF_TOKEN from it in container vllm") {
+		t.Errorf("fix %q", f.Fix)
+	}
+	// A token whose account has not been let in.
+	s.Pods[0].Spec.Containers[0].Env = []kube.EnvVar{{Name: "HF_TOKEN", ValueFrom: &kube.EnvVarSource{SecretKeyRef: &kube.KeyRef{Name: "hf", Key: "token"}}}}
+	s.Secrets = []kube.KeySet{keys("shop", "hf", "token")}
+	s.Logs[0].Lines = []string{"huggingface_hub.errors.GatedRepoError: 403 Client Error. (Request ID: Root=1-67b)",
+		"Cannot access gated repo for url https://huggingface.co/meta-llama/Llama-3.1-8B-Instruct/resolve/main/config.json.",
+		"Access to model meta-llama/Llama-3.1-8B-Instruct is restricted and you are not in the authorized list. Visit https://huggingface.co/meta-llama/Llama-3.1-8B-Instruct to ask for access."}
+	f = only(t, Diagnose(s))
+	expect(t, f, "KD344", "Deployment shop/llm", "the account behind the container's token (HF_TOKEN, from key token of Secret hf) has not been granted access")
+	if !strings.Contains(f.Fix, "accept its terms") {
+		t.Errorf("fix %q", f.Fix)
+	}
+	// A token the Hub does not know, taken whole from a Secret.
+	s.Pods[0].Spec.Containers[0].Env = nil
+	s.Pods[0].Spec.Containers[0].EnvFrom = []kube.EnvFromSource{{SecretRef: &kube.NameRef{Name: "hub"}}}
+	s.Secrets = []kube.KeySet{keys("shop", "hub", "HF_TOKEN")}
+	s.Logs[0].Lines = []string{"huggingface_hub.errors.HfHubHTTPError: 401 Client Error: Unauthorized for url: https://huggingface.co/api/models/meta-llama/Llama-3.1-8B-Instruct", "Invalid user token."}
+	f = only(t, Diagnose(s))
+	expect(t, f, "KD344", "Deployment shop/llm", "does not accept the container's token (HF_TOKEN, from Secret hub (envFrom))", "wrong, revoked or expired")
+	// A repository the token cannot see: its name, or its access.
+	s.Logs[0].Lines = []string{"huggingface_hub.errors.RepositoryNotFoundError: 404 Client Error. (Request ID: Root=1-67c)",
+		"Repository Not Found for url: https://huggingface.co/acme/private-llm/resolve/main/config.json.",
+		"Please make sure you specified the correct `repo_id` and `repo_type`. If you are trying to access a private or gated repo, make sure you are authenticated."}
+	f = only(t, Diagnose(s))
+	expect(t, f, "KD344", "Deployment shop/llm", "model acme/private-llm", "the model's name is wrong")
+}

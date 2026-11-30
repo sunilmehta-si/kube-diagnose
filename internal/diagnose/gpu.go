@@ -206,3 +206,83 @@ func kvCacheTooSmall(p kube.Pod, cs kube.ContainerStatus, lines []string, ev []E
 	}
 	return nil
 }
+
+// The Hugging Face Hub refusing a download: a gated model whose terms the account has not accepted, a private one,
+// or a token that is missing or wrong.
+var (
+	reHubRefused = regexp.MustCompile(`GatedRepoError|Cannot access gated repo|You are trying to access a gated repo|Access to model \S+ is restricted|RepositoryNotFoundError|Invalid user token|make sure you are authenticated`)
+	reHubModel   = regexp.MustCompile(`Access to model (\S+?) is restricted|huggingface\.co/(?:api/models/)?([A-Za-z0-9][\w.-]*/[\w.-]+)`)
+)
+
+// hubTokenVars are the variables huggingface_hub reads its token from.
+var hubTokenVars = []string{"HF_TOKEN", "HUGGING_FACE_HUB_TOKEN", "HUGGINGFACE_HUB_TOKEN"}
+
+// hubToken says where a container's Hugging Face token comes from: a variable set in the spec, one read from a
+// Secret's key, or a Secret taken whole by envFrom. ok is false when the container has none.
+func hubToken(ix *index, p kube.Pod, c kube.Container) (from string, ok bool) {
+	for _, e := range c.Env {
+		for _, name := range hubTokenVars {
+			if e.Name != name {
+				continue
+			}
+			switch {
+			case e.ValueFrom != nil && e.ValueFrom.SecretKeyRef != nil:
+				return fmt.Sprintf("%s, from key %s of Secret %s", name, e.ValueFrom.SecretKeyRef.Key, e.ValueFrom.SecretKeyRef.Name), true
+			case e.Value != "" || e.ValueFrom != nil:
+				return name + ", set in the pod's spec", true
+			}
+		}
+	}
+	for _, ef := range c.EnvFrom {
+		if ef.SecretRef == nil {
+			continue
+		}
+		ks, exists, _ := ix.keySet("secret", p.Metadata.Namespace, ef.SecretRef.Name)
+		for _, name := range hubTokenVars {
+			if exists && ef.Prefix == "" && ks.Has(name) {
+				return fmt.Sprintf("%s, from Secret %s (envFrom)", name, ef.SecretRef.Name), true
+			}
+		}
+	}
+	return "", false
+}
+
+// modelRefused is KD344: the model hub refuses the download the server starts with.
+func modelRefused(ix *index, p kube.Pod, cs kube.ContainerStatus, lines []string, ev []Evidence) *problem {
+	line, m := lastMatch(lines, reHubRefused)
+	if m == nil {
+		return nil
+	}
+	c, _ := containerSpec(p, cs.Name)
+	model := ""
+	if mm := reHubModel.FindStringSubmatch(strings.Join(lines, " ")); mm != nil {
+		model = strings.TrimRight(mm[1]+mm[2], ".")
+	}
+	if v, ok := argValue(c, "--model"); ok && model == "" {
+		model = v
+	}
+	what := "the model"
+	if model != "" {
+		what = "model " + model
+	}
+	all := strings.Join(lines, " ")
+	from, has := hubToken(ix, p, c)
+	cause := fmt.Sprintf("container %s exits because the Hugging Face Hub refuses the download of %s", cs.Name, what)
+	var fix string
+	switch {
+	case !has:
+		cause += ": the repository is gated or private, and the container has no token (none of HF_TOKEN, HUGGING_FACE_HUB_TOKEN is set)"
+		fix = fmt.Sprintf("Create a Secret with a Hugging Face access token and set HF_TOKEN from it in container %s (env with valueFrom.secretKeyRef). For a gated model, the token's account must first accept the model's terms on its page.", cs.Name)
+	case strings.Contains(all, "not in the authorized list") || strings.Contains(all, "403 Client Error") || strings.Contains(all, "403 Forbidden"):
+		cause += fmt.Sprintf(": the repository is gated, and the account behind the container's token (%s) has not been granted access", from)
+		fix = fmt.Sprintf("With the account that owns the token, open the page of %s and accept its terms (some models are approved by hand, which takes time); or use a token of an account that has access.", what)
+	case strings.Contains(all, "Invalid user token"):
+		cause += fmt.Sprintf(": the Hub does not accept the container's token (%s): it is wrong, revoked or expired", from)
+		fix = "Put a valid token in the Secret (a token copied with a line break or quotes is refused too) and restart the pods: a Secret read into env is not re-read."
+	default:
+		cause += fmt.Sprintf(": the container sends a token (%s), and the Hub still does not let it read the repository: the token is not valid, its account has no access to a gated or private model, or the model's name is wrong", from)
+		fix = fmt.Sprintf("Check the name of %s, that the token is valid (huggingface-cli whoami with it), and that its account has accepted the model's terms on its page.", what)
+	}
+	return newProblem(p, cs.Name, "KD344", "Model hub refuses the download: no token, or no access to a gated model", Critical,
+		fmt.Sprintf("%s; its log says: %q", cause, clip(line, 220)), "hub|"+model, fix, ev...)
+}
