@@ -1,0 +1,84 @@
+# The app calls https://api:8080, and Service api's port 8080 serves plain HTTP, so the app's TLS handshake reads an HTTP response and the app exits.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: kd-tls-to-plain-port
+
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: api
+  namespace: kd-tls-to-plain-port
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: api
+  template:
+    metadata:
+      labels:
+        app: api
+    spec:
+      containers:
+        - name: api
+          image: docker.io/library/busybox:1.37.0@sha256:a7dbc319b1438115a207e11930dc4bb3e643dcb3ec0bdd694bb36cd8fad289ec
+          command: ["sh", "-c", "mkdir -p /www && echo ok > /www/index.html && exec httpd -f -p 8080 -h /www"]
+          ports:
+            - name: http
+              containerPort: 8080
+          readinessProbe:
+            httpGet:
+              path: /
+              port: http
+
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: api
+  namespace: kd-tls-to-plain-port
+spec:
+  selector:
+    app: api
+  ports:
+    - name: http
+      port: 8080
+      targetPort: http
+
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: web
+  namespace: kd-tls-to-plain-port
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: web
+  template:
+    metadata:
+      labels:
+        app: web
+    spec:
+      containers:
+        - name: web
+          image: docker.io/library/python:3.14.9-slim@sha256:35caba83af2fe6da9a5d922f9b0156f21d1246a48278c58a08bd253303ba42e8
+          env:
+            - name: API_URL
+              value: https://api:8080/
+          command:
+            - python3
+            - -u
+            - -c
+            - |-
+              import os, ssl, sys, time, urllib.request
+              url = os.environ["API_URL"]
+              ctx = None
+              try:
+                  urllib.request.urlopen(url, timeout=5).read()
+              except Exception as e:
+                  sys.exit(f"GET {url} failed: {e}")
+              print("api is up", flush=True)
+              time.sleep(3600)
