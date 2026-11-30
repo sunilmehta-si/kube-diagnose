@@ -1,0 +1,36 @@
+# The container runs the web server script the image keeps at /usr/local/lib/python3.14/http/server.py, and an emptyDir mounted on that directory hides it, so python finds no file to run and exits.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: kd-volume-hides-script
+
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: web
+  namespace: kd-volume-hides-script
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: web
+  template:
+    metadata:
+      labels:
+        app: web
+    spec:
+      containers:
+        - name: web
+          image: docker.io/library/python:3.14.9-slim@sha256:35caba83af2fe6da9a5d922f9b0156f21d1246a48278c58a08bd253303ba42e8
+          # The script is in the image; the volume, meant for scratch files, is mounted on the directory that holds it.
+          command: ["python3", "/usr/local/lib/python3.14/http/server.py", "8080"]
+          ports:
+            - name: http
+              containerPort: 8080
+          volumeMounts:
+            - name: scratch
+              mountPath: /usr/local/lib/python3.14/http
+      volumes:
+        - name: scratch
+          emptyDir: {}
