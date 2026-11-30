@@ -101,3 +101,22 @@ func TestGPURunsOutOfMemory(t *testing.T) {
 		}
 	}
 }
+
+func TestModelsContextDoesNotFitInTheGPUMemoryLeft(t *testing.T) {
+	s := modelServer("ValueError: The model's max seq len (131072) is larger than the maximum number of tokens that can be stored in KV cache (42144). Try increasing `gpu_memory_utilization` or decreasing `max_model_len` when initializing the engine.")
+	s.Pods[0].Spec.Containers[0].Resources.Limits = map[string]string{"nvidia.com/gpu": "1"}
+	f := only(t, Diagnose(s))
+	expect(t, f, "KD343", "Deployment shop/llm", "too little GPU memory left for its KV cache", "its default share of the GPU's memory holds 42144 tokens of cache, and the model's context is 131072 tokens")
+	if !strings.Contains(f.Fix, "set --max-model-len to 42144 or less") {
+		t.Errorf("fix %q", f.Fix)
+	}
+	s.Pods[0].Spec.Containers[0].Args = append(s.Pods[0].Spec.Containers[0].Args, "--gpu-memory-utilization", "0.80", "--max-model-len=131072")
+	expect(t, only(t, Diagnose(s)), "KD343", "Deployment shop/llm", "(--gpu-memory-utilization 0.80) holds 42144 tokens", "131072 tokens (--max-model-len 131072)")
+	// No room at all: the weights fill the share.
+	s.Logs[0].Lines = []string{"ValueError: No available memory for the cache blocks. Try increasing `gpu_memory_utilization` when initializing the engine."}
+	f = only(t, Diagnose(s))
+	expect(t, f, "KD343", "Deployment shop/llm", "the model's weights take all of the share of the GPU's memory it may use (--gpu-memory-utilization 0.80)")
+	if !strings.Contains(f.Fix, "quantized or smaller model") {
+		t.Errorf("fix %q", f.Fix)
+	}
+}

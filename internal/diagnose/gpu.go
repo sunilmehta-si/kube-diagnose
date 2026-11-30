@@ -174,3 +174,35 @@ func gpuOutOfMemory(p kube.Pod, cs kube.ContainerStatus, lines []string, ev []Ev
 	}
 	return newProblem(p, cs.Name, "KD342", "GPU runs out of memory", Critical, fmt.Sprintf("%s; its log says: %q", cause, clip(line, 200)), "gpuoom|"+cs.Name, fix, ev...)
 }
+
+// vLLM, once the model's weights are on the GPU, refusing to start because what is left for its KV cache cannot
+// hold one request of the model's context length.
+var (
+	reKVCacheLen  = regexp.MustCompile(`max seq len \((\d+)\) is larger than the maximum number of tokens that can be stored in KV cache \((\d+)\)`)
+	reKVCacheNone = regexp.MustCompile(`No available memory for the cache blocks`)
+)
+
+// kvCacheTooSmall is KD343: vLLM loads the weights and then finds too little GPU memory left for its KV cache.
+// The model fits; one request of its full context does not.
+func kvCacheTooSmall(p kube.Pod, cs kube.ContainerStatus, lines []string, ev []Evidence) *problem {
+	c, _ := containerSpec(p, cs.Name)
+	util, set := argValue(c, "--gpu-memory-utilization")
+	share := "its default share of the GPU's memory"
+	if set {
+		share = fmt.Sprintf("the share of the GPU's memory it may use (--gpu-memory-utilization %s)", util)
+	}
+	if line, m := lastMatch(lines, reKVCacheLen); m != nil {
+		cause := fmt.Sprintf("container %s exits because vLLM has too little GPU memory left for its KV cache: after the model's weights, %s holds %s tokens of cache, and the model's context is %s tokens", cs.Name, share, m[2], m[1])
+		if v, ok := argValue(c, "--max-model-len"); ok {
+			cause += fmt.Sprintf(" (--max-model-len %s)", v)
+		}
+		fix := fmt.Sprintf("Serve a shorter context: set --max-model-len to %s or less, which is what fits. Or leave more memory for the cache: a higher --gpu-memory-utilization, a quantized model, or a GPU with more memory.", m[2])
+		return newProblem(p, cs.Name, "KD343", "Model's context does not fit in the GPU memory left (vLLM)", Critical, fmt.Sprintf("%s; its log says: %q", cause, clip(line, 220)), "kvcache|"+cs.Name, fix, ev...)
+	}
+	if line, m := lastMatch(lines, reKVCacheNone); m != nil {
+		cause := fmt.Sprintf("container %s exits because vLLM has no GPU memory left for its KV cache: the model's weights take all of %s", cs.Name, share)
+		fix := "Leave memory for the cache: a quantized or smaller model, a GPU with more memory, or more GPUs with --tensor-parallel-size and a matching nvidia.com/gpu limit. A higher --gpu-memory-utilization helps only when the weights nearly fit."
+		return newProblem(p, cs.Name, "KD343", "Model's context does not fit in the GPU memory left (vLLM)", Critical, fmt.Sprintf("%s; its log says: %q", cause, clip(line, 220)), "kvcache|"+cs.Name, fix, ev...)
+	}
+	return nil
+}

@@ -1326,6 +1326,9 @@ func crash(ix *index, p kube.Pod, cs kube.ContainerStatus) *problem {
 	if pr := noGPU(ix, p, cs, log.Lines, ev); pr != nil {
 		return pr
 	}
+	if pr := kvCacheTooSmall(p, cs, log.Lines, ev); pr != nil {
+		return pr
+	}
 	if pr := gpuOutOfMemory(p, cs, log.Lines, ev); pr != nil {
 		return pr
 	}
