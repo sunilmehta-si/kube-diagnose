@@ -253,3 +253,45 @@ func TestServerRequiresAClientCertificate(t *testing.T) {
 	f = only(t, Diagnose(s))
 	expect(t, f, "KD336", "Deployment shop/web", "run the mesh proxy linkerd-proxy, which takes only certificates the mesh issued")
 }
+
+func TestProxySettingsSendAClusterCallToTheProxy(t *testing.T) {
+	// busybox wget names the proxy it cannot resolve; the app printed the URL before it.
+	s := tlsSnapshot("GET http://db:8443/health", "wget: bad address 'proxy.corp.example'")
+	s.Pods[0].Spec.Containers[0].Env = []kube.EnvVar{{Name: "http_proxy", Value: "http://proxy.corp.example:3128"}, {Name: "NO_PROXY", Value: "localhost,127.0.0.1,.svc"}}
+	f := only(t, Diagnose(s))
+	expect(t, f, "KD338", "Deployment shop/web", "its call to Service db (db:8443) goes to the proxy proxy.corp.example (http_proxy) and fails there",
+		"NO_PROXY (localhost,127.0.0.1,.svc) does not cover db", "a bare Service name must be listed itself")
+	if !strings.Contains(f.Fix, "add db,.svc,.cluster.local to NO_PROXY") {
+		t.Errorf("fix %q", f.Fix)
+	}
+	// Python says only that a name did not resolve: on a call to a Service that exists, that name is the proxy's.
+	s.Logs[0].Lines = []string{"GET http://db:8443/health failed: <urlopen error [Errno -2] Name or service not known>"}
+	expect(t, only(t, Diagnose(s)), "KD338", "Deployment shop/web", "its call to Service db (db:8443) goes to the proxy proxy.corp.example (http_proxy)")
+	// Go and curl, by the full name, with no NO_PROXY at all.
+	s.Pods[0].Spec.Containers[0].Env = []kube.EnvVar{{Name: "HTTPS_PROXY", Value: "proxy.corp.example:3128"}}
+	for _, l := range []string{
+		`Get "https://db.shop.svc.cluster.local:8443/": proxyconnect tcp: dial tcp: lookup proxy.corp.example on 10.96.0.10:53: no such host`,
+		`curl: (56) Received HTTP code 403 from proxy after CONNECT (https://db.shop.svc.cluster.local:8443/)`,
+	} {
+		s.Logs[0].Lines = []string{l}
+		f = only(t, Diagnose(s))
+		expect(t, f, "KD338", "Deployment shop/web", "Service db (db.shop.svc.cluster.local:8443) goes to the proxy proxy.corp.example (HTTPS_PROXY)", "NO_PROXY is not set")
+		if !strings.Contains(f.Fix, "add .svc,.cluster.local to NO_PROXY") {
+			t.Errorf("fix %q", f.Fix)
+		}
+	}
+	// A call outside the cluster: it is the proxy itself that fails.
+	s.Logs[0].Lines = []string{`Get "https://api.partner.example/v1": proxyconnect tcp: dial tcp 10.20.30.40:3128: i/o timeout`}
+	f = only(t, Diagnose(s))
+	expect(t, f, "KD338", "Deployment shop/web", "the proxy its env names (HTTPS_PROXY=proxy.corp.example:3128) cannot be used")
+	// NO_PROXY covers the Service, so its failure is not the proxy's; and a pod with no proxy is not this.
+	s.Pods[0].Spec.Containers[0].Env = append(s.Pods[0].Spec.Containers[0].Env, kube.EnvVar{Name: "NO_PROXY", Value: ".cluster.local"})
+	s.Logs[0].Lines = []string{`Get "https://db.shop.svc.cluster.local:8443/": proxyconnect tcp: dial tcp: lookup proxy.corp.example: no such host`}
+	if f = only(t, Diagnose(s)); !strings.Contains(f.Cause, "cannot be used") {
+		t.Errorf("covered by NO_PROXY: %s", f.Cause)
+	}
+	s.Pods[0].Spec.Containers[0].Env = nil
+	if f = only(t, Diagnose(s)); f.Rule == "KD338" {
+		t.Errorf("no proxy set: %s", f.Cause)
+	}
+}

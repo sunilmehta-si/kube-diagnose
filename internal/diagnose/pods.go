@@ -1416,6 +1416,9 @@ func crash(ix *index, p kube.Pod, cs kube.ContainerStatus) *problem {
 	if pr := portInUse(p, cs, log.Lines, ev); pr != nil {
 		return pr
 	}
+	if pr := proxiedClusterCall(ix, p, cs, log.Lines, ev); pr != nil {
+		return pr
+	}
 	if pr := nodeDNS(ix, p, cs, log.Lines, ev); pr != nil {
 		return pr
 	}

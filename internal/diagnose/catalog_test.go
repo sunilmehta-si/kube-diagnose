@@ -58,7 +58,7 @@ func rulesDoc() string {
 	b.WriteString("numbers are used up, and two areas ran past their ten there: KD270-KD274 and KD278 are Services and ")
 	b.WriteString("networking, and KD290-KD298 are workloads. KD3xx continues an area whose KD2xx numbers are used up: KD300 ")
 	b.WriteString("and on are running the container, KD360 and on Services and networking, and KD380 and on creating pods. KD320-KD330 are an area of ")
-	b.WriteString("their own: a pod's device claims (dynamic resource allocation), from the claim to the node's driver. KD331 and on are the TLS handshake between a container and a server it calls. KD340 and on are model servers and their GPUs.\n\n| Rule | Title | Severity | Detects | Evidence |\n|---|---|---|---|---|\n")
+	b.WriteString("their own: a pod's device claims (dynamic resource allocation), from the claim to the node's driver. KD331 and on are a container's calls to a server: the TLS handshake, and a proxy in between. KD340 and on are model servers and their GPUs.\n\n| Rule | Title | Severity | Detects | Evidence |\n|---|---|---|---|---|\n")
 	ids := make([]string, 0, len(Rules))
 	for _, r := range Rules {
 		ids = append(ids, r.ID)
