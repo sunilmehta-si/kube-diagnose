@@ -29,6 +29,9 @@ func gatewayFindings(ix *index) []Finding {
 		if f := listenerCertificate(ix, gw); f != nil {
 			out = append(out, *f)
 		}
+		if f := listenerConflict(ix, gw); f != nil {
+			out = append(out, *f)
+		}
 	}
 	out = append(out, routeConflicts(ix)...)
 	for _, rt := range ix.s.Routes {
@@ -945,4 +948,73 @@ func routePathPatterns(rt kube.Route) []Finding {
 		}
 	}
 	return out
+}
+
+// protocolFamily groups the listener protocols that can share a port: HTTPS and TLS both start with a TLS
+// handshake and are told apart by server name; HTTP, TCP and UDP each stand alone (UDP on another transport).
+func protocolFamily(protocol string) string {
+	switch protocol {
+	case "HTTPS", "TLS":
+		return "TLS"
+	}
+	return protocol
+}
+
+// listenerConflict is a Gateway with two listeners on one port whose protocols cannot share it (KD381): HTTP and
+// HTTPS both on 443, as when a listener is copied and its port not changed. The API accepts the Gateway; the
+// controller marks both listeners Conflicted and serves neither, so every route attached to them is down.
+func listenerConflict(ix *index, gw kube.Gateway) *Finding {
+	ls := gw.Spec.Listeners
+	for i := range ls {
+		for j := i + 1; j < len(ls); j++ {
+			a, b := ls[i], ls[j]
+			fa, fb := protocolFamily(a.Protocol), protocolFamily(b.Protocol)
+			if a.Port != b.Port || fa == fb || fa == "UDP" || fb == "UDP" {
+				continue
+			}
+			var affects []kube.Ref
+			for _, rt := range ix.s.Routes {
+				for _, p := range rt.Spec.ParentRefs {
+					ns := p.Namespace
+					if ns == "" {
+						ns = rt.Metadata.Namespace
+					}
+					if p.Name != gw.Metadata.Name || ns != gw.Metadata.Namespace || (p.Kind != "" && p.Kind != "Gateway") {
+						continue
+					}
+					if p.SectionName == "" || p.SectionName == a.Name || p.SectionName == b.Name {
+						affects = append(affects, rt.Ref())
+						break
+					}
+				}
+			}
+			// The listener to move is the one whose port is not its protocol's usual one.
+			move, to := b, usualPort(b.Protocol)
+			if (to == 0 || to == b.Port) && usualPort(a.Protocol) != 0 && usualPort(a.Protocol) != a.Port {
+				move, to = a, usualPort(a.Protocol)
+			}
+			fix := fmt.Sprintf("Give listener %s or listener %s of Gateway %s a port of its own.", a.Name, b.Name, gw.Metadata.Name)
+			if to != 0 && to != move.Port {
+				fix = fmt.Sprintf("Give listener %s of Gateway %s a port of its own: %s is usually served on %d.", move.Name, gw.Metadata.Name, move.Protocol, to)
+			}
+			return &Finding{Rule: "KD381", Title: "Gateway listeners on one port speak protocols that cannot share it", Severity: Critical, Object: gw.Ref(),
+				Cause: fmt.Sprintf("listeners %s (%s) and %s (%s) of Gateway %s are both on port %d, and those protocols cannot share a port: the API accepts the Gateway, and the controller marks both listeners Conflicted and serves neither, so the routes attached to them get no traffic",
+					a.Name, a.Protocol, b.Name, b.Protocol, gw.Metadata.Name, a.Port),
+				Evidence: []Evidence{gatewayEvidence(gw), {Object: gw.Ref(), What: "the listeners' Conflicted conditions",
+					Command: cmdGet("gateway", gw.Metadata.Namespace, gw.Metadata.Name, `{range .status.listeners[*]}{.name}{": "}{.conditions[?(@.type=="Conflicted")].reason}{"\n"}{end}`)}},
+				Fix: fix, Affects: affects}
+		}
+	}
+	return nil
+}
+
+// usualPort is the port a listener protocol is served on by convention; 0 when it has none.
+func usualPort(protocol string) int32 {
+	switch protocol {
+	case "HTTP":
+		return 80
+	case "HTTPS", "TLS":
+		return 443
+	}
+	return 0
 }

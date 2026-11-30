@@ -6946,3 +6946,37 @@ func TestHPAScalesOnAContainerThePodsDoNotHave(t *testing.T) {
 		t.Errorf("%s %s", r.Findings[0].Rule, r.Findings[0].Cause)
 	}
 }
+
+func TestGatewayListenersOnOnePortCannotShareIt(t *testing.T) {
+	s := gatewaySnapshot()
+	s.Secrets = []kube.KeySet{keys("shop", "shop-tls", "tls.crt", "tls.key")}
+	https := kube.Listener{Name: "https", Port: 80, Protocol: "HTTPS"}
+	https.TLS = &struct {
+		Mode            string `json:"mode,omitempty"`
+		CertificateRefs []struct {
+			Group     string `json:"group,omitempty"`
+			Kind      string `json:"kind,omitempty"`
+			Name      string `json:"name"`
+			Namespace string `json:"namespace,omitempty"`
+		} `json:"certificateRefs,omitempty"`
+	}{}
+	s.Gateways[0].Spec.Listeners = append(s.Gateways[0].Spec.Listeners, https)
+	f := only(t, Diagnose(s))
+	expect(t, f, "KD381", "Gateway shop/public", "listeners http (HTTP) and https (HTTPS) of Gateway public are both on port 80", "marks both listeners Conflicted and serves neither")
+	if f.Fix != "Give listener https of Gateway public a port of its own: HTTPS is usually served on 443." || len(f.Affects) != 1 || f.Affects[0].Name != "shop" {
+		t.Errorf("fix %q affects %v", f.Fix, f.Affects)
+	}
+	// HTTPS and TLS share a port by server name, and UDP is another transport.
+	s.Gateways[0].Spec.Listeners = []kube.Listener{{Name: "https", Port: 443, Protocol: "HTTPS"}, {Name: "tls", Port: 443, Protocol: "TLS"}, {Name: "dns", Port: 53, Protocol: "UDP"}, {Name: "dns-tcp", Port: 53, Protocol: "TCP"}}
+	s.Routes = nil
+	if r := Diagnose(s); len(r.Findings) != 0 {
+		t.Errorf("%s %s", r.Findings[0].Rule, r.Findings[0].Cause)
+	}
+	// TCP and HTTP on one port: neither has a usual port to move to.
+	s.Gateways[0].Spec.Listeners = []kube.Listener{{Name: "web", Port: 8080, Protocol: "HTTP"}, {Name: "raw", Port: 8080, Protocol: "TCP"}}
+	f = only(t, Diagnose(s))
+	expect(t, f, "KD381", "Gateway shop/public", "listeners web (HTTP) and raw (TCP)")
+	if f.Fix != "Give listener web of Gateway public a port of its own: HTTP is usually served on 80." {
+		t.Errorf("fix %q", f.Fix)
+	}
+}
