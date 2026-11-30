@@ -1071,6 +1071,12 @@ func TestIngressClassMissing(t *testing.T) {
 	s.Ingresses = []kube.Ingress{ing}
 	s.IngressClasses = []kube.IngressClass{{Metadata: kube.ObjectMeta{Name: "nginx"}}}
 	expect(t, only(t, Diagnose(s)), "KD167", "Ingress shop/shop", "asks for IngressClass nginx-internal, which does not exist (the cluster has nginx)")
+	// A class a letter off the one asked for is named.
+	s.Ingresses[0].Spec.IngressClassName = strp("ngnix")
+	if f := only(t, Diagnose(s)); !strings.Contains(f.Cause, "IngressClass nginx differs by a letter or its spelling") || f.Fix != "Set ingressClassName of Ingress shop to nginx, the class the cluster has." {
+		t.Errorf("%s / %s", f.Cause, f.Fix)
+	}
+	s.Ingresses[0].Spec.IngressClassName = strp("nginx-internal")
 
 	s.Ingresses[0].Spec.IngressClassName = nil
 	expect(t, only(t, Diagnose(s)), "KD167", "Ingress shop/shop", "names no IngressClass and none is marked default")
