@@ -1,0 +1,121 @@
+# The app calls http://api:8443, and Service api's port 8443 (https) serves TLS, so the server drops the plain-text request and the app exits.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: kd-plain-http-to-tls-port
+
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: api
+  namespace: kd-plain-http-to-tls-port
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: api
+  template:
+    metadata:
+      labels:
+        app: api
+    spec:
+      initContainers:
+        - name: issue-certificate
+          image: docker.io/library/python:3.14.9-slim@sha256:35caba83af2fe6da9a5d922f9b0156f21d1246a48278c58a08bd253303ba42e8
+          command:
+            - sh
+            - -c
+            - openssl req -x509 -newkey rsa:2048 -nodes -keyout /tls/tls.key -out /tls/tls.crt -days 30 -subj /CN=api -addext subjectAltName=DNS:api
+          volumeMounts:
+            - name: tls
+              mountPath: /tls
+      containers:
+        - name: api
+          image: docker.io/library/python:3.14.9-slim@sha256:35caba83af2fe6da9a5d922f9b0156f21d1246a48278c58a08bd253303ba42e8
+          command:
+            - python3
+            - -u
+            - -c
+            - |-
+              import http.server, ssl, threading
+              class Hello(http.server.BaseHTTPRequestHandler):
+                  def do_GET(self):
+                      self.send_response(200); self.end_headers(); self.wfile.write(b"ok\n")
+                  def log_message(self, *a): pass
+              class CA(Hello):
+                  def do_GET(self):
+                      self.send_response(200); self.end_headers(); self.wfile.write(open("/tls/tls.crt", "rb").read())
+              tls = http.server.ThreadingHTTPServer(("", 8443), Hello)
+              ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+              ctx.load_cert_chain("/tls/tls.crt", "/tls/tls.key")
+
+              tls.socket = ctx.wrap_socket(tls.socket, server_side=True)
+              threading.Thread(target=tls.serve_forever, daemon=True).start()
+              print("serving TLS on 8443", flush=True)
+              http.server.ThreadingHTTPServer(("", 8080), CA).serve_forever()
+          ports:
+            - name: https
+              containerPort: 8443
+            - name: ca
+              containerPort: 8080
+          readinessProbe:
+            tcpSocket:
+              port: 8080
+          volumeMounts:
+            - name: tls
+              mountPath: /tls
+      volumes:
+        - name: tls
+          emptyDir: {}
+
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: api
+  namespace: kd-plain-http-to-tls-port
+spec:
+  selector:
+    app: api
+  ports:
+    - name: https
+      port: 8443
+      targetPort: https
+
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: web
+  namespace: kd-plain-http-to-tls-port
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: web
+  template:
+    metadata:
+      labels:
+        app: web
+    spec:
+      containers:
+        - name: web
+          image: docker.io/library/python:3.14.9-slim@sha256:35caba83af2fe6da9a5d922f9b0156f21d1246a48278c58a08bd253303ba42e8
+          env:
+            - name: API_URL
+              value: http://api:8443/
+          command:
+            - python3
+            - -u
+            - -c
+            - |-
+              import os, ssl, sys, time, urllib.request
+              url = os.environ["API_URL"]
+              ctx = None
+              try:
+                  urllib.request.urlopen(url, timeout=5).read()
+              except Exception as e:
+                  sys.exit(f"GET {url} failed: {e}")
+              print("api is up", flush=True)
+              time.sleep(3600)
