@@ -1,0 +1,48 @@
+# Service web's targetPort is the name htpp, and the pods' port is named http, so the Service has no endpoints though its pod is ready.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: kd-service-target-port-name-swapped
+
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: web
+  namespace: kd-service-target-port-name-swapped
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: web
+  template:
+    metadata:
+      labels:
+        app: web
+    spec:
+      containers:
+        - name: web
+          image: docker.io/library/busybox:1.37.0@sha256:a7dbc319b1438115a207e11930dc4bb3e643dcb3ec0bdd694bb36cd8fad289ec
+          command: ["sh", "-c", "mkdir -p /www && echo ok > /www/index.html && exec httpd -f -p 8080 -h /www"]
+          ports:
+            - name: http
+              containerPort: 8080
+          readinessProbe:
+            httpGet:
+              path: /
+              port: http
+
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: web
+  namespace: kd-service-target-port-name-swapped
+spec:
+  selector:
+    app: web
+  ports:
+    - name: http
+      port: 80
+      # Two letters swapped: the pods' port is http.
+      targetPort: htpp
