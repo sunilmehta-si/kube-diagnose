@@ -22,7 +22,7 @@
     (KD197); a deleted Deployment, Service, claim or other object that a finalizer still holds (KD198);
   - volumes: a write that finds its volume full, a memory-backed emptyDir of its sizeLimit, a claim of its capacity or
     the node's disk (KD249);
-  - workloads: a StatefulSet whose failing pod is of an earlier template revision, which it never replaces with the
+  - workloads: a StatefulSet whose failing pod is of an earlier template revision, which it does not replace with the
     changed template (KD281); an HPA whose ContainerResource metric names a container the pods do not have (KD299);
   - Services and networking: a Gateway with two listeners on one port whose protocols cannot share it (KD381).
 - A deleted namespace's status, StorageClasses' allowVolumeExpansion and an HPA's metrics are read. `record --redact`

@@ -43,6 +43,12 @@ spec:
           ports:
             - name: http
               containerPort: 8080
+          # Without a probe a container counts as ready for the moment it runs between crashes, which is long enough
+          # for the StatefulSet to move on; with one, db-0 is never ready, as a server that needs time to start is not.
+          readinessProbe:
+            httpGet:
+              path: /
+              port: http
 
 ---
 apiVersion: v1

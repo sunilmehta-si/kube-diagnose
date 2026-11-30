@@ -115,7 +115,7 @@ func staleRevision(w *kube.Workload, probs []*problem, f *Finding) {
 	}
 	was := f.Cause
 	f.Rule, f.Title = "KD281", "StatefulSet does not replace its broken pod with the changed template"
-	f.Cause = fmt.Sprintf("%s of StatefulSet %s %s of an earlier revision of its template (%s) and not Ready, and the template has since been changed (revision %s): a StatefulSet that creates its pods in order does nothing while one of them is not Ready, so the pod is never replaced with the changed template. What the pod fails of: %s",
+	f.Cause = fmt.Sprintf("%s of StatefulSet %s %s of an earlier revision of its template (%s) and not Ready, and the template has since been changed (revision %s): a StatefulSet that creates its pods in order does nothing while one of them is not Ready, so the pod is not replaced with the changed template. What the pod fails of: %s",
 		pods, name, oneOrMany(len(stale), "is", "are"), rev, update, was)
 	f.Fix = fmt.Sprintf("Delete %s (kubectl delete pod %s%s): the StatefulSet recreates it from the template it has now. If that template still has the fault, fix it first: %s", pods, strings.Join(stale, " "), nsFlag(w.Metadata.Namespace), f.Fix)
 	f.Evidence = append(f.Evidence, Evidence{Object: w.Ref(), What: fmt.Sprintf("StatefulSet %s's template is at revision %s, and %s at %s", name, update, pods, rev),

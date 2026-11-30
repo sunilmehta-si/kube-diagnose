@@ -154,8 +154,8 @@ fault suite.
 
 It also reports what was deleted and has not gone: a namespace stuck Terminating, with the finalizer, the content or
 the unanswering API its own conditions name, and a Deployment, Service or claim that a finalizer still holds; and what
-was fixed and has not arrived: a StatefulSet whose crash-looping pod is of an earlier template, which a StatefulSet
-that creates its pods in order never replaces.
+was fixed and has not arrived: a StatefulSet whose failing pod is of an earlier template, which a StatefulSet
+that creates its pods in order does not replace while the pod is not Ready.
 
 ## Install
 
