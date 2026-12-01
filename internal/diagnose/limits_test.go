@@ -56,3 +56,17 @@ func TestContainerCannotStartMoreProcessesOrThreads(t *testing.T) {
 		expect(t, only(t, Diagnose(s)), "KD350", "Deployment shop/web", "the limit on their number is reached")
 	}
 }
+
+func TestContainerIsAtItsLimitOfOpenFiles(t *testing.T) {
+	s := limitApp("2026/12/01 08:15:02 http: Accept error: accept tcp [::]:8080: accept4: too many open files; retrying in 1s", "fatal: listener closed")
+	f := only(t, Diagnose(s))
+	expect(t, f, "KD352", "Deployment shop/web", "at its limit of open files and sockets (EMFILE)", "No field of a pod sets that limit")
+	if !strings.Contains(f.Fix, "raise its own soft limit") {
+		t.Errorf("fix %q", f.Fix)
+	}
+	s.Logs[0].Lines = []string{"Error: EMFILE: too many open files, open '/app/data/cache/4f1a.json'"}
+	expect(t, only(t, Diagnose(s)), "KD352", "Deployment shop/web", "limit of open files")
+	// The same words about a file watcher are the node's inotify limit.
+	s.Logs[0].Lines = []string{"failed to create fsnotify watcher: too many open files"}
+	expect(t, only(t, Diagnose(s)), "KD351", "Deployment shop/web", "inotify instances")
+}

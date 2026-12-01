@@ -1428,6 +1428,9 @@ func crash(ix *index, p kube.Pod, cs kube.ContainerStatus) *problem {
 	if pr := readOnlyRoot(p, cs, log.Lines, ev); pr != nil {
 		return pr
 	}
+	if pr := openFileLimit(p, cs, log.Lines, ev); pr != nil {
+		return pr
+	}
 	if pr := portInUse(p, cs, log.Lines, ev); pr != nil {
 		return pr
 	}

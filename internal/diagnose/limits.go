@@ -52,3 +52,19 @@ func processLimit(p kube.Pod, cs kube.ContainerStatus, lines []string, ev []Evid
 	fix := fmt.Sprintf("Compare what the pod runs (threads count too: a JVM or a worker pool has hundreds) with the kubelet's podPidsLimit on its node (kubectl get --raw /api/v1/nodes/%s/proxy/configz). Lower the app's thread and worker counts, or fix a leak of child processes it never reaps; or have the limit raised in the kubelet's configuration, since no field of the pod sets it.", node)
 	return newProblem(p, cs.Name, "KD350", "Container cannot start more processes or threads", Critical, fmt.Sprintf("%s; its log says: %q", cause, clip(line, 200)), "pids", fix, ev...)
 }
+
+// reOpenFiles is an open or accept that failed because the process has too many descriptors open already.
+var reOpenFiles = regexp.MustCompile(`(?i)too many open files|\bEMFILE\b`)
+
+// openFileLimit is KD352: the process is at its limit of open files and sockets. Kubernetes has no setting for
+// it: a container takes the limit its container runtime was started with, whose soft value is often 1024, and a
+// server holding a connection per client, or leaking descriptors, reaches that.
+func openFileLimit(p kube.Pod, cs kube.ContainerStatus, lines []string, ev []Evidence) *problem {
+	line, m := lastMatch(lines, reOpenFiles)
+	if m == nil {
+		return nil
+	}
+	cause := fmt.Sprintf("container %s exits because it is at its limit of open files and sockets (EMFILE). No field of a pod sets that limit: the container has the one its node's container runtime runs with, whose soft value is often 1024", cs.Name)
+	fix := "Have the app raise its own soft limit to the hard one when it starts (most servers have a setting: worker_rlimit_nofile for nginx; ulimit -n in an entrypoint script works too), and look for a leak if the count only ever grows (connections or files never closed). A higher hard limit is the container runtime's configuration on the node (LimitNOFILE of containerd)."
+	return newProblem(p, cs.Name, "KD352", "Container is at its limit of open files", Critical, fmt.Sprintf("%s; its log says: %q", cause, clip(line, 200)), "nofile", fix, ev...)
+}
