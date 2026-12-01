@@ -659,6 +659,10 @@ func (r *redactor) walk(v any) any {
 				out[k] = r.labels(val)
 				continue
 			}
+			if k == "annotations" {
+				out[k] = r.annotations(val)
+				continue
+			}
 			out[k] = r.walk(val)
 		}
 		return out
@@ -674,6 +678,38 @@ func (r *redactor) walk(v any) any {
 }
 
 // labels keeps label keys and redacts values, so selectors still match the pods they matched.
+// rePlainValue is an annotation value that says nothing about anyone: a number, a boolean, a duration.
+var rePlainValue = regexp.MustCompile(`^(?:true|false|[0-9]+(?:\.[0-9]+)?[a-zA-Z%]{0,2})$`)
+
+// annotations redacts an object's annotations. People put anything in them: an owner's e-mail address, a ticket
+// link, a cloud role's ARN with the account number. Kubernetes' own (kubernetes.io, k8s.io) hold what its controllers
+// wrote, which the rules read, so their names are replaced like any text; the change-cause one is a command line
+// someone typed. Every other value becomes a pseudonym unless it is a bare number or boolean: a rule that reads
+// such an annotation needs to know that it is set, not what it says.
+func (r *redactor) annotations(v any) any {
+	m, ok := v.(map[string]any)
+	if !ok {
+		return r.walk(v)
+	}
+	out := make(map[string]any, len(m))
+	for k, val := range m {
+		s, isText := val.(string)
+		domain, _, _ := strings.Cut(k, "/")
+		own := (strings.HasSuffix(domain, "kubernetes.io") || strings.HasSuffix(domain, "k8s.io")) && k != "kubernetes.io/change-cause"
+		switch {
+		case k == kube.LastApplied:
+			// a copy of the manifest: snapshots recorded before 0.20.0 still hold it
+		case !isText || own:
+			out[k] = r.walk(val)
+		case rePlainValue.MatchString(s) || s == "":
+			out[k] = s
+		default:
+			out[k] = r.pseudonym("annotation", s)
+		}
+	}
+	return out
+}
+
 func (r *redactor) labels(v any) any {
 	m, ok := v.(map[string]any)
 	if !ok {

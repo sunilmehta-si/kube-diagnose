@@ -404,3 +404,46 @@ func TestRedactRenamesFinalizersAndWhatADeletedNamespaceNames(t *testing.T) {
 		t.Errorf("finalizers %q / %q", f, red.NamespaceObjects[0].Status.Conditions[1].Message)
 	}
 }
+
+// TestRedactReplacesAnnotationValues covers what people write into annotations, which is anything.
+func TestRedactReplacesAnnotationValues(t *testing.T) {
+	var p kube.Pod
+	p.Metadata = kube.ObjectMeta{Name: "web-1", Namespace: "shop", Annotations: map[string]string{
+		"acme.example/owner":                   "jane.doe@acme.example",
+		"eks.amazonaws.com/role-arn":           "arn:aws:iam::123456789012:role/shop-web",
+		"kubernetes.io/change-cause":           "kubectl set image deployment/web web=registry.acme.example/web:1.4.3 --record",
+		"prometheus.io/scrape":                 "true",
+		"prometheus.io/port":                   "9102",
+		"kubernetes.io/limit-ranger":           "LimitRanger plugin set: memory limit for container web",
+		"volume.kubernetes.io/selected-node":   "node-a",
+		"deployment.kubernetes.io/revision":    "7",
+		"cluster-autoscaler.k8s.io/safe-evict": "false",
+	}}
+	p.Spec.Containers = []kube.Container{{Name: "web", Image: "nginx"}}
+	p.Spec.NodeName = "node-a"
+	s := &Snapshot{SchemaVersion: SchemaVersion, Namespaces: []string{"shop"}, Pods: []kube.Pod{p}}
+	red, err := redactWithKey(s, []byte("k"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, _ := json.Marshal(red)
+	for _, leak := range []string{"jane.doe", "123456789012", "shop-web", "kubectl set image", "registry.acme.example", "node-a"} {
+		if strings.Contains(string(b), leak) {
+			t.Errorf("redacted snapshot still contains %q: %s", leak, b)
+		}
+	}
+	a := red.Pods[0].Metadata.Annotations
+	// The keys stay, as label keys do, so a rule can still see that an annotation is set; plain values stay too.
+	if !strings.HasPrefix(a["eks.amazonaws.com/role-arn"], "annotation-") || !strings.HasPrefix(a["acme.example/owner"], "annotation-") || !strings.HasPrefix(a["kubernetes.io/change-cause"], "annotation-") {
+		t.Errorf("values %v", a)
+	}
+	if a["prometheus.io/scrape"] != "true" || a["prometheus.io/port"] != "9102" || a["deployment.kubernetes.io/revision"] != "7" || a["cluster-autoscaler.k8s.io/safe-evict"] != "false" {
+		t.Errorf("plain values %v", a)
+	}
+	// Kubernetes' own are read by the rules: their text is kept and the names in it replaced, the same way as
+	// everywhere else, so the node an annotation names is still the pod's node.
+	ctr := red.Pods[0].Spec.Containers[0].Name
+	if a["kubernetes.io/limit-ranger"] != "LimitRanger plugin set: memory limit for container "+ctr || a["volume.kubernetes.io/selected-node"] != red.Pods[0].Spec.NodeName {
+		t.Errorf("own annotations %v (container %s, node %s)", a, ctr, red.Pods[0].Spec.NodeName)
+	}
+}
