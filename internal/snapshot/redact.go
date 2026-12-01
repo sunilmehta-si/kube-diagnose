@@ -588,7 +588,58 @@ func (r *redactor) build() {
 
 var reIPv4 = regexp.MustCompile(`\b(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})\b`)
 
+// What holds a credential in a pod's spec: a variable named for one, a flag named for one, and the password in a
+// connection URL (postgres://app:hunter2@db/shop).
+var (
+	reSecretName = regexp.MustCompile(`(?i)pass(?:word|wd)?|secret|token|api[_-]?key|access[_-]?key|private[_-]?key|credential`)
+	reSecretFlag = regexp.MustCompile(`(?i)^(--?[a-z0-9._-]*(?:pass(?:word|wd)?|secret|token|api[_-]?key|access[_-]?key|private[_-]?key|credential)[a-z0-9._-]*=)(.+)$`)
+	reURLSecret  = regexp.MustCompile(`(://[^/\s:@]*:)([^/\s@]+)(@)`)
+)
+
+// credential replaces a literal credential with a pseudonym. A final newline is kept: a value that ends with one,
+// from a YAML block, is a fault the rules name (KD238).
+func (r *redactor) credential(v string) string {
+	nl := ""
+	if strings.HasSuffix(v, "\n") {
+		nl = "\n"
+	}
+	return r.pseudonym("credential", v) + nl
+}
+
+// env redacts the literal values of a container's variables that are named for a credential (DB_PASSWORD,
+// API_TOKEN). A value that only refers to another variable, $(DB_PASSWORD), is no credential and is kept: the rules
+// read such references.
+func (r *redactor) env(v any) any {
+	list, ok := v.([]any)
+	if !ok {
+		return r.walk(v)
+	}
+	for i, e := range list {
+		m, ok := e.(map[string]any)
+		name, _ := m["name"].(string)
+		val, isText := m["value"].(string)
+		if ok && isText && val != "" && reSecretName.MatchString(name) && !strings.HasPrefix(val, "$(") {
+			out := make(map[string]any, len(m))
+			for k, x := range m {
+				out[k] = r.walk(x)
+			}
+			out["value"] = r.credential(val)
+			list[i] = out
+			continue
+		}
+		list[i] = r.walk(e)
+	}
+	return list
+}
+
 func (r *redactor) text(s string) string {
+	s = reURLSecret.ReplaceAllStringFunc(s, func(m string) string {
+		sub := reURLSecret.FindStringSubmatch(m)
+		return sub[1] + r.pseudonym("credential", sub[2]) + sub[3]
+	})
+	if m := reSecretFlag.FindStringSubmatch(s); m != nil {
+		return m[1] + r.credential(m[2])
+	}
 	repos := make([]string, 0, len(r.images))
 	for repo := range r.images {
 		repos = append(repos, repo)
@@ -661,6 +712,10 @@ func (r *redactor) walk(v any) any {
 			}
 			if k == "annotations" {
 				out[k] = r.annotations(val)
+				continue
+			}
+			if k == "env" {
+				out[k] = r.env(val)
 				continue
 			}
 			out[k] = r.walk(val)

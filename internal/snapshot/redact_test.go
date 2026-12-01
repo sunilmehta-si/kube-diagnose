@@ -447,3 +447,48 @@ func TestRedactReplacesAnnotationValues(t *testing.T) {
 		t.Errorf("own annotations %v (container %s, node %s)", a, ctr, red.Pods[0].Spec.NodeName)
 	}
 }
+
+// TestRedactReplacesLiteralCredentials covers the credentials a pod spec holds in the clear: a variable or a flag
+// named for one, and the password in a connection URL.
+func TestRedactReplacesLiteralCredentials(t *testing.T) {
+	var p kube.Pod
+	p.Metadata = kube.ObjectMeta{Name: "web-1", Namespace: "shop"}
+	p.Spec.Containers = []kube.Container{{Name: "web", Image: "nginx",
+		Args: []string{"--listen=:8080", "--admin-password=s3cr3t-admin", "--log-level=debug"},
+		Env: []kube.EnvVar{
+			{Name: "DB_PASSWORD", Value: "hunter2\n"},
+			{Name: "API_TOKEN", Value: "tok-9f8e7d"},
+			{Name: "DATABASE_URL", Value: "postgres://app:pg-pass-123@db:5432/shop"},
+			{Name: "REDIS_URL", Value: "redis://cache:6379/0"},
+			{Name: "ADMIN_PASSWORD", Value: "$(DB_PASSWORD)"},
+			{Name: "LOG_LEVEL", Value: "debug"},
+			{Name: "SESSION_SECRET", ValueFrom: &kube.EnvVarSource{SecretKeyRef: &kube.KeyRef{Name: "web", Key: "session"}}},
+		}}}
+	s := &Snapshot{SchemaVersion: SchemaVersion, Namespaces: []string{"shop"}, Pods: []kube.Pod{p}}
+	red, err := redactWithKey(s, []byte("k"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, _ := json.Marshal(red)
+	for _, leak := range []string{"hunter2", "tok-9f8e7d", "pg-pass-123", "s3cr3t-admin"} {
+		if strings.Contains(string(b), leak) {
+			t.Errorf("redacted snapshot still contains %q: %s", leak, b)
+		}
+	}
+	c := red.Pods[0].Spec.Containers[0]
+	env := map[string]string{}
+	for _, e := range c.Env {
+		env[e.Name] = e.Value
+	}
+	// The final newline of a block scalar is a fault the rules name, so it survives; a reference to another
+	// variable, and values that are no credential, are what the rules read.
+	if !strings.HasPrefix(env["DB_PASSWORD"], "credential-") || !strings.HasSuffix(env["DB_PASSWORD"], "\n") || env["ADMIN_PASSWORD"] != "$(DB_PASSWORD)" || env["LOG_LEVEL"] != "debug" {
+		t.Errorf("env %q", env)
+	}
+	if !strings.HasPrefix(env["DATABASE_URL"], "postgres://app:credential-") || !strings.Contains(env["DATABASE_URL"], "@db:5432/") || !strings.HasPrefix(env["REDIS_URL"], "redis://") {
+		t.Errorf("urls %q", env)
+	}
+	if c.Args[0] != "--listen=:8080" || !strings.HasPrefix(c.Args[1], "--admin-password=credential-") || c.Args[2] != "--log-level=debug" || c.Env[6].ValueFrom == nil {
+		t.Errorf("args %q env %+v", c.Args, c.Env[6])
+	}
+}
