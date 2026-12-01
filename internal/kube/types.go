@@ -42,6 +42,23 @@ type ObjectMeta struct {
 	Finalizers []string `json:"finalizers,omitempty"`
 }
 
+// LastApplied is the annotation kubectl apply keeps on an object: a copy of the whole manifest as it was applied.
+const LastApplied = "kubectl.kubernetes.io/last-applied-configuration"
+
+// UnmarshalJSON reads an object's metadata and leaves out kubectl's last-applied-configuration annotation: no rule
+// reads it, it repeats the object's spec, and a snapshot should not hold a second copy of every manifest.
+func (m *ObjectMeta) UnmarshalJSON(b []byte) error {
+	type plain ObjectMeta
+	if err := json.Unmarshal(b, (*plain)(m)); err != nil {
+		return err
+	}
+	delete(m.Annotations, LastApplied)
+	if len(m.Annotations) == 0 {
+		m.Annotations = nil
+	}
+	return nil
+}
+
 // Controller returns the owner that controls the object, if any.
 func (m ObjectMeta) Controller() (OwnerReference, bool) {
 	for _, o := range m.OwnerReferences {
