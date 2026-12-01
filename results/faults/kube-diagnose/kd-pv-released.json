@@ -4,7 +4,7 @@
   "namespaces": [
     "kd-pv-released"
   ],
-  "collectedAt": "2026-11-30 11:03 UTC",
+  "collectedAt": "2026-12-01 07:10 UTC",
   "findings": [
     {
       "rule": "KD251",
@@ -15,7 +15,7 @@
         "namespace": "kd-pv-released",
         "name": "data"
       },
-      "cause": "PersistentVolumeClaim data stays Pending: PersistentVolume kd-pv-released fits it, but is Released: it still carries the reference to claim kd-pv-released/old-data, which was deleted, and a Released volume is bound to no other claim until that reference is cleared (reclaim policy Retain keeps the volume and its data for that decision); the 3 other volumes without a class do not fit either",
+      "cause": "PersistentVolumeClaim data stays Pending: PersistentVolume kd-pv-released fits it, but is Released: it still carries the reference to claim kd-pv-released/old-data, which was deleted, and a Released volume is bound to no other claim until that reference is cleared (reclaim policy Retain keeps the volume and its data for that decision); the 4 other volumes without a class do not fit either",
       "evidence": [
         {
           "object": {
@@ -49,7 +49,7 @@
         {
           "kind": "Pod",
           "namespace": "kd-pv-released",
-          "name": "db-56f8666648-2qsgh"
+          "name": "db-56f8666648-mzlh2"
         }
       ]
     }

@@ -14,11 +14,11 @@
           "Sensitive": [
             {
               "Unmasked": "kd-command-one-string",
-              "Masked": "MylTNkclJkFWO2NEZmdLVE5IJGtz"
+              "Masked": "aytTNSRGVFVvUUJEXl9aQ2UsKz0n"
             },
             {
               "Unmasked": "worker",
-              "Masked": "UUNRWCM/"
+              "Masked": "aGJNMWRe"
             }
           ]
         }
@@ -28,10 +28,10 @@
     },
     {
       "kind": "Pod",
-      "name": "kd-command-one-string/worker-66444d4765-d298v",
+      "name": "kd-command-one-string/worker-66444d4765-spl9j",
       "error": [
         {
-          "Text": "failed to create containerd task: failed to create shim task: OCI runtime create failed: runc create failed: unable to start container process: error during container init: exec: \"sleep 3600\": executable file not found in $PATH",
+          "Text": "the last termination reason is StartError container=worker pod=worker-66444d4765-spl9j",
           "KubernetesDoc": "",
           "Sensitive": []
         }

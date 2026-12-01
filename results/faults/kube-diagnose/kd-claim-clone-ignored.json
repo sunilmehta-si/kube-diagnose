@@ -1,0 +1,54 @@
+{
+  "context": "kind-kd-faults",
+  "serverVersion": "v1.37.0",
+  "namespaces": [
+    "kd-claim-clone-ignored"
+  ],
+  "collectedAt": "2026-12-01 07:00 UTC",
+  "findings": [
+    {
+      "rule": "KD257",
+      "title": "Claim's data source is ignored: its provisioner cannot copy",
+      "severity": "warning",
+      "object": {
+        "kind": "PersistentVolumeClaim",
+        "namespace": "kd-claim-clone-ignored",
+        "name": "orders-copy"
+      },
+      "cause": "PersistentVolumeClaim orders-copy is to be a copy of claim orders-data (its dataSource), and StorageClass standard is provisioned by rancher.io/local-path, which cannot copy volumes: it ignores the data source without an error, so it is bound to a new, empty volume (pvc-00c693fa-a31c-46fd-b47d-454278b813da) and whatever mounts it finds no data",
+      "evidence": [
+        {
+          "object": {
+            "kind": "PersistentVolumeClaim",
+            "namespace": "kd-claim-clone-ignored",
+            "name": "orders-copy"
+          },
+          "what": "PersistentVolumeClaim orders-copy names PersistentVolumeClaim orders-data as its data source and is Bound",
+          "command": "kubectl get pvc orders-copy -n kd-claim-clone-ignored -o jsonpath='{.spec.dataSourceRef}{\" \"}{.status.phase}{\" \"}{.spec.volumeName}'"
+        },
+        {
+          "object": {
+            "kind": "StorageClass",
+            "name": "standard"
+          },
+          "what": "StorageClass standard's provisioner is rancher.io/local-path",
+          "command": "kubectl get storageclass standard -o jsonpath='{.provisioner}'"
+        }
+      ],
+      "fix": "Use a StorageClass whose CSI driver supports cloning, or copy the data yourself: a Job that mounts both claims and copies from one to the other. The claim's data source cannot be changed, and deleting the claim deletes only the empty volume.",
+      "affects": [
+        {
+          "kind": "Pod",
+          "namespace": "kd-claim-clone-ignored",
+          "name": "report-6975754f94-hqkz6"
+        }
+      ]
+    }
+  ],
+  "checked": {
+    "pods": 2,
+    "services": 0,
+    "persistentVolumeClaims": 2,
+    "nodes": 1
+  }
+}

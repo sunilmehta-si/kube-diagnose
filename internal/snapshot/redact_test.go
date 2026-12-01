@@ -404,3 +404,119 @@ func TestRedactRenamesFinalizersAndWhatADeletedNamespaceNames(t *testing.T) {
 		t.Errorf("finalizers %q / %q", f, red.NamespaceObjects[0].Status.Conditions[1].Message)
 	}
 }
+
+// TestRedactReplacesAnnotationValues covers what people write into annotations, which is anything.
+func TestRedactReplacesAnnotationValues(t *testing.T) {
+	var p kube.Pod
+	p.Metadata = kube.ObjectMeta{Name: "web-1", Namespace: "shop", Annotations: map[string]string{
+		"acme.example/owner":                   "jane.doe@acme.example",
+		"eks.amazonaws.com/role-arn":           "arn:aws:iam::123456789012:role/shop-web",
+		"kubernetes.io/change-cause":           "kubectl set image deployment/web web=registry.acme.example/web:1.4.3 --record",
+		"prometheus.io/scrape":                 "true",
+		"prometheus.io/port":                   "9102",
+		"kubernetes.io/limit-ranger":           "LimitRanger plugin set: memory limit for container web",
+		"volume.kubernetes.io/selected-node":   "node-a",
+		"deployment.kubernetes.io/revision":    "7",
+		"cluster-autoscaler.k8s.io/safe-evict": "false",
+	}}
+	p.Spec.Containers = []kube.Container{{Name: "web", Image: "nginx"}}
+	p.Spec.NodeName = "node-a"
+	s := &Snapshot{SchemaVersion: SchemaVersion, Namespaces: []string{"shop"}, Pods: []kube.Pod{p}}
+	red, err := redactWithKey(s, []byte("k"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, _ := json.Marshal(red)
+	for _, leak := range []string{"jane.doe", "123456789012", "shop-web", "kubectl set image", "registry.acme.example", "node-a"} {
+		if strings.Contains(string(b), leak) {
+			t.Errorf("redacted snapshot still contains %q: %s", leak, b)
+		}
+	}
+	a := red.Pods[0].Metadata.Annotations
+	// The keys stay, as label keys do, so a rule can still see that an annotation is set; plain values stay too.
+	if !strings.HasPrefix(a["eks.amazonaws.com/role-arn"], "annotation-") || !strings.HasPrefix(a["acme.example/owner"], "annotation-") || !strings.HasPrefix(a["kubernetes.io/change-cause"], "annotation-") {
+		t.Errorf("values %v", a)
+	}
+	if a["prometheus.io/scrape"] != "true" || a["prometheus.io/port"] != "9102" || a["deployment.kubernetes.io/revision"] != "7" || a["cluster-autoscaler.k8s.io/safe-evict"] != "false" {
+		t.Errorf("plain values %v", a)
+	}
+	// Kubernetes' own are read by the rules: their text is kept and the names in it replaced, the same way as
+	// everywhere else, so the node an annotation names is still the pod's node.
+	ctr := red.Pods[0].Spec.Containers[0].Name
+	if a["kubernetes.io/limit-ranger"] != "LimitRanger plugin set: memory limit for container "+ctr || a["volume.kubernetes.io/selected-node"] != red.Pods[0].Spec.NodeName {
+		t.Errorf("own annotations %v (container %s, node %s)", a, ctr, red.Pods[0].Spec.NodeName)
+	}
+}
+
+// TestRedactReplacesLiteralCredentials covers the credentials a pod spec holds in the clear: a variable or a flag
+// named for one, and the password in a connection URL.
+func TestRedactReplacesLiteralCredentials(t *testing.T) {
+	var p kube.Pod
+	p.Metadata = kube.ObjectMeta{Name: "web-1", Namespace: "shop"}
+	p.Spec.Containers = []kube.Container{{Name: "web", Image: "nginx",
+		Args: []string{"--listen=:8080", "--admin-password=s3cr3t-admin", "--log-level=debug"},
+		Env: []kube.EnvVar{
+			{Name: "DB_PASSWORD", Value: "hunter2\n"},
+			{Name: "API_TOKEN", Value: "tok-9f8e7d"},
+			{Name: "DATABASE_URL", Value: "postgres://app:pg-pass-123@db:5432/shop"},
+			{Name: "REDIS_URL", Value: "redis://cache:6379/0"},
+			{Name: "ADMIN_PASSWORD", Value: "$(DB_PASSWORD)"},
+			{Name: "LOG_LEVEL", Value: "debug"},
+			{Name: "SESSION_SECRET", ValueFrom: &kube.EnvVarSource{SecretKeyRef: &kube.KeyRef{Name: "web", Key: "session"}}},
+		}}}
+	s := &Snapshot{SchemaVersion: SchemaVersion, Namespaces: []string{"shop"}, Pods: []kube.Pod{p}}
+	red, err := redactWithKey(s, []byte("k"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, _ := json.Marshal(red)
+	for _, leak := range []string{"hunter2", "tok-9f8e7d", "pg-pass-123", "s3cr3t-admin"} {
+		if strings.Contains(string(b), leak) {
+			t.Errorf("redacted snapshot still contains %q: %s", leak, b)
+		}
+	}
+	c := red.Pods[0].Spec.Containers[0]
+	env := map[string]string{}
+	for _, e := range c.Env {
+		env[e.Name] = e.Value
+	}
+	// The final newline of a block scalar is a fault the rules name, so it survives; a reference to another
+	// variable, and values that are no credential, are what the rules read.
+	if !strings.HasPrefix(env["DB_PASSWORD"], "credential-") || !strings.HasSuffix(env["DB_PASSWORD"], "\n") || env["ADMIN_PASSWORD"] != "$(DB_PASSWORD)" || env["LOG_LEVEL"] != "debug" {
+		t.Errorf("env %q", env)
+	}
+	if !strings.HasPrefix(env["DATABASE_URL"], "postgres://app:credential-") || !strings.Contains(env["DATABASE_URL"], "@db:5432/") || !strings.HasPrefix(env["REDIS_URL"], "redis://") {
+		t.Errorf("urls %q", env)
+	}
+	if c.Args[0] != "--listen=:8080" || !strings.HasPrefix(c.Args[1], "--admin-password=credential-") || c.Args[2] != "--log-level=debug" || c.Env[6].ValueFrom == nil {
+		t.Errorf("args %q env %+v", c.Args, c.Env[6])
+	}
+}
+
+// TestRedactRenamesWhatAClaimIsFilledFromAndALoadBalancerClass covers two names 0.20.0 began to read.
+func TestRedactRenamesWhatAClaimIsFilledFromAndALoadBalancerClass(t *testing.T) {
+	var claim kube.PersistentVolumeClaim
+	claim.Metadata = kube.ObjectMeta{Name: "orders-copy", Namespace: "shop"}
+	claim.Spec.DataSource = &kube.DataSource{Kind: "PersistentVolumeClaim", Name: "order-data"}
+	claim.Spec.DataSourceRef = &kube.DataSource{Kind: "PersistentVolumeClaim", Name: "order-data"}
+	var svc kube.Service
+	svc.Metadata = kube.ObjectMeta{Name: "web", Namespace: "shop"}
+	class := "lb.acme.example/internal"
+	svc.Spec.Type, svc.Spec.LoadBalancerClass = "LoadBalancer", &class
+	s := &Snapshot{SchemaVersion: SchemaVersion, Namespaces: []string{"shop"}, PVCs: []kube.PersistentVolumeClaim{claim}, Services: []kube.Service{svc}}
+	red, err := redactWithKey(s, []byte("k"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, _ := json.Marshal(red)
+	for _, leak := range []string{"order-data", "orders-copy", "acme"} {
+		if strings.Contains(string(b), leak) {
+			t.Errorf("redacted snapshot still contains %q: %s", leak, b)
+		}
+	}
+	// The claim still names a source, the same one in both fields, and the Service still names a class.
+	c := red.PVCs[0].Spec
+	if c.DataSource == nil || c.DataSource.Name == "" || c.DataSource.Name != c.DataSourceRef.Name || red.Services[0].Spec.LoadBalancerClass == nil || *red.Services[0].Spec.LoadBalancerClass == "" {
+		t.Errorf("%+v %+v", c.DataSource, red.Services[0].Spec.LoadBalancerClass)
+	}
+}

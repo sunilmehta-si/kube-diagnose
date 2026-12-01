@@ -275,6 +275,9 @@ func (r *redactor) collect(s *Snapshot) {
 	}
 	for _, x := range s.Services {
 		r.addName("svc", x.Metadata.Name)
+		if c := x.Spec.LoadBalancerClass; c != nil {
+			r.addName("lbclass", *c) // a class is named for whoever implements it: example.com/internal-lb
+		}
 		for _, lb := range x.Status.LoadBalancer.Ingress {
 			r.addName("host", lb.Hostname)
 		}
@@ -411,6 +414,12 @@ func (r *redactor) collect(s *Snapshot) {
 	for _, x := range s.PVCs {
 		r.addName("pvc", x.Metadata.Name)
 		r.addName("pv", x.Spec.VolumeName)
+		// The claim or snapshot a claim is to be filled from is a name too, and may be one that does not exist (KD255).
+		for _, src := range []*kube.DataSource{x.Spec.DataSource, x.Spec.DataSourceRef} {
+			if src != nil {
+				r.addName("source", src.Name)
+			}
+		}
 	}
 	for _, x := range s.PVs {
 		r.addName("pv", x.Metadata.Name)
@@ -588,7 +597,58 @@ func (r *redactor) build() {
 
 var reIPv4 = regexp.MustCompile(`\b(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})\b`)
 
+// What holds a credential in a pod's spec: a variable named for one, a flag named for one, and the password in a
+// connection URL (postgres://app:hunter2@db/shop).
+var (
+	reSecretName = regexp.MustCompile(`(?i)pass(?:word|wd)?|secret|token|api[_-]?key|access[_-]?key|private[_-]?key|credential`)
+	reSecretFlag = regexp.MustCompile(`(?i)^(--?[a-z0-9._-]*(?:pass(?:word|wd)?|secret|token|api[_-]?key|access[_-]?key|private[_-]?key|credential)[a-z0-9._-]*=)(.+)$`)
+	reURLSecret  = regexp.MustCompile(`(://[^/\s:@]*:)([^/\s@]+)(@)`)
+)
+
+// credential replaces a literal credential with a pseudonym. A final newline is kept: a value that ends with one,
+// from a YAML block, is a fault the rules name (KD238).
+func (r *redactor) credential(v string) string {
+	nl := ""
+	if strings.HasSuffix(v, "\n") {
+		nl = "\n"
+	}
+	return r.pseudonym("credential", v) + nl
+}
+
+// env redacts the literal values of a container's variables that are named for a credential (DB_PASSWORD,
+// API_TOKEN). A value that only refers to another variable, $(DB_PASSWORD), is no credential and is kept: the rules
+// read such references.
+func (r *redactor) env(v any) any {
+	list, ok := v.([]any)
+	if !ok {
+		return r.walk(v)
+	}
+	for i, e := range list {
+		m, ok := e.(map[string]any)
+		name, _ := m["name"].(string)
+		val, isText := m["value"].(string)
+		if ok && isText && val != "" && reSecretName.MatchString(name) && !strings.HasPrefix(val, "$(") {
+			out := make(map[string]any, len(m))
+			for k, x := range m {
+				out[k] = r.walk(x)
+			}
+			out["value"] = r.credential(val)
+			list[i] = out
+			continue
+		}
+		list[i] = r.walk(e)
+	}
+	return list
+}
+
 func (r *redactor) text(s string) string {
+	s = reURLSecret.ReplaceAllStringFunc(s, func(m string) string {
+		sub := reURLSecret.FindStringSubmatch(m)
+		return sub[1] + r.pseudonym("credential", sub[2]) + sub[3]
+	})
+	if m := reSecretFlag.FindStringSubmatch(s); m != nil {
+		return m[1] + r.credential(m[2])
+	}
 	repos := make([]string, 0, len(r.images))
 	for repo := range r.images {
 		repos = append(repos, repo)
@@ -659,6 +719,14 @@ func (r *redactor) walk(v any) any {
 				out[k] = r.labels(val)
 				continue
 			}
+			if k == "annotations" {
+				out[k] = r.annotations(val)
+				continue
+			}
+			if k == "env" {
+				out[k] = r.env(val)
+				continue
+			}
 			out[k] = r.walk(val)
 		}
 		return out
@@ -674,6 +742,38 @@ func (r *redactor) walk(v any) any {
 }
 
 // labels keeps label keys and redacts values, so selectors still match the pods they matched.
+// rePlainValue is an annotation value that says nothing about anyone: a number, a boolean, a duration.
+var rePlainValue = regexp.MustCompile(`^(?:true|false|[0-9]+(?:\.[0-9]+)?[a-zA-Z%]{0,2})$`)
+
+// annotations redacts an object's annotations. People put anything in them: an owner's e-mail address, a ticket
+// link, a cloud role's ARN with the account number. Kubernetes' own (kubernetes.io, k8s.io) hold what its controllers
+// wrote, which the rules read, so their names are replaced like any text; the change-cause one is a command line
+// someone typed. Every other value becomes a pseudonym unless it is a bare number or boolean: a rule that reads
+// such an annotation needs to know that it is set, not what it says.
+func (r *redactor) annotations(v any) any {
+	m, ok := v.(map[string]any)
+	if !ok {
+		return r.walk(v)
+	}
+	out := make(map[string]any, len(m))
+	for k, val := range m {
+		s, isText := val.(string)
+		domain, _, _ := strings.Cut(k, "/")
+		own := (strings.HasSuffix(domain, "kubernetes.io") || strings.HasSuffix(domain, "k8s.io")) && k != "kubernetes.io/change-cause"
+		switch {
+		case k == kube.LastApplied:
+			// a copy of the manifest: snapshots recorded before 0.20.0 still hold it
+		case !isText || own:
+			out[k] = r.walk(val)
+		case rePlainValue.MatchString(s) || s == "":
+			out[k] = s
+		default:
+			out[k] = r.pseudonym("annotation", s)
+		}
+	}
+	return out
+}
+
 func (r *redactor) labels(v any) any {
 	m, ok := v.(map[string]any)
 	if !ok {

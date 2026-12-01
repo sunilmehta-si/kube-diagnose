@@ -79,6 +79,7 @@ func proxiedClusterCall(ix *index, p kube.Pod, cs kube.ContainerStatus, lines []
 	if name == "" {
 		return nil
 	}
+	value = shown(value) // a proxy URL often carries a user and password
 	noProxy := ""
 	for _, e := range c.Env {
 		if e.Name == "NO_PROXY" || e.Name == "no_proxy" {

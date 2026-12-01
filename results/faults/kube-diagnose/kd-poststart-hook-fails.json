@@ -4,7 +4,7 @@
   "namespaces": [
     "kd-poststart-hook-fails"
   ],
-  "collectedAt": "2026-11-30 11:02 UTC",
+  "collectedAt": "2026-12-01 07:09 UTC",
   "findings": [
     {
       "rule": "KD116",
@@ -21,20 +21,20 @@
           "object": {
             "kind": "Pod",
             "namespace": "kd-poststart-hook-fails",
-            "name": "web-657885869b-9gptz"
+            "name": "web-657885869b-mzsq6"
           },
           "what": "event FailedPostStartHook (7 times)",
           "detail": "PostStartHook failed",
-          "command": "kubectl get events -n kd-poststart-hook-fails --field-selector involvedObject.kind=Pod,involvedObject.name=web-657885869b-9gptz"
+          "command": "kubectl get events -n kd-poststart-hook-fails --field-selector involvedObject.kind=Pod,involvedObject.name=web-657885869b-mzsq6"
         },
         {
           "object": {
             "kind": "Pod",
             "namespace": "kd-poststart-hook-fails",
-            "name": "web-657885869b-9gptz"
+            "name": "web-657885869b-mzsq6"
           },
           "what": "container web's postStart hook",
-          "command": "kubectl get pod web-657885869b-9gptz -n kd-poststart-hook-fails -o jsonpath='{.spec.containers[?(@.name==\"web\")].lifecycle.postStart}'"
+          "command": "kubectl get pod web-657885869b-mzsq6 -n kd-poststart-hook-fails -o jsonpath='{.spec.containers[?(@.name==\"web\")].lifecycle.postStart}'"
         }
       ],
       "fix": "Fix the postStart hook's command or HTTP target so it succeeds, or remove the hook; the container cannot run while it fails.",
@@ -42,7 +42,7 @@
         {
           "kind": "Pod",
           "namespace": "kd-poststart-hook-fails",
-          "name": "web-657885869b-9gptz"
+          "name": "web-657885869b-mzsq6"
         }
       ]
     }

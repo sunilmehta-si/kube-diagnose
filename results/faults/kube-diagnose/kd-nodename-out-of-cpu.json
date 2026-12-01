@@ -4,7 +4,7 @@
   "namespaces": [
     "kd-nodename-out-of-cpu"
   ],
-  "collectedAt": "2026-11-30 11:01 UTC",
+  "collectedAt": "2026-12-01 07:08 UTC",
   "findings": [
     {
       "rule": "KD241",
@@ -21,11 +21,11 @@
           "object": {
             "kind": "Pod",
             "namespace": "kd-nodename-out-of-cpu",
-            "name": "batch-4h82k"
+            "name": "batch-5lgcb"
           },
           "what": "pod status is Failed, reason OutOfcpu",
           "detail": "Pod was rejected: Node didn't have enough resource: cpu, requested: 1000000, used: 1050, capacity: 4000",
-          "command": "kubectl get pod batch-4h82k -n kd-nodename-out-of-cpu -o jsonpath='{.status.reason}{\"\\n\"}{.status.message}'"
+          "command": "kubectl get pod batch-5lgcb -n kd-nodename-out-of-cpu -o jsonpath='{.status.reason}{\"\\n\"}{.status.message}'"
         }
       ],
       "fix": "Lower the pod's cpu request to what a node has free, or free that much on the node; leave spec.nodeName unset (use a nodeSelector) so the scheduler places the pod where it fits.",
@@ -33,22 +33,22 @@
         {
           "kind": "Pod",
           "namespace": "kd-nodename-out-of-cpu",
-          "name": "batch-4h82k"
+          "name": "batch-5lgcb"
         },
         {
           "kind": "Pod",
           "namespace": "kd-nodename-out-of-cpu",
-          "name": "batch-69zkm"
+          "name": "batch-fb6vn"
         },
         {
           "kind": "Pod",
           "namespace": "kd-nodename-out-of-cpu",
-          "name": "batch-l5g9z"
+          "name": "batch-w4mhl"
         },
         {
           "kind": "Pod",
           "namespace": "kd-nodename-out-of-cpu",
-          "name": "batch-r55k8"
+          "name": "batch-wnxbl"
         }
       ]
     }

@@ -183,3 +183,19 @@ func TestOfficialBaseImage(t *testing.T) {
 		}
 	}
 }
+
+func TestMetadataLeavesOutLastAppliedConfiguration(t *testing.T) {
+	var p Pod
+	in := `{"metadata":{"name":"web","annotations":{"kubectl.kubernetes.io/last-applied-configuration":"{\"kind\":\"Pod\",\"spec\":{}}","team":"shop"}}}`
+	if err := json.Unmarshal([]byte(in), &p); err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := p.Metadata.Annotations[LastApplied]; ok || p.Metadata.Annotations["team"] != "shop" || p.Metadata.Name != "web" {
+		t.Errorf("%+v", p.Metadata)
+	}
+	// With nothing else, no empty map is left behind to be written into a snapshot.
+	var q Pod
+	if err := json.Unmarshal([]byte(`{"metadata":{"name":"web","annotations":{"kubectl.kubernetes.io/last-applied-configuration":"{}"}}}`), &q); err != nil || q.Metadata.Annotations != nil {
+		t.Errorf("%v %+v", err, q.Metadata.Annotations)
+	}
+}

@@ -714,3 +714,62 @@ func hostAliasService(ix *index, p kube.Pod, cs *kube.ContainerStatus, lines []s
 	}
 	return nil
 }
+
+// A lookup that got no answer from the resolver: not a name that does not exist (NXDOMAIN), but a resolver that
+// timed out, refused the connection or failed. glibc and musl report it as EAI_AGAIN.
+var (
+	reResolverSilent = regexp.MustCompile(`lookup ([A-Za-z0-9.-]+) on ([0-9a-fA-F.:\[\]]+):53: .*(?:i/o timeout|connection refused|server misbehaving)|getaddrinfo EAI_AGAIN ([A-Za-z0-9.-]+)|Temporary failure in name resolution|Temporary failure resolving`)
+)
+
+// dnsNotAnswering is KD382: the pod's lookups get no answer from cluster DNS, and nothing in the pod or its
+// namespace explains it (its DNS policy is the cluster's, no NetworkPolicy keeps it from port 53). Then the fault
+// is the DNS service itself, or the node's path to it: CoreDNS not running or overloaded, or kube-proxy or the
+// network plugin not carrying the pod's traffic to the kube-dns Service.
+func dnsNotAnswering(ix *index, p kube.Pod, cs kube.ContainerStatus, lines []string, ev []Evidence) *problem {
+	policy := p.Spec.DNSPolicy
+	if (policy != "" && policy != "ClusterFirst" && policy != "ClusterFirstWithHostNet") || (p.Spec.HostNetwork && policy != "ClusterFirstWithHostNet") {
+		return nil // the pod does not use cluster DNS: its own rules say what it uses instead
+	}
+	if np, _ := dnsBlockedBy(ix, p); np != nil {
+		return nil
+	}
+	line, m := lastMatch(lines, reResolverSilent)
+	if m == nil {
+		return nil
+	}
+	host, resolver := m[1]+m[3], m[2]
+	what := "its DNS lookups get no answer"
+	if host != "" {
+		what = fmt.Sprintf("its lookup of %s gets no answer", strings.TrimSuffix(host, "."))
+	}
+	at := "cluster DNS"
+	if resolver != "" {
+		at = fmt.Sprintf("cluster DNS (%s)", resolver)
+	}
+	cause := fmt.Sprintf("container %s exits because %s from %s: the resolver timed out or refused, which is not the answer for a name that does not exist. The pod uses the cluster's DNS and no NetworkPolicy of its namespace keeps it from port 53, so the fault is the DNS service or the node's path to it", cs.Name, what, at)
+	fix := fmt.Sprintf("Check CoreDNS (kubectl get pods -n kube-system -l k8s-app=kube-dns, and its logs), and that the kube-dns Service has endpoints. If CoreDNS is healthy, the pod's traffic is not reaching it from %s: check kube-proxy and the network plugin on that node.", orNode(p.Spec.NodeName))
+	// With kube-system in the snapshot, say what state the DNS pods are in.
+	total, ready := 0, 0
+	for _, q := range ix.s.Pods {
+		if q.Metadata.Namespace != "kube-system" || q.Metadata.Labels["k8s-app"] != "kube-dns" {
+			continue
+		}
+		total++
+		if c, ok := kube.FindCondition(q.Status.Conditions, "Ready"); ok && c.Status == "True" {
+			ready++
+		}
+	}
+	switch {
+	case ix.nsRead("kube-system") && total == 0 && ix.read("pods"):
+		cause += "; no pod labelled k8s-app=kube-dns runs in kube-system"
+		fix = "Restore the cluster's DNS: the CoreDNS Deployment in kube-system has no pods (kubectl get deployment -n kube-system coredns)."
+	case total > 0 && ready == 0:
+		cause += fmt.Sprintf("; none of the %d CoreDNS pods in kube-system is ready", total)
+		fix = "Fix CoreDNS first: its pods in kube-system are not ready, and their own findings say why."
+	case total > 0:
+		cause += fmt.Sprintf("; %d of %d CoreDNS pods in kube-system are ready, so look at the path from the pod's node to them", ready, total)
+	}
+	ev = append(ev, Evidence{Object: kube.Ref{Kind: "Service", Namespace: "kube-system", Name: "kube-dns"}, What: "the cluster's DNS Service and the pods behind it",
+		Command: "kubectl get pods -n kube-system -l k8s-app=kube-dns -o wide"})
+	return newProblem(p, cs.Name, "KD382", "Cluster DNS does not answer the pod", Critical, fmt.Sprintf("%s; its log says: %q", cause, clip(line, 200)), "dns-silent", fix, ev...)
+}

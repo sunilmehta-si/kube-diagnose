@@ -1,0 +1,98 @@
+# Deployment web's pods may not share a node (required anti-affinity), the cluster has one node and the old pod is on it, and the rolling update will not remove that pod until a new one is ready, so the new pod is never placed and the rollout hangs.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: kd-rollout-blocked-by-anti-affinity
+
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: web
+  namespace: kd-rollout-blocked-by-anti-affinity
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: web
+  template:
+    metadata:
+      labels:
+        app: web
+    spec:
+      affinity:
+        podAntiAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            - labelSelector:
+                matchLabels:
+                  app: web
+              topologyKey: kubernetes.io/hostname
+      containers:
+        - name: web
+          image: docker.io/library/busybox:1.37.0@sha256:a7dbc319b1438115a207e11930dc4bb3e643dcb3ec0bdd694bb36cd8fad289ec
+          env:
+            - name: RELEASE
+              value: "1"
+          command: ["sh", "-c", "mkdir -p /www && echo ok > /www/index.html && exec httpd -f -p 8080 -h /www"]
+          ports:
+            - name: http
+              containerPort: 8080
+          readinessProbe:
+            httpGet:
+              path: /
+              port: http
+
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: release
+  namespace: kd-rollout-blocked-by-anti-affinity
+
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: release
+  namespace: kd-rollout-blocked-by-anti-affinity
+rules:
+  - apiGroups: ["apps"]
+    resources: ["deployments"]
+    verbs: ["get", "patch"]
+
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: release
+  namespace: kd-rollout-blocked-by-anti-affinity
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: release
+subjects:
+  - kind: ServiceAccount
+    name: release
+    namespace: kd-rollout-blocked-by-anti-affinity
+
+---
+# The next release, rolled out once the first pod has its place: a change to the pod template.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: release-2
+  namespace: kd-rollout-blocked-by-anti-affinity
+spec:
+  backoffLimit: 6
+  template:
+    spec:
+      serviceAccountName: release
+      restartPolicy: OnFailure
+      initContainers:
+        - name: wait
+          image: docker.io/library/busybox:1.37.0@sha256:a7dbc319b1438115a207e11930dc4bb3e643dcb3ec0bdd694bb36cd8fad289ec
+          command: ["sleep", "30"]
+      containers:
+        - name: kubectl
+          image: registry.k8s.io/kubectl:v1.37.2@sha256:fe049faa65ae483ac200009a949a68fa4c9985daea12c9cb1195c9c7965301fc
+          command: ["kubectl", "set", "env", "deployment/web", "RELEASE=2"]

@@ -4,7 +4,7 @@
   "namespaces": [
     "kd-runtimeclass-node-selector"
   ],
-  "collectedAt": "2026-11-30 11:04 UTC",
+  "collectedAt": "2026-12-01 07:12 UTC",
   "findings": [
     {
       "rule": "KD141",
@@ -21,20 +21,20 @@
           "object": {
             "kind": "Pod",
             "namespace": "kd-runtimeclass-node-selector",
-            "name": "scanner-6bd9474d68-g7s8k"
+            "name": "scanner-6bd9474d68-wd8lz"
           },
           "what": "pod is not scheduled: Unschedulable",
           "detail": "0/1 nodes are available: 1 node(s) didn't match Pod's node affinity/selector. preemption: 0/1 nodes are available: 1 Preemption is not helpful for scheduling.",
-          "command": "kubectl get pod scanner-6bd9474d68-g7s8k -n kd-runtimeclass-node-selector -o jsonpath='{.status.conditions[?(@.type==\"PodScheduled\")].message}'"
+          "command": "kubectl get pod scanner-6bd9474d68-wd8lz -n kd-runtimeclass-node-selector -o jsonpath='{.status.conditions[?(@.type==\"PodScheduled\")].message}'"
         },
         {
           "object": {
             "kind": "Pod",
             "namespace": "kd-runtimeclass-node-selector",
-            "name": "scanner-6bd9474d68-g7s8k"
+            "name": "scanner-6bd9474d68-wd8lz"
           },
           "what": "pod requires node labels sandbox.example.com/runtime=gvisor",
-          "command": "kubectl get pod scanner-6bd9474d68-g7s8k -n kd-runtimeclass-node-selector -o jsonpath='{.spec.nodeSelector}'"
+          "command": "kubectl get pod scanner-6bd9474d68-wd8lz -n kd-runtimeclass-node-selector -o jsonpath='{.spec.nodeSelector}'"
         },
         {
           "object": {
@@ -58,7 +58,7 @@
         {
           "kind": "Pod",
           "namespace": "kd-runtimeclass-node-selector",
-          "name": "scanner-6bd9474d68-g7s8k"
+          "name": "scanner-6bd9474d68-wd8lz"
         }
       ]
     }

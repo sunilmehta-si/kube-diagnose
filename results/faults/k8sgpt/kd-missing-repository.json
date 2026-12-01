@@ -2,7 +2,7 @@
   "provider": "",
   "errors": null,
   "status": "ProblemDetected",
-  "problems": 2,
+  "problems": 3,
   "results": [
     {
       "kind": "Deployment",
@@ -14,11 +14,25 @@
           "Sensitive": [
             {
               "Unmasked": "kd-missing-repository",
-              "Masked": "UEJEYm1xNEdnX3dOZ0x0VDEjeGpr"
+              "Masked": "Z2NIMSZnRVBqKmhUNWMhdVVDKXZ7"
             },
             {
               "Unmasked": "web",
-              "Masked": "I0xO"
+              "Masked": "X3Vp"
+            }
+          ]
+        },
+        {
+          "Text": "Deployment kd-missing-repository/web has condition Progressing=False, reason ProgressDeadlineExceeded: ReplicaSet \"web-ffc979654\" has timed out progressing.",
+          "KubernetesDoc": "",
+          "Sensitive": [
+            {
+              "Unmasked": "kd-missing-repository",
+              "Masked": "R1NaVEpwaiZOUnctZDl3ODF2S2pv"
+            },
+            {
+              "Unmasked": "web",
+              "Masked": "Pmkl"
             }
           ]
         }
@@ -28,7 +42,7 @@
     },
     {
       "kind": "Pod",
-      "name": "kd-missing-repository/web-ffc979654-nbjwk",
+      "name": "kd-missing-repository/web-ffc979654-gv629",
       "error": [
         {
           "Text": "Back-off pulling image \"ghcr.io/sunilmehta-si/kube-diagnose-missing:1.0.0\": ErrImagePull: failed to pull and unpack image \"ghcr.io/sunilmehta-si/kube-diagnose-missing:1.0.0\": failed to resolve reference \"ghcr.io/sunilmehta-si/kube-diagnose-missing:1.0.0\": failed to authorize: failed to fetch anonymous token: unexpected status from GET request to https://ghcr.io/token?scope=repository%3Asunilmehta-si%2Fkube-diagnose-missing%3Apull\u0026service=ghcr.io: 403 Forbidden",

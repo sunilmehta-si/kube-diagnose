@@ -14,11 +14,11 @@
           "Sensitive": [
             {
               "Unmasked": "kd-arg-trailing-newline",
-              "Masked": "N0Y0e0hsdFdsT2s5VmxXTWJ7XTU/S0g="
+              "Masked": "UTsjTSV5LE1yRV1lZWx2I115M0wwV3Y="
             },
             {
               "Unmasked": "web",
-              "Masked": "fDQ2"
+              "Masked": "SmY3"
             }
           ]
         }
@@ -28,10 +28,10 @@
     },
     {
       "kind": "Pod",
-      "name": "kd-arg-trailing-newline/web-d76f578b5-pv45m",
+      "name": "kd-arg-trailing-newline/web-d76f578b5-pdgkn",
       "error": [
         {
-          "Text": "the termination reason is Error exitCode=1 container=web pod=web-d76f578b5-pv45m",
+          "Text": "the termination reason is Error exitCode=1 container=web pod=web-d76f578b5-pdgkn",
           "KubernetesDoc": "",
           "Sensitive": []
         }

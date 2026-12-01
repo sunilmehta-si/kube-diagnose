@@ -18,10 +18,18 @@ func storageFindings(ix *index) []Finding {
 		if f := resizeFailed(ix, pvc); f != nil {
 			out = append(out, *f)
 		}
+		if f := dataSourceIgnored(ix, pvc); f != nil {
+			out = append(out, *f)
+			continue
+		}
 		if pvc.Status.Phase == "Lost" {
 			out = append(out, lostClaim(ix, pvc))
 		}
 		if pvc.Status.Phase != "Pending" {
+			continue
+		}
+		if f := dataSourceMissing(ix, pvc); f != nil {
+			out = append(out, *f)
 			continue
 		}
 		if f := pendingClaim(ix, pvc); f != nil {
@@ -389,4 +397,128 @@ func claimBeingDeleted(ix *index, p kube.Pod) *problem {
 		return newProblem(p, "", "KD254", "Claim is being deleted while pods still use it", Critical, cause, "pvcdeleting|"+name, fix, ev...)
 	}
 	return nil
+}
+
+// reSnapshotMissing is a provisioner that looked for the claim's VolumeSnapshot and did not find it, or found no
+// snapshot API in the cluster at all.
+var reSnapshotMissing = regexp.MustCompile(`(?i)(?:volumesnapshot|snapshot)[^"]*"?([a-z0-9.-]+)"? not found|error getting snapshot ([a-z0-9.-]+) from api server|could not find the requested resource \(get volumesnapshots`)
+
+// dataSourceMissing is KD255: a pending claim is to be filled from another claim (a clone) or from a
+// VolumeSnapshot, and that source does not exist, so the provisioner creates nothing and the claim waits for
+// good. A restore manifest applied to the wrong namespace, or after the snapshot was pruned, does it.
+func dataSourceMissing(ix *index, pvc kube.PersistentVolumeClaim) *Finding {
+	src := pvc.Spec.DataSourceRef
+	if src == nil {
+		src = pvc.Spec.DataSource
+	}
+	if src == nil || src.Name == "" {
+		return nil
+	}
+	ns, name := pvc.Metadata.Namespace, pvc.Metadata.Name
+	srcNS := ns
+	if src.Namespace != nil && *src.Namespace != "" {
+		srcNS = *src.Namespace
+	}
+	ref := pvc.Ref()
+	state := Evidence{Object: ref, What: fmt.Sprintf("PersistentVolumeClaim %s is Pending and names %s %s as its data source", name, src.Kind, src.Name),
+		Command: cmdGet("pvc", ns, name, "{.status.phase}{\" \"}{.spec.dataSourceRef}")}
+	f := &Finding{Rule: "KD255", Title: "Claim's data source does not exist", Severity: Critical, Object: ref}
+	switch {
+	case src.Kind == "PersistentVolumeClaim" && (src.APIGroup == nil || *src.APIGroup == ""):
+		if !ix.read("persistentvolumeclaims") || !ix.nsRead(srcNS) || ix.pvcs[nsName{srcNS, src.Name}] != nil {
+			return nil
+		}
+		f.Cause = fmt.Sprintf("PersistentVolumeClaim %s is to be a copy of claim %s (its dataSource), and no claim of that name exists in namespace %s, so the provisioner has nothing to copy and creates no volume", name, src.Name, srcNS)
+		f.Fix = "Create the claim again with the name of the claim to copy (a claim's data source cannot be changed), or without a dataSource if an empty volume is what is wanted. A clone is made from a claim of the same namespace and StorageClass."
+		var have []string
+		for _, c := range ix.s.PVCs {
+			if c.Metadata.Namespace == srcNS && c.Metadata.Name != name {
+				have = append(have, c.Metadata.Name)
+			}
+		}
+		if meant := nearestName(src.Name, have); meant != "" {
+			f.Cause += fmt.Sprintf("; the namespace has claim %s, which differs by a letter or its spelling", meant)
+			f.Fix = fmt.Sprintf("Create the claim again with dataSource name %s (a claim's data source cannot be changed).", meant)
+		}
+		f.Evidence = []Evidence{state, {Object: kube.Ref{Kind: "PersistentVolumeClaim", Namespace: srcNS, Name: src.Name},
+			What: fmt.Sprintf("there is no PersistentVolumeClaim %s in namespace %s", src.Name, srcNS), Command: cmdGet("pvc", srcNS, src.Name, "")}}
+		return f
+	case src.Kind == "VolumeSnapshot":
+		// Snapshots are not read: the provisioner's own event says when the one named is not there.
+		for _, e := range ix.eventsFor(ref, "ProvisioningFailed") {
+			if !reSnapshotMissing.MatchString(e.Message) {
+				continue
+			}
+			f.Cause = fmt.Sprintf("PersistentVolumeClaim %s is to be restored from VolumeSnapshot %s (its dataSource), and the provisioner finds no such snapshot in namespace %s, so it creates no volume", name, src.Name, srcNS)
+			f.Fix = fmt.Sprintf("Check the snapshot's name and that it is in namespace %s and ready (kubectl get volumesnapshot -n %s): a restore reads a snapshot of the claim's own namespace. Then create the claim again; its data source cannot be changed.", srcNS, srcNS)
+			if strings.Contains(e.Message, "could not find the requested resource") {
+				f.Cause = fmt.Sprintf("PersistentVolumeClaim %s is to be restored from VolumeSnapshot %s, and the cluster does not serve VolumeSnapshots at all: the snapshot CRDs and controller are not installed", name, src.Name)
+				f.Fix = "Install the external-snapshotter CRDs and controller (and a CSI driver that supports snapshots), then create the snapshot and the claim again."
+			}
+			f.Evidence = []Evidence{state, eventEvidence(ref, e)}
+			return f
+		}
+	}
+	return nil
+}
+
+// copies reports whether a provisioner can fill a new volume from another claim or a snapshot. Only CSI drivers can;
+// the provisioners built into Kubernetes and the host-path ones of local clusters cannot, and do not refuse either:
+// they ignore the data source and hand over an empty volume.
+func copies(provisioner string) bool {
+	switch provisioner {
+	case "rancher.io/local-path", "k8s.io/minikube-hostpath", "docker.io/hostpath", "microk8s.io/hostpath":
+		return false
+	}
+	return !strings.HasPrefix(provisioner, "kubernetes.io/")
+}
+
+// classOf returns the StorageClass that provisions a claim: the one it names, or the cluster's default.
+func classOf(ix *index, pvc kube.PersistentVolumeClaim) *kube.StorageClass {
+	name := defaultClass(ix)
+	if pvc.Spec.StorageClassName != nil {
+		name = *pvc.Spec.StorageClassName
+	}
+	return ix.classes[name]
+}
+
+// dataSourceIgnored is KD257: a claim asks to be a copy of another claim, or a restore of a snapshot, and its
+// StorageClass's provisioner cannot copy. Nothing fails: the claim binds to a new, empty volume, and the app that
+// mounts it finds no data. A restore or clone manifest moved to a cluster with another storage driver, a local one
+// most of all, does this.
+func dataSourceIgnored(ix *index, pvc kube.PersistentVolumeClaim) *Finding {
+	src := pvc.Spec.DataSourceRef
+	if src == nil {
+		src = pvc.Spec.DataSource
+	}
+	sc := classOf(ix, pvc)
+	if src == nil || src.Name == "" || sc == nil || copies(sc.Provisioner) || (src.Kind != "PersistentVolumeClaim" && src.Kind != "VolumeSnapshot") {
+		return nil
+	}
+	ns, name := pvc.Metadata.Namespace, pvc.Metadata.Name
+	verb, what := "a copy of claim", "copy volumes"
+	if src.Kind == "VolumeSnapshot" {
+		verb, what = "restored from VolumeSnapshot", "restore snapshots"
+	}
+	state := "it will bind to a new, empty volume"
+	if pvc.Status.Phase == "Bound" {
+		state = fmt.Sprintf("it is bound to a new, empty volume (%s)", pvc.Spec.VolumeName)
+	}
+	var users []kube.Ref
+	for _, p := range ix.s.Pods {
+		for _, v := range p.Spec.Volumes {
+			if p.Metadata.Namespace == ns && v.PersistentVolumeClaim != nil && v.PersistentVolumeClaim.ClaimName == name {
+				users = append(users, p.Ref())
+			}
+		}
+	}
+	return &Finding{Rule: "KD257", Title: "Claim's data source is ignored: its provisioner cannot copy", Severity: Warning, Object: pvc.Ref(),
+		Cause: fmt.Sprintf("PersistentVolumeClaim %s is to be %s %s (its dataSource), and StorageClass %s is provisioned by %s, which cannot %s: it ignores the data source without an error, so %s and whatever mounts it finds no data",
+			name, verb, src.Name, sc.Metadata.Name, sc.Provisioner, what, state),
+		Evidence: []Evidence{{Object: pvc.Ref(), What: fmt.Sprintf("PersistentVolumeClaim %s names %s %s as its data source and is %s", name, src.Kind, src.Name, pvc.Status.Phase),
+			Command: cmdGet("pvc", ns, name, `{.spec.dataSourceRef}{" "}{.status.phase}{" "}{.spec.volumeName}`)},
+			{Object: kube.Ref{Kind: "StorageClass", Name: sc.Metadata.Name}, What: fmt.Sprintf("StorageClass %s's provisioner is %s", sc.Metadata.Name, sc.Provisioner),
+				Command: cmdGet("storageclass", "", sc.Metadata.Name, "{.provisioner}")}},
+		Fix:     fmt.Sprintf("Use a StorageClass whose CSI driver supports %s, or copy the data yourself: a Job that mounts both claims and copies from one to the other. The claim's data source cannot be changed, and deleting the claim deletes only the empty volume.", map[string]string{"copy volumes": "cloning", "restore snapshots": "snapshots"}[what]),
+		Affects: users}
 }

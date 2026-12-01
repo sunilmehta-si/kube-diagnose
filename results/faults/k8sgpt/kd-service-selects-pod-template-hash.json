@@ -14,11 +14,11 @@
           "Sensitive": [
             {
               "Unmasked": "app",
-              "Masked": "Tlk5"
+              "Masked": "RCRE"
             },
             {
               "Unmasked": "web",
-              "Masked": "IyFv"
+              "Masked": "USQl"
             }
           ]
         },
@@ -28,11 +28,11 @@
           "Sensitive": [
             {
               "Unmasked": "pod-template-hash",
-              "Masked": "WSc2OWYtcW4zVDFDd2JLKW4="
+              "Masked": "ZEM3MTpSLnIjPzhmLGQzKy4="
             },
             {
               "Unmasked": "5d9f7c6b8d",
-              "Masked": "T2QpQGxKJH17ZQ=="
+              "Masked": "SVBLN3RqNj0rOA=="
             }
           ]
         }

@@ -1,0 +1,43 @@
+{
+  "provider": "",
+  "errors": null,
+  "status": "ProblemDetected",
+  "problems": 2,
+  "results": [
+    {
+      "kind": "Deployment",
+      "name": "kd-rollout-blocked-by-anti-affinity/web",
+      "error": [
+        {
+          "Text": "Deployment kd-rollout-blocked-by-anti-affinity/web has condition Progressing=False, reason ProgressDeadlineExceeded: ReplicaSet \"web-848dcd8f85\" has timed out progressing.",
+          "KubernetesDoc": "",
+          "Sensitive": [
+            {
+              "Unmasked": "kd-rollout-blocked-by-anti-affinity",
+              "Masked": "NCNzUEM+QUoifXBBSDdnJSd5JWdALmhfVCx5NnIuaU9VXng="
+            },
+            {
+              "Unmasked": "web",
+              "Masked": "KkVp"
+            }
+          ]
+        }
+      ],
+      "details": "",
+      "parentObject": ""
+    },
+    {
+      "kind": "Pod",
+      "name": "kd-rollout-blocked-by-anti-affinity/web-848dcd8f85-txxwv",
+      "error": [
+        {
+          "Text": "0/1 nodes are available: 1 node(s) didn't match pod anti-affinity rules. preemption: 0/1 nodes are available: 1 No preemption victims found for incoming pod.",
+          "KubernetesDoc": "",
+          "Sensitive": []
+        }
+      ],
+      "details": "",
+      "parentObject": "Deployment/web"
+    }
+  ]
+}

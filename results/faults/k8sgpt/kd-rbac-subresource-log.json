@@ -5,19 +5,6 @@
   "problems": 2,
   "results": [
     {
-      "kind": "Pod",
-      "name": "kd-rbac-subresource-log/log-shipper-fd8ccbccf-jg526",
-      "error": [
-        {
-          "Text": "the last termination reason is Error container=shipper pod=log-shipper-fd8ccbccf-jg526",
-          "KubernetesDoc": "",
-          "Sensitive": []
-        }
-      ],
-      "details": "",
-      "parentObject": "Deployment/log-shipper"
-    },
-    {
       "kind": "Deployment",
       "name": "kd-rbac-subresource-log/log-shipper",
       "error": [
@@ -27,17 +14,30 @@
           "Sensitive": [
             {
               "Unmasked": "kd-rbac-subresource-log",
-              "Masked": "MlB9cmkmX01MVXRRRXFoQ01Hbl1YRHc="
+              "Masked": "ZkZTQ0NhTkdxbkw0YVkhTzcqVm5BYzk="
             },
             {
               "Unmasked": "log-shipper",
-              "Masked": "OVIxSCUzSCQ2KW4="
+              "Masked": "ZUAkeU1lS002Xlk="
             }
           ]
         }
       ],
       "details": "",
       "parentObject": ""
+    },
+    {
+      "kind": "Pod",
+      "name": "kd-rbac-subresource-log/log-shipper-fd8ccbccf-xqwcr",
+      "error": [
+        {
+          "Text": "the termination reason is Error exitCode=1 container=shipper pod=log-shipper-fd8ccbccf-xqwcr",
+          "KubernetesDoc": "",
+          "Sensitive": []
+        }
+      ],
+      "details": "",
+      "parentObject": "Deployment/log-shipper"
     }
   ]
 }

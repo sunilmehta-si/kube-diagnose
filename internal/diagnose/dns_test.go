@@ -121,3 +121,43 @@ func TestHostNetworkPodResolvesWithTheNodesDNS(t *testing.T) {
 		}
 	}
 }
+
+func TestClusterDNSDoesNotAnswerThePod(t *testing.T) {
+	s := snap()
+	deployment(s, "web", 1, 0)
+	p := pod("web-rs-a", "web")
+	crashed(&p, 1, "Error", 5)
+	s.Pods = []kube.Pod{p}
+	s.Services = []kube.Service{service("db", map[string]string{"app": "web"}, port(8080))}
+	s.Logs = []snapshot.Log{{Pod: p.Ref(), Container: "web", Previous: true, Lines: []string{`dial tcp: lookup db on 10.96.0.10:53: read udp 10.244.0.14:41822->10.96.0.10:53: i/o timeout`}}}
+	f := only(t, Diagnose(s))
+	expect(t, f, "KD382", "Deployment shop/web", "its lookup of db gets no answer from cluster DNS (10.96.0.10)", "no NetworkPolicy of its namespace keeps it from port 53")
+	if !strings.Contains(f.Fix, "kubectl get pods -n kube-system -l k8s-app=kube-dns") {
+		t.Errorf("fix %q", f.Fix)
+	}
+	for _, l := range []string{"Error: getaddrinfo EAI_AGAIN db", "socket.gaierror: [Errno -3] Temporary failure in name resolution"} {
+		s.Logs[0].Lines = []string{l}
+		expect(t, only(t, Diagnose(s)), "KD382", "Deployment shop/web", "no answer from cluster DNS")
+	}
+	// With every namespace read, the state of CoreDNS is part of the cause.
+	s.Namespaces = nil
+	dns := pod("coredns-1", "")
+	dns.Metadata.Namespace, dns.Metadata.Labels = "kube-system", map[string]string{"k8s-app": "kube-dns"}
+	dns.Status.Conditions[1].Status = "False"
+	dns.Status.ContainerStatuses[0].Ready = false
+	s.Pods = append(s.Pods, dns)
+	var got Finding
+	for _, x := range Diagnose(s).Findings {
+		if x.Rule == "KD382" {
+			got = x
+		}
+	}
+	expect(t, got, "KD382", "Deployment shop/web", "none of the 1 CoreDNS pods in kube-system is ready")
+	// A name that does not exist is another rule's, and so is a pod that an egress policy keeps from DNS.
+	s.Pods = s.Pods[:1]
+	s.Namespaces = []string{"shop"}
+	s.Logs[0].Lines = []string{"dial tcp: lookup cache on 10.96.0.10:53: no such host"}
+	if f = only(t, Diagnose(s)); f.Rule != "KD121" {
+		t.Errorf("NXDOMAIN: %s %s", f.Rule, f.Cause)
+	}
+}

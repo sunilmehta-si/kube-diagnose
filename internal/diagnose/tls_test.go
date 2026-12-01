@@ -333,3 +333,26 @@ func TestServerCannotLoadItsCertificateOrKey(t *testing.T) {
 		t.Errorf("fix %q", f.Fix)
 	}
 }
+
+func TestFindingsDoNotPrintAURLsPassword(t *testing.T) {
+	// The variable that holds the host is quoted in the fix; its password is not.
+	s := tlsSnapshot(`Get "https://db:8443/": tls: failed to verify certificate: x509: certificate is valid for db.shop.svc, not db`)
+	s.Pods[0].Spec.Containers[0].Env = []kube.EnvVar{{Name: "DB_URL", Value: "https://app:hunter2@db:8443/shop"}}
+	f := only(t, Diagnose(s))
+	if !strings.Contains(f.Fix, "(DB_URL=https://app:***@db:8443/shop)") {
+		t.Errorf("fix %q", f.Fix)
+	}
+	// A proxy written with credentials.
+	s = tlsSnapshot("GET http://db:8443/health", "wget: bad address 'proxy.corp.example'")
+	s.Pods[0].Spec.Containers[0].Env = []kube.EnvVar{{Name: "http_proxy", Value: "http://svc-shop:pr0xy-pass@proxy.corp.example:3128"}}
+	f = only(t, Diagnose(s))
+	expect(t, f, "KD338", "Deployment shop/web", "the proxy proxy.corp.example (http_proxy)")
+	for _, e := range f.Evidence {
+		if strings.Contains(e.What+e.Detail, "pr0xy-pass") || strings.Contains(f.Cause+f.Fix, "pr0xy-pass") {
+			t.Errorf("password printed: %s / %s", e.What, f.Cause)
+		}
+	}
+	if shown("redis://cache:6379/0") != "redis://cache:6379/0" || shown("postgres://app@db/shop") != "postgres://app@db/shop" {
+		t.Error("a URL with no password is shown as it is")
+	}
+}

@@ -42,6 +42,23 @@ type ObjectMeta struct {
 	Finalizers []string `json:"finalizers,omitempty"`
 }
 
+// LastApplied is the annotation kubectl apply keeps on an object: a copy of the whole manifest as it was applied.
+const LastApplied = "kubectl.kubernetes.io/last-applied-configuration"
+
+// UnmarshalJSON reads an object's metadata and leaves out kubectl's last-applied-configuration annotation: no rule
+// reads it, it repeats the object's spec, and a snapshot should not hold a second copy of every manifest.
+func (m *ObjectMeta) UnmarshalJSON(b []byte) error {
+	type plain ObjectMeta
+	if err := json.Unmarshal(b, (*plain)(m)); err != nil {
+		return err
+	}
+	delete(m.Annotations, LastApplied)
+	if len(m.Annotations) == 0 {
+		m.Annotations = nil
+	}
+	return nil
+}
+
 // Controller returns the owner that controls the object, if any.
 func (m ObjectMeta) Controller() (OwnerReference, bool) {
 	for _, o := range m.OwnerReferences {
@@ -671,11 +688,14 @@ type ServicePort struct {
 type Service struct {
 	Metadata ObjectMeta `json:"metadata"`
 	Spec     struct {
-		Type         string            `json:"type,omitempty"`
-		Selector     map[string]string `json:"selector,omitempty"`
-		Ports        []ServicePort     `json:"ports,omitempty"`
-		ClusterIP    string            `json:"clusterIP,omitempty"`
-		ExternalName string            `json:"externalName,omitempty"`
+		Type string `json:"type,omitempty"`
+		// LoadBalancerClass names the load balancer implementation a LoadBalancer Service is for; with it set, the
+		// cluster's default implementation leaves the Service alone.
+		LoadBalancerClass *string           `json:"loadBalancerClass,omitempty"`
+		Selector          map[string]string `json:"selector,omitempty"`
+		Ports             []ServicePort     `json:"ports,omitempty"`
+		ClusterIP         string            `json:"clusterIP,omitempty"`
+		ExternalName      string            `json:"externalName,omitempty"`
 		// PublishNotReadyAddresses gives pods DNS records before they are ready, which peers that find each other by
 		// name while they start need.
 		PublishNotReadyAddresses bool `json:"publishNotReadyAddresses,omitempty"`
@@ -821,6 +841,14 @@ type Workload struct {
 		ProgressDeadlineSeconds *int32 `json:"progressDeadlineSeconds,omitempty"`
 		// PodManagementPolicy is a StatefulSet's: OrderedReady (the default) creates pod n only once pod n-1 is ready.
 		PodManagementPolicy string `json:"podManagementPolicy,omitempty"`
+		// Strategy is a Deployment's: RollingUpdate (the default) or Recreate, which stops the old pods first.
+		Strategy struct {
+			Type          string `json:"type,omitempty"`
+			RollingUpdate *struct {
+				MaxUnavailable *IntOrString `json:"maxUnavailable,omitempty"`
+				MaxSurge       *IntOrString `json:"maxSurge,omitempty"`
+			} `json:"rollingUpdate,omitempty"`
+		} `json:"strategy,omitempty"`
 		// UpdateStrategy is a StatefulSet's or DaemonSet's: RollingUpdate (the default) or OnDelete, which replaces
 		// a pod with the new template only when the pod is deleted.
 		UpdateStrategy struct {
@@ -979,8 +1007,12 @@ type PersistentVolumeClaim struct {
 		// VolumeMode is Filesystem (the default) or Block; a claim binds only to a volume of the same mode.
 		VolumeMode string `json:"volumeMode,omitempty"`
 		// Selector narrows the PersistentVolumes the claim may bind to by their labels.
-		Selector  *LabelSelector `json:"selector,omitempty"`
-		Resources struct {
+		Selector *LabelSelector `json:"selector,omitempty"`
+		// DataSource and DataSourceRef name what a new volume is filled from: another claim (a clone) or a
+		// VolumeSnapshot. The API keeps the two in step; DataSourceRef may also name another namespace.
+		DataSource    *DataSource `json:"dataSource,omitempty"`
+		DataSourceRef *DataSource `json:"dataSourceRef,omitempty"`
+		Resources     struct {
 			Requests map[string]string `json:"requests,omitempty"`
 		} `json:"resources,omitempty"`
 	} `json:"spec"`
@@ -989,6 +1021,14 @@ type PersistentVolumeClaim struct {
 		Capacity   map[string]string `json:"capacity,omitempty"`
 		Conditions []Condition       `json:"conditions,omitempty"`
 	} `json:"status"`
+}
+
+// DataSource is what a claim's volume is to be filled from.
+type DataSource struct {
+	APIGroup  *string `json:"apiGroup,omitempty"`
+	Kind      string  `json:"kind"`
+	Name      string  `json:"name"`
+	Namespace *string `json:"namespace,omitempty"`
 }
 
 func (p PersistentVolumeClaim) Ref() Ref {

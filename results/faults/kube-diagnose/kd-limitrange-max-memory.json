@@ -4,7 +4,7 @@
   "namespaces": [
     "kd-limitrange-max-memory"
   ],
-  "collectedAt": "2026-11-30 11:00 UTC",
+  "collectedAt": "2026-12-01 07:06 UTC",
   "findings": [
     {
       "rule": "KD174",
@@ -24,7 +24,7 @@
             "name": "web-6bc7c8f797"
           },
           "what": "event FailedCreate (8 times)",
-          "detail": "(combined from similar events): Error creating: pods \"web-6bc7c8f797-f6gk7\" is forbidden: maximum memory usage per Container is 64Mi, but limit is 128Mi",
+          "detail": "(combined from similar events): Error creating: pods \"web-6bc7c8f797-rnndr\" is forbidden: maximum memory usage per Container is 64Mi, but limit is 128Mi",
           "command": "kubectl get events -n kd-limitrange-max-memory --field-selector involvedObject.kind=ReplicaSet,involvedObject.name=web-6bc7c8f797"
         },
         {

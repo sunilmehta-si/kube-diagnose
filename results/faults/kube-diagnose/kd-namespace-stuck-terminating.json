@@ -4,7 +4,7 @@
   "namespaces": [
     "kd-namespace-stuck-terminating"
   ],
-  "collectedAt": "2026-11-30 11:01 UTC",
+  "collectedAt": "2026-12-01 07:07 UTC",
   "findings": [
     {
       "rule": "KD197",
@@ -14,14 +14,14 @@
         "kind": "Namespace",
         "name": "kd-namespace-stuck-terminating"
       },
-      "cause": "namespace kd-namespace-stuck-terminating was deleted 9m0s ago and is still Terminating: 1 configmaps cannot be deleted until finalizer tenants.example.com/cleanup is removed, and nothing has removed it",
+      "cause": "namespace kd-namespace-stuck-terminating was deleted 10m0s ago and is still Terminating: 1 configmaps cannot be deleted until finalizer tenants.example.com/cleanup is removed, and nothing has removed it",
       "evidence": [
         {
           "object": {
             "kind": "Namespace",
             "name": "kd-namespace-stuck-terminating"
           },
-          "what": "namespace was deleted at 2026-11-30T10:52:06Z and its phase is Terminating",
+          "what": "namespace was deleted at 2026-12-01T06:56:44Z and its phase is Terminating",
           "command": "kubectl get namespace kd-namespace-stuck-terminating -o jsonpath='{.metadata.deletionTimestamp}{\"\\n\"}{range .status.conditions[*]}{.type}={.status}: {.message}{\"\\n\"}{end}'"
         },
         {

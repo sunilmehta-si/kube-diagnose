@@ -1,0 +1,21 @@
+{
+  "namespace": "kd-rollout-blocked-by-host-port",
+  "description": "Deployment web's one pod holds host port 18080, and its rolling update will not remove that pod until a new one is ready, while the new pod cannot be placed until the port is free, so the rollout hangs.",
+  "rule": "KD248",
+  "object": "Deployment/web",
+  "keywords": [
+    [
+      "host port 18080",
+      "hostPort 18080"
+    ],
+    [
+      "earlier revision",
+      "old pod",
+      "same Deployment"
+    ],
+    [
+      "maxUnavailable",
+      "neither moves"
+    ]
+  ]
+}

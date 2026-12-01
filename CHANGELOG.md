@@ -2,6 +2,47 @@
 
 ## [Unreleased]
 
+## [0.20.0] - 2026-12-01
+
+- The fault suite's committed run (46594174358): kube-diagnose names the root cause in its first finding, with the
+  exact rule and object, for 290 of 290 faults and raises no false alarm; k8sgpt v0.4.41 names 36, 9 of them first.
+
+### Added
+- 14 rules, 274 in all (`docs/rules.md`):
+  - a pod's identity in its cloud: an SDK that finds no credentials because the pod's ServiceAccount is linked to no
+    IAM role, Google service account or Azure identity (KD347); an identity that does not trust the ServiceAccount,
+    with the subject or member to add (KD348); an app refused a permission as the node, whose identity it fell back
+    on (KD349);
+  - what a container meets on its node: a JVM or Node heap that fills inside the memory limit (KD319), the pod's
+    process limit (KD350), the node's inotify limits (KD351), the open file limit (KD352), a disk too full to pull
+    an image (KD353), and a runtime that will not guess the registry of a short image name (KD354);
+  - workloads and storage: a rolling update that waits on its own old pod for a host port, an anti-affinity rule, a
+    ReadWriteOnce volume or a ReadWriteOncePod claim (KD248); a pending claim whose clone source or VolumeSnapshot
+    does not exist (KD255); a pod no node takes because each is at its limit of attached volumes (KD256); a clone
+    or restore whose provisioner cannot copy, which binds an empty volume without an error (KD257);
+  - networking: lookups that get no answer from cluster DNS while nothing in the pod or its namespace explains it
+    (KD382).
+- A Deployment's update strategy, a claim's dataSource and a Service's loadBalancerClass are read.
+- 5 fault scenarios, 290 broken namespaces in all: three rollouts that wait on their own old pod, a clone that
+  kind's provisioner binds empty and a LoadBalancer Service of a class nothing implements. The other new rules need a
+  cloud, a JVM or a node at its limits, which a kind cluster does not give, and are held by unit tests on the
+  messages.
+
+### Changed
+- With more than one namespace read, a missing ConfigMap, Secret, claim, ServiceAccount or Service that exists under
+  the very name in another namespace is said to be there (KD130, KD131, KD153, KD171, KD121, KD165, KD362), with the
+  name that resolves from here for a Service (db.data).
+- KD142 explains the taints Kubernetes, the GPU operator and autoscalers set themselves (not-ready, disk-pressure,
+  control-plane, uninitialized, nvidia.com/gpu, a node being removed), most of which are not to be tolerated.
+- KD168 says when a LoadBalancer Service names a loadBalancerClass that no controller implements.
+- KD192 says why this pod was the one evicted: the container the kubelet measured, its use and its request.
+- KD110 names more signals behind an exit code, and says what SIGILL means: a binary built for processor features
+  the node lacks.
+- A snapshot leaves out kubectl's last-applied-configuration annotation, a second copy of each manifest.
+- `record --redact` replaces annotation values (but Kubernetes' own, numbers and booleans) and the credentials a pod
+  spec holds in the clear: variables and flags named for a password, token or key, and a connection URL's password.
+- Findings print a URL's password as `***`.
+
 ## [0.19.0] - 2026-11-30
 
 - The fault suite's committed run (46403732042): kube-diagnose names the root cause in its first finding, with the

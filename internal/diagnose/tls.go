@@ -230,11 +230,20 @@ func certCovers(name, host string) bool {
 	return ok && dotted && strings.EqualFold(rest, after)
 }
 
+// reURLPassword is the password of a URL written with one: postgres://app:hunter2@db/shop.
+var reURLPassword = regexp.MustCompile(`(://[^/\s:@]*:)[^/\s@]+(@)`)
+
+// shown is a value as a finding may print it: a URL's password is replaced with ***, since findings are pasted into
+// tickets and chats.
+func shown(v string) string {
+	return reURLPassword.ReplaceAllString(v, "${1}***${2}")
+}
+
 // envNaming returns the variable of a container whose value holds a host name, as NAME=value.
 func envNaming(c kube.Container, host string) string {
 	for _, e := range c.Env {
 		if host != "" && wordIn(e.Value, host) {
-			return fmt.Sprintf("%s=%s", e.Name, e.Value)
+			return fmt.Sprintf("%s=%s", e.Name, shown(e.Value))
 		}
 	}
 	return ""

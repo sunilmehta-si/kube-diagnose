@@ -27,11 +27,11 @@
           "Sensitive": [
             {
               "Unmasked": "kd-rolebinding-subject-missing",
-              "Masked": "WFFKM211bTx1K0ZRdTd0ZmN4MyZNbjV2bEVudDww"
+              "Masked": "I2I5UFFWZlYzPWsnM3YkLCopNXxDSWYoeDlwMnVm"
             },
             {
               "Unmasked": "worker",
-              "Masked": "RipxeWFT"
+              "Masked": "KH1UKVo8"
             }
           ]
         }
@@ -41,10 +41,10 @@
     },
     {
       "kind": "Pod",
-      "name": "kd-rolebinding-subject-missing/worker-7ff79c9999-njplx",
+      "name": "kd-rolebinding-subject-missing/worker-7ff79c9999-mqw2t",
       "error": [
         {
-          "Text": "the termination reason is Error exitCode=1 container=worker pod=worker-7ff79c9999-njplx",
+          "Text": "the last termination reason is Error container=worker pod=worker-7ff79c9999-mqw2t",
           "KubernetesDoc": "",
           "Sensitive": []
         }

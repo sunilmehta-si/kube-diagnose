@@ -1,0 +1,15 @@
+{
+  "namespace": "kd-loadbalancer-class-unknown",
+  "description": "Service web is of type LoadBalancer with loadBalancerClass example.com/internal-lb, a class no controller in the cluster implements, so it never gets an address.",
+  "rule": "KD168",
+  "object": "Service/web",
+  "keywords": [
+    [
+      "loadBalancerClass",
+      "load balancer class"
+    ],
+    [
+      "example.com/internal-lb"
+    ]
+  ]
+}

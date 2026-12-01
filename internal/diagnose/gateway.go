@@ -288,6 +288,10 @@ func routeBackendFindings(ix *index, rt kube.Route) []Finding {
 	if len(fixes) > 0 {
 		fix = fmt.Sprintf("Correct the backendRef's name in %s %s (%s), or create the Service if it is another.", rt.Kind, rt.Metadata.Name, strings.Join(fixes, ", "))
 	}
+	if svc, nss := serviceElsewhere(ix, rt.Metadata.Namespace, local); svc != "" && len(fixes) == 0 {
+		note = fmt.Sprintf("; Service %s is in %s, and a backendRef with no namespace means the route's own", svc, inNamespaces(nss))
+		fix = fmt.Sprintf("Name the namespace in the backendRef (namespace: %s), and let the route in: a ReferenceGrant in namespace %s from kind %s of namespace %s to Services.", nss[0], nss[0], rt.Kind, rt.Metadata.Namespace)
+	}
 	return []Finding{{Rule: "KD362", Title: "Route sends traffic to a Service that does not exist", Severity: Critical, Object: rt.Ref(),
 		Cause: fmt.Sprintf("%s %s sends traffic to Service %s, which does not exist, so the Gateway answers the requests that rule matches with an error (HTTP 500, as the Gateway API requires for a backend it cannot resolve)%s",
 			rt.Kind, rt.Metadata.Name, strings.Join(parts, " and "), note),

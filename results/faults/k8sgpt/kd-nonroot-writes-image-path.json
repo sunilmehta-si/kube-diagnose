@@ -2,8 +2,21 @@
   "provider": "",
   "errors": null,
   "status": "ProblemDetected",
-  "problems": 2,
+  "problems": 3,
   "results": [
+    {
+      "kind": "Pod",
+      "name": "kd-nonroot-writes-image-path/web-8cbd88466-9dtrz",
+      "error": [
+        {
+          "Text": "the last termination reason is Error container=web pod=web-8cbd88466-9dtrz",
+          "KubernetesDoc": "",
+          "Sensitive": []
+        }
+      ],
+      "details": "",
+      "parentObject": "Deployment/web"
+    },
     {
       "kind": "Deployment",
       "name": "kd-nonroot-writes-image-path/web",
@@ -14,30 +27,31 @@
           "Sensitive": [
             {
               "Unmasked": "kd-nonroot-writes-image-path",
-              "Masked": "UUIkXiovbVR0Zyp2MGU8aTI5S25TLDdYbnFRKg=="
+              "Masked": "WSdsMUg2RUAqfT92PnpMc2FFfHYyayFCTzVzbg=="
             },
             {
               "Unmasked": "web",
-              "Masked": "USwi"
+              "Masked": "ekpB"
+            }
+          ]
+        },
+        {
+          "Text": "Deployment kd-nonroot-writes-image-path/web has condition Progressing=False, reason ProgressDeadlineExceeded: ReplicaSet \"web-8cbd88466\" has timed out progressing.",
+          "KubernetesDoc": "",
+          "Sensitive": [
+            {
+              "Unmasked": "kd-nonroot-writes-image-path",
+              "Masked": "Ois1P3YzPUllRSlPQ2dFSDVSVkJ5W3VWU0wjZA=="
+            },
+            {
+              "Unmasked": "web",
+              "Masked": "Z1hv"
             }
           ]
         }
       ],
       "details": "",
       "parentObject": ""
-    },
-    {
-      "kind": "Pod",
-      "name": "kd-nonroot-writes-image-path/web-8cbd88466-lvzv8",
-      "error": [
-        {
-          "Text": "the last termination reason is Error container=web pod=web-8cbd88466-lvzv8",
-          "KubernetesDoc": "",
-          "Sensitive": []
-        }
-      ],
-      "details": "",
-      "parentObject": "Deployment/web"
     }
   ]
 }

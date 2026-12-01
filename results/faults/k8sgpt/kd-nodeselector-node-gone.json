@@ -2,7 +2,7 @@
   "provider": "",
   "errors": null,
   "status": "ProblemDetected",
-  "problems": 2,
+  "problems": 3,
   "results": [
     {
       "kind": "Deployment",
@@ -14,11 +14,25 @@
           "Sensitive": [
             {
               "Unmasked": "kd-nodeselector-node-gone",
-              "Masked": "I31MNjltKjJhQzRRQEJjTDY0K1pJVzReZA=="
+              "Masked": "bVYsUXZ6ZjdXZl4hSkwkSzdmPUZwRHMjcQ=="
             },
             {
               "Unmasked": "web",
-              "Masked": "NkZQ"
+              "Masked": "Umo3"
+            }
+          ]
+        },
+        {
+          "Text": "Deployment kd-nodeselector-node-gone/web has condition Progressing=False, reason ProgressDeadlineExceeded: ReplicaSet \"web-9755df678\" has timed out progressing.",
+          "KubernetesDoc": "",
+          "Sensitive": [
+            {
+              "Unmasked": "kd-nodeselector-node-gone",
+              "Masked": "JHUyKmxWRlM2QTFrQUpoRTBRKXhPTmctPw=="
+            },
+            {
+              "Unmasked": "web",
+              "Masked": "JnZw"
             }
           ]
         }
@@ -28,7 +42,7 @@
     },
     {
       "kind": "Pod",
-      "name": "kd-nodeselector-node-gone/web-9755df678-qsjfc",
+      "name": "kd-nodeselector-node-gone/web-9755df678-92gxm",
       "error": [
         {
           "Text": "0/1 nodes are available: 1 node(s) didn't match Pod's node affinity/selector. preemption: 0/1 nodes are available: 1 Preemption is not helpful for scheduling.",

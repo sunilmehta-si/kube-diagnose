@@ -64,6 +64,9 @@ type affinity struct {
 	PodAffinity *struct {
 		Required []podAffinityTerm `json:"requiredDuringSchedulingIgnoredDuringExecution,omitempty"`
 	} `json:"podAffinity,omitempty"`
+	PodAntiAffinity *struct {
+		Required []podAffinityTerm `json:"requiredDuringSchedulingIgnoredDuringExecution,omitempty"`
+	} `json:"podAntiAffinity,omitempty"`
 }
 
 type podAffinityTerm struct {

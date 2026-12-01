@@ -1,0 +1,107 @@
+package diagnose
+
+import (
+	"strings"
+	"testing"
+
+	"github.com/sunilmehta-si/kube-diagnose/internal/kube"
+	"github.com/sunilmehta-si/kube-diagnose/internal/snapshot"
+)
+
+func limitApp(log ...string) *snapshot.Snapshot {
+	s := snap()
+	deployment(s, "web", 1, 0)
+	p := pod("web-rs-a", "web")
+	crashed(&p, 1, "Error", 5)
+	s.Pods = []kube.Pod{p}
+	s.Logs = []snapshot.Log{{Pod: p.Ref(), Container: "web", Previous: true, Lines: log}}
+	return s
+}
+
+func TestNodesInotifyLimitIsUsedUp(t *testing.T) {
+	// No instances left: the kernel says too many open files.
+	s := limitApp(`level=error msg="error creating promtail" error="failed to make file target manager: failed to create fsnotify watcher: too many open files"`)
+	f := only(t, Diagnose(s))
+	expect(t, f, "KD351", "Deployment shop/web", "cannot watch files for changes: node node-1 has no inotify instances (fs.inotify.max_user_instances, 128 by default) left", `the kernel's "too many open files" here is about that`)
+	if !strings.Contains(f.Fix, "Raise fs.inotify.max_user_instances on the node") || !strings.Contains(f.Fix, "not a namespaced sysctl") {
+		t.Errorf("fix %q", f.Fix)
+	}
+	// No watches left: it says no space left on device.
+	for _, l := range []string{
+		"Error: ENOSPC: System limit for number of file watchers reached, watch '/app/src'",
+		"tail: inotify resources exhausted: no space left on device (inotify_add_watch)",
+		"inotify watch limit reached",
+	} {
+		s.Logs[0].Lines = []string{l}
+		f = only(t, Diagnose(s))
+		expect(t, f, "KD351", "Deployment shop/web", "has no inotify watches (fs.inotify.max_user_watches) left", `"no space left on device"`)
+	}
+}
+
+func TestContainerCannotStartMoreProcessesOrThreads(t *testing.T) {
+	s := limitApp("[1764490000.123][warning][os,thread] Failed to start thread - pthread_create failed (EAGAIN) for attributes: stacksize: 1024k",
+		"java.lang.OutOfMemoryError: unable to create native thread: possibly out of memory or process/resource limits reached")
+	s.Pods[0].Spec.Containers[0].Resources.Limits = map[string]string{"memory": "2Gi"}
+	f := only(t, Diagnose(s))
+	expect(t, f, "KD350", "Deployment shop/web", "cannot start another process or thread (EAGAIN)", "the kubelet's podPidsLimit", "memory and files are not what is short")
+	if !strings.Contains(f.Fix, "kubectl get --raw /api/v1/nodes/node-1/proxy/configz") {
+		t.Errorf("fix %q", f.Fix)
+	}
+	for _, l := range []string{
+		"sh: fork: retry: Resource temporarily unavailable",
+		"RuntimeError: can't start new thread",
+		"runtime: failed to create new OS thread (have 4096 already; errno=11)",
+	} {
+		s.Logs[0].Lines = []string{l}
+		expect(t, only(t, Diagnose(s)), "KD350", "Deployment shop/web", "the limit on their number is reached")
+	}
+}
+
+func TestContainerIsAtItsLimitOfOpenFiles(t *testing.T) {
+	s := limitApp("2026/12/01 08:15:02 http: Accept error: accept tcp [::]:8080: accept4: too many open files; retrying in 1s", "fatal: listener closed")
+	f := only(t, Diagnose(s))
+	expect(t, f, "KD352", "Deployment shop/web", "at its limit of open files and sockets (EMFILE)", "No field of a pod sets that limit")
+	if !strings.Contains(f.Fix, "raise its own soft limit") {
+		t.Errorf("fix %q", f.Fix)
+	}
+	s.Logs[0].Lines = []string{"Error: EMFILE: too many open files, open '/app/data/cache/4f1a.json'"}
+	expect(t, only(t, Diagnose(s)), "KD352", "Deployment shop/web", "limit of open files")
+	// The same words about a file watcher are the node's inotify limit.
+	s.Logs[0].Lines = []string{"failed to create fsnotify watcher: too many open files"}
+	expect(t, only(t, Diagnose(s)), "KD351", "Deployment shop/web", "inotify instances")
+}
+
+func TestNodeHasNoDiskSpaceLeftForTheImage(t *testing.T) {
+	s := snap()
+	deployment(s, "web", 1, 0)
+	p := pod("web-rs-a", "web")
+	waiting(&p, "ImagePullBackOff", `Back-off pulling image "registry.example.com/shop/web:1.4.2"`)
+	p.Status.Phase = "Pending"
+	s.Pods = []kube.Pod{p}
+	s.Events = []kube.Event{event("Pod", "web-rs-a", "Failed", `Failed to pull image "registry.example.com/shop/web:1.4.2": failed to pull and unpack image "registry.example.com/shop/web:1.4.2": failed to extract layer sha256:4f4fb700ef54: write /var/lib/containerd/io.containerd.snapshotter.v1.overlayfs/snapshots/812/fs/usr/lib/libpython3.so: no space left on device`, 0)}
+	f := only(t, Diagnose(s))
+	expect(t, f, "KD353", "Deployment shop/web", "cannot be pulled because the disk of node node-1 is full", "The registry and the image are fine")
+	if !strings.Contains(f.Fix, "crictl rmi --prune") {
+		t.Errorf("fix %q", f.Fix)
+	}
+}
+
+func TestImageNameHasNoRegistry(t *testing.T) {
+	s := snap()
+	deployment(s, "web", 1, 0)
+	p := pod("web-rs-a", "web")
+	p.Spec.Containers[0].Image = "nginx:1.29"
+	waiting(&p, "ErrImagePull", `rpc error: code = Unknown desc = short-name "nginx:1.29" did not resolve to an alias and no unqualified-search registries are defined in "/etc/containers/registries.conf"`)
+	p.Status.Phase = "Pending"
+	s.Pods = []kube.Pod{p}
+	f := only(t, Diagnose(s))
+	expect(t, f, "KD354", "Deployment shop/web", "image nginx:1.29 names no registry", "does not assume Docker Hub")
+	if !strings.Contains(f.Fix, "docker.io/library/nginx:1.29") {
+		t.Errorf("fix %q", f.Fix)
+	}
+	s.Pods[0].Spec.Containers[0].Image = "acme/web:2"
+	s.Pods[0].Status.ContainerStatuses[0].State.Waiting.Message = `Error: short-name resolution enforced but cannot prompt without a TTY`
+	if f = only(t, Diagnose(s)); !strings.Contains(f.Fix, "docker.io/acme/web:2") || f.Rule != "KD354" {
+		t.Errorf("%s fix %q", f.Rule, f.Fix)
+	}
+}

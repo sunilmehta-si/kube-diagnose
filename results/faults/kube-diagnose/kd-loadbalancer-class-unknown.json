@@ -1,0 +1,48 @@
+{
+  "context": "kind-kd-faults",
+  "serverVersion": "v1.37.0",
+  "namespaces": [
+    "kd-loadbalancer-class-unknown"
+  ],
+  "collectedAt": "2026-12-01 07:06 UTC",
+  "findings": [
+    {
+      "rule": "KD168",
+      "title": "LoadBalancer Service has no external address",
+      "severity": "warning",
+      "object": {
+        "kind": "Service",
+        "namespace": "kd-loadbalancer-class-unknown",
+        "name": "web"
+      },
+      "cause": "LoadBalancer Service web has had no external address for 10m0s: it asks for load balancer class example.com/internal-lb (spec.loadBalancerClass), so the cluster's default implementation leaves it alone, and no controller that implements that class has taken it",
+      "evidence": [
+        {
+          "object": {
+            "kind": "Service",
+            "namespace": "kd-loadbalancer-class-unknown",
+            "name": "web"
+          },
+          "what": "Service web has type LoadBalancer and no external address after 10m0s",
+          "command": "kubectl get service web -n kd-loadbalancer-class-unknown -o jsonpath='{.spec.type}{\" \"}{.status.loadBalancer}'"
+        },
+        {
+          "object": {
+            "kind": "Service",
+            "namespace": "kd-loadbalancer-class-unknown",
+            "name": "web"
+          },
+          "what": "the Service's loadBalancerClass is example.com/internal-lb",
+          "command": "kubectl get service web -n kd-loadbalancer-class-unknown -o jsonpath='{.spec.loadBalancerClass}'"
+        }
+      ],
+      "fix": "Install the controller that implements class example.com/internal-lb, or use a class the cluster has (or none, for its default). loadBalancerClass cannot be changed on a Service: delete it and create it again."
+    }
+  ],
+  "checked": {
+    "pods": 1,
+    "services": 1,
+    "persistentVolumeClaims": 0,
+    "nodes": 1
+  }
+}

@@ -522,6 +522,13 @@ var (
 	rePlainHTTP = regexp.MustCompile(`(?i)server gave HTTP response to HTTPS client`)
 )
 
+// reShortName is CRI-O (and podman) refusing an image written without a registry: its short-name-mode is
+// enforcing, and a kubelet cannot answer the prompt that asks which registry was meant.
+var reShortName = regexp.MustCompile(`(?i)short-name resolution enforced|short-name "[^"]*" did not resolve to an alias|short name mode is enforcing`)
+
+// rePullNoSpace is a pull that failed on the node, not at the registry: no room for the layers.
+var rePullNoSpace = regexp.MustCompile(`(?i)no space left on device`)
+
 func imagePull(ix *index, p kube.Pod, cs kube.ContainerStatus) *problem {
 	image := imageOf(p, cs)
 	ev := []Evidence{waitingEvidence(p, cs)}
@@ -534,6 +541,21 @@ func imagePull(ix *index, p kube.Pod, cs kube.ContainerStatus) *problem {
 		}
 	}
 	switch {
+	case rePullNoSpace.MatchString(msg):
+		node := orNode(p.Spec.NodeName)
+		return newProblem(p, cs.Name, "KD353", "Node has no disk space left for the image", Critical,
+			fmt.Sprintf("image %s cannot be pulled because the disk of %s is full: the runtime finds no space to store or unpack the image's layers. The registry and the image are fine", image, node), "pulldisk|"+p.Spec.NodeName,
+			fmt.Sprintf("Free space on %s: unused images (the kubelet's image garbage collection, or crictl rmi --prune on the node), old logs, and emptyDir data of other pods; or give the node a larger disk. A pod that fits elsewhere starts if it is deleted and placed on another node.", node),
+			append(ev, Evidence{Object: kube.Ref{Kind: "Node", Name: p.Spec.NodeName}, What: "the node's DiskPressure condition and ephemeral storage",
+				Command: cmdGet("node", "", p.Spec.NodeName, `{.status.conditions[?(@.type=="DiskPressure")].status}{" "}{.status.allocatable.ephemeral-storage}`)})...)
+	case reShortName.MatchString(msg):
+		full := "docker.io/library/" + image
+		if strings.Contains(image, "/") {
+			full = "docker.io/" + image
+		}
+		return newProblem(p, cs.Name, "KD354", "Image name has no registry, and the node will not guess one", Critical,
+			fmt.Sprintf("image %s names no registry, and the container runtime on %s (CRI-O) does not assume Docker Hub: it is set to refuse a short name it would have to guess the registry for, so it pulls nothing", image, orNode(p.Spec.NodeName)), "shortname|"+image,
+			fmt.Sprintf("Write the image with its registry: %s if it is the Docker Hub image. Short names work on containerd nodes, which assume docker.io, and not here.", full), ev...)
 	case reRateLimit.MatchString(msg):
 		return newProblem(p, cs.Name, "KD105", "Registry rate-limits the image pull", Critical,
 			fmt.Sprintf("the registry is rate-limiting pulls of image %s (it answered 429 Too Many Requests)", image), "ratelimit|"+registry(image),
@@ -820,6 +842,11 @@ func missingObject(ix *index, p kube.Pod, container, kind, name string, ev []Evi
 		cause += fmt.Sprintf("; the namespace has %s %s, which differs by a letter or its spelling", k, meant)
 		fix = fmt.Sprintf("Correct the name the pod refers to, %s, to %s, the %s the namespace has; or create %s %s if it is another.", name, meant, k, k, name)
 	}
+	if nss := ix.elsewhere(k, ns, name); len(nss) > 0 {
+		// The very name, in another namespace: the object was made, or the workload was, in the wrong place.
+		cause = fmt.Sprintf("%s needs %s %s, which does not exist in namespace %s; a %s of that name is in %s, and a pod reads only the ConfigMaps and Secrets of its own namespace", who, k, name, ns, k, inNamespaces(nss))
+		fix = fmt.Sprintf("Create %s %s in namespace %s too (kubectl get %s %s -n %s -o yaml shows it, to apply here with the namespace changed), or run the workload in %s.", k, name, ns, strings.ToLower(k), name, nss[0], inNamespaces(nss[:1]))
+	}
 	if m := reTokenSecret.FindStringSubmatch(name); m != nil && k == "Secret" && ix.sas[nsName{ns, m[1]}] {
 		// Before Kubernetes 1.24 every ServiceAccount had such a Secret, and manifests of that time mount it by name.
 		cause = fmt.Sprintf("%s needs Secret %s, which does not exist in namespace %s: the name is that of ServiceAccount %s's token Secret, and Kubernetes has not made those since 1.24", who, name, ns, m[1])
@@ -936,10 +963,10 @@ func mountProblem(ix *index, p kube.Pod) *problem {
 		if m[2] != "" {
 			cause = fmt.Sprintf("volume %s can be attached to one node at a time and is still in use by pod %s on another node", m[1], m[2])
 		}
-		return newProblem(p, "", "KD155", "Volume is attached to another node", Critical, cause, "multiattach|"+m[1],
+		return rolloutBlockedByOwnPod(ix, p, newProblem(p, "", "KD155", "Volume is attached to another node", Critical, cause, "multiattach|"+m[1],
 			"Let the other pod stop first (use the Recreate strategy for single-replica Deployments with ReadWriteOnce volumes, or a StatefulSet), or use a ReadWriteMany volume. If the other node is gone, check its VolumeAttachment.",
 			eventEvidence(p.Ref(), e), Evidence{Object: kube.Ref{Kind: "VolumeAttachment", Name: "*"}, What: "volume attachments",
-				Command: "kubectl get volumeattachments"})
+				Command: "kubectl get volumeattachments"}))
 	}
 	for _, e := range ix.eventsFor(p.Ref(), "FailedMount") {
 		ev := []Evidence{eventEvidence(p.Ref(), e)}
@@ -1332,6 +1359,15 @@ func crash(ix *index, p kube.Pod, cs kube.ContainerStatus) *problem {
 	if pr := shmTooSmall(p, cs, log.Lines, ev); pr != nil {
 		return pr
 	}
+	if pr := inotifyUsedUp(p, cs, log.Lines, ev); pr != nil {
+		return pr
+	}
+	if pr := processLimit(p, cs, log.Lines, ev); pr != nil {
+		return pr
+	}
+	if pr := heapExhausted(p, cs, log.Lines, ev); pr != nil {
+		return pr
+	}
 	if pr := noGPU(ix, p, cs, log.Lines, ev); pr != nil {
 		return pr
 	}
@@ -1419,6 +1455,9 @@ func crash(ix *index, p kube.Pod, cs kube.ContainerStatus) *problem {
 	if pr := readOnlyRoot(p, cs, log.Lines, ev); pr != nil {
 		return pr
 	}
+	if pr := openFileLimit(p, cs, log.Lines, ev); pr != nil {
+		return pr
+	}
 	if pr := portInUse(p, cs, log.Lines, ev); pr != nil {
 		return pr
 	}
@@ -1441,6 +1480,9 @@ func crash(ix *index, p kube.Pod, cs kube.ContainerStatus) *problem {
 		return pr
 	}
 	if pr := plainToTLSPort(ix, p, cs, log.Lines, ev); pr != nil {
+		return pr
+	}
+	if pr := dnsNotAnswering(ix, p, cs, log.Lines, ev); pr != nil {
 		return pr
 	}
 	if pr := hostAliasService(ix, p, &cs, log.Lines, ev...); pr != nil {
@@ -1471,6 +1513,15 @@ func crash(ix *index, p kube.Pod, cs kube.ContainerStatus) *problem {
 		return pr
 	}
 	if pr := resizeRefused(p, cs, log.Lines, ev); pr != nil {
+		return pr
+	}
+	if pr := cloudIdentityRefused(ix, p, cs, log.Lines, ev); pr != nil {
+		return pr
+	}
+	if pr := noCloudCredentials(ix, p, cs, log.Lines, ev); pr != nil {
+		return pr
+	}
+	if pr := actsAsNode(ix, p, cs, log.Lines, ev); pr != nil {
 		return pr
 	}
 	if pr := tokenForAnotherAudience(p, cs, log.Lines, ev); pr != nil {
@@ -1506,12 +1557,23 @@ func crash(ix *index, p kube.Pod, cs kube.ContainerStatus) *problem {
 			if c, ok := containerSpec(p, cs.Name); ok {
 				for _, e := range c.Env {
 					if wordIn(e.Value, svc) {
-						where = fmt.Sprintf("%s=%s", e.Name, e.Value)
+						where = fmt.Sprintf("%s=%s", e.Name, shown(e.Value))
 						break
 					}
 				}
 			}
 			fix = fmt.Sprintf("Correct the host name %s to %s in %s.", svc, meant, where)
+		}
+		if nss := ix.elsewhere("service", svcNS, svc); len(nss) > 0 {
+			// A bare name resolves in the pod's own namespace only; the Service is one namespace over.
+			cause = fmt.Sprintf("container %s exits because it cannot resolve %s: there is no Service %s in namespace %s, but there is one in %s, and a Service's short name resolves only from its own namespace; its log says: %q", cs.Name, svc, svc, svcNS, inNamespaces(nss), clip(line, 200))
+			where := "the app's configuration"
+			if c, ok := containerSpec(p, cs.Name); ok {
+				if e := envNaming(c, svc); e != "" {
+					where = e
+				}
+			}
+			fix = fmt.Sprintf("Call the Service by its name with the namespace, %s.%s (or %s.%s.svc.cluster.local), in %s.", svc, nss[0], svc, nss[0], where)
 		}
 		return newProblem(p, cs.Name, "KD121", "Container looks up a Service that does not exist", Critical, cause, "nosvc|"+svcNS+"/"+svc, fix,
 			append(ev, Evidence{Object: kube.Ref{Kind: "Service", Namespace: svcNS, Name: svc},
@@ -1550,6 +1612,14 @@ func crash(ix *index, p kube.Pod, cs kube.ContainerStatus) *problem {
 		fix = "The command is not executable: check its file mode and that it is a binary or script for this image."
 	case 137:
 		fix = "Something sent SIGKILL: check memory limits and the node's events, and whether the process ignores SIGTERM."
+	case 132:
+		// SIGILL: the processor met an instruction it does not have.
+		cause += fmt.Sprintf("; an illegal instruction means the binary was built for a processor with features the one on %s lacks (AVX2 or AVX-512 on x86, a newer ARM level), as prebuilt numeric and ML libraries often are", orNode(p.Spec.NodeName))
+		fix = "Run the pod on nodes whose processors have the instructions (a nodeSelector on the node's instance type or a CPU feature label, such as node-feature-discovery's), or use a build of the image for a baseline processor."
+	case 139:
+		fix = "The process crashed with a segmentation fault, in its own code or a native library: the app's log or a core dump says where. A library built for another libc (glibc on an Alpine image) crashes this way too."
+	case 134:
+		fix = "The process aborted itself (abort() or a failed assertion, an uncaught C++ exception, a runtime's fatal error): the lines before the exit in its log say why."
 	}
 	if isInit(p, cs.Name) {
 		fix = "Fix what the init container's log reports; the app containers start only after every init container succeeds."
@@ -1748,7 +1818,7 @@ func exitMeaning(code int32) string {
 		return "invalid exit argument"
 	case code > 128 && code < 160:
 		sig := code - 128
-		name := map[int32]string{1: "SIGHUP", 2: "SIGINT", 6: "SIGABRT", 9: "SIGKILL", 11: "SIGSEGV", 15: "SIGTERM"}[sig]
+		name := map[int32]string{1: "SIGHUP", 2: "SIGINT", 3: "SIGQUIT", 4: "SIGILL", 6: "SIGABRT", 7: "SIGBUS", 8: "SIGFPE", 9: "SIGKILL", 11: "SIGSEGV", 13: "SIGPIPE", 15: "SIGTERM"}[sig]
 		if name == "" {
 			name = fmt.Sprintf("signal %d", sig)
 		}
@@ -2095,8 +2165,11 @@ func readinessNotYet(ix *index, p kube.Pod, cs kube.ContainerStatus) *problem {
 var (
 	reEmptyDirLimit  = regexp.MustCompile(`Usage of EmptyDir volume "([^"]+)" exceeds the limit "([^"]+)"`)
 	reEphemeralLimit = regexp.MustCompile(`(?i)(?:Container (\S+) exceeded its local ephemeral storage limit "([^"]+)"|Pod ephemeral local storage usage exceeds the total limit of containers (\S+?)\.?\s*$)`)
-	reNodeLow        = regexp.MustCompile(`The node was low on resource: ([a-z.-]+)`)
+	reNodeLow        = regexp.MustCompile(`The node was low on resource: ([a-z-]+(?:\.[a-z-]+)*)`)
 )
+
+// reEvictedUsing is the kubelet naming the container it measured: "Container web was using 1500Mi, request is 0".
+var reEvictedUsing = regexp.MustCompile(`Container (\S+) was using ([0-9.]+[A-Za-z]*), (?:which exceeds its )?request (?:is|of) ([0-9.]+[A-Za-z]*)`)
 
 func evicted(p kube.Pod) *problem {
 	msg := p.Status.Message
@@ -2120,9 +2193,23 @@ func evicted(p kube.Pod) *problem {
 	if m := reNodeLow.FindStringSubmatch(msg); m != nil {
 		cause = fmt.Sprintf("the node ran low on %s and evicted the pod: %s", m[1], clip(msg, 200))
 	}
+	fix := "Set requests close to real use (pods over their requests are evicted first) and check the node's disk and memory pressure; delete evicted pods once handled."
+	// The kubelet says which container was furthest over its request, which is why this pod was the one to go.
+	if m := reEvictedUsing.FindStringSubmatch(msg); m != nil {
+		res := "memory"
+		if n := reNodeLow.FindStringSubmatch(msg); n != nil {
+			res = n[1]
+		}
+		if m[3] == "0" {
+			cause += fmt.Sprintf("; container %s was using %s and requests none, and a pod with no request for the resource is the first the kubelet evicts", m[1], m[2])
+			fix = fmt.Sprintf("Give container %s a %s request near what it uses (%s here): the kubelet evicts pods in order of how far over their requests they are, and the scheduler stops placing more on a node than it holds. Delete the evicted pods once handled.", m[1], res, m[2])
+		} else {
+			cause += fmt.Sprintf("; container %s was using %s against a request of %s, and the kubelet evicts first the pods furthest over their requests", m[1], m[2], m[3])
+			fix = fmt.Sprintf("Raise container %s's %s request to what it uses (%s here, against %s), so the scheduler leaves room for it and the kubelet does not pick it first. Delete the evicted pods once handled.", m[1], res, m[2], m[3])
+		}
+	}
 	return &problem{rule: "KD192", title: "Pod was evicted", severity: Warning, pod: p,
-		cause: cause, key: "KD192|" + msg, evidence: ev,
-		fix: "Set requests close to real use (pods over their requests are evicted first) and check the node's disk and memory pressure; delete evicted pods once handled."}
+		cause: cause, key: "KD192|" + msg, evidence: ev, fix: fix}
 }
 
 // deadlineExceeded explains a pod the kubelet stopped at its own spec.activeDeadlineSeconds. In a Job's pod template the

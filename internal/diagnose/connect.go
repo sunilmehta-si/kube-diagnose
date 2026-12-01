@@ -100,7 +100,7 @@ func localhostForService(ix *index, p kube.Pod, cs kube.ContainerStatus, lines [
 	c, _ := containerSpec(p, cs.Name)
 	for _, e := range c.Env {
 		if strings.Contains(e.Value, "127.0.0.1") || strings.Contains(e.Value, "localhost") || strings.Contains(e.Value, "::1") {
-			where = fmt.Sprintf("env %s (now %s)", e.Name, clip(e.Value, 80))
+			where = fmt.Sprintf("env %s (now %s)", e.Name, clip(shown(e.Value), 80))
 			break
 		}
 	}
@@ -318,7 +318,7 @@ func fixedServiceIP(ix *index, p kube.Pod, cs kube.ContainerStatus, lines []stri
 				e.Name, strings.Replace(e.Value, ip, svc.Metadata.Name, 1), svc.Metadata.Name, ns, ip)
 			return newProblem(p, cs.Name, "KD361", "Container connects to a fixed IP, not the Service's address", Critical, cause,
 				"fixedip|"+e.Name+"|"+svc.Metadata.Name, fix,
-				append(ev, Evidence{Object: p.Ref(), What: fmt.Sprintf("container %s has %s=%s", cs.Name, e.Name, e.Value),
+				append(ev, Evidence{Object: p.Ref(), What: fmt.Sprintf("container %s has %s=%s", cs.Name, e.Name, shown(e.Value)),
 					Command: cmdGet("pod", ns, p.Metadata.Name, fmt.Sprintf(`{.spec.containers[?(@.name=="%s")].env}`, cs.Name))},
 					Evidence{Object: svc.Ref(), What: fmt.Sprintf("Service %s has cluster IP %s", svc.Metadata.Name, svc.Spec.ClusterIP),
 						Command: cmdGet("service", ns, svc.Metadata.Name, "{.spec.clusterIP}")})...)

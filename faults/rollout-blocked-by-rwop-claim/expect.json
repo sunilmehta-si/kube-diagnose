@@ -1,0 +1,24 @@
+{
+  "namespace": "kd-rollout-blocked-by-rwop-claim",
+  "description": "Deployment web's one pod mounts a ReadWriteOncePod claim, and its rolling update will not remove that pod until a new one is ready, while the scheduler will not place the new pod while another pod uses the claim, so the rollout hangs.",
+  "rule": "KD248",
+  "object": "Deployment/web",
+  "keywords": [
+    [
+      "PersistentVolumeClaim data",
+      "claim data"
+    ],
+    [
+      "ReadWriteOncePod"
+    ],
+    [
+      "earlier revision",
+      "old pod",
+      "same Deployment"
+    ],
+    [
+      "maxUnavailable",
+      "neither moves"
+    ]
+  ]
+}

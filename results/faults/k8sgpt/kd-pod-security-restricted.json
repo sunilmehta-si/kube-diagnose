@@ -5,6 +5,42 @@
   "problems": 4,
   "results": [
     {
+      "kind": "Deployment",
+      "name": "kd-pod-security-restricted/web",
+      "error": [
+        {
+          "Text": "Deployment kd-pod-security-restricted/web has 1 replicas but 0 are available with status running",
+          "KubernetesDoc": "",
+          "Sensitive": [
+            {
+              "Unmasked": "kd-pod-security-restricted",
+              "Masked": "alZeNjp5KFp3TD9AVkZfcygjQEJyeD52OWU="
+            },
+            {
+              "Unmasked": "web",
+              "Masked": "MDBi"
+            }
+          ]
+        },
+        {
+          "Text": "Deployment kd-pod-security-restricted/web has condition Progressing=False, reason ProgressDeadlineExceeded: ReplicaSet \"web-54b9bbc47f\" has timed out progressing.",
+          "KubernetesDoc": "",
+          "Sensitive": [
+            {
+              "Unmasked": "kd-pod-security-restricted",
+              "Masked": "c0s7VUwwa2tNYjZOLkNZZSRVbCsjaklScyk="
+            },
+            {
+              "Unmasked": "web",
+              "Masked": "U21G"
+            }
+          ]
+        }
+      ],
+      "details": "",
+      "parentObject": ""
+    },
+    {
       "kind": "ConfigMap",
       "name": "kd-pod-security-restricted/kube-root-ca.crt",
       "error": [
@@ -22,49 +58,13 @@
       "name": "kd-pod-security-restricted/web-54b9bbc47f",
       "error": [
         {
-          "Text": "pods \"web-54b9bbc47f-r682p\" is forbidden: violates PodSecurity \"restricted:latest\": allowPrivilegeEscalation != false (container \"web\" must set securityContext.allowPrivilegeEscalation=false), unrestricted capabilities (container \"web\" must set securityContext.capabilities.drop=[\"ALL\"]), runAsNonRoot != true (pod or container \"web\" must set securityContext.runAsNonRoot=true), seccompProfile (pod or container \"web\" must set securityContext.seccompProfile.type to \"RuntimeDefault\" or \"Localhost\")",
+          "Text": "pods \"web-54b9bbc47f-lknq8\" is forbidden: violates PodSecurity \"restricted:latest\": allowPrivilegeEscalation != false (container \"web\" must set securityContext.allowPrivilegeEscalation=false), unrestricted capabilities (container \"web\" must set securityContext.capabilities.drop=[\"ALL\"]), runAsNonRoot != true (pod or container \"web\" must set securityContext.runAsNonRoot=true), seccompProfile (pod or container \"web\" must set securityContext.seccompProfile.type to \"RuntimeDefault\" or \"Localhost\")",
           "KubernetesDoc": "",
           "Sensitive": []
         }
       ],
       "details": "",
       "parentObject": "Deployment/web"
-    },
-    {
-      "kind": "Deployment",
-      "name": "kd-pod-security-restricted/web",
-      "error": [
-        {
-          "Text": "Deployment kd-pod-security-restricted/web has 1 replicas but 0 are available with status running",
-          "KubernetesDoc": "",
-          "Sensitive": [
-            {
-              "Unmasked": "kd-pod-security-restricted",
-              "Masked": "Zyo8KUQ+YSYtLWVkOFlRenhbTSkzJUs4Jj8="
-            },
-            {
-              "Unmasked": "web",
-              "Masked": "SyFe"
-            }
-          ]
-        },
-        {
-          "Text": "Deployment kd-pod-security-restricted/web has condition Progressing=False, reason ProgressDeadlineExceeded: ReplicaSet \"web-54b9bbc47f\" has timed out progressing.",
-          "KubernetesDoc": "",
-          "Sensitive": [
-            {
-              "Unmasked": "kd-pod-security-restricted",
-              "Masked": "b2R0c05ebWFrViNDNCNpOCpjPmosSUIjTUM="
-            },
-            {
-              "Unmasked": "web",
-              "Masked": "NXha"
-            }
-          ]
-        }
-      ],
-      "details": "",
-      "parentObject": ""
     }
   ]
 }

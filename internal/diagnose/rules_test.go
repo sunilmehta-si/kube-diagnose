@@ -7060,3 +7060,369 @@ func TestStatefulSetDoesNotReplaceItsBrokenPodWithTheChangedTemplate(t *testing.
 		t.Errorf("below the partition: %s", r)
 	}
 }
+
+// rolloutSnapshot is Deployment web in the middle of a rolling update: the old ReplicaSet's pod runs on node-1, and
+// the new ReplicaSet's pod is unschedulable with the given message.
+func rolloutSnapshot(msg string) *snapshot.Snapshot {
+	s := snap()
+	deployment(s, "web", 1, 1)
+	old := pod("web-rs-old", "web")
+	fresh := unschedulablePod(msg)
+	fresh.Metadata.Name = "web-new-x7k2p"
+	fresh.Metadata.OwnerReferences = []kube.OwnerReference{{Kind: "ReplicaSet", Name: "web-new", Controller: yes()}}
+	one, none := int32(1), int32(0)
+	rs := kube.Workload{Kind: "ReplicaSet", Metadata: kube.ObjectMeta{Name: "web-new", Namespace: "shop",
+		OwnerReferences: []kube.OwnerReference{{Kind: "Deployment", Name: "web", Controller: yes()}}}}
+	rs.Spec.Replicas = &one
+	rs.Status.Replicas, rs.Status.ReadyReplicas = one, none
+	s.Workloads = append(s.Workloads, rs)
+	s.Pods = []kube.Pod{old, fresh}
+	return s
+}
+
+func TestRolloutWaitsOnItsOwnOldPod(t *testing.T) {
+	// The old pod holds the host port the new one needs.
+	s := rolloutSnapshot("0/1 nodes are available: 1 node(s) didn't have free ports for the requested pod ports. preemption: 0/1 nodes are available: 1 Preemption is not helpful for scheduling.")
+	for i := range s.Pods {
+		s.Pods[i].Spec.Containers[0].Ports = []kube.ContainerPort{{Name: "http", ContainerPort: 8080, HostPort: 8080}}
+	}
+	f := only(t, Diagnose(s))
+	expect(t, f, "KD248", "Deployment shop/web", "the new pod of Deployment web's rollout cannot be placed: it needs host port 8080, and pod web-rs-old of the same Deployment's earlier revision has it on node node-1",
+		"maxUnavailable 25% of 1 replica is 0", "neither moves")
+	if !strings.Contains(f.Fix, "strategy.type: Recreate") || !strings.Contains(f.Fix, "kubectl delete pod web-rs-old -n shop") {
+		t.Errorf("fix %q", f.Fix)
+	}
+	// A rollout that may take a pod down first is not deadlocked: the plain cause stands.
+	unavailable := kube.IntOrString{Int: 1}
+	s.Workloads[0].Spec.Strategy.RollingUpdate = &struct {
+		MaxUnavailable *kube.IntOrString `json:"maxUnavailable,omitempty"`
+		MaxSurge       *kube.IntOrString `json:"maxSurge,omitempty"`
+	}{MaxUnavailable: &unavailable}
+	if f = only(t, Diagnose(s)); f.Rule != "KD145" {
+		t.Errorf("maxUnavailable 1: %s %s", f.Rule, f.Cause)
+	}
+	// The pods' own required anti-affinity keeps the new one off the old one's node.
+	s = rolloutSnapshot("0/1 nodes are available: 1 node(s) didn't match pod anti-affinity rules. preemption: 0/1 nodes are available: 1 No preemption victims found for incoming pod.")
+	for i := range s.Pods {
+		s.Pods[i].Spec.Affinity = []byte(`{"podAntiAffinity":{"requiredDuringSchedulingIgnoredDuringExecution":[{"labelSelector":{"matchLabels":{"app":"web"}},"topologyKey":"kubernetes.io/hostname"}]}}`)
+	}
+	f = only(t, Diagnose(s))
+	expect(t, f, "KD248", "Deployment shop/web", "it needs a node without pods labelled app=web (its own required podAntiAffinity, over kubernetes.io/hostname)", "pod web-rs-old of the same Deployment's earlier revision")
+	// A port another workload holds, or a second replica of the same revision, is the plain finding.
+	s = rolloutSnapshot("0/1 nodes are available: 1 node(s) didn't have free ports for the requested pod ports. preemption: 0/1 nodes are available: 1 Preemption is not helpful for scheduling.")
+	s.Pods[1].Spec.Containers[0].Ports = []kube.ContainerPort{{Name: "http", ContainerPort: 8080, HostPort: 8080}}
+	if f = only(t, Diagnose(s)); f.Rule != "KD145" {
+		t.Errorf("port held elsewhere: %s %s", f.Rule, f.Cause)
+	}
+}
+
+func TestRolloutWaitsOnItsOwnOldPodsVolume(t *testing.T) {
+	// A ReadWriteOnce volume attached on the old pod's node, and the new pod placed on another.
+	s := rolloutSnapshot("")
+	s.Nodes = []kube.Node{node("node-1", "4", "8Gi"), node("node-2", "4", "8Gi")}
+	fresh := creating("web-new-x7k2p", "")
+	fresh.Metadata.OwnerReferences = []kube.OwnerReference{{Kind: "ReplicaSet", Name: "web-new", Controller: yes()}}
+	fresh.Spec.NodeName = "node-2"
+	s.Pods[1] = fresh
+	for i := range s.Pods {
+		s.Pods[i].Spec.Volumes = []kube.Volume{{Name: "data", PersistentVolumeClaim: &kube.PVCVolumeSource{ClaimName: "web-data"}}}
+	}
+	claim := kube.PersistentVolumeClaim{Metadata: kube.ObjectMeta{Name: "web-data", Namespace: "shop"}}
+	claim.Spec.AccessModes, claim.Spec.VolumeName, claim.Status.Phase = []string{"ReadWriteOnce"}, "pvc-0a1b", "Bound"
+	s.PVCs = []kube.PersistentVolumeClaim{claim}
+	s.Events = []kube.Event{event("Pod", "web-new-x7k2p", "FailedAttachVolume", `Multi-Attach error for volume "pvc-0a1b" Volume is already used by pod(s) web-rs-old`, time.Minute)}
+	f := only(t, Diagnose(s))
+	expect(t, f, "KD248", "Deployment shop/web", "the new pod of Deployment web's rollout cannot start: it needs the volume of PersistentVolumeClaim web-data, which one node at a time may attach",
+		"pod web-rs-old of the same Deployment's earlier revision has it on node node-1")
+	if !strings.Contains(f.Fix, "strategy.type: Recreate") {
+		t.Errorf("fix %q", f.Fix)
+	}
+	// A ReadWriteOncePod claim: the scheduler does not place the new pod at all.
+	s = rolloutSnapshot("0/1 nodes are available: 1 node has pod using PersistentVolumeClaim with the same name and ReadWriteOncePod access mode. preemption: 0/1 nodes are available: 1 No preemption victims found for incoming pod.")
+	for i := range s.Pods {
+		s.Pods[i].Spec.Volumes = []kube.Volume{{Name: "data", PersistentVolumeClaim: &kube.PVCVolumeSource{ClaimName: "web-data"}}}
+	}
+	claim.Spec.AccessModes = []string{"ReadWriteOncePod"}
+	s.PVCs = []kube.PersistentVolumeClaim{claim}
+	f = only(t, Diagnose(s))
+	expect(t, f, "KD248", "Deployment shop/web", "cannot be placed: it needs PersistentVolumeClaim web-data, which one pod at a time may use (ReadWriteOncePod)")
+}
+
+func TestClaimsDataSourceDoesNotExist(t *testing.T) {
+	s := snap()
+	s.StorageClasses = []kube.StorageClass{{Metadata: kube.ObjectMeta{Name: "fast"}, Provisioner: "ebs.csi.aws.com"}}
+	clone := kube.PersistentVolumeClaim{Metadata: kube.ObjectMeta{Name: "orders-copy", Namespace: "shop"}}
+	clone.Spec.StorageClassName, clone.Status.Phase = strp("fast"), "Pending"
+	clone.Spec.DataSource = &kube.DataSource{Kind: "PersistentVolumeClaim", Name: "order-data"}
+	src := kube.PersistentVolumeClaim{Metadata: kube.ObjectMeta{Name: "orders-data", Namespace: "shop"}}
+	src.Spec.StorageClassName, src.Status.Phase = strp("fast"), "Bound"
+	s.PVCs = []kube.PersistentVolumeClaim{clone, src}
+	f := only(t, Diagnose(s))
+	expect(t, f, "KD255", "PersistentVolumeClaim shop/orders-copy", "is to be a copy of claim order-data (its dataSource), and no claim of that name exists in namespace shop",
+		"the namespace has claim orders-data, which differs by a letter or its spelling")
+	if f.Fix != "Create the claim again with dataSource name orders-data (a claim's data source cannot be changed)." {
+		t.Errorf("fix %q", f.Fix)
+	}
+	// A source that exists is no finding of this rule.
+	s.PVCs[0].Spec.DataSource.Name = "orders-data"
+	for _, x := range Diagnose(s).Findings {
+		if x.Rule == "KD255" {
+			t.Errorf("source exists: %s", x.Cause)
+		}
+	}
+	// A snapshot the provisioner does not find, and a cluster with no snapshot API.
+	group := "snapshot.storage.k8s.io"
+	s.PVCs[0].Spec.DataSource, s.PVCs[0].Spec.DataSourceRef = nil, &kube.DataSource{APIGroup: &group, Kind: "VolumeSnapshot", Name: "orders-2026-11-30"}
+	s.Events = []kube.Event{event("PersistentVolumeClaim", "orders-copy", "ProvisioningFailed", `failed to provision volume with StorageClass "fast": error getting handle for DataSource Type VolumeSnapshot by Name orders-2026-11-30: error getting snapshot orders-2026-11-30 from api server: volumesnapshots.snapshot.storage.k8s.io "orders-2026-11-30" not found`, time.Minute)}
+	f = only(t, Diagnose(s))
+	expect(t, f, "KD255", "PersistentVolumeClaim shop/orders-copy", "is to be restored from VolumeSnapshot orders-2026-11-30 (its dataSource), and the provisioner finds no such snapshot in namespace shop")
+	s.Events[0].Message = `failed to provision volume with StorageClass "fast": error getting handle for DataSource Type VolumeSnapshot by Name orders-2026-11-30: error getting snapshot orders-2026-11-30 from api server: the server could not find the requested resource (get volumesnapshots.snapshot.storage.k8s.io orders-2026-11-30)`
+	f = only(t, Diagnose(s))
+	expect(t, f, "KD255", "PersistentVolumeClaim shop/orders-copy", "the cluster does not serve VolumeSnapshots at all")
+}
+
+func TestMissingConfigMapOrSecretIsInAnotherNamespace(t *testing.T) {
+	s := snap()
+	s.Namespaces = nil // every namespace read
+	deployment(s, "api", 1, 0)
+	p := pod("api-rs-a", "api")
+	p.Spec.Containers[0].EnvFrom = []kube.EnvFromSource{{ConfigMapRef: &kube.NameRef{Name: "api-config"}}}
+	waiting(&p, "CreateContainerConfigError", `configmap "api-config" not found`)
+	s.Pods = []kube.Pod{p}
+	s.ConfigMaps = []kube.KeySet{keys("shop", "api-configs", "DB_HOST"), keys("staging", "api-config", "DB_HOST")}
+	f := only(t, Diagnose(s))
+	expect(t, f, "KD130", "Deployment shop/api", "a ConfigMap of that name is in namespace staging, and a pod reads only the ConfigMaps and Secrets of its own namespace")
+	if !strings.Contains(f.Fix, "kubectl get configmap api-config -n staging -o yaml") {
+		t.Errorf("fix %q", f.Fix)
+	}
+	// A Secret that two other namespaces have.
+	s.Pods[0].Spec.Containers[0].EnvFrom = []kube.EnvFromSource{{SecretRef: &kube.NameRef{Name: "db"}}}
+	s.Pods[0].Status.ContainerStatuses[0].State.Waiting.Message = `secret "db" not found`
+	s.Secrets = []kube.KeySet{keys("staging", "db", "password"), keys("prod", "db", "password")}
+	expect(t, only(t, Diagnose(s)), "KD131", "Deployment shop/api", "a Secret of that name is in namespaces prod and staging")
+	// With one namespace read, nothing is said of the others.
+	s.Namespaces = []string{"shop"}
+	s.Secrets = nil
+	if f = only(t, Diagnose(s)); strings.Contains(f.Cause, "of that name is in") {
+		t.Errorf("one namespace read: %s", f.Cause)
+	}
+}
+
+func TestServiceLookedUpIsInAnotherNamespace(t *testing.T) {
+	s := snap()
+	s.Namespaces = nil // every namespace read
+	deployment(s, "web", 1, 0)
+	p := pod("web-rs-a", "web")
+	p.Spec.Containers[0].Env = []kube.EnvVar{{Name: "DB_HOST", Value: "db"}}
+	crashed(&p, 1, "Error", 5)
+	d := pod("db-0", "")
+	d.Metadata.Namespace, d.Metadata.Labels = "data", map[string]string{"app": "db"}
+	db := service("db", map[string]string{"app": "db"}, port(8080))
+	db.Metadata.Namespace = "data"
+	sl := slice("db", 1)
+	sl.Metadata.Namespace = "data"
+	s.Pods, s.Services, s.EndpointSlices = []kube.Pod{p, d}, []kube.Service{db}, []kube.EndpointSlice{sl}
+	s.Logs = []snapshot.Log{{Pod: p.Ref(), Container: "web", Previous: true, Lines: []string{"wget: bad address 'db'"}}}
+	f := only(t, Diagnose(s))
+	expect(t, f, "KD121", "Deployment shop/web", "there is no Service db in namespace shop, but there is one in namespace data", "a Service's short name resolves only from its own namespace")
+	if f.Fix != "Call the Service by its name with the namespace, db.data (or db.data.svc.cluster.local), in DB_HOST=db." {
+		t.Errorf("fix %q", f.Fix)
+	}
+}
+
+func TestMissingClaimOrServiceAccountIsInAnotherNamespace(t *testing.T) {
+	// A claim of the very name, one namespace over.
+	s := snap()
+	s.Namespaces = nil
+	p := unschedulablePod(`0/1 nodes are available: persistentvolumeclaim "orders-data" not found. preemption: 0/1 nodes are available: 1 Preemption is not helpful for scheduling.`)
+	p.Spec.Volumes = []kube.Volume{{Name: "data", PersistentVolumeClaim: &kube.PVCVolumeSource{ClaimName: "orders-data"}}}
+	s.Pods = []kube.Pod{p}
+	claim := kube.PersistentVolumeClaim{Metadata: kube.ObjectMeta{Name: "orders-data", Namespace: "staging"}}
+	claim.Status.Phase = "Bound"
+	s.PVCs = []kube.PersistentVolumeClaim{claim}
+	f := only(t, Diagnose(s))
+	expect(t, f, "KD153", "Pod shop/web", "a claim of that name is in namespace staging, and a pod can mount only the claims of its own namespace")
+	// A ServiceAccount of the very name, one namespace over.
+	s = snap()
+	s.Namespaces = nil
+	deployment(s, "web", 1, 0)
+	s.Workloads[1].Status.Replicas = 0
+	s.Events = []kube.Event{event("ReplicaSet", "web-rs", "FailedCreate", `Error creating: pods "web-rs-" is forbidden: error looking up service account shop/deployer: serviceaccount "deployer" not found`, 0)}
+	s.ServiceAccounts = []kube.ServiceAccount{{Metadata: kube.ObjectMeta{Name: "default", Namespace: "shop"}}, {Metadata: kube.ObjectMeta{Name: "deployer", Namespace: "ci"}}}
+	f = only(t, Diagnose(s))
+	expect(t, f, "KD171", "Deployment shop/web", "a ServiceAccount of that name is in namespace ci, and a pod can run only as one of its own namespace")
+	if !strings.Contains(f.Fix, "with the RoleBindings it has in namespace ci, which do not carry over") {
+		t.Errorf("fix %q", f.Fix)
+	}
+}
+
+func TestBackendServiceIsInAnotherNamespace(t *testing.T) {
+	// An Ingress routes only within its namespace.
+	s := snap()
+	s.Namespaces = nil
+	defaultIngressClass(s)
+	s.Ingresses = []kube.Ingress{ingress("shop", "web", 80, "")}
+	backend := pod("web-0", "")
+	backend.Metadata.Namespace = "apps"
+	svc := service("web", map[string]string{"app": "web"}, port(8080))
+	svc.Metadata.Namespace = "apps"
+	sl := slice("web", 1)
+	sl.Metadata.Namespace = "apps"
+	s.Pods, s.Services, s.EndpointSlices = []kube.Pod{backend}, []kube.Service{svc}, []kube.EndpointSlice{sl}
+	f := only(t, Diagnose(s))
+	expect(t, f, "KD165", "Ingress shop/shop", "Service web is in namespace apps, and an Ingress routes only to Services of its own namespace")
+	if !strings.Contains(f.Fix, "Move Ingress shop to namespace apps") || !strings.Contains(f.Fix, "web.apps.svc.cluster.local") {
+		t.Errorf("fix %q", f.Fix)
+	}
+	// A route may cross, when it names the namespace and is granted.
+	s = gatewaySnapshot()
+	s.Namespaces = nil
+	s.Services[0].Metadata.Namespace, s.EndpointSlices[0].Metadata.Namespace, s.Pods[0].Metadata.Namespace = "apps", "apps", "apps"
+	f = only(t, Diagnose(s))
+	expect(t, f, "KD362", "HTTPRoute shop/shop", "Service web is in namespace apps, and a backendRef with no namespace means the route's own")
+	if !strings.Contains(f.Fix, "namespace: apps") || !strings.Contains(f.Fix, "ReferenceGrant in namespace apps from kind HTTPRoute of namespace shop") {
+		t.Errorf("fix %q", f.Fix)
+	}
+}
+
+func TestTaintsKubernetesSetsAreExplained(t *testing.T) {
+	s := snap()
+	for taint, want := range map[string][2]string{
+		"node.kubernetes.io/disk-pressure: ":                   {"short of disk and is evicting pods", "Relieve the nodes"},
+		"node.kubernetes.io/not-ready: ":                       {"not ready or cannot be reached", "Bring the nodes back"},
+		"node-role.kubernetes.io/control-plane: ":              {"control-plane nodes take no ordinary workloads", "Add worker nodes"},
+		"nvidia.com/gpu: present":                              {"GPU nodes are tainted", "toleration for nvidia.com/gpu"},
+		"node.cloudprovider.kubernetes.io/uninitialized: true": {"until the cloud controller manager has initialised it", "Check the cloud controller manager"},
+	} {
+		s.Pods = []kube.Pod{unschedulablePod("0/2 nodes are available: 2 node(s) had untolerated taint {" + taint + "}. preemption: 0/2 nodes are available: 2 Preemption is not helpful for scheduling.")}
+		f := only(t, Diagnose(s))
+		expect(t, f, "KD142", "Pod shop/web", want[0])
+		if !strings.Contains(f.Fix, want[1]) {
+			t.Errorf("%s: fix %q", taint, f.Fix)
+		}
+	}
+	// A taint someone chose keeps the plain advice.
+	s.Pods = []kube.Pod{unschedulablePod("0/2 nodes are available: 2 node(s) had untolerated taint {dedicated: batch}. preemption: 0/2 nodes are available: 2 Preemption is not helpful for scheduling.")}
+	if f := only(t, Diagnose(s)); !strings.Contains(f.Fix, "Add a matching toleration") {
+		t.Errorf("fix %q", f.Fix)
+	}
+}
+
+func TestNodesAreAtTheirLimitOfAttachedVolumes(t *testing.T) {
+	s := snap()
+	p := unschedulablePod("0/3 nodes are available: 3 node(s) exceed max volume count. preemption: 0/3 nodes are available: 3 No preemption victims found for incoming pod.")
+	p.Spec.Volumes = []kube.Volume{{Name: "data", PersistentVolumeClaim: &kube.PVCVolumeSource{ClaimName: "orders-data"}}}
+	s.Pods = []kube.Pod{p}
+	claim := kube.PersistentVolumeClaim{Metadata: kube.ObjectMeta{Name: "orders-data", Namespace: "shop"}}
+	claim.Status.Phase = "Bound"
+	s.PVCs = []kube.PersistentVolumeClaim{claim}
+	f := only(t, Diagnose(s))
+	expect(t, f, "KD256", "Pod shop/web", "3 nodes have as many volumes attached as the storage driver allows on a node, and the pod's claim orders-data would be one more")
+	if !strings.Contains(f.Fix, "CSINode shows it") {
+		t.Errorf("fix %q", f.Fix)
+	}
+}
+
+func TestExitCodesOfSignalsAreExplained(t *testing.T) {
+	s := snap()
+	deployment(s, "web", 1, 0)
+	p := pod("web-rs-a", "web")
+	crashed(&p, 132, "Error", 4)
+	s.Pods = []kube.Pod{p}
+	f := only(t, Diagnose(s))
+	expect(t, f, "KD110", "Deployment shop/web", "exits with code 132 (killed by SIGILL)", "built for a processor with features the one on node node-1 lacks")
+	if !strings.Contains(f.Fix, "nodeSelector") {
+		t.Errorf("fix %q", f.Fix)
+	}
+	for code, want := range map[int32][2]string{139: {"killed by SIGSEGV", "segmentation fault"}, 134: {"killed by SIGABRT", "aborted itself"}, 135: {"killed by SIGBUS", ""}, 141: {"killed by SIGPIPE", ""}} {
+		s.Pods[0].Status.ContainerStatuses[0].LastTerminationState.Terminated.ExitCode = code
+		f = only(t, Diagnose(s))
+		expect(t, f, "KD110", "Deployment shop/web", want[0])
+		if !strings.Contains(f.Fix, want[1]) {
+			t.Errorf("%d: fix %q", code, f.Fix)
+		}
+	}
+}
+
+func TestLoadBalancerClassNoControllerImplements(t *testing.T) {
+	s := snap()
+	s.Pods = []kube.Pod{pod("web", "")}
+	lb := service("web", map[string]string{"app": "web"}, named("http"))
+	lb.Spec.Type = "LoadBalancer"
+	lb.Spec.LoadBalancerClass = strp("example.com/internal")
+	lb.Metadata.CreationTimestamp = t0.Add(-20 * time.Minute)
+	s.Services = []kube.Service{lb}
+	s.EndpointSlices = []kube.EndpointSlice{slice("web", 1)}
+	f := only(t, Diagnose(s))
+	expect(t, f, "KD168", "Service shop/web", "it asks for load balancer class example.com/internal (spec.loadBalancerClass), so the cluster's default implementation leaves it alone")
+	if !strings.Contains(f.Fix, "loadBalancerClass cannot be changed on a Service") {
+		t.Errorf("fix %q", f.Fix)
+	}
+	// Another Service, without the class, has an address: the cluster does have load balancers.
+	other := service("api", map[string]string{"app": "web"}, named("http"))
+	other.Spec.Type = "LoadBalancer"
+	other.Metadata.CreationTimestamp = t0.Add(-time.Hour)
+	other.Status.LoadBalancer.Ingress = append(other.Status.LoadBalancer.Ingress, struct {
+		IP       string `json:"ip,omitempty"`
+		Hostname string `json:"hostname,omitempty"`
+	}{IP: "203.0.113.10"})
+	s.Services = append(s.Services, other)
+	s.EndpointSlices = append(s.EndpointSlices, slice("api", 1))
+	var got Finding
+	for _, x := range Diagnose(s).Findings {
+		if x.Rule == "KD168" {
+			got = x
+		}
+	}
+	expect(t, got, "KD168", "Service shop/web", "Service api, without that class, has an address, so the cluster does provision load balancers")
+}
+
+func TestEvictedPodWasFurthestOverItsRequest(t *testing.T) {
+	s := snap()
+	p := pod("web", "")
+	p.Status.Phase, p.Status.Reason = "Failed", "Evicted"
+	p.Status.Message = "The node was low on resource: memory. Threshold quantity: 100Mi, available: 61872Ki. Container web was using 1437804Ki, request is 0, has larger consumption of memory. "
+	s.Pods = []kube.Pod{p}
+	f := only(t, Diagnose(s))
+	expect(t, f, "KD192", "Pod shop/web", "the node ran low on memory", "container web was using 1437804Ki and requests none, and a pod with no request for the resource is the first the kubelet evicts")
+	if !strings.Contains(f.Fix, "Give container web a memory request near what it uses (1437804Ki here)") {
+		t.Errorf("fix %q", f.Fix)
+	}
+	s.Pods[0].Status.Message = "The node was low on resource: ephemeral-storage. Threshold quantity: 10%, available: 1500Mi. Container web was using 12Gi, request is 2Gi, has larger consumption of ephemeral-storage. "
+	f = only(t, Diagnose(s))
+	expect(t, f, "KD192", "Pod shop/web", "container web was using 12Gi against a request of 2Gi")
+	if !strings.Contains(f.Fix, "Raise container web's ephemeral-storage request") {
+		t.Errorf("fix %q", f.Fix)
+	}
+}
+
+func TestClaimsDataSourceIsIgnoredByItsProvisioner(t *testing.T) {
+	s := snap()
+	s.StorageClasses = []kube.StorageClass{{Metadata: kube.ObjectMeta{Name: "standard", Annotations: map[string]string{"storageclass.kubernetes.io/is-default-class": "true"}}, Provisioner: "rancher.io/local-path"}}
+	src := kube.PersistentVolumeClaim{Metadata: kube.ObjectMeta{Name: "orders-data", Namespace: "shop"}}
+	src.Spec.StorageClassName, src.Status.Phase = strp("standard"), "Bound"
+	clone := kube.PersistentVolumeClaim{Metadata: kube.ObjectMeta{Name: "orders-copy", Namespace: "shop"}}
+	clone.Spec.StorageClassName, clone.Spec.VolumeName, clone.Status.Phase = strp("standard"), "pvc-f4271aec", "Bound"
+	clone.Spec.DataSource = &kube.DataSource{Kind: "PersistentVolumeClaim", Name: "orders-data"}
+	s.PVCs = []kube.PersistentVolumeClaim{src, clone}
+	p := pod("report", "")
+	p.Spec.Volumes = []kube.Volume{{Name: "data", PersistentVolumeClaim: &kube.PVCVolumeSource{ClaimName: "orders-copy"}}}
+	s.Pods = []kube.Pod{p}
+	f := only(t, Diagnose(s))
+	expect(t, f, "KD257", "PersistentVolumeClaim shop/orders-copy", "is to be a copy of claim orders-data (its dataSource)", "StorageClass standard is provisioned by rancher.io/local-path, which cannot copy volumes",
+		"it is bound to a new, empty volume (pvc-f4271aec)")
+	if f.Severity != Warning || len(f.Affects) != 1 || !strings.Contains(f.Fix, "a Job that mounts both claims") {
+		t.Errorf("%s affects %v fix %q", f.Severity, f.Affects, f.Fix)
+	}
+	// A snapshot, on one of the provisioners built into Kubernetes, with the default class.
+	group := "snapshot.storage.k8s.io"
+	s.StorageClasses[0].Provisioner = "kubernetes.io/aws-ebs"
+	s.PVCs[1].Spec.StorageClassName, s.PVCs[1].Spec.DataSource = nil, nil
+	s.PVCs[1].Spec.DataSourceRef = &kube.DataSource{APIGroup: &group, Kind: "VolumeSnapshot", Name: "orders-2026-11-30"}
+	expect(t, only(t, Diagnose(s)), "KD257", "PersistentVolumeClaim shop/orders-copy", "restored from VolumeSnapshot orders-2026-11-30", "kubernetes.io/aws-ebs, which cannot restore snapshots")
+	// A CSI driver copies: no finding.
+	s.StorageClasses[0].Provisioner = "ebs.csi.aws.com"
+	if r := Diagnose(s); len(r.Findings) != 0 {
+		t.Errorf("%s %s", r.Findings[0].Rule, r.Findings[0].Cause)
+	}
+}

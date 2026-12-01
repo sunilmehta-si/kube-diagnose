@@ -1,0 +1,19 @@
+{
+  "namespace": "kd-claim-clone-ignored",
+  "description": "Claim orders-copy is to be a clone of claim orders-data, and the cluster's StorageClass is provisioned by rancher.io/local-path, which cannot copy volumes: it ignores the data source, binds a new, empty volume, and the report that mounts it finds no data.",
+  "rule": "KD257",
+  "object": "PersistentVolumeClaim/orders-copy",
+  "keywords": [
+    [
+      "orders-data"
+    ],
+    [
+      "cannot copy",
+      "ignores the data source"
+    ],
+    [
+      "empty volume",
+      "no data"
+    ]
+  ]
+}

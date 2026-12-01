@@ -4,7 +4,7 @@
   "namespaces": [
     "kd-args-without-entrypoint"
   ],
-  "collectedAt": "2026-11-30 10:55 UTC",
+  "collectedAt": "2026-12-01 07:00 UTC",
   "findings": [
     {
       "rule": "KD318",
@@ -21,20 +21,20 @@
           "object": {
             "kind": "Pod",
             "namespace": "kd-args-without-entrypoint",
-            "name": "web-66b468996-rrl9z"
+            "name": "web-66b468996-qcr5n"
           },
           "what": "container web did not start",
           "detail": "failed to create containerd task: failed to create shim task: OCI runtime create failed: runc create failed: unable to start container process: error during container init: exec: \"-m\": executable file not found in $PATH",
-          "command": "kubectl get pod web-66b468996-rrl9z -n kd-args-without-entrypoint -o jsonpath='{.status.containerStatuses[?(@.name==\"web\")].state}'"
+          "command": "kubectl get pod web-66b468996-qcr5n -n kd-args-without-entrypoint -o jsonpath='{.status.containerStatuses[?(@.name==\"web\")].state}'"
         },
         {
           "object": {
             "kind": "Pod",
             "namespace": "kd-args-without-entrypoint",
-            "name": "web-66b468996-rrl9z"
+            "name": "web-66b468996-qcr5n"
           },
           "what": "container web sets args and no command",
-          "command": "kubectl get pod web-66b468996-rrl9z -n kd-args-without-entrypoint -o jsonpath='{.spec.containers[?(@.name==\"web\")].command}{\" \"}{.spec.containers[?(@.name==\"web\")].args}'"
+          "command": "kubectl get pod web-66b468996-qcr5n -n kd-args-without-entrypoint -o jsonpath='{.spec.containers[?(@.name==\"web\")].command}{\" \"}{.spec.containers[?(@.name==\"web\")].args}'"
         }
       ],
       "fix": "Put the program first: args: [\"python3\", \"-m\", \"http.server\", \"8080\"], or command: [\"python3\"] with the args as they are. args replaces only the image's CMD; with no ENTRYPOINT, nothing comes before it.",
@@ -42,7 +42,7 @@
         {
           "kind": "Pod",
           "namespace": "kd-args-without-entrypoint",
-          "name": "web-66b468996-rrl9z"
+          "name": "web-66b468996-qcr5n"
         }
       ]
     }

@@ -113,7 +113,7 @@ func unschedulable(ix *index, p kube.Pod, c kube.Condition) *problem {
 	if len(parts) > 1 {
 		first.cause = "no node can run the pod: " + strings.Join(parts, "; ")
 	}
-	return first
+	return rolloutBlockedByOwnPod(ix, p, first)
 }
 
 // classifySched turns one scheduler clause into a problem with its own evidence, and a short phrase for the cause.
@@ -188,6 +188,9 @@ func classifySched(ix *index, p kube.Pod, r schedReason) (*problem, string) {
 			if tol, why := tolerationNearMiss(ix, p, k, v); tol != "" {
 				cause += fmt.Sprintf(": its toleration %s was meant for it and does not match, as %s", tol, why)
 				fix = fmt.Sprintf("Correct the pod's toleration %s to match the taint %s=%s (key, value and effect must all match, or use operator Exists for any value).", tol, k, v)
+			} else if why, what := taintMeaning(k); why != "" {
+				cause += ": " + why
+				fix = what
 			}
 		}
 		return newProblem(p, "", "KD142", "Nodes have taints the pod does not tolerate", Critical, cause, "taint|"+taint,
@@ -237,6 +240,21 @@ func classifySched(ix *index, p kube.Pod, r schedReason) (*problem, string) {
 			"no node can run the pod: "+cause, "spread|"+what, fix,
 			Evidence{Object: p.Ref(), What: "pod scheduling constraints",
 				Command: cmdGet("pod", p.Metadata.Namespace, p.Metadata.Name, "{.spec.topologySpreadConstraints}{\"\\n\"}{.spec.affinity}")}), cause
+	case strings.Contains(r.text, "exceed max volume count"):
+		var claims []string
+		for _, v := range p.Spec.Volumes {
+			if v.PersistentVolumeClaim != nil {
+				claims = append(claims, v.PersistentVolumeClaim.ClaimName)
+			}
+		}
+		cause := nodesVerb(r.nodes, "has", "have") + " as many volumes attached as the storage driver allows on a node, and the pod's volume would be one more"
+		if len(claims) > 0 {
+			cause = fmt.Sprintf("%s as many volumes attached as the storage driver allows on a node, and the pod's claim %s would be one more", nodesVerb(r.nodes, "has", "have"), strings.Join(claims, ", "))
+		}
+		return newProblem(p, "", "KD256", "Nodes are at their limit of attached volumes", Critical, "no node can run the pod: "+cause, "maxvolumes",
+			"Spread the pods that mount volumes over more nodes (add nodes, or a topology spread or anti-affinity rule), or use nodes whose limit is higher: the limit is the CSI driver's for the node type (CSINode shows it; for a cloud disk it depends on the instance type). CPU and memory to spare do not help.",
+			Evidence{Object: kube.Ref{Kind: "CSINode", Name: "*"}, What: "each node's volume limit per driver",
+				Command: `kubectl get csinodes -o custom-columns=NODE:.metadata.name,DRIVERS:.spec.drivers[*].name,LIMIT:.spec.drivers[*].allocatable.count`}), cause
 	case strings.Contains(r.text, "volume node affinity conflict"):
 		var vols []string
 		var ev []Evidence
@@ -468,6 +486,10 @@ func pvcBlocked(ix *index, p kube.Pod, text string) *problem {
 			if meant := nearestName(claim, claims); meant != "" {
 				cause += fmt.Sprintf("; the namespace has claim %s, which differs by a letter or its spelling", meant)
 				fix = fmt.Sprintf("Correct the pod's claimName, %s, to %s, the claim the namespace has; or create PersistentVolumeClaim %s if it is another.", claim, meant, claim)
+			}
+			if nss := ix.elsewhere("persistentvolumeclaim", p.Metadata.Namespace, claim); len(nss) > 0 {
+				cause = fmt.Sprintf("the pod mounts PersistentVolumeClaim %s, which does not exist in namespace %s; a claim of that name is in %s, and a pod can mount only the claims of its own namespace", claim, p.Metadata.Namespace, inNamespaces(nss))
+				fix = fmt.Sprintf("Run the workload in %s, where the claim is, or make a claim for it here: a claim, with its volume, cannot be moved to another namespace by renaming, only by binding a new claim to the same PersistentVolume.", inNamespaces(nss[:1]))
 			}
 			return newProblem(p, "", "KD153", "PersistentVolumeClaim does not exist", Critical, cause, "nopvc|"+claim, fix,
 				Evidence{Object: ref, What: "there is no PersistentVolumeClaim " + claim, Command: cmdGet("pvc", p.Metadata.Namespace, claim, "")})
@@ -718,6 +740,37 @@ func tolerationNearMiss(ix *index, p kube.Pod, key, value string) (tol, why stri
 		case t.Key != "" && near(t.Key, key):
 			return desc, fmt.Sprintf("its key is %s and the taint's is %s", t.Key, key)
 		}
+	}
+	return "", ""
+}
+
+// taintMeaning explains a taint that Kubernetes or a common controller puts on nodes itself: what it says about
+// the node, and what to do, which for most of them is not to tolerate it.
+func taintMeaning(key string) (why, fix string) {
+	switch key {
+	case "node.kubernetes.io/not-ready", "node.kubernetes.io/unreachable":
+		return "the node controller puts that taint on a node that is not ready or cannot be reached, so the nodes themselves are what is wrong",
+			"Bring the nodes back (their own findings, or kubectl describe node, say why they are not ready). A toleration would only place the pod on a node that cannot run it."
+	case "node.kubernetes.io/disk-pressure", "node.kubernetes.io/memory-pressure", "node.kubernetes.io/pid-pressure":
+		res := strings.TrimSuffix(strings.TrimPrefix(key, "node.kubernetes.io/"), "-pressure")
+		return fmt.Sprintf("the kubelet puts that taint on a node that is short of %s and is evicting pods to recover", map[string]string{"disk": "disk", "memory": "memory", "pid": "process IDs"}[res]),
+			fmt.Sprintf("Relieve the nodes (free %s, or add nodes); the taint goes when the pressure does. A toleration would place the pod on a node that is evicting pods.", map[string]string{"disk": "disk: unused images, logs, emptyDir data", "memory": "memory", "pid": "process IDs"}[res])
+	case "node.kubernetes.io/network-unavailable":
+		return "that taint stays on a node until its network is set up, which the network plugin or the cloud's route controller does",
+			"Check the network plugin's pods on those nodes (a CNI DaemonSet that is not running leaves the taint in place)."
+	case "node.kubernetes.io/unschedulable":
+		return "the nodes are cordoned", "Uncordon a node (kubectl uncordon) once its maintenance is done, or add nodes."
+	case "node.cloudprovider.kubernetes.io/uninitialized":
+		return "a new node carries that taint until the cloud controller manager has initialised it, and it has not",
+			"Check the cloud controller manager: it is not running, or cannot reach the cloud's API, so new nodes stay uninitialised."
+	case "node-role.kubernetes.io/control-plane", "node-role.kubernetes.io/master":
+		return "control-plane nodes take no ordinary workloads, and no other node can run the pod",
+			"Add worker nodes, or see why the workers were rejected (the rest of the scheduler's message). On a single-node cluster, remove the taint (kubectl taint nodes --all node-role.kubernetes.io/control-plane-)."
+	case "nvidia.com/gpu":
+		return "GPU nodes are tainted so that only pods meant for them land there",
+			"If the pod needs a GPU, give it a toleration for nvidia.com/gpu (operator Exists) with its nvidia.com/gpu limit; if it does not, it needs a node without GPUs, and none can take it."
+	case "ToBeDeletedByClusterAutoscaler", "DeletionCandidateOfClusterAutoscaler", "karpenter.sh/disrupted", "karpenter.sh/disruption":
+		return "the autoscaler is removing those nodes", "Wait: the autoscaler adds capacity for a pending pod; if none comes, its own events and logs say why it cannot scale up."
 	}
 	return "", ""
 }
