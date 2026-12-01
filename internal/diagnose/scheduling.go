@@ -188,6 +188,9 @@ func classifySched(ix *index, p kube.Pod, r schedReason) (*problem, string) {
 			if tol, why := tolerationNearMiss(ix, p, k, v); tol != "" {
 				cause += fmt.Sprintf(": its toleration %s was meant for it and does not match, as %s", tol, why)
 				fix = fmt.Sprintf("Correct the pod's toleration %s to match the taint %s=%s (key, value and effect must all match, or use operator Exists for any value).", tol, k, v)
+			} else if why, what := taintMeaning(k); why != "" {
+				cause += ": " + why
+				fix = what
 			}
 		}
 		return newProblem(p, "", "KD142", "Nodes have taints the pod does not tolerate", Critical, cause, "taint|"+taint,
@@ -722,6 +725,37 @@ func tolerationNearMiss(ix *index, p kube.Pod, key, value string) (tol, why stri
 		case t.Key != "" && near(t.Key, key):
 			return desc, fmt.Sprintf("its key is %s and the taint's is %s", t.Key, key)
 		}
+	}
+	return "", ""
+}
+
+// taintMeaning explains a taint that Kubernetes or a common controller puts on nodes itself: what it says about
+// the node, and what to do, which for most of them is not to tolerate it.
+func taintMeaning(key string) (why, fix string) {
+	switch key {
+	case "node.kubernetes.io/not-ready", "node.kubernetes.io/unreachable":
+		return "the node controller puts that taint on a node that is not ready or cannot be reached, so the nodes themselves are what is wrong",
+			"Bring the nodes back (their own findings, or kubectl describe node, say why they are not ready). A toleration would only place the pod on a node that cannot run it."
+	case "node.kubernetes.io/disk-pressure", "node.kubernetes.io/memory-pressure", "node.kubernetes.io/pid-pressure":
+		res := strings.TrimSuffix(strings.TrimPrefix(key, "node.kubernetes.io/"), "-pressure")
+		return fmt.Sprintf("the kubelet puts that taint on a node that is short of %s and is evicting pods to recover", map[string]string{"disk": "disk", "memory": "memory", "pid": "process IDs"}[res]),
+			fmt.Sprintf("Relieve the nodes (free %s, or add nodes); the taint goes when the pressure does. A toleration would place the pod on a node that is evicting pods.", map[string]string{"disk": "disk: unused images, logs, emptyDir data", "memory": "memory", "pid": "process IDs"}[res])
+	case "node.kubernetes.io/network-unavailable":
+		return "that taint stays on a node until its network is set up, which the network plugin or the cloud's route controller does",
+			"Check the network plugin's pods on those nodes (a CNI DaemonSet that is not running leaves the taint in place)."
+	case "node.kubernetes.io/unschedulable":
+		return "the nodes are cordoned", "Uncordon a node (kubectl uncordon) once its maintenance is done, or add nodes."
+	case "node.cloudprovider.kubernetes.io/uninitialized":
+		return "a new node carries that taint until the cloud controller manager has initialised it, and it has not",
+			"Check the cloud controller manager: it is not running, or cannot reach the cloud's API, so new nodes stay uninitialised."
+	case "node-role.kubernetes.io/control-plane", "node-role.kubernetes.io/master":
+		return "control-plane nodes take no ordinary workloads, and no other node can run the pod",
+			"Add worker nodes, or see why the workers were rejected (the rest of the scheduler's message). On a single-node cluster, remove the taint (kubectl taint nodes --all node-role.kubernetes.io/control-plane-)."
+	case "nvidia.com/gpu":
+		return "GPU nodes are tainted so that only pods meant for them land there",
+			"If the pod needs a GPU, give it a toleration for nvidia.com/gpu (operator Exists) with its nvidia.com/gpu limit; if it does not, it needs a node without GPUs, and none can take it."
+	case "ToBeDeletedByClusterAutoscaler", "DeletionCandidateOfClusterAutoscaler", "karpenter.sh/disrupted", "karpenter.sh/disruption":
+		return "the autoscaler is removing those nodes", "Wait: the autoscaler adds capacity for a pending pod; if none comes, its own events and logs say why it cannot scale up."
 	}
 	return "", ""
 }

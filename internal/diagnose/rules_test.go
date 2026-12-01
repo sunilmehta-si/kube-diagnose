@@ -7284,3 +7284,26 @@ func TestBackendServiceIsInAnotherNamespace(t *testing.T) {
 		t.Errorf("fix %q", f.Fix)
 	}
 }
+
+func TestTaintsKubernetesSetsAreExplained(t *testing.T) {
+	s := snap()
+	for taint, want := range map[string][2]string{
+		"node.kubernetes.io/disk-pressure: ":                   {"short of disk and is evicting pods", "Relieve the nodes"},
+		"node.kubernetes.io/not-ready: ":                       {"not ready or cannot be reached", "Bring the nodes back"},
+		"node-role.kubernetes.io/control-plane: ":              {"control-plane nodes take no ordinary workloads", "Add worker nodes"},
+		"nvidia.com/gpu: present":                              {"GPU nodes are tainted", "toleration for nvidia.com/gpu"},
+		"node.cloudprovider.kubernetes.io/uninitialized: true": {"until the cloud controller manager has initialised it", "Check the cloud controller manager"},
+	} {
+		s.Pods = []kube.Pod{unschedulablePod("0/2 nodes are available: 2 node(s) had untolerated taint {" + taint + "}. preemption: 0/2 nodes are available: 2 Preemption is not helpful for scheduling.")}
+		f := only(t, Diagnose(s))
+		expect(t, f, "KD142", "Pod shop/web", want[0])
+		if !strings.Contains(f.Fix, want[1]) {
+			t.Errorf("%s: fix %q", taint, f.Fix)
+		}
+	}
+	// A taint someone chose keeps the plain advice.
+	s.Pods = []kube.Pod{unschedulablePod("0/2 nodes are available: 2 node(s) had untolerated taint {dedicated: batch}. preemption: 0/2 nodes are available: 2 Preemption is not helpful for scheduling.")}
+	if f := only(t, Diagnose(s)); !strings.Contains(f.Fix, "Add a matching toleration") {
+		t.Errorf("fix %q", f.Fix)
+	}
+}
