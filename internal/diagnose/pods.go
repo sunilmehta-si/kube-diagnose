@@ -1332,6 +1332,9 @@ func crash(ix *index, p kube.Pod, cs kube.ContainerStatus) *problem {
 	if pr := shmTooSmall(p, cs, log.Lines, ev); pr != nil {
 		return pr
 	}
+	if pr := heapExhausted(p, cs, log.Lines, ev); pr != nil {
+		return pr
+	}
 	if pr := noGPU(ix, p, cs, log.Lines, ev); pr != nil {
 		return pr
 	}
