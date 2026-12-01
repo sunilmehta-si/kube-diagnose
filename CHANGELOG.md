@@ -3,7 +3,7 @@
 ## [Unreleased]
 
 ### Added
-- 13 rules, 273 in all (`docs/rules.md`):
+- 14 rules, 274 in all (`docs/rules.md`):
   - a pod's identity in its cloud: an SDK that finds no credentials because the pod's ServiceAccount is linked to no
     IAM role, Google service account or Azure identity (KD347); an identity that does not trust the ServiceAccount,
     with the subject or member to add (KD348); an app refused a permission as the node, whose identity it fell back
@@ -13,12 +13,13 @@
     an image (KD353), and a runtime that will not guess the registry of a short image name (KD354);
   - workloads and storage: a rolling update that waits on its own old pod for a host port, an anti-affinity rule, a
     ReadWriteOnce volume or a ReadWriteOncePod claim (KD248); a pending claim whose clone source or VolumeSnapshot
-    does not exist (KD255); a pod no node takes because each is at its limit of attached volumes (KD256);
+    does not exist (KD255); a pod no node takes because each is at its limit of attached volumes (KD256); a clone
+    or restore whose provisioner cannot copy, which binds an empty volume without an error (KD257);
   - networking: lookups that get no answer from cluster DNS while nothing in the pod or its namespace explains it
     (KD382).
 - A Deployment's update strategy, a claim's dataSource and a Service's loadBalancerClass are read.
-- 5 fault scenarios, 290 broken namespaces in all: three rollouts that wait on their own old pod, a clone of a
-  claim that does not exist and a LoadBalancer Service of a class nothing implements. The other new rules need a
+- 5 fault scenarios, 290 broken namespaces in all: three rollouts that wait on their own old pod, a clone that
+  kind's provisioner binds empty and a LoadBalancer Service of a class nothing implements. The other new rules need a
   cloud, a JVM or a node at its limits, which a kind cluster does not give, and are held by unit tests on the
   messages.
 

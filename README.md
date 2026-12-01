@@ -166,7 +166,8 @@ names what a container meets on its node whose message misleads: inotify limits,
 open files or no space left, the pod's process limit, the open file limit, a disk too full to pull an image, and a
 runtime that will not guess the registry of a short image name. A rolling update that waits on its own old pod, for a
 host port, an anti-affinity rule or a volume, is said to be that; so are a claim whose clone source or snapshot does
-not exist, and cluster DNS that does not answer.
+not exist, a clone that a provisioner which cannot copy bound to an empty volume without a word, and cluster DNS that
+does not answer.
 
 With more than one namespace read, a ConfigMap, Secret, claim, ServiceAccount or Service that is missing here and
 exists under the very name in another namespace is said to be there, with what follows from it: a Service one
