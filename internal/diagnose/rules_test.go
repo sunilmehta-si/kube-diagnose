@@ -7343,3 +7343,36 @@ func TestExitCodesOfSignalsAreExplained(t *testing.T) {
 		}
 	}
 }
+
+func TestLoadBalancerClassNoControllerImplements(t *testing.T) {
+	s := snap()
+	s.Pods = []kube.Pod{pod("web", "")}
+	lb := service("web", map[string]string{"app": "web"}, named("http"))
+	lb.Spec.Type = "LoadBalancer"
+	lb.Spec.LoadBalancerClass = strp("example.com/internal")
+	lb.Metadata.CreationTimestamp = t0.Add(-20 * time.Minute)
+	s.Services = []kube.Service{lb}
+	s.EndpointSlices = []kube.EndpointSlice{slice("web", 1)}
+	f := only(t, Diagnose(s))
+	expect(t, f, "KD168", "Service shop/web", "it asks for load balancer class example.com/internal (spec.loadBalancerClass), so the cluster's default implementation leaves it alone")
+	if !strings.Contains(f.Fix, "loadBalancerClass cannot be changed on a Service") {
+		t.Errorf("fix %q", f.Fix)
+	}
+	// Another Service, without the class, has an address: the cluster does have load balancers.
+	other := service("api", map[string]string{"app": "web"}, named("http"))
+	other.Spec.Type = "LoadBalancer"
+	other.Metadata.CreationTimestamp = t0.Add(-time.Hour)
+	other.Status.LoadBalancer.Ingress = append(other.Status.LoadBalancer.Ingress, struct {
+		IP       string `json:"ip,omitempty"`
+		Hostname string `json:"hostname,omitempty"`
+	}{IP: "203.0.113.10"})
+	s.Services = append(s.Services, other)
+	s.EndpointSlices = append(s.EndpointSlices, slice("api", 1))
+	var got Finding
+	for _, x := range Diagnose(s).Findings {
+		if x.Rule == "KD168" {
+			got = x
+		}
+	}
+	expect(t, got, "KD168", "Service shop/web", "Service api, without that class, has an address, so the cluster does provision load balancers")
+}

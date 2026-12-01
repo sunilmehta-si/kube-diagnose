@@ -688,11 +688,14 @@ type ServicePort struct {
 type Service struct {
 	Metadata ObjectMeta `json:"metadata"`
 	Spec     struct {
-		Type         string            `json:"type,omitempty"`
-		Selector     map[string]string `json:"selector,omitempty"`
-		Ports        []ServicePort     `json:"ports,omitempty"`
-		ClusterIP    string            `json:"clusterIP,omitempty"`
-		ExternalName string            `json:"externalName,omitempty"`
+		Type string `json:"type,omitempty"`
+		// LoadBalancerClass names the load balancer implementation a LoadBalancer Service is for; with it set, the
+		// cluster's default implementation leaves the Service alone.
+		LoadBalancerClass *string           `json:"loadBalancerClass,omitempty"`
+		Selector          map[string]string `json:"selector,omitempty"`
+		Ports             []ServicePort     `json:"ports,omitempty"`
+		ClusterIP         string            `json:"clusterIP,omitempty"`
+		ExternalName      string            `json:"externalName,omitempty"`
 		// PublishNotReadyAddresses gives pods DNS records before they are ready, which peers that find each other by
 		// name while they start need.
 		PublishNotReadyAddresses bool `json:"publishNotReadyAddresses,omitempty"`

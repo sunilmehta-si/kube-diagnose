@@ -198,6 +198,18 @@ func loadBalancerPending(ix *index, svc kube.Service) *Finding {
 		Command: cmdGet("service", ns, name, "{.spec.type}{\" \"}{.status.loadBalancer}")}}
 	cause := fmt.Sprintf("LoadBalancer Service %s has had no external address for %s: nothing in the cluster provisions load balancers (a cloud controller manager, MetalLB, cloud-provider-kind), or the one there ignores this Service", name, age.Round(time.Minute))
 	fix := "Install a load balancer implementation for this cluster, or expose the Service another way (an Ingress or Gateway, or type NodePort)."
+	if c := svc.Spec.LoadBalancerClass; c != nil && *c != "" {
+		// A class hands the Service to one implementation and takes it from the default one.
+		cause = fmt.Sprintf("LoadBalancer Service %s has had no external address for %s: it asks for load balancer class %s (spec.loadBalancerClass), so the cluster's default implementation leaves it alone, and no controller that implements that class has taken it", name, age.Round(time.Minute), *c)
+		fix = fmt.Sprintf("Install the controller that implements class %s, or use a class the cluster has (or none, for its default). loadBalancerClass cannot be changed on a Service: delete it and create it again.", *c)
+		for _, other := range ix.s.Services {
+			if other.Spec.Type == "LoadBalancer" && len(other.Status.LoadBalancer.Ingress) > 0 && (other.Spec.LoadBalancerClass == nil || *other.Spec.LoadBalancerClass != *c) {
+				cause += fmt.Sprintf("; Service %s, without that class, has an address, so the cluster does provision load balancers", other.Metadata.Name)
+				break
+			}
+		}
+		ev = append(ev, Evidence{Object: svc.Ref(), What: "the Service's loadBalancerClass is " + *c, Command: cmdGet("service", ns, name, "{.spec.loadBalancerClass}")})
+	}
 	for _, e := range ix.eventsFor(svc.Ref(), "SyncLoadBalancerFailed") {
 		ev = append(ev, eventEvidence(svc.Ref(), e))
 		cause = fmt.Sprintf("LoadBalancer Service %s has had no external address for %s: the load balancer controller fails to create one: %s", name, age.Round(time.Minute), clip(e.Message, 200))
