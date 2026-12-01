@@ -1612,6 +1612,14 @@ func crash(ix *index, p kube.Pod, cs kube.ContainerStatus) *problem {
 		fix = "The command is not executable: check its file mode and that it is a binary or script for this image."
 	case 137:
 		fix = "Something sent SIGKILL: check memory limits and the node's events, and whether the process ignores SIGTERM."
+	case 132:
+		// SIGILL: the processor met an instruction it does not have.
+		cause += fmt.Sprintf("; an illegal instruction means the binary was built for a processor with features the one on %s lacks (AVX2 or AVX-512 on x86, a newer ARM level), as prebuilt numeric and ML libraries often are", orNode(p.Spec.NodeName))
+		fix = "Run the pod on nodes whose processors have the instructions (a nodeSelector on the node's instance type or a CPU feature label, such as node-feature-discovery's), or use a build of the image for a baseline processor."
+	case 139:
+		fix = "The process crashed with a segmentation fault, in its own code or a native library: the app's log or a core dump says where. A library built for another libc (glibc on an Alpine image) crashes this way too."
+	case 134:
+		fix = "The process aborted itself (abort() or a failed assertion, an uncaught C++ exception, a runtime's fatal error): the lines before the exit in its log say why."
 	}
 	if isInit(p, cs.Name) {
 		fix = "Fix what the init container's log reports; the app containers start only after every init container succeeds."
@@ -1810,7 +1818,7 @@ func exitMeaning(code int32) string {
 		return "invalid exit argument"
 	case code > 128 && code < 160:
 		sig := code - 128
-		name := map[int32]string{1: "SIGHUP", 2: "SIGINT", 6: "SIGABRT", 9: "SIGKILL", 11: "SIGSEGV", 15: "SIGTERM"}[sig]
+		name := map[int32]string{1: "SIGHUP", 2: "SIGINT", 3: "SIGQUIT", 4: "SIGILL", 6: "SIGABRT", 7: "SIGBUS", 8: "SIGFPE", 9: "SIGKILL", 11: "SIGSEGV", 13: "SIGPIPE", 15: "SIGTERM"}[sig]
 		if name == "" {
 			name = fmt.Sprintf("signal %d", sig)
 		}

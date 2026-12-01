@@ -7322,3 +7322,24 @@ func TestNodesAreAtTheirLimitOfAttachedVolumes(t *testing.T) {
 		t.Errorf("fix %q", f.Fix)
 	}
 }
+
+func TestExitCodesOfSignalsAreExplained(t *testing.T) {
+	s := snap()
+	deployment(s, "web", 1, 0)
+	p := pod("web-rs-a", "web")
+	crashed(&p, 132, "Error", 4)
+	s.Pods = []kube.Pod{p}
+	f := only(t, Diagnose(s))
+	expect(t, f, "KD110", "Deployment shop/web", "exits with code 132 (killed by SIGILL)", "built for a processor with features the one on node node-1 lacks")
+	if !strings.Contains(f.Fix, "nodeSelector") {
+		t.Errorf("fix %q", f.Fix)
+	}
+	for code, want := range map[int32][2]string{139: {"killed by SIGSEGV", "segmentation fault"}, 134: {"killed by SIGABRT", "aborted itself"}, 135: {"killed by SIGBUS", ""}, 141: {"killed by SIGPIPE", ""}} {
+		s.Pods[0].Status.ContainerStatuses[0].LastTerminationState.Terminated.ExitCode = code
+		f = only(t, Diagnose(s))
+		expect(t, f, "KD110", "Deployment shop/web", want[0])
+		if !strings.Contains(f.Fix, want[1]) {
+			t.Errorf("%d: fix %q", code, f.Fix)
+		}
+	}
+}
