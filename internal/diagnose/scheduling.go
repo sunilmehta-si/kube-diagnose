@@ -469,6 +469,10 @@ func pvcBlocked(ix *index, p kube.Pod, text string) *problem {
 				cause += fmt.Sprintf("; the namespace has claim %s, which differs by a letter or its spelling", meant)
 				fix = fmt.Sprintf("Correct the pod's claimName, %s, to %s, the claim the namespace has; or create PersistentVolumeClaim %s if it is another.", claim, meant, claim)
 			}
+			if nss := ix.elsewhere("persistentvolumeclaim", p.Metadata.Namespace, claim); len(nss) > 0 {
+				cause = fmt.Sprintf("the pod mounts PersistentVolumeClaim %s, which does not exist in namespace %s; a claim of that name is in %s, and a pod can mount only the claims of its own namespace", claim, p.Metadata.Namespace, inNamespaces(nss))
+				fix = fmt.Sprintf("Run the workload in %s, where the claim is, or make a claim for it here: a claim, with its volume, cannot be moved to another namespace by renaming, only by binding a new claim to the same PersistentVolume.", inNamespaces(nss[:1]))
+			}
 			return newProblem(p, "", "KD153", "PersistentVolumeClaim does not exist", Critical, cause, "nopvc|"+claim, fix,
 				Evidence{Object: ref, What: "there is no PersistentVolumeClaim " + claim, Command: cmdGet("pvc", p.Metadata.Namespace, claim, "")})
 		}

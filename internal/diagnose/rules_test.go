@@ -7229,3 +7229,29 @@ func TestServiceLookedUpIsInAnotherNamespace(t *testing.T) {
 		t.Errorf("fix %q", f.Fix)
 	}
 }
+
+func TestMissingClaimOrServiceAccountIsInAnotherNamespace(t *testing.T) {
+	// A claim of the very name, one namespace over.
+	s := snap()
+	s.Namespaces = nil
+	p := unschedulablePod(`0/1 nodes are available: persistentvolumeclaim "orders-data" not found. preemption: 0/1 nodes are available: 1 Preemption is not helpful for scheduling.`)
+	p.Spec.Volumes = []kube.Volume{{Name: "data", PersistentVolumeClaim: &kube.PVCVolumeSource{ClaimName: "orders-data"}}}
+	s.Pods = []kube.Pod{p}
+	claim := kube.PersistentVolumeClaim{Metadata: kube.ObjectMeta{Name: "orders-data", Namespace: "staging"}}
+	claim.Status.Phase = "Bound"
+	s.PVCs = []kube.PersistentVolumeClaim{claim}
+	f := only(t, Diagnose(s))
+	expect(t, f, "KD153", "Pod shop/web", "a claim of that name is in namespace staging, and a pod can mount only the claims of its own namespace")
+	// A ServiceAccount of the very name, one namespace over.
+	s = snap()
+	s.Namespaces = nil
+	deployment(s, "web", 1, 0)
+	s.Workloads[1].Status.Replicas = 0
+	s.Events = []kube.Event{event("ReplicaSet", "web-rs", "FailedCreate", `Error creating: pods "web-rs-" is forbidden: error looking up service account shop/deployer: serviceaccount "deployer" not found`, 0)}
+	s.ServiceAccounts = []kube.ServiceAccount{{Metadata: kube.ObjectMeta{Name: "default", Namespace: "shop"}}, {Metadata: kube.ObjectMeta{Name: "deployer", Namespace: "ci"}}}
+	f = only(t, Diagnose(s))
+	expect(t, f, "KD171", "Deployment shop/web", "a ServiceAccount of that name is in namespace ci, and a pod can run only as one of its own namespace")
+	if !strings.Contains(f.Fix, "with the RoleBindings it has in namespace ci, which do not carry over") {
+		t.Errorf("fix %q", f.Fix)
+	}
+}

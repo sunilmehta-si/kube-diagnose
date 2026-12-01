@@ -176,6 +176,10 @@ func failedCreate(ix *index, src, owner kube.Ref, e kube.Event) Finding {
 			f.Cause += fmt.Sprintf("; the namespace has ServiceAccount %s, which differs by a letter or its spelling", meant)
 			f.Fix = fmt.Sprintf("Correct the pods' serviceAccountName, %s, to %s, the ServiceAccount the namespace has; or create ServiceAccount %s if it is another.", sa, meant, sa)
 		}
+		if nss := ix.elsewhere("serviceaccount", ns, sa); len(nss) > 0 {
+			f.Cause = fmt.Sprintf("%s cannot create pods: its pods run as ServiceAccount %s, which does not exist in namespace %s; a ServiceAccount of that name is in %s, and a pod can run only as one of its own namespace", owner, sa, ns, inNamespaces(nss))
+			f.Fix = fmt.Sprintf("Create ServiceAccount %s in namespace %s as well (with the RoleBindings it has in %s, which do not carry over), or run the workload there.", sa, ns, inNamespaces(nss[:1]))
+		}
 	case rePSA.MatchString(msg):
 		f.Rule, f.Title = "KD172", "Pod Security admission rejects the pods"
 		level := rePSA.FindStringSubmatch(msg)[1]
