@@ -522,6 +522,9 @@ var (
 	rePlainHTTP = regexp.MustCompile(`(?i)server gave HTTP response to HTTPS client`)
 )
 
+// rePullNoSpace is a pull that failed on the node, not at the registry: no room for the layers.
+var rePullNoSpace = regexp.MustCompile(`(?i)no space left on device`)
+
 func imagePull(ix *index, p kube.Pod, cs kube.ContainerStatus) *problem {
 	image := imageOf(p, cs)
 	ev := []Evidence{waitingEvidence(p, cs)}
@@ -534,6 +537,13 @@ func imagePull(ix *index, p kube.Pod, cs kube.ContainerStatus) *problem {
 		}
 	}
 	switch {
+	case rePullNoSpace.MatchString(msg):
+		node := orNode(p.Spec.NodeName)
+		return newProblem(p, cs.Name, "KD353", "Node has no disk space left for the image", Critical,
+			fmt.Sprintf("image %s cannot be pulled because the disk of %s is full: the runtime finds no space to store or unpack the image's layers. The registry and the image are fine", image, node), "pulldisk|"+p.Spec.NodeName,
+			fmt.Sprintf("Free space on %s: unused images (the kubelet's image garbage collection, or crictl rmi --prune on the node), old logs, and emptyDir data of other pods; or give the node a larger disk. A pod that fits elsewhere starts if it is deleted and placed on another node.", node),
+			append(ev, Evidence{Object: kube.Ref{Kind: "Node", Name: p.Spec.NodeName}, What: "the node's DiskPressure condition and ephemeral storage",
+				Command: cmdGet("node", "", p.Spec.NodeName, `{.status.conditions[?(@.type=="DiskPressure")].status}{" "}{.status.allocatable.ephemeral-storage}`)})...)
 	case reRateLimit.MatchString(msg):
 		return newProblem(p, cs.Name, "KD105", "Registry rate-limits the image pull", Critical,
 			fmt.Sprintf("the registry is rate-limiting pulls of image %s (it answered 429 Too Many Requests)", image), "ratelimit|"+registry(image),

@@ -70,3 +70,18 @@ func TestContainerIsAtItsLimitOfOpenFiles(t *testing.T) {
 	s.Logs[0].Lines = []string{"failed to create fsnotify watcher: too many open files"}
 	expect(t, only(t, Diagnose(s)), "KD351", "Deployment shop/web", "inotify instances")
 }
+
+func TestNodeHasNoDiskSpaceLeftForTheImage(t *testing.T) {
+	s := snap()
+	deployment(s, "web", 1, 0)
+	p := pod("web-rs-a", "web")
+	waiting(&p, "ImagePullBackOff", `Back-off pulling image "registry.example.com/shop/web:1.4.2"`)
+	p.Status.Phase = "Pending"
+	s.Pods = []kube.Pod{p}
+	s.Events = []kube.Event{event("Pod", "web-rs-a", "Failed", `Failed to pull image "registry.example.com/shop/web:1.4.2": failed to pull and unpack image "registry.example.com/shop/web:1.4.2": failed to extract layer sha256:4f4fb700ef54: write /var/lib/containerd/io.containerd.snapshotter.v1.overlayfs/snapshots/812/fs/usr/lib/libpython3.so: no space left on device`, 0)}
+	f := only(t, Diagnose(s))
+	expect(t, f, "KD353", "Deployment shop/web", "cannot be pulled because the disk of node node-1 is full", "The registry and the image are fine")
+	if !strings.Contains(f.Fix, "crictl rmi --prune") {
+		t.Errorf("fix %q", f.Fix)
+	}
+}
