@@ -64,3 +64,35 @@ func TestAppFindsNoCloudCredentials(t *testing.T) {
 	s.Pods[0].Spec.ServiceAccountName = ""
 	expect(t, only(t, Diagnose(s)), "KD347", "Deployment shop/web", "ServiceAccount default, which the pod runs as")
 }
+
+func TestCloudIdentityDoesNotTrustThePodsServiceAccount(t *testing.T) {
+	// AWS: the role's trust policy names another subject.
+	s := cloudApp("An error occurred (AccessDenied) when calling the AssumeRoleWithWebIdentity operation: Not authorized to perform sts:AssumeRoleWithWebIdentity")
+	s.ServiceAccounts[1].Metadata.Annotations = map[string]string{"eks.amazonaws.com/role-arn": "arn:aws:iam::111122223333:role/shop-web"}
+	f := only(t, Diagnose(s))
+	expect(t, f, "KD348", "Deployment shop/web", "AWS refuses to let the pod assume arn:aws:iam::111122223333:role/shop-web", "presents itself as system:serviceaccount:shop:web")
+	if !strings.Contains(f.Fix, "its sub claim is system:serviceaccount:shop:web") {
+		t.Errorf("fix %q", f.Fix)
+	}
+	// The cluster's issuer is not a provider in the account at all.
+	s.Logs[0].Lines = []string{"WebIdentityErr: failed to retrieve credentials caused by: InvalidIdentityToken: No OpenIDConnect provider found in your account for https://oidc.eks.eu-west-1.amazonaws.com/id/EXAMPLED539D4633E53DE1B71EXAMPLE, calling AssumeRoleWithWebIdentity"}
+	f = only(t, Diagnose(s))
+	expect(t, f, "KD348", "Deployment shop/web", "the cluster's OIDC issuer is not registered as an identity provider in the AWS account")
+	// Google Cloud: the member to bind carries the project of the account, the namespace and the ServiceAccount.
+	s = cloudApp("google.auth.exceptions.RefreshError: ('Unable to acquire impersonated credentials', '{\"error\": {\"code\": 403, \"message\": \"Permission 'iam.serviceAccounts.getAccessToken' denied on resource (or it may not exist).\"}}')")
+	s.ServiceAccounts[1].Metadata.Annotations = map[string]string{"iam.gke.io/gcp-service-account": "shop-web@acme-prod.iam.gserviceaccount.com"}
+	f = only(t, Diagnose(s))
+	expect(t, f, "KD348", "Deployment shop/web", "refuses to let the pod act as Google service account shop-web@acme-prod.iam.gserviceaccount.com", "the pod's ServiceAccount, shop/web")
+	if !strings.Contains(f.Fix, "serviceAccount:acme-prod.svc.id.goog[shop/web]") {
+		t.Errorf("fix %q", f.Fix)
+	}
+	// Azure: no federated credential for this subject, and a client ID the tenant does not know.
+	s = cloudApp("azure.core.exceptions.ClientAuthenticationError: AADSTS70021: No matching federated identity record found for presented assertion.")
+	s.Pods[0].Metadata.Labels["azure.workload.identity/use"] = "true"
+	s.ServiceAccounts[1].Metadata.Annotations = map[string]string{"azure.workload.identity/client-id": "5f3c1a2b-0000-4000-8000-9d8e7f6a5b4c"}
+	f = only(t, Diagnose(s))
+	expect(t, f, "KD348", "Deployment shop/web", "no federated credential of that identity matches the pod's ServiceAccount token, whose subject is system:serviceaccount:shop:web")
+	s.Logs[0].Lines = []string{"AADSTS700016: Application with identifier '5f3c1a2b-0000-4000-8000-9d8e7f6a5b4c' was not found in the directory 'Acme'."}
+	f = only(t, Diagnose(s))
+	expect(t, f, "KD348", "Deployment shop/web", "does not know the identity with client ID 5f3c1a2b-0000-4000-8000-9d8e7f6a5b4c in this tenant")
+}
