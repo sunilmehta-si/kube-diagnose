@@ -936,10 +936,10 @@ func mountProblem(ix *index, p kube.Pod) *problem {
 		if m[2] != "" {
 			cause = fmt.Sprintf("volume %s can be attached to one node at a time and is still in use by pod %s on another node", m[1], m[2])
 		}
-		return newProblem(p, "", "KD155", "Volume is attached to another node", Critical, cause, "multiattach|"+m[1],
+		return rolloutBlockedByOwnPod(ix, p, newProblem(p, "", "KD155", "Volume is attached to another node", Critical, cause, "multiattach|"+m[1],
 			"Let the other pod stop first (use the Recreate strategy for single-replica Deployments with ReadWriteOnce volumes, or a StatefulSet), or use a ReadWriteMany volume. If the other node is gone, check its VolumeAttachment.",
 			eventEvidence(p.Ref(), e), Evidence{Object: kube.Ref{Kind: "VolumeAttachment", Name: "*"}, What: "volume attachments",
-				Command: "kubectl get volumeattachments"})
+				Command: "kubectl get volumeattachments"}))
 	}
 	for _, e := range ix.eventsFor(p.Ref(), "FailedMount") {
 		ev := []Evidence{eventEvidence(p.Ref(), e)}

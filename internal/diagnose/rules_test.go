@@ -7115,3 +7115,35 @@ func TestRolloutWaitsOnItsOwnOldPod(t *testing.T) {
 		t.Errorf("port held elsewhere: %s %s", f.Rule, f.Cause)
 	}
 }
+
+func TestRolloutWaitsOnItsOwnOldPodsVolume(t *testing.T) {
+	// A ReadWriteOnce volume attached on the old pod's node, and the new pod placed on another.
+	s := rolloutSnapshot("")
+	s.Nodes = []kube.Node{node("node-1", "4", "8Gi"), node("node-2", "4", "8Gi")}
+	fresh := creating("web-new-x7k2p", "")
+	fresh.Metadata.OwnerReferences = []kube.OwnerReference{{Kind: "ReplicaSet", Name: "web-new", Controller: yes()}}
+	fresh.Spec.NodeName = "node-2"
+	s.Pods[1] = fresh
+	for i := range s.Pods {
+		s.Pods[i].Spec.Volumes = []kube.Volume{{Name: "data", PersistentVolumeClaim: &kube.PVCVolumeSource{ClaimName: "web-data"}}}
+	}
+	claim := kube.PersistentVolumeClaim{Metadata: kube.ObjectMeta{Name: "web-data", Namespace: "shop"}}
+	claim.Spec.AccessModes, claim.Spec.VolumeName, claim.Status.Phase = []string{"ReadWriteOnce"}, "pvc-0a1b", "Bound"
+	s.PVCs = []kube.PersistentVolumeClaim{claim}
+	s.Events = []kube.Event{event("Pod", "web-new-x7k2p", "FailedAttachVolume", `Multi-Attach error for volume "pvc-0a1b" Volume is already used by pod(s) web-rs-old`, time.Minute)}
+	f := only(t, Diagnose(s))
+	expect(t, f, "KD248", "Deployment shop/web", "the new pod of Deployment web's rollout cannot start: it needs the volume of PersistentVolumeClaim web-data, which one node at a time may attach",
+		"pod web-rs-old of the same Deployment's earlier revision has it on node node-1")
+	if !strings.Contains(f.Fix, "strategy.type: Recreate") {
+		t.Errorf("fix %q", f.Fix)
+	}
+	// A ReadWriteOncePod claim: the scheduler does not place the new pod at all.
+	s = rolloutSnapshot("0/1 nodes are available: 1 node has pod using PersistentVolumeClaim with the same name and ReadWriteOncePod access mode. preemption: 0/1 nodes are available: 1 No preemption victims found for incoming pod.")
+	for i := range s.Pods {
+		s.Pods[i].Spec.Volumes = []kube.Volume{{Name: "data", PersistentVolumeClaim: &kube.PVCVolumeSource{ClaimName: "web-data"}}}
+	}
+	claim.Spec.AccessModes = []string{"ReadWriteOncePod"}
+	s.PVCs = []kube.PersistentVolumeClaim{claim}
+	f = only(t, Diagnose(s))
+	expect(t, f, "KD248", "Deployment shop/web", "cannot be placed: it needs PersistentVolumeClaim web-data, which one pod at a time may use (ReadWriteOncePod)")
+}
