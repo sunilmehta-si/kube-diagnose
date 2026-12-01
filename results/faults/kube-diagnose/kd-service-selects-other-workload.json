@@ -4,7 +4,7 @@
   "namespaces": [
     "kd-service-selects-other-workload"
   ],
-  "collectedAt": "2026-11-30 11:05 UTC",
+  "collectedAt": "2026-12-01 07:13 UTC",
   "findings": [
     {
       "rule": "KD273",
@@ -39,10 +39,10 @@
           "object": {
             "kind": "Pod",
             "namespace": "kd-service-selects-other-workload",
-            "name": "worker-858b8dd46b-wj999"
+            "name": "worker-858b8dd46b-httbc"
           },
-          "what": "pod worker-858b8dd46b-wj999 is selected and does not declare port 8080",
-          "command": "kubectl get pod worker-858b8dd46b-wj999 -n kd-service-selects-other-workload -o jsonpath='{.spec.containers[*].ports}'"
+          "what": "pod worker-858b8dd46b-httbc is selected and does not declare port 8080",
+          "command": "kubectl get pod worker-858b8dd46b-httbc -n kd-service-selects-other-workload -o jsonpath='{.spec.containers[*].ports}'"
         }
       ],
       "fix": "Give the Service a selector only its own pods match: add a label that tells the workloads apart (for example a component label) to the pod templates and to Service shop's selector."

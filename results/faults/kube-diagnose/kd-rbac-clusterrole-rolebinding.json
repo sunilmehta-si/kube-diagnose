@@ -4,7 +4,7 @@
   "namespaces": [
     "kd-rbac-clusterrole-rolebinding"
   ],
-  "collectedAt": "2026-11-30 11:03 UTC",
+  "collectedAt": "2026-12-01 07:10 UTC",
   "findings": [
     {
       "rule": "KD305",
@@ -21,20 +21,20 @@
           "object": {
             "kind": "Pod",
             "namespace": "kd-rbac-clusterrole-rolebinding",
-            "name": "node-inventory-8797b59d-l6sc2"
+            "name": "node-inventory-8797b59d-tv8rw"
           },
           "what": "container inventory exited with code 1 (Error), restarted 7 times",
-          "command": "kubectl get pod node-inventory-8797b59d-l6sc2 -n kd-rbac-clusterrole-rolebinding -o jsonpath='{.status.containerStatuses[?(@.name==\"inventory\")].state.terminated}'"
+          "command": "kubectl get pod node-inventory-8797b59d-tv8rw -n kd-rbac-clusterrole-rolebinding -o jsonpath='{.status.containerStatuses[?(@.name==\"inventory\")].lastState.terminated}'"
         },
         {
           "object": {
             "kind": "Pod",
             "namespace": "kd-rbac-clusterrole-rolebinding",
-            "name": "node-inventory-8797b59d-l6sc2"
+            "name": "node-inventory-8797b59d-tv8rw"
           },
-          "what": "last lines of container inventory's log (current run)",
+          "what": "last lines of container inventory's log (run that exited)",
           "detail": "Error from server (Forbidden): nodes is forbidden: User \"system:serviceaccount:kd-rbac-clusterrole-rolebinding:inventory\" cannot list resource \"nodes\" in API group \"\" at the cluster scope",
-          "command": "kubectl logs node-inventory-8797b59d-l6sc2 -n kd-rbac-clusterrole-rolebinding -c inventory --tail=20"
+          "command": "kubectl logs node-inventory-8797b59d-tv8rw -n kd-rbac-clusterrole-rolebinding -c inventory --tail=20 --previous"
         },
         {
           "object": {
@@ -51,7 +51,7 @@
         {
           "kind": "Pod",
           "namespace": "kd-rbac-clusterrole-rolebinding",
-          "name": "node-inventory-8797b59d-l6sc2"
+          "name": "node-inventory-8797b59d-tv8rw"
         }
       ]
     }

@@ -4,7 +4,7 @@
   "namespaces": [
     "kd-cronjob-replace-never-finishes"
   ],
-  "collectedAt": "2026-11-30 10:56 UTC",
+  "collectedAt": "2026-12-01 07:01 UTC",
   "findings": [
     {
       "rule": "KD280",
@@ -15,7 +15,7 @@
         "namespace": "kd-cronjob-replace-never-finishes",
         "name": "sync"
       },
-      "cause": "CronJob sync has concurrencyPolicy Replace and schedule \"* * * * *\", and its runs take longer than that: each new run deletes the one still going, so none finishes; it deleted 4 Jobs (sync-29933932, sync-29933933, sync-29933934, sync-29933935), and it has never completed a run",
+      "cause": "CronJob sync has concurrencyPolicy Replace and schedule \"* * * * *\", and its runs take longer than that: each new run deletes the one still going, so none finishes; it deleted 4 Jobs (sync-29935137, sync-29935138, sync-29935139, sync-29935140), and it has never completed a run",
       "evidence": [
         {
           "object": {
@@ -24,7 +24,7 @@
             "name": "sync"
           },
           "what": "event SuccessfulDelete",
-          "detail": "Deleted job sync-29933935",
+          "detail": "Deleted job sync-29935140",
           "command": "kubectl get events -n kd-cronjob-replace-never-finishes --field-selector involvedObject.kind=CronJob,involvedObject.name=sync"
         },
         {
@@ -33,7 +33,7 @@
             "namespace": "kd-cronjob-replace-never-finishes",
             "name": "sync"
           },
-          "what": "CronJob sync has concurrencyPolicy Replace and schedule \"* * * * *\", and Job sync-29933936 is active",
+          "what": "CronJob sync has concurrencyPolicy Replace and schedule \"* * * * *\", and Job sync-29935141 is active",
           "command": "kubectl get cronjob sync -n kd-cronjob-replace-never-finishes -o jsonpath='{.spec.schedule}{\" \"}{.spec.concurrencyPolicy}{\" \"}{.status}'"
         }
       ],

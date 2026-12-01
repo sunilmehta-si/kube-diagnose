@@ -4,7 +4,7 @@
   "namespaces": [
     "kd-priorityclass-name-swapped"
   ],
-  "collectedAt": "2026-11-30 11:02 UTC",
+  "collectedAt": "2026-12-01 07:09 UTC",
   "findings": [
     {
       "rule": "KD175",
@@ -23,7 +23,7 @@
             "namespace": "kd-priorityclass-name-swapped",
             "name": "checkout-7b979c9c5d"
           },
-          "what": "event FailedCreate (17 times)",
+          "what": "event FailedCreate (18 times)",
           "detail": "Error creating: pods \"checkout-7b979c9c5d-\" is forbidden: no PriorityClass with name kd-faults-buisness-critical was found",
           "command": "kubectl get events -n kd-priorityclass-name-swapped --field-selector involvedObject.kind=ReplicaSet,involvedObject.name=checkout-7b979c9c5d"
         },

@@ -2,7 +2,7 @@
   "provider": "",
   "errors": null,
   "status": "ProblemDetected",
-  "problems": 3,
+  "problems": 2,
   "results": [
     {
       "kind": "Deployment",
@@ -14,11 +14,11 @@
           "Sensitive": [
             {
               "Unmasked": "kd-sidecar-startup-probe",
-              "Masked": "UlR9ZXhNV3RZcER3SE83N05AMVE0UnBB"
+              "Masked": "d1IlQ2tyfEBde11ZXkpiVzEiVHt6N0cl"
             },
             {
               "Unmasked": "web",
-              "Masked": "RXt4"
+              "Masked": "VyEo"
             }
           ]
         },
@@ -28,30 +28,17 @@
           "Sensitive": [
             {
               "Unmasked": "kd-sidecar-startup-probe",
-              "Masked": "SlliZXQobyFHNl9Mc0QqTylnQHU8Rmt9"
+              "Masked": "Y1ZiN21hTzopREZXdVZTdysvbVczV3wt"
             },
             {
               "Unmasked": "web",
-              "Masked": "Q1sj"
+              "Masked": "Ij5G"
             }
           ]
         }
       ],
       "details": "",
       "parentObject": ""
-    },
-    {
-      "kind": "Pod",
-      "name": "kd-sidecar-startup-probe/web-6cf79ccb5b-cj7j2",
-      "error": [
-        {
-          "Text": "the last termination reason is Error container=proxy pod=web-6cf79ccb5b-cj7j2",
-          "KubernetesDoc": "",
-          "Sensitive": []
-        }
-      ],
-      "details": "",
-      "parentObject": "Deployment/web"
     }
   ]
 }

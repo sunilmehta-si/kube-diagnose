@@ -5,41 +5,6 @@
   "problems": 3,
   "results": [
     {
-      "kind": "Deployment",
-      "name": "kd-rbac-resourcenames-list/config-watcher",
-      "error": [
-        {
-          "Text": "Deployment kd-rbac-resourcenames-list/config-watcher has 1 replicas but 0 are available with status running",
-          "KubernetesDoc": "",
-          "Sensitive": [
-            {
-              "Unmasked": "kd-rbac-resourcenames-list",
-              "Masked": "QTlxbiZsLT13NVQlUERTaUR1LVY1cmN4b3k="
-            },
-            {
-              "Unmasked": "config-watcher",
-              "Masked": "azRsNE9tek01ZXJBWSc="
-            }
-          ]
-        }
-      ],
-      "details": "",
-      "parentObject": ""
-    },
-    {
-      "kind": "Pod",
-      "name": "kd-rbac-resourcenames-list/config-watcher-64cf7557b8-lq8cv",
-      "error": [
-        {
-          "Text": "the termination reason is Error exitCode=1 container=watcher pod=config-watcher-64cf7557b8-lq8cv",
-          "KubernetesDoc": "",
-          "Sensitive": []
-        }
-      ],
-      "details": "",
-      "parentObject": "Deployment/config-watcher"
-    },
-    {
       "kind": "ConfigMap",
       "name": "kd-rbac-resourcenames-list/settings",
       "error": [
@@ -51,6 +16,41 @@
       ],
       "details": "",
       "parentObject": ""
+    },
+    {
+      "kind": "Deployment",
+      "name": "kd-rbac-resourcenames-list/config-watcher",
+      "error": [
+        {
+          "Text": "Deployment kd-rbac-resourcenames-list/config-watcher has 1 replicas but 0 are available with status running",
+          "KubernetesDoc": "",
+          "Sensitive": [
+            {
+              "Unmasked": "kd-rbac-resourcenames-list",
+              "Masked": "e0NQOkNUQnpDRVE+RjlkM1opakQta0QjdzM="
+            },
+            {
+              "Unmasked": "config-watcher",
+              "Masked": "TyYpJD0xSzpBdSlRdF0="
+            }
+          ]
+        }
+      ],
+      "details": "",
+      "parentObject": ""
+    },
+    {
+      "kind": "Pod",
+      "name": "kd-rbac-resourcenames-list/config-watcher-64cf7557b8-g2h6s",
+      "error": [
+        {
+          "Text": "the last termination reason is Error container=watcher pod=config-watcher-64cf7557b8-g2h6s",
+          "KubernetesDoc": "",
+          "Sensitive": []
+        }
+      ],
+      "details": "",
+      "parentObject": "Deployment/config-watcher"
     }
   ]
 }

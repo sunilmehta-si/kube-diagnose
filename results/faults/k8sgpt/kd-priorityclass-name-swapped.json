@@ -5,19 +5,6 @@
   "problems": 4,
   "results": [
     {
-      "kind": "ConfigMap",
-      "name": "kd-priorityclass-name-swapped/kube-root-ca.crt",
-      "error": [
-        {
-          "Text": "ConfigMap kube-root-ca.crt is not used by any pods in the namespace",
-          "KubernetesDoc": "",
-          "Sensitive": []
-        }
-      ],
-      "details": "",
-      "parentObject": ""
-    },
-    {
       "kind": "Deployment",
       "name": "kd-priorityclass-name-swapped/checkout",
       "error": [
@@ -27,11 +14,11 @@
           "Sensitive": [
             {
               "Unmasked": "kd-priorityclass-name-swapped",
-              "Masked": "dnZfUllUJ0BudV4/OSZCS09JW1klaFFaUXk3RTE="
+              "Masked": "azJmWSE4WzckMVd1e2gyKWpKc3coX0JUU1o0U0c="
             },
             {
               "Unmasked": "checkout",
-              "Masked": "MyozIzsjTHk="
+              "Masked": "MkVUY0IlVSc="
             }
           ]
         },
@@ -41,13 +28,26 @@
           "Sensitive": [
             {
               "Unmasked": "kd-priorityclass-name-swapped",
-              "Masked": "UHppfWxoKS9GU2s4aDN2ekB5U01RZHY4UkI0RUQ="
+              "Masked": "ZyFPQDFqNUpiIj1qcipIRWEtfUs9MmhaZS5kNik="
             },
             {
               "Unmasked": "checkout",
-              "Masked": "UCR4PFFVUGw="
+              "Masked": "ZSU/akJDakE="
             }
           ]
+        }
+      ],
+      "details": "",
+      "parentObject": ""
+    },
+    {
+      "kind": "ConfigMap",
+      "name": "kd-priorityclass-name-swapped/kube-root-ca.crt",
+      "error": [
+        {
+          "Text": "ConfigMap kube-root-ca.crt is not used by any pods in the namespace",
+          "KubernetesDoc": "",
+          "Sensitive": []
         }
       ],
       "details": "",

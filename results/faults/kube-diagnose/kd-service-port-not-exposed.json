@@ -4,7 +4,7 @@
   "namespaces": [
     "kd-service-port-not-exposed"
   ],
-  "collectedAt": "2026-11-30 11:05 UTC",
+  "collectedAt": "2026-12-01 07:12 UTC",
   "findings": [
     {
       "rule": "KD218",
@@ -21,20 +21,20 @@
           "object": {
             "kind": "Pod",
             "namespace": "kd-service-port-not-exposed",
-            "name": "client-5d4f8f9d6-k8jxw"
+            "name": "client-5d4f8f9d6-h9k8h"
           },
           "what": "container client exited with code 1 (Error), restarted 7 times",
-          "command": "kubectl get pod client-5d4f8f9d6-k8jxw -n kd-service-port-not-exposed -o jsonpath='{.status.containerStatuses[?(@.name==\"client\")].state.terminated}'"
+          "command": "kubectl get pod client-5d4f8f9d6-h9k8h -n kd-service-port-not-exposed -o jsonpath='{.status.containerStatuses[?(@.name==\"client\")].lastState.terminated}'"
         },
         {
           "object": {
             "kind": "Pod",
             "namespace": "kd-service-port-not-exposed",
-            "name": "client-5d4f8f9d6-k8jxw"
+            "name": "client-5d4f8f9d6-h9k8h"
           },
-          "what": "last lines of container client's log (current run)",
-          "detail": "Connecting to web:8080 (10.96.254.161:8080)\nwget: download timed out",
-          "command": "kubectl logs client-5d4f8f9d6-k8jxw -n kd-service-port-not-exposed -c client --tail=20"
+          "what": "last lines of container client's log (run that exited)",
+          "detail": "Connecting to web:8080 (10.96.213.140:8080)\nwget: download timed out",
+          "command": "kubectl logs client-5d4f8f9d6-h9k8h -n kd-service-port-not-exposed -c client --tail=20 --previous"
         },
         {
           "object": {
@@ -51,7 +51,7 @@
         {
           "kind": "Pod",
           "namespace": "kd-service-port-not-exposed",
-          "name": "client-5d4f8f9d6-k8jxw"
+          "name": "client-5d4f8f9d6-h9k8h"
         }
       ]
     }

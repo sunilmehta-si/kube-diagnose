@@ -14,11 +14,11 @@
           "Sensitive": [
             {
               "Unmasked": "kd-init-container-fails",
-              "Masked": "K0Z2eFNIajE8VGkoOWwkSndtLDROdUA="
+              "Masked": "S1dfYkpyezsrcUombG5MMnxCZHEzWnU="
             },
             {
               "Unmasked": "web",
-              "Masked": "cWZ4"
+              "Masked": "UlpK"
             }
           ]
         }
@@ -28,10 +28,10 @@
     },
     {
       "kind": "Pod",
-      "name": "kd-init-container-fails/web-845dc8755d-m96c5",
+      "name": "kd-init-container-fails/web-845dc8755d-h9mtt",
       "error": [
         {
-          "Text": "the last termination reason is Error container=wait-for-db pod=web-845dc8755d-m96c5",
+          "Text": "the last termination reason is Error container=wait-for-db pod=web-845dc8755d-h9mtt",
           "KubernetesDoc": "",
           "Sensitive": []
         }

@@ -1,0 +1,43 @@
+{
+  "provider": "",
+  "errors": null,
+  "status": "ProblemDetected",
+  "problems": 2,
+  "results": [
+    {
+      "kind": "Deployment",
+      "name": "kd-rollout-blocked-by-rwop-claim/web",
+      "error": [
+        {
+          "Text": "Deployment kd-rollout-blocked-by-rwop-claim/web has condition Progressing=False, reason ProgressDeadlineExceeded: ReplicaSet \"web-689648c974\" has timed out progressing.",
+          "KubernetesDoc": "",
+          "Sensitive": [
+            {
+              "Unmasked": "kd-rollout-blocked-by-rwop-claim",
+              "Masked": "QWVhKlRVfEohcjwpeFp5cDNIODUhMG9ST0xnQCJmaT4="
+            },
+            {
+              "Unmasked": "web",
+              "Masked": "Y21V"
+            }
+          ]
+        }
+      ],
+      "details": "",
+      "parentObject": ""
+    },
+    {
+      "kind": "Pod",
+      "name": "kd-rollout-blocked-by-rwop-claim/web-689648c974-p5sb6",
+      "error": [
+        {
+          "Text": "0/1 nodes are available: 1 node(s) unavailable due to PersistentVolumeClaim with ReadWriteOncePod access mode already in-use by another pod. preemption: 0/1 nodes are available: 1 No preemption victims found for incoming pod.",
+          "KubernetesDoc": "",
+          "Sensitive": []
+        }
+      ],
+      "details": "",
+      "parentObject": "Deployment/web"
+    }
+  ]
+}

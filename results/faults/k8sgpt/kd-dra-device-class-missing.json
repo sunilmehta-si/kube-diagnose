@@ -5,30 +5,8 @@
   "problems": 2,
   "results": [
     {
-      "kind": "Deployment",
-      "name": "kd-dra-device-class-missing/trainer",
-      "error": [
-        {
-          "Text": "Deployment kd-dra-device-class-missing/trainer has 1 replicas but 0 are available with status running",
-          "KubernetesDoc": "",
-          "Sensitive": [
-            {
-              "Unmasked": "kd-dra-device-class-missing",
-              "Masked": "K2VIQHsjQnMrLkVsMit5T05UKlVhWGkwdmpx"
-            },
-            {
-              "Unmasked": "trainer",
-              "Masked": "cFBORS00fQ=="
-            }
-          ]
-        }
-      ],
-      "details": "",
-      "parentObject": ""
-    },
-    {
       "kind": "Pod",
-      "name": "kd-dra-device-class-missing/trainer-7845ff4f5b-c6vxf",
+      "name": "kd-dra-device-class-missing/trainer-7845ff4f5b-g8d29",
       "error": [
         {
           "Text": "0/1 nodes are available: request gpu: device class gpu.nvidia.com does not exist. preemption: 0/1 nodes are available: 1 Preemption is not helpful for scheduling.",
@@ -38,6 +16,28 @@
       ],
       "details": "",
       "parentObject": "Deployment/trainer"
+    },
+    {
+      "kind": "Deployment",
+      "name": "kd-dra-device-class-missing/trainer",
+      "error": [
+        {
+          "Text": "Deployment kd-dra-device-class-missing/trainer has 1 replicas but 0 are available with status running",
+          "KubernetesDoc": "",
+          "Sensitive": [
+            {
+              "Unmasked": "kd-dra-device-class-missing",
+              "Masked": "aENXQ3hIdFt7eVdCIVl2cWQkPCEwWygwKTgy"
+            },
+            {
+              "Unmasked": "trainer",
+              "Masked": "X20qNVMjbA=="
+            }
+          ]
+        }
+      ],
+      "details": "",
+      "parentObject": ""
     }
   ]
 }

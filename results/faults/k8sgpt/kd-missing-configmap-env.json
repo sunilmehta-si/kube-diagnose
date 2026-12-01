@@ -2,7 +2,7 @@
   "provider": "",
   "errors": null,
   "status": "ProblemDetected",
-  "problems": 2,
+  "problems": 3,
   "results": [
     {
       "kind": "Deployment",
@@ -14,11 +14,25 @@
           "Sensitive": [
             {
               "Unmasked": "kd-missing-configmap-env",
-              "Masked": "dzMhaUp1U2whJ2YnJ19yZCRmWlFYLUoq"
+              "Masked": "Xi5vLk14LXpKPnxvZUhYelRkQX1KVDg/"
             },
             {
               "Unmasked": "web",
-              "Masked": "QUBI"
+              "Masked": "QDRa"
+            }
+          ]
+        },
+        {
+          "Text": "Deployment kd-missing-configmap-env/web has condition Progressing=False, reason ProgressDeadlineExceeded: ReplicaSet \"web-797b746fc4\" has timed out progressing.",
+          "KubernetesDoc": "",
+          "Sensitive": [
+            {
+              "Unmasked": "kd-missing-configmap-env",
+              "Masked": "QVZOdCFGO3liTWNsWCEqJWo/SF5DUztr"
+            },
+            {
+              "Unmasked": "web",
+              "Masked": "TVUx"
             }
           ]
         }
@@ -28,7 +42,7 @@
     },
     {
       "kind": "Pod",
-      "name": "kd-missing-configmap-env/web-797b746fc4-rv5jd",
+      "name": "kd-missing-configmap-env/web-797b746fc4-7zn9h",
       "error": [
         {
           "Text": "configmap \"app-config\" not found",

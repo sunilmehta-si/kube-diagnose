@@ -5,19 +5,6 @@
   "problems": 5,
   "results": [
     {
-      "kind": "Service",
-      "name": "kd-readiness-failing/web",
-      "error": [
-        {
-          "Text": "Service has not ready endpoints, pods: [Pod/web-ff6bfb896-tb99h Pod/web-ff6bfb896-z5ptb], expected 2",
-          "KubernetesDoc": "",
-          "Sensitive": []
-        }
-      ],
-      "details": "",
-      "parentObject": ""
-    },
-    {
       "kind": "Deployment",
       "name": "kd-readiness-failing/web",
       "error": [
@@ -27,11 +14,11 @@
           "Sensitive": [
             {
               "Unmasked": "kd-readiness-failing",
-              "Masked": "TSJCP09KJXh9VUxFTCRAdjczZn0="
+              "Masked": "VWJddlIlUiRbTFdvRiEzaipDKFk="
             },
             {
               "Unmasked": "web",
-              "Masked": "cXBa"
+              "Masked": "ZVlp"
             }
           ]
         },
@@ -41,11 +28,11 @@
           "Sensitive": [
             {
               "Unmasked": "kd-readiness-failing",
-              "Masked": "fG51LylnT1VWSTlsPHpWQk9VaGI="
+              "Masked": "b21UV2N2OiY6U0ZtYW5oMXV6YVI="
             },
             {
               "Unmasked": "web",
-              "Masked": "Tkt0"
+              "Masked": "T01U"
             }
           ]
         }
@@ -54,8 +41,21 @@
       "parentObject": ""
     },
     {
+      "kind": "Service",
+      "name": "kd-readiness-failing/web",
+      "error": [
+        {
+          "Text": "Service has not ready endpoints, pods: [Pod/web-ff6bfb896-tn8nc Pod/web-ff6bfb896-flgnm], expected 2",
+          "KubernetesDoc": "",
+          "Sensitive": []
+        }
+      ],
+      "details": "",
+      "parentObject": ""
+    },
+    {
       "kind": "Pod",
-      "name": "kd-readiness-failing/web-ff6bfb896-tb99h",
+      "name": "kd-readiness-failing/web-ff6bfb896-flgnm",
       "error": [
         {
           "Text": "Readiness probe failed: HTTP probe failed with statuscode: 404",
@@ -68,7 +68,7 @@
     },
     {
       "kind": "Pod",
-      "name": "kd-readiness-failing/web-ff6bfb896-z5ptb",
+      "name": "kd-readiness-failing/web-ff6bfb896-tn8nc",
       "error": [
         {
           "Text": "Readiness probe failed: HTTP probe failed with statuscode: 404",

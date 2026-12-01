@@ -14,11 +14,11 @@
           "Sensitive": [
             {
               "Unmasked": "kd-rbac-all-namespaces",
-              "Masked": "JiZYQWFaL3tqQ1cmMUZ6TCwtVDRLMw=="
+              "Masked": "RUhHZ0QoSmMtRFpeKTNzLXpnOURxZQ=="
             },
             {
               "Unmasked": "pod-dashboard",
-              "Masked": "fT9jKSs4VF0wOUNrNg=="
+              "Masked": "d1NuV21ZUCRuKVdXJQ=="
             }
           ]
         }
@@ -28,10 +28,10 @@
     },
     {
       "kind": "Pod",
-      "name": "kd-rbac-all-namespaces/pod-dashboard-746cf4d754-v58kz",
+      "name": "kd-rbac-all-namespaces/pod-dashboard-746cf4d754-crlj9",
       "error": [
         {
-          "Text": "the termination reason is Error exitCode=1 container=dashboard pod=pod-dashboard-746cf4d754-v58kz",
+          "Text": "the last termination reason is Error container=dashboard pod=pod-dashboard-746cf4d754-crlj9",
           "KubernetesDoc": "",
           "Sensitive": []
         }

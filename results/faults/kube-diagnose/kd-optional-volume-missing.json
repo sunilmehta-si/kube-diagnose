@@ -4,7 +4,7 @@
   "namespaces": [
     "kd-optional-volume-missing"
   ],
-  "collectedAt": "2026-11-30 11:02 UTC",
+  "collectedAt": "2026-12-01 07:08 UTC",
   "findings": [
     {
       "rule": "KD230",
@@ -21,29 +21,29 @@
           "object": {
             "kind": "Pod",
             "namespace": "kd-optional-volume-missing",
-            "name": "api-c675ff78c-zhf4z"
+            "name": "api-c675ff78c-khf9f"
           },
-          "what": "container api exited with code 1 (Error), restarted 6 times",
-          "command": "kubectl get pod api-c675ff78c-zhf4z -n kd-optional-volume-missing -o jsonpath='{.status.containerStatuses[?(@.name==\"api\")].lastState.terminated}'"
+          "what": "container api exited with code 1 (Error), restarted 7 times",
+          "command": "kubectl get pod api-c675ff78c-khf9f -n kd-optional-volume-missing -o jsonpath='{.status.containerStatuses[?(@.name==\"api\")].state.terminated}'"
         },
         {
           "object": {
             "kind": "Pod",
             "namespace": "kd-optional-volume-missing",
-            "name": "api-c675ff78c-zhf4z"
+            "name": "api-c675ff78c-khf9f"
           },
-          "what": "last lines of container api's log (run that exited)",
+          "what": "last lines of container api's log (current run)",
           "detail": "cat: can't open '/etc/app/settings.yaml': No such file or directory",
-          "command": "kubectl logs api-c675ff78c-zhf4z -n kd-optional-volume-missing -c api --tail=20 --previous"
+          "command": "kubectl logs api-c675ff78c-khf9f -n kd-optional-volume-missing -c api --tail=20"
         },
         {
           "object": {
             "kind": "Pod",
             "namespace": "kd-optional-volume-missing",
-            "name": "api-c675ff78c-zhf4z"
+            "name": "api-c675ff78c-khf9f"
           },
           "what": "container api mounts volume config (ConfigMap api-config) at /etc/app",
-          "command": "kubectl get pod api-c675ff78c-zhf4z -n kd-optional-volume-missing -o jsonpath='{.spec.volumes[?(@.name==\"config\")]}'"
+          "command": "kubectl get pod api-c675ff78c-khf9f -n kd-optional-volume-missing -o jsonpath='{.spec.volumes[?(@.name==\"config\")]}'"
         }
       ],
       "fix": "Create ConfigMap api-config with key settings.yaml (or point the volume at the one that holds it), and drop optional: true if the app cannot run without the file, so that a missing object stops the pod at mount with a clear event instead.",
@@ -51,7 +51,7 @@
         {
           "kind": "Pod",
           "namespace": "kd-optional-volume-missing",
-          "name": "api-c675ff78c-zhf4z"
+          "name": "api-c675ff78c-khf9f"
         }
       ]
     }

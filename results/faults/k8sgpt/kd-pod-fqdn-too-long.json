@@ -5,19 +5,6 @@
   "problems": 3,
   "results": [
     {
-      "kind": "Pod",
-      "name": "kd-pod-fqdn-too-long/reporting-analytics-worker-0",
-      "error": [
-        {
-          "Text": "Failed to create pod sandbox: failed to construct FQDN from pod hostname and cluster domain, FQDN reporting-analytics-worker-0.reporting-analytics.kd-pod-fqdn-too-long.svc.cluster.local is too long (64 characters is the max, 87 characters requested)",
-          "KubernetesDoc": "",
-          "Sensitive": []
-        }
-      ],
-      "details": "",
-      "parentObject": "StatefulSet/reporting-analytics-worker"
-    },
-    {
       "kind": "Service",
       "name": "kd-pod-fqdn-too-long/reporting-analytics",
       "error": [
@@ -27,11 +14,11 @@
           "Sensitive": [
             {
               "Unmasked": "app",
-              "Masked": "Zj5p"
+              "Masked": "cyNm"
             },
             {
               "Unmasked": "reporting-analytics",
-              "Masked": "ZzpdO2gqcWQqIXNhdndHS0ohIQ=="
+              "Masked": "UXg2TCJAWmcsPSZSSy07dSVpJg=="
             }
           ]
         }
@@ -49,17 +36,30 @@
           "Sensitive": [
             {
               "Unmasked": "reporting-analytics-worker-0",
-              "Masked": "QUViQkInVG02S3V0QmhOZCIhQUpJaVk1VSM6PQ=="
+              "Masked": "cnBWPU5CVHNkJWVHdnZ8KjpPKXxtcUR3M3RTKg=="
             },
             {
               "Unmasked": "kd-pod-fqdn-too-long",
-              "Masked": "aiomP1NxancsSlM0Im1hIncqLWk="
+              "Masked": "YUgqUStGI1RUbmFlNi4uVEFLQm8="
             }
           ]
         }
       ],
       "details": "",
       "parentObject": ""
+    },
+    {
+      "kind": "Pod",
+      "name": "kd-pod-fqdn-too-long/reporting-analytics-worker-0",
+      "error": [
+        {
+          "Text": "Failed to create pod sandbox: failed to construct FQDN from pod hostname and cluster domain, FQDN reporting-analytics-worker-0.reporting-analytics.kd-pod-fqdn-too-long.svc.cluster.local is too long (64 characters is the max, 87 characters requested)",
+          "KubernetesDoc": "",
+          "Sensitive": []
+        }
+      ],
+      "details": "",
+      "parentObject": "StatefulSet/reporting-analytics-worker"
     }
   ]
 }

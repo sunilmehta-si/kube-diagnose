@@ -14,11 +14,11 @@
           "Sensitive": [
             {
               "Unmasked": "kd-hostnetwork-dns",
-              "Masked": "XVY+OEgoQGtpWE1xNnxrQikx"
+              "Masked": "QSk3RSNMZV5DdTNANE4oWlhA"
             },
             {
               "Unmasked": "client",
-              "Masked": "MSpsPCIk"
+              "Masked": "elhuXi0q"
             }
           ]
         }
@@ -28,10 +28,10 @@
     },
     {
       "kind": "Pod",
-      "name": "kd-hostnetwork-dns/client-5fb5b6c577-gjtj4",
+      "name": "kd-hostnetwork-dns/client-5fb5b6c577-jtzmb",
       "error": [
         {
-          "Text": "the termination reason is Error exitCode=1 container=client pod=client-5fb5b6c577-gjtj4",
+          "Text": "the last termination reason is Error container=client pod=client-5fb5b6c577-jtzmb",
           "KubernetesDoc": "",
           "Sensitive": []
         }

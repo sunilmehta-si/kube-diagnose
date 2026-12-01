@@ -2,7 +2,7 @@
   "provider": "",
   "errors": null,
   "status": "ProblemDetected",
-  "problems": 2,
+  "problems": 3,
   "results": [
     {
       "kind": "Deployment",
@@ -14,11 +14,25 @@
           "Sensitive": [
             {
               "Unmasked": "kd-pod-anti-affinity",
-              "Masked": "Tj03QmwtSVN2TFZMQmpNMjFCKTA="
+              "Masked": "Olh4clpJcXNmJSpESC14dSdYVmo="
             },
             {
               "Unmasked": "web",
-              "Masked": "MWpS"
+              "Masked": "LGFo"
+            }
+          ]
+        },
+        {
+          "Text": "Deployment kd-pod-anti-affinity/web has condition Progressing=False, reason ProgressDeadlineExceeded: ReplicaSet \"web-769478f8ff\" has timed out progressing.",
+          "KubernetesDoc": "",
+          "Sensitive": [
+            {
+              "Unmasked": "kd-pod-anti-affinity",
+              "Masked": "RS0jaXYmJTQ+TTgyfUw6J2Q4PTE="
+            },
+            {
+              "Unmasked": "web",
+              "Masked": "cGVX"
             }
           ]
         }
@@ -28,7 +42,7 @@
     },
     {
       "kind": "Pod",
-      "name": "kd-pod-anti-affinity/web-769478f8ff-89pqj",
+      "name": "kd-pod-anti-affinity/web-769478f8ff-b2dlc",
       "error": [
         {
           "Text": "0/1 nodes are available: 1 node(s) didn't match pod anti-affinity rules. preemption: 0/1 nodes are available: 1 No preemption victims found for incoming pod.",
