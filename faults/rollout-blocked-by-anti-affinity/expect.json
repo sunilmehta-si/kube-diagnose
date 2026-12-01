@@ -1,0 +1,21 @@
+{
+  "namespace": "kd-rollout-blocked-by-anti-affinity",
+  "description": "Deployment web's pods may not share a node (required anti-affinity), the cluster has one node and the old pod is on it, and the rolling update will not remove that pod until a new one is ready, so the new pod is never placed and the rollout hangs.",
+  "rule": "KD248",
+  "object": "Deployment/web",
+  "keywords": [
+    [
+      "anti-affinity",
+      "podAntiAffinity"
+    ],
+    [
+      "earlier revision",
+      "old pod",
+      "same Deployment"
+    ],
+    [
+      "maxUnavailable",
+      "neither moves"
+    ]
+  ]
+}
