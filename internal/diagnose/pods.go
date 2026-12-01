@@ -1542,6 +1542,17 @@ func crash(ix *index, p kube.Pod, cs kube.ContainerStatus) *problem {
 			}
 			fix = fmt.Sprintf("Correct the host name %s to %s in %s.", svc, meant, where)
 		}
+		if nss := ix.elsewhere("service", svcNS, svc); len(nss) > 0 {
+			// A bare name resolves in the pod's own namespace only; the Service is one namespace over.
+			cause = fmt.Sprintf("container %s exits because it cannot resolve %s: there is no Service %s in namespace %s, but there is one in %s, and a Service's short name resolves only from its own namespace; its log says: %q", cs.Name, svc, svc, svcNS, inNamespaces(nss), clip(line, 200))
+			where := "the app's configuration"
+			if c, ok := containerSpec(p, cs.Name); ok {
+				if e := envNaming(c, svc); e != "" {
+					where = e
+				}
+			}
+			fix = fmt.Sprintf("Call the Service by its name with the namespace, %s.%s (or %s.%s.svc.cluster.local), in %s.", svc, nss[0], svc, nss[0], where)
+		}
 		return newProblem(p, cs.Name, "KD121", "Container looks up a Service that does not exist", Critical, cause, "nosvc|"+svcNS+"/"+svc, fix,
 			append(ev, Evidence{Object: kube.Ref{Kind: "Service", Namespace: svcNS, Name: svc},
 				What: fmt.Sprintf("there is no Service %s in namespace %s", svc, svcNS), Command: cmdGet("service", svcNS, svc, "")})...)

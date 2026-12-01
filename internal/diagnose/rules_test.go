@@ -7207,3 +7207,25 @@ func TestMissingConfigMapOrSecretIsInAnotherNamespace(t *testing.T) {
 		t.Errorf("one namespace read: %s", f.Cause)
 	}
 }
+
+func TestServiceLookedUpIsInAnotherNamespace(t *testing.T) {
+	s := snap()
+	s.Namespaces = nil // every namespace read
+	deployment(s, "web", 1, 0)
+	p := pod("web-rs-a", "web")
+	p.Spec.Containers[0].Env = []kube.EnvVar{{Name: "DB_HOST", Value: "db"}}
+	crashed(&p, 1, "Error", 5)
+	d := pod("db-0", "")
+	d.Metadata.Namespace, d.Metadata.Labels = "data", map[string]string{"app": "db"}
+	db := service("db", map[string]string{"app": "db"}, port(8080))
+	db.Metadata.Namespace = "data"
+	sl := slice("db", 1)
+	sl.Metadata.Namespace = "data"
+	s.Pods, s.Services, s.EndpointSlices = []kube.Pod{p, d}, []kube.Service{db}, []kube.EndpointSlice{sl}
+	s.Logs = []snapshot.Log{{Pod: p.Ref(), Container: "web", Previous: true, Lines: []string{"wget: bad address 'db'"}}}
+	f := only(t, Diagnose(s))
+	expect(t, f, "KD121", "Deployment shop/web", "there is no Service db in namespace shop, but there is one in namespace data", "a Service's short name resolves only from its own namespace")
+	if f.Fix != "Call the Service by its name with the namespace, db.data (or db.data.svc.cluster.local), in DB_HOST=db." {
+		t.Errorf("fix %q", f.Fix)
+	}
+}
