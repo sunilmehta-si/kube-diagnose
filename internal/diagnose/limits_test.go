@@ -85,3 +85,23 @@ func TestNodeHasNoDiskSpaceLeftForTheImage(t *testing.T) {
 		t.Errorf("fix %q", f.Fix)
 	}
 }
+
+func TestImageNameHasNoRegistry(t *testing.T) {
+	s := snap()
+	deployment(s, "web", 1, 0)
+	p := pod("web-rs-a", "web")
+	p.Spec.Containers[0].Image = "nginx:1.29"
+	waiting(&p, "ErrImagePull", `rpc error: code = Unknown desc = short-name "nginx:1.29" did not resolve to an alias and no unqualified-search registries are defined in "/etc/containers/registries.conf"`)
+	p.Status.Phase = "Pending"
+	s.Pods = []kube.Pod{p}
+	f := only(t, Diagnose(s))
+	expect(t, f, "KD354", "Deployment shop/web", "image nginx:1.29 names no registry", "does not assume Docker Hub")
+	if !strings.Contains(f.Fix, "docker.io/library/nginx:1.29") {
+		t.Errorf("fix %q", f.Fix)
+	}
+	s.Pods[0].Spec.Containers[0].Image = "acme/web:2"
+	s.Pods[0].Status.ContainerStatuses[0].State.Waiting.Message = `Error: short-name resolution enforced but cannot prompt without a TTY`
+	if f = only(t, Diagnose(s)); !strings.Contains(f.Fix, "docker.io/acme/web:2") || f.Rule != "KD354" {
+		t.Errorf("%s fix %q", f.Rule, f.Fix)
+	}
+}

@@ -522,6 +522,10 @@ var (
 	rePlainHTTP = regexp.MustCompile(`(?i)server gave HTTP response to HTTPS client`)
 )
 
+// reShortName is CRI-O (and podman) refusing an image written without a registry: its short-name-mode is
+// enforcing, and a kubelet cannot answer the prompt that asks which registry was meant.
+var reShortName = regexp.MustCompile(`(?i)short-name resolution enforced|short-name "[^"]*" did not resolve to an alias|short name mode is enforcing`)
+
 // rePullNoSpace is a pull that failed on the node, not at the registry: no room for the layers.
 var rePullNoSpace = regexp.MustCompile(`(?i)no space left on device`)
 
@@ -544,6 +548,14 @@ func imagePull(ix *index, p kube.Pod, cs kube.ContainerStatus) *problem {
 			fmt.Sprintf("Free space on %s: unused images (the kubelet's image garbage collection, or crictl rmi --prune on the node), old logs, and emptyDir data of other pods; or give the node a larger disk. A pod that fits elsewhere starts if it is deleted and placed on another node.", node),
 			append(ev, Evidence{Object: kube.Ref{Kind: "Node", Name: p.Spec.NodeName}, What: "the node's DiskPressure condition and ephemeral storage",
 				Command: cmdGet("node", "", p.Spec.NodeName, `{.status.conditions[?(@.type=="DiskPressure")].status}{" "}{.status.allocatable.ephemeral-storage}`)})...)
+	case reShortName.MatchString(msg):
+		full := "docker.io/library/" + image
+		if strings.Contains(image, "/") {
+			full = "docker.io/" + image
+		}
+		return newProblem(p, cs.Name, "KD354", "Image name has no registry, and the node will not guess one", Critical,
+			fmt.Sprintf("image %s names no registry, and the container runtime on %s (CRI-O) does not assume Docker Hub: it is set to refuse a short name it would have to guess the registry for, so it pulls nothing", image, orNode(p.Spec.NodeName)), "shortname|"+image,
+			fmt.Sprintf("Write the image with its registry: %s if it is the Docker Hub image. Short names work on containerd nodes, which assume docker.io, and not here.", full), ev...)
 	case reRateLimit.MatchString(msg):
 		return newProblem(p, cs.Name, "KD105", "Registry rate-limits the image pull", Critical,
 			fmt.Sprintf("the registry is rate-limiting pulls of image %s (it answered 429 Too Many Requests)", image), "ratelimit|"+registry(image),
