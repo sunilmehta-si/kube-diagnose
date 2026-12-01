@@ -7180,3 +7180,30 @@ func TestClaimsDataSourceDoesNotExist(t *testing.T) {
 	f = only(t, Diagnose(s))
 	expect(t, f, "KD255", "PersistentVolumeClaim shop/orders-copy", "the cluster does not serve VolumeSnapshots at all")
 }
+
+func TestMissingConfigMapOrSecretIsInAnotherNamespace(t *testing.T) {
+	s := snap()
+	s.Namespaces = nil // every namespace read
+	deployment(s, "api", 1, 0)
+	p := pod("api-rs-a", "api")
+	p.Spec.Containers[0].EnvFrom = []kube.EnvFromSource{{ConfigMapRef: &kube.NameRef{Name: "api-config"}}}
+	waiting(&p, "CreateContainerConfigError", `configmap "api-config" not found`)
+	s.Pods = []kube.Pod{p}
+	s.ConfigMaps = []kube.KeySet{keys("shop", "api-configs", "DB_HOST"), keys("staging", "api-config", "DB_HOST")}
+	f := only(t, Diagnose(s))
+	expect(t, f, "KD130", "Deployment shop/api", "a ConfigMap of that name is in namespace staging, and a pod reads only the ConfigMaps and Secrets of its own namespace")
+	if !strings.Contains(f.Fix, "kubectl get configmap api-config -n staging -o yaml") {
+		t.Errorf("fix %q", f.Fix)
+	}
+	// A Secret that two other namespaces have.
+	s.Pods[0].Spec.Containers[0].EnvFrom = []kube.EnvFromSource{{SecretRef: &kube.NameRef{Name: "db"}}}
+	s.Pods[0].Status.ContainerStatuses[0].State.Waiting.Message = `secret "db" not found`
+	s.Secrets = []kube.KeySet{keys("staging", "db", "password"), keys("prod", "db", "password")}
+	expect(t, only(t, Diagnose(s)), "KD131", "Deployment shop/api", "a Secret of that name is in namespaces prod and staging")
+	// With one namespace read, nothing is said of the others.
+	s.Namespaces = []string{"shop"}
+	s.Secrets = nil
+	if f = only(t, Diagnose(s)); strings.Contains(f.Cause, "of that name is in") {
+		t.Errorf("one namespace read: %s", f.Cause)
+	}
+}

@@ -820,6 +820,11 @@ func missingObject(ix *index, p kube.Pod, container, kind, name string, ev []Evi
 		cause += fmt.Sprintf("; the namespace has %s %s, which differs by a letter or its spelling", k, meant)
 		fix = fmt.Sprintf("Correct the name the pod refers to, %s, to %s, the %s the namespace has; or create %s %s if it is another.", name, meant, k, k, name)
 	}
+	if nss := ix.elsewhere(k, ns, name); len(nss) > 0 {
+		// The very name, in another namespace: the object was made, or the workload was, in the wrong place.
+		cause = fmt.Sprintf("%s needs %s %s, which does not exist in namespace %s; a %s of that name is in %s, and a pod reads only the ConfigMaps and Secrets of its own namespace", who, k, name, ns, k, inNamespaces(nss))
+		fix = fmt.Sprintf("Create %s %s in namespace %s too (kubectl get %s %s -n %s -o yaml shows it, to apply here with the namespace changed), or run the workload in %s.", k, name, ns, strings.ToLower(k), name, nss[0], inNamespaces(nss[:1]))
+	}
 	if m := reTokenSecret.FindStringSubmatch(name); m != nil && k == "Secret" && ix.sas[nsName{ns, m[1]}] {
 		// Before Kubernetes 1.24 every ServiceAccount had such a Secret, and manifests of that time mount it by name.
 		cause = fmt.Sprintf("%s needs Secret %s, which does not exist in namespace %s: the name is that of ServiceAccount %s's token Secret, and Kubernetes has not made those since 1.24", who, name, ns, m[1])

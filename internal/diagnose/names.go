@@ -71,3 +71,49 @@ func meantServices(ix *index, ns string, missing []string) (note string, correct
 	}
 	return note, corrections
 }
+
+// elsewhere returns the namespaces, other than ns, that hold an object of a kind and name the snapshot knows:
+// a ConfigMap, Secret, Service, ServiceAccount or PersistentVolumeClaim. It answers only from what was read, so with
+// one namespace collected it finds nothing, and a finding says nothing of other namespaces.
+func (ix *index) elsewhere(kind, ns, name string) []string {
+	seen := map[string]bool{}
+	add := func(objNS, objName string) {
+		if objName == name && objNS != ns && objNS != "" {
+			seen[objNS] = true
+		}
+	}
+	switch strings.ToLower(kind) {
+	case "configmap":
+		for _, k := range ix.s.ConfigMaps {
+			add(k.Namespace, k.Name)
+		}
+	case "secret":
+		for _, k := range ix.s.Secrets {
+			add(k.Namespace, k.Name)
+		}
+	case "service":
+		for _, x := range ix.s.Services {
+			add(x.Metadata.Namespace, x.Metadata.Name)
+		}
+	case "serviceaccount":
+		for _, x := range ix.s.ServiceAccounts {
+			add(x.Metadata.Namespace, x.Metadata.Name)
+		}
+	case "persistentvolumeclaim":
+		for _, x := range ix.s.PVCs {
+			add(x.Metadata.Namespace, x.Metadata.Name)
+		}
+	}
+	return sortedKeys(seen)
+}
+
+// inNamespaces writes "namespace a" or "namespaces a, b and c".
+func inNamespaces(nss []string) string {
+	switch len(nss) {
+	case 1:
+		return "namespace " + nss[0]
+	case 2:
+		return "namespaces " + nss[0] + " and " + nss[1]
+	}
+	return fmt.Sprintf("namespaces %s and %d more", strings.Join(nss[:2], ", "), len(nss)-2)
+}
