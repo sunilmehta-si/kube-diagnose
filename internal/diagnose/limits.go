@@ -31,3 +31,24 @@ func inotifyUsedUp(p kube.Pod, cs kube.ContainerStatus, lines []string, ev []Evi
 	fix := fmt.Sprintf("Raise %s on the node (sysctl -w, made permanent in the node's image or by a privileged DaemonSet; 8192 instances and 524288 watches are common). It is not a namespaced sysctl, so a pod's securityContext.sysctls cannot set it. Then look for what uses them up: collectors and watchers that follow every pod's files.", sysctl)
 	return newProblem(p, cs.Name, "KD351", "Node's inotify limit is used up", Critical, fmt.Sprintf("%s; its log says: %q", cause, clip(line, 200)), "inotify|"+p.Spec.NodeName, fix, ev...)
 }
+
+// reNoProcess is a process or thread that could not be started for want of a slot (EAGAIN), as shells, glibc, the
+// JVM, Python and Go say it.
+var reNoProcess = regexp.MustCompile(`(?i)fork: (?:retry: )?Resource temporarily unavailable|pthread_create failed|unable to create (?:new )?native thread|can't start new thread|failed to create new OS thread|fork/exec [^:]+: resource temporarily unavailable`)
+
+// processLimit is KD350: the container cannot start another process or thread. In a pod the count that runs out
+// is the kubelet's podPidsLimit, which takes every process and every thread of all the pod's containers together;
+// memory and files are not short, though the message is often read that way.
+func processLimit(p kube.Pod, cs kube.ContainerStatus, lines []string, ev []Evidence) *problem {
+	line, m := lastMatch(lines, reNoProcess)
+	if m == nil {
+		return nil
+	}
+	node := p.Spec.NodeName
+	if node == "" {
+		node = "NODE"
+	}
+	cause := fmt.Sprintf("container %s exits because it cannot start another process or thread (EAGAIN): the limit on their number is reached. For a pod that is the kubelet's podPidsLimit, which counts every process and thread of all the pod's containers; memory and files are not what is short", cs.Name)
+	fix := fmt.Sprintf("Compare what the pod runs (threads count too: a JVM or a worker pool has hundreds) with the kubelet's podPidsLimit on its node (kubectl get --raw /api/v1/nodes/%s/proxy/configz). Lower the app's thread and worker counts, or fix a leak of child processes it never reaps; or have the limit raised in the kubelet's configuration, since no field of the pod sets it.", node)
+	return newProblem(p, cs.Name, "KD350", "Container cannot start more processes or threads", Critical, fmt.Sprintf("%s; its log says: %q", cause, clip(line, 200)), "pids", fix, ev...)
+}
