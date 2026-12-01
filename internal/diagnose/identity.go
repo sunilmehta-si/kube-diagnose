@@ -183,3 +183,63 @@ func cloudIdentityRefused(ix *index, p kube.Pod, cs kube.ContainerStatus, lines 
 	return newProblem(p, cs.Name, "KD348", "Cloud identity does not trust the pod's ServiceAccount", Critical,
 		fmt.Sprintf("%s; its log says: %q", cause, clip(line, 220)), "cloudtrust|"+cloud+"|"+name, fix, ev...)
 }
+
+// A permission refused to the node's own identity: an EC2 instance role session (assumed-role/ROLE/i-...), or the
+// Compute Engine default service account that GKE nodes run as.
+var (
+	reAWSNodeRole  = regexp.MustCompile(`assumed-role/([\w+=,.@-]+)/(i-[0-9a-f]{8,17})\b`)
+	reGCPNodeAcct  = regexp.MustCompile(`\b(\d+-compute@developer\.gserviceaccount\.com)\b`)
+	reCloudRefused = regexp.MustCompile(`(?i)AccessDenied|not authorized|Forbidden|PermissionDenied|Permission .* denied|does not have .* (?:access|permission)|403`)
+)
+
+// actsAsNode is KD349: the cloud refuses the app a permission, and the caller it names is the node, not the pod.
+// Without an identity of its own a pod falls back on the node's, through the instance metadata service, so the
+// permission is missing from a role nobody meant the app to use, and adding it there would give it to every pod on
+// the node.
+func actsAsNode(ix *index, p kube.Pod, cs kube.ContainerStatus, lines []string, ev []Evidence) *problem {
+	name, sa := ix.serviceAccountOf(p)
+	if sa == nil {
+		return nil
+	}
+	ns := p.Metadata.Namespace
+	ann := sa.Metadata.Annotations
+	c, _ := containerSpec(p, cs.Name)
+	for i := len(lines) - 1; i >= 0; i-- {
+		if !reCloudRefused.MatchString(lines[i]) {
+			continue
+		}
+		var cause, fix, cloud string
+		if m := reAWSNodeRole.FindStringSubmatch(lines[i]); m != nil {
+			cloud = "aws"
+			cause = fmt.Sprintf("container %s exits because AWS refuses it a permission, and the caller AWS names is the node (role %s, instance %s), not the pod: the app has no identity of its own and fell back on the node's", cs.Name, m[1], m[2])
+			switch {
+			case ann[awsRoleAnnotation] == "":
+				cause += fmt.Sprintf("; ServiceAccount %s, which the pod runs as, names no IAM role", name)
+				fix = fmt.Sprintf("Give the pod its own role: annotate ServiceAccount %s with %s (a role with the permission, whose trust policy admits system:serviceaccount:%s:%s) and recreate the pods. Do not add the permission to the node's role: every pod on the node would have it.", name, awsRoleAnnotation, ns, name)
+			case !hasEnv(c, "AWS_WEB_IDENTITY_TOKEN_FILE"):
+				cause += fmt.Sprintf("; ServiceAccount %s names %s, but the pod was created before that, or the pod identity webhook is not running, so the pod lacks the token and variables the SDK needs to use it", name, ann[awsRoleAnnotation])
+				fix = "Recreate the pods (kubectl rollout restart) so the webhook adds the token and the variables. Do not add the permission to the node's role: every pod on the node would have it."
+			default:
+				cause += fmt.Sprintf("; ServiceAccount %s names %s and the pod has the webhook's variables, so the app's SDK is not using them: an SDK too old for web identity, or credentials set another way that come first", name, ann[awsRoleAnnotation])
+				fix = "Update the AWS SDK the app uses (web identity needs a release from 2019 or later) and remove other credential settings from the container. Do not add the permission to the node's role."
+			}
+		} else if m := reGCPNodeAcct.FindStringSubmatch(lines[i]); m != nil {
+			cloud = "gcp"
+			cause = fmt.Sprintf("container %s exits because Google Cloud refuses it a permission, and the caller it names is %s, the Compute Engine default account the node runs as, not an account of the pod's", cs.Name, m[1])
+			if ann[gcpAccountAnnotation] == "" {
+				cause += fmt.Sprintf("; ServiceAccount %s, which the pod runs as, is linked to no Google service account", name)
+				fix = fmt.Sprintf("Give the pod its own account: annotate ServiceAccount %s with %s (an account with the permission, which grants roles/iam.workloadIdentityUser to PROJECT.svc.id.goog[%s/%s]). Do not add the permission to the node's account: every pod on the node would have it.", name, gcpAccountAnnotation, ns, name)
+			} else {
+				cause += fmt.Sprintf("; ServiceAccount %s names %s, so Workload Identity is not in effect for this pod: the node pool does not run the GKE metadata server, or the pod uses the host network", name, ann[gcpAccountAnnotation])
+				fix = "Turn Workload Identity on for the node pool (workload metadata mode GKE_METADATA) and do not run the pod on the host network. Do not add the permission to the node's account."
+			}
+		} else {
+			continue
+		}
+		ev = append(ev, Evidence{Object: kube.Ref{Kind: "ServiceAccount", Namespace: ns, Name: name}, What: fmt.Sprintf("the pod runs as ServiceAccount %s; its annotations", name),
+			Command: cmdGet("serviceaccount", ns, name, "{.metadata.annotations}")})
+		return newProblem(p, cs.Name, "KD349", "App acts as the node's cloud identity, not its own", Critical,
+			fmt.Sprintf("%s; its log says: %q", cause, clip(lines[i], 240)), "nodeidentity|"+cloud+"|"+name, fix, ev...)
+	}
+	return nil
+}

@@ -96,3 +96,32 @@ func TestCloudIdentityDoesNotTrustThePodsServiceAccount(t *testing.T) {
 	f = only(t, Diagnose(s))
 	expect(t, f, "KD348", "Deployment shop/web", "does not know the identity with client ID 5f3c1a2b-0000-4000-8000-9d8e7f6a5b4c in this tenant")
 }
+
+func TestAppActsAsTheNodesCloudIdentity(t *testing.T) {
+	s := cloudApp("botocore.exceptions.ClientError: An error occurred (AccessDenied) when calling the GetObject operation: User: arn:aws:sts::111122223333:assumed-role/eks-node-group-role/i-0abc123def4567890 is not authorized to perform: s3:GetObject on resource: arn:aws:s3:::shop-assets/logo.png")
+	f := only(t, Diagnose(s))
+	expect(t, f, "KD349", "Deployment shop/web", "the caller AWS names is the node (role eks-node-group-role, instance i-0abc123def4567890), not the pod", "ServiceAccount web, which the pod runs as, names no IAM role")
+	if !strings.Contains(f.Fix, "Do not add the permission to the node's role") {
+		t.Errorf("fix %q", f.Fix)
+	}
+	// The ServiceAccount names a role the pod was created before.
+	s.ServiceAccounts[1].Metadata.Annotations = map[string]string{"eks.amazonaws.com/role-arn": "arn:aws:iam::111122223333:role/shop-web"}
+	f = only(t, Diagnose(s))
+	expect(t, f, "KD349", "Deployment shop/web", "the pod was created before that, or the pod identity webhook is not running")
+	// The pod has the variables, and the app still calls as the node.
+	s.Pods[0].Spec.Containers[0].Env = []kube.EnvVar{{Name: "AWS_WEB_IDENTITY_TOKEN_FILE", Value: "/var/run/secrets/eks.amazonaws.com/serviceaccount/token"}}
+	f = only(t, Diagnose(s))
+	expect(t, f, "KD349", "Deployment shop/web", "the app's SDK is not using them")
+	// A refusal that names the pod's own role is a missing permission, and no finding of this rule.
+	s.Logs[0].Lines = []string{"An error occurred (AccessDenied) when calling the GetObject operation: User: arn:aws:sts::111122223333:assumed-role/shop-web/botocore-session-1764490000 is not authorized to perform: s3:GetObject"}
+	if f = only(t, Diagnose(s)); f.Rule == "KD349" {
+		t.Errorf("the pod's own role: %s", f.Cause)
+	}
+	// Google Cloud: the Compute Engine default account is the node's.
+	s = cloudApp("google.api_core.exceptions.Forbidden: 403 GET https://storage.googleapis.com/storage/v1/b/shop-assets/o/logo.png: 123456789012-compute@developer.gserviceaccount.com does not have storage.objects.get access to the Google Cloud Storage object.")
+	f = only(t, Diagnose(s))
+	expect(t, f, "KD349", "Deployment shop/web", "the caller it names is 123456789012-compute@developer.gserviceaccount.com, the Compute Engine default account the node runs as", "is linked to no Google service account")
+	s.ServiceAccounts[1].Metadata.Annotations = map[string]string{"iam.gke.io/gcp-service-account": "shop-web@acme-prod.iam.gserviceaccount.com"}
+	f = only(t, Diagnose(s))
+	expect(t, f, "KD349", "Deployment shop/web", "Workload Identity is not in effect for this pod")
+}
