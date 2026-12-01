@@ -1,0 +1,89 @@
+# Claim orders-copy is to be a clone of claim order-data, and the namespace's claim is orders-data, so nothing is provisioned and the pod that mounts the copy waits.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: kd-claim-clone-source-missing
+
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: orders-data
+  namespace: kd-claim-clone-source-missing
+spec:
+  accessModes: ["ReadWriteOnce"]
+  resources:
+    requests:
+      storage: 1Gi
+
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: orders
+  namespace: kd-claim-clone-source-missing
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: orders
+  template:
+    metadata:
+      labels:
+        app: orders
+    spec:
+      containers:
+        - name: orders
+          image: docker.io/library/busybox:1.37.0@sha256:a7dbc319b1438115a207e11930dc4bb3e643dcb3ec0bdd694bb36cd8fad289ec
+          command: ["sh", "-c", "date > /data/started && sleep 3600"]
+          volumeMounts:
+            - name: data
+              mountPath: /data
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: orders-data
+
+---
+# A copy of the orders volume for a report job; the source's name lost its s.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: orders-copy
+  namespace: kd-claim-clone-source-missing
+spec:
+  accessModes: ["ReadWriteOnce"]
+  resources:
+    requests:
+      storage: 1Gi
+  dataSource:
+    kind: PersistentVolumeClaim
+    name: order-data
+
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: report
+  namespace: kd-claim-clone-source-missing
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: report
+  template:
+    metadata:
+      labels:
+        app: report
+    spec:
+      containers:
+        - name: report
+          image: docker.io/library/busybox:1.37.0@sha256:a7dbc319b1438115a207e11930dc4bb3e643dcb3ec0bdd694bb36cd8fad289ec
+          command: ["sh", "-c", "ls -l /data && sleep 3600"]
+          volumeMounts:
+            - name: data
+              mountPath: /data
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: orders-copy
