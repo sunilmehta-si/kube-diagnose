@@ -18,6 +18,10 @@ func storageFindings(ix *index) []Finding {
 		if f := resizeFailed(ix, pvc); f != nil {
 			out = append(out, *f)
 		}
+		if f := dataSourceIgnored(ix, pvc); f != nil {
+			out = append(out, *f)
+			continue
+		}
 		if pvc.Status.Phase == "Lost" {
 			out = append(out, lostClaim(ix, pvc))
 		}
@@ -456,4 +460,65 @@ func dataSourceMissing(ix *index, pvc kube.PersistentVolumeClaim) *Finding {
 		}
 	}
 	return nil
+}
+
+// copies reports whether a provisioner can fill a new volume from another claim or a snapshot. Only CSI drivers can;
+// the provisioners built into Kubernetes and the host-path ones of local clusters cannot, and do not refuse either:
+// they ignore the data source and hand over an empty volume.
+func copies(provisioner string) bool {
+	switch provisioner {
+	case "rancher.io/local-path", "k8s.io/minikube-hostpath", "docker.io/hostpath", "microk8s.io/hostpath":
+		return false
+	}
+	return !strings.HasPrefix(provisioner, "kubernetes.io/")
+}
+
+// classOf returns the StorageClass that provisions a claim: the one it names, or the cluster's default.
+func classOf(ix *index, pvc kube.PersistentVolumeClaim) *kube.StorageClass {
+	name := defaultClass(ix)
+	if pvc.Spec.StorageClassName != nil {
+		name = *pvc.Spec.StorageClassName
+	}
+	return ix.classes[name]
+}
+
+// dataSourceIgnored is KD257: a claim asks to be a copy of another claim, or a restore of a snapshot, and its
+// StorageClass's provisioner cannot copy. Nothing fails: the claim binds to a new, empty volume, and the app that
+// mounts it finds no data. A restore or clone manifest moved to a cluster with another storage driver, a local one
+// most of all, does this.
+func dataSourceIgnored(ix *index, pvc kube.PersistentVolumeClaim) *Finding {
+	src := pvc.Spec.DataSourceRef
+	if src == nil {
+		src = pvc.Spec.DataSource
+	}
+	sc := classOf(ix, pvc)
+	if src == nil || src.Name == "" || sc == nil || copies(sc.Provisioner) || (src.Kind != "PersistentVolumeClaim" && src.Kind != "VolumeSnapshot") {
+		return nil
+	}
+	ns, name := pvc.Metadata.Namespace, pvc.Metadata.Name
+	verb, what := "a copy of claim", "copy volumes"
+	if src.Kind == "VolumeSnapshot" {
+		verb, what = "restored from VolumeSnapshot", "restore snapshots"
+	}
+	state := "it will bind to a new, empty volume"
+	if pvc.Status.Phase == "Bound" {
+		state = fmt.Sprintf("it is bound to a new, empty volume (%s)", pvc.Spec.VolumeName)
+	}
+	var users []kube.Ref
+	for _, p := range ix.s.Pods {
+		for _, v := range p.Spec.Volumes {
+			if p.Metadata.Namespace == ns && v.PersistentVolumeClaim != nil && v.PersistentVolumeClaim.ClaimName == name {
+				users = append(users, p.Ref())
+			}
+		}
+	}
+	return &Finding{Rule: "KD257", Title: "Claim's data source is ignored: its provisioner cannot copy", Severity: Warning, Object: pvc.Ref(),
+		Cause: fmt.Sprintf("PersistentVolumeClaim %s is to be %s %s (its dataSource), and StorageClass %s is provisioned by %s, which cannot %s: it ignores the data source without an error, so %s and whatever mounts it finds no data",
+			name, verb, src.Name, sc.Metadata.Name, sc.Provisioner, what, state),
+		Evidence: []Evidence{{Object: pvc.Ref(), What: fmt.Sprintf("PersistentVolumeClaim %s names %s %s as its data source and is %s", name, src.Kind, src.Name, pvc.Status.Phase),
+			Command: cmdGet("pvc", ns, name, `{.spec.dataSourceRef}{" "}{.status.phase}{" "}{.spec.volumeName}`)},
+			{Object: kube.Ref{Kind: "StorageClass", Name: sc.Metadata.Name}, What: fmt.Sprintf("StorageClass %s's provisioner is %s", sc.Metadata.Name, sc.Provisioner),
+				Command: cmdGet("storageclass", "", sc.Metadata.Name, "{.provisioner}")}},
+		Fix:     fmt.Sprintf("Use a StorageClass whose CSI driver supports %s, or copy the data yourself: a Job that mounts both claims and copies from one to the other. The claim's data source cannot be changed, and deleting the claim deletes only the empty volume.", map[string]string{"copy volumes": "cloning", "restore snapshots": "snapshots"}[what]),
+		Affects: users}
 }

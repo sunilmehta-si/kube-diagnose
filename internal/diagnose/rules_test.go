@@ -7395,3 +7395,34 @@ func TestEvictedPodWasFurthestOverItsRequest(t *testing.T) {
 		t.Errorf("fix %q", f.Fix)
 	}
 }
+
+func TestClaimsDataSourceIsIgnoredByItsProvisioner(t *testing.T) {
+	s := snap()
+	s.StorageClasses = []kube.StorageClass{{Metadata: kube.ObjectMeta{Name: "standard", Annotations: map[string]string{"storageclass.kubernetes.io/is-default-class": "true"}}, Provisioner: "rancher.io/local-path"}}
+	src := kube.PersistentVolumeClaim{Metadata: kube.ObjectMeta{Name: "orders-data", Namespace: "shop"}}
+	src.Spec.StorageClassName, src.Status.Phase = strp("standard"), "Bound"
+	clone := kube.PersistentVolumeClaim{Metadata: kube.ObjectMeta{Name: "orders-copy", Namespace: "shop"}}
+	clone.Spec.StorageClassName, clone.Spec.VolumeName, clone.Status.Phase = strp("standard"), "pvc-f4271aec", "Bound"
+	clone.Spec.DataSource = &kube.DataSource{Kind: "PersistentVolumeClaim", Name: "orders-data"}
+	s.PVCs = []kube.PersistentVolumeClaim{src, clone}
+	p := pod("report", "")
+	p.Spec.Volumes = []kube.Volume{{Name: "data", PersistentVolumeClaim: &kube.PVCVolumeSource{ClaimName: "orders-copy"}}}
+	s.Pods = []kube.Pod{p}
+	f := only(t, Diagnose(s))
+	expect(t, f, "KD257", "PersistentVolumeClaim shop/orders-copy", "is to be a copy of claim orders-data (its dataSource)", "StorageClass standard is provisioned by rancher.io/local-path, which cannot copy volumes",
+		"it is bound to a new, empty volume (pvc-f4271aec)")
+	if f.Severity != Warning || len(f.Affects) != 1 || !strings.Contains(f.Fix, "a Job that mounts both claims") {
+		t.Errorf("%s affects %v fix %q", f.Severity, f.Affects, f.Fix)
+	}
+	// A snapshot, on one of the provisioners built into Kubernetes, with the default class.
+	group := "snapshot.storage.k8s.io"
+	s.StorageClasses[0].Provisioner = "kubernetes.io/aws-ebs"
+	s.PVCs[1].Spec.StorageClassName, s.PVCs[1].Spec.DataSource = nil, nil
+	s.PVCs[1].Spec.DataSourceRef = &kube.DataSource{APIGroup: &group, Kind: "VolumeSnapshot", Name: "orders-2026-11-30"}
+	expect(t, only(t, Diagnose(s)), "KD257", "PersistentVolumeClaim shop/orders-copy", "restored from VolumeSnapshot orders-2026-11-30", "kubernetes.io/aws-ebs, which cannot restore snapshots")
+	// A CSI driver copies: no finding.
+	s.StorageClasses[0].Provisioner = "ebs.csi.aws.com"
+	if r := Diagnose(s); len(r.Findings) != 0 {
+		t.Errorf("%s %s", r.Findings[0].Rule, r.Findings[0].Cause)
+	}
+}
