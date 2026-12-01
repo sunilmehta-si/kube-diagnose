@@ -1455,6 +1455,9 @@ func crash(ix *index, p kube.Pod, cs kube.ContainerStatus) *problem {
 	if pr := plainToTLSPort(ix, p, cs, log.Lines, ev); pr != nil {
 		return pr
 	}
+	if pr := dnsNotAnswering(ix, p, cs, log.Lines, ev); pr != nil {
+		return pr
+	}
 	if pr := hostAliasService(ix, p, &cs, log.Lines, ev...); pr != nil {
 		return pr
 	}
