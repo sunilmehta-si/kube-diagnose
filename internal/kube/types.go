@@ -838,6 +838,14 @@ type Workload struct {
 		ProgressDeadlineSeconds *int32 `json:"progressDeadlineSeconds,omitempty"`
 		// PodManagementPolicy is a StatefulSet's: OrderedReady (the default) creates pod n only once pod n-1 is ready.
 		PodManagementPolicy string `json:"podManagementPolicy,omitempty"`
+		// Strategy is a Deployment's: RollingUpdate (the default) or Recreate, which stops the old pods first.
+		Strategy struct {
+			Type          string `json:"type,omitempty"`
+			RollingUpdate *struct {
+				MaxUnavailable *IntOrString `json:"maxUnavailable,omitempty"`
+				MaxSurge       *IntOrString `json:"maxSurge,omitempty"`
+			} `json:"rollingUpdate,omitempty"`
+		} `json:"strategy,omitempty"`
 		// UpdateStrategy is a StatefulSet's or DaemonSet's: RollingUpdate (the default) or OnDelete, which replaces
 		// a pod with the new template only when the pod is deleted.
 		UpdateStrategy struct {

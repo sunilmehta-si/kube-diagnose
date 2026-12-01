@@ -113,7 +113,7 @@ func unschedulable(ix *index, p kube.Pod, c kube.Condition) *problem {
 	if len(parts) > 1 {
 		first.cause = "no node can run the pod: " + strings.Join(parts, "; ")
 	}
-	return first
+	return rolloutBlockedByOwnPod(ix, p, first)
 }
 
 // classifySched turns one scheduler clause into a problem with its own evidence, and a short phrase for the cause.

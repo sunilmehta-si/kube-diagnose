@@ -7060,3 +7060,58 @@ func TestStatefulSetDoesNotReplaceItsBrokenPodWithTheChangedTemplate(t *testing.
 		t.Errorf("below the partition: %s", r)
 	}
 }
+
+// rolloutSnapshot is Deployment web in the middle of a rolling update: the old ReplicaSet's pod runs on node-1, and
+// the new ReplicaSet's pod is unschedulable with the given message.
+func rolloutSnapshot(msg string) *snapshot.Snapshot {
+	s := snap()
+	deployment(s, "web", 1, 1)
+	old := pod("web-rs-old", "web")
+	fresh := unschedulablePod(msg)
+	fresh.Metadata.Name = "web-new-x7k2p"
+	fresh.Metadata.OwnerReferences = []kube.OwnerReference{{Kind: "ReplicaSet", Name: "web-new", Controller: yes()}}
+	one, none := int32(1), int32(0)
+	rs := kube.Workload{Kind: "ReplicaSet", Metadata: kube.ObjectMeta{Name: "web-new", Namespace: "shop",
+		OwnerReferences: []kube.OwnerReference{{Kind: "Deployment", Name: "web", Controller: yes()}}}}
+	rs.Spec.Replicas = &one
+	rs.Status.Replicas, rs.Status.ReadyReplicas = one, none
+	s.Workloads = append(s.Workloads, rs)
+	s.Pods = []kube.Pod{old, fresh}
+	return s
+}
+
+func TestRolloutWaitsOnItsOwnOldPod(t *testing.T) {
+	// The old pod holds the host port the new one needs.
+	s := rolloutSnapshot("0/1 nodes are available: 1 node(s) didn't have free ports for the requested pod ports. preemption: 0/1 nodes are available: 1 Preemption is not helpful for scheduling.")
+	for i := range s.Pods {
+		s.Pods[i].Spec.Containers[0].Ports = []kube.ContainerPort{{Name: "http", ContainerPort: 8080, HostPort: 8080}}
+	}
+	f := only(t, Diagnose(s))
+	expect(t, f, "KD248", "Deployment shop/web", "the new pod of Deployment web's rollout cannot be placed: it needs host port 8080, and pod web-rs-old of the same Deployment's earlier revision has it on node node-1",
+		"maxUnavailable 25% of 1 replica is 0", "neither moves")
+	if !strings.Contains(f.Fix, "strategy.type: Recreate") || !strings.Contains(f.Fix, "kubectl delete pod web-rs-old -n shop") {
+		t.Errorf("fix %q", f.Fix)
+	}
+	// A rollout that may take a pod down first is not deadlocked: the plain cause stands.
+	unavailable := kube.IntOrString{Int: 1}
+	s.Workloads[0].Spec.Strategy.RollingUpdate = &struct {
+		MaxUnavailable *kube.IntOrString `json:"maxUnavailable,omitempty"`
+		MaxSurge       *kube.IntOrString `json:"maxSurge,omitempty"`
+	}{MaxUnavailable: &unavailable}
+	if f = only(t, Diagnose(s)); f.Rule != "KD145" {
+		t.Errorf("maxUnavailable 1: %s %s", f.Rule, f.Cause)
+	}
+	// The pods' own required anti-affinity keeps the new one off the old one's node.
+	s = rolloutSnapshot("0/1 nodes are available: 1 node(s) didn't match pod anti-affinity rules. preemption: 0/1 nodes are available: 1 No preemption victims found for incoming pod.")
+	for i := range s.Pods {
+		s.Pods[i].Spec.Affinity = []byte(`{"podAntiAffinity":{"requiredDuringSchedulingIgnoredDuringExecution":[{"labelSelector":{"matchLabels":{"app":"web"}},"topologyKey":"kubernetes.io/hostname"}]}}`)
+	}
+	f = only(t, Diagnose(s))
+	expect(t, f, "KD248", "Deployment shop/web", "it needs a node without pods labelled app=web (its own required podAntiAffinity, over kubernetes.io/hostname)", "pod web-rs-old of the same Deployment's earlier revision")
+	// A port another workload holds, or a second replica of the same revision, is the plain finding.
+	s = rolloutSnapshot("0/1 nodes are available: 1 node(s) didn't have free ports for the requested pod ports. preemption: 0/1 nodes are available: 1 Preemption is not helpful for scheduling.")
+	s.Pods[1].Spec.Containers[0].Ports = []kube.ContainerPort{{Name: "http", ContainerPort: 8080, HostPort: 8080}}
+	if f = only(t, Diagnose(s)); f.Rule != "KD145" {
+		t.Errorf("port held elsewhere: %s %s", f.Rule, f.Cause)
+	}
+}
