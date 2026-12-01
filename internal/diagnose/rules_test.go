@@ -7147,3 +7147,36 @@ func TestRolloutWaitsOnItsOwnOldPodsVolume(t *testing.T) {
 	f = only(t, Diagnose(s))
 	expect(t, f, "KD248", "Deployment shop/web", "cannot be placed: it needs PersistentVolumeClaim web-data, which one pod at a time may use (ReadWriteOncePod)")
 }
+
+func TestClaimsDataSourceDoesNotExist(t *testing.T) {
+	s := snap()
+	s.StorageClasses = []kube.StorageClass{{Metadata: kube.ObjectMeta{Name: "fast"}, Provisioner: "ebs.csi.aws.com"}}
+	clone := kube.PersistentVolumeClaim{Metadata: kube.ObjectMeta{Name: "orders-copy", Namespace: "shop"}}
+	clone.Spec.StorageClassName, clone.Status.Phase = strp("fast"), "Pending"
+	clone.Spec.DataSource = &kube.DataSource{Kind: "PersistentVolumeClaim", Name: "order-data"}
+	src := kube.PersistentVolumeClaim{Metadata: kube.ObjectMeta{Name: "orders-data", Namespace: "shop"}}
+	src.Spec.StorageClassName, src.Status.Phase = strp("fast"), "Bound"
+	s.PVCs = []kube.PersistentVolumeClaim{clone, src}
+	f := only(t, Diagnose(s))
+	expect(t, f, "KD255", "PersistentVolumeClaim shop/orders-copy", "is to be a copy of claim order-data (its dataSource), and no claim of that name exists in namespace shop",
+		"the namespace has claim orders-data, which differs by a letter or its spelling")
+	if f.Fix != "Create the claim again with dataSource name orders-data (a claim's data source cannot be changed)." {
+		t.Errorf("fix %q", f.Fix)
+	}
+	// A source that exists is no finding of this rule.
+	s.PVCs[0].Spec.DataSource.Name = "orders-data"
+	for _, x := range Diagnose(s).Findings {
+		if x.Rule == "KD255" {
+			t.Errorf("source exists: %s", x.Cause)
+		}
+	}
+	// A snapshot the provisioner does not find, and a cluster with no snapshot API.
+	group := "snapshot.storage.k8s.io"
+	s.PVCs[0].Spec.DataSource, s.PVCs[0].Spec.DataSourceRef = nil, &kube.DataSource{APIGroup: &group, Kind: "VolumeSnapshot", Name: "orders-2026-11-30"}
+	s.Events = []kube.Event{event("PersistentVolumeClaim", "orders-copy", "ProvisioningFailed", `failed to provision volume with StorageClass "fast": error getting handle for DataSource Type VolumeSnapshot by Name orders-2026-11-30: error getting snapshot orders-2026-11-30 from api server: volumesnapshots.snapshot.storage.k8s.io "orders-2026-11-30" not found`, time.Minute)}
+	f = only(t, Diagnose(s))
+	expect(t, f, "KD255", "PersistentVolumeClaim shop/orders-copy", "is to be restored from VolumeSnapshot orders-2026-11-30 (its dataSource), and the provisioner finds no such snapshot in namespace shop")
+	s.Events[0].Message = `failed to provision volume with StorageClass "fast": error getting handle for DataSource Type VolumeSnapshot by Name orders-2026-11-30: error getting snapshot orders-2026-11-30 from api server: the server could not find the requested resource (get volumesnapshots.snapshot.storage.k8s.io orders-2026-11-30)`
+	f = only(t, Diagnose(s))
+	expect(t, f, "KD255", "PersistentVolumeClaim shop/orders-copy", "the cluster does not serve VolumeSnapshots at all")
+}

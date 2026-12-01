@@ -24,6 +24,10 @@ func storageFindings(ix *index) []Finding {
 		if pvc.Status.Phase != "Pending" {
 			continue
 		}
+		if f := dataSourceMissing(ix, pvc); f != nil {
+			out = append(out, *f)
+			continue
+		}
 		if f := pendingClaim(ix, pvc); f != nil {
 			out = append(out, *f)
 		}
@@ -387,6 +391,69 @@ func claimBeingDeleted(ix *index, p kube.Pod) *problem {
 		}
 		fix := fmt.Sprintf("A deletion cannot be undone. To keep the data, set the claim's PersistentVolume to persistentVolumeReclaimPolicy: Retain before the last pod using %s stops; then create the claim again (bound to that volume) and the pod can start. If the delete was meant, remove the pod's use of the claim.", name)
 		return newProblem(p, "", "KD254", "Claim is being deleted while pods still use it", Critical, cause, "pvcdeleting|"+name, fix, ev...)
+	}
+	return nil
+}
+
+// reSnapshotMissing is a provisioner that looked for the claim's VolumeSnapshot and did not find it, or found no
+// snapshot API in the cluster at all.
+var reSnapshotMissing = regexp.MustCompile(`(?i)(?:volumesnapshot|snapshot)[^"]*"?([a-z0-9.-]+)"? not found|error getting snapshot ([a-z0-9.-]+) from api server|could not find the requested resource \(get volumesnapshots`)
+
+// dataSourceMissing is KD255: a pending claim is to be filled from another claim (a clone) or from a
+// VolumeSnapshot, and that source does not exist, so the provisioner creates nothing and the claim waits for
+// good. A restore manifest applied to the wrong namespace, or after the snapshot was pruned, does it.
+func dataSourceMissing(ix *index, pvc kube.PersistentVolumeClaim) *Finding {
+	src := pvc.Spec.DataSourceRef
+	if src == nil {
+		src = pvc.Spec.DataSource
+	}
+	if src == nil || src.Name == "" {
+		return nil
+	}
+	ns, name := pvc.Metadata.Namespace, pvc.Metadata.Name
+	srcNS := ns
+	if src.Namespace != nil && *src.Namespace != "" {
+		srcNS = *src.Namespace
+	}
+	ref := pvc.Ref()
+	state := Evidence{Object: ref, What: fmt.Sprintf("PersistentVolumeClaim %s is Pending and names %s %s as its data source", name, src.Kind, src.Name),
+		Command: cmdGet("pvc", ns, name, "{.status.phase}{\" \"}{.spec.dataSourceRef}")}
+	f := &Finding{Rule: "KD255", Title: "Claim's data source does not exist", Severity: Critical, Object: ref}
+	switch {
+	case src.Kind == "PersistentVolumeClaim" && (src.APIGroup == nil || *src.APIGroup == ""):
+		if !ix.read("persistentvolumeclaims") || !ix.nsRead(srcNS) || ix.pvcs[nsName{srcNS, src.Name}] != nil {
+			return nil
+		}
+		f.Cause = fmt.Sprintf("PersistentVolumeClaim %s is to be a copy of claim %s (its dataSource), and no claim of that name exists in namespace %s, so the provisioner has nothing to copy and creates no volume", name, src.Name, srcNS)
+		f.Fix = "Create the claim again with the name of the claim to copy (a claim's data source cannot be changed), or without a dataSource if an empty volume is what is wanted. A clone is made from a claim of the same namespace and StorageClass."
+		var have []string
+		for _, c := range ix.s.PVCs {
+			if c.Metadata.Namespace == srcNS && c.Metadata.Name != name {
+				have = append(have, c.Metadata.Name)
+			}
+		}
+		if meant := nearestName(src.Name, have); meant != "" {
+			f.Cause += fmt.Sprintf("; the namespace has claim %s, which differs by a letter or its spelling", meant)
+			f.Fix = fmt.Sprintf("Create the claim again with dataSource name %s (a claim's data source cannot be changed).", meant)
+		}
+		f.Evidence = []Evidence{state, {Object: kube.Ref{Kind: "PersistentVolumeClaim", Namespace: srcNS, Name: src.Name},
+			What: fmt.Sprintf("there is no PersistentVolumeClaim %s in namespace %s", src.Name, srcNS), Command: cmdGet("pvc", srcNS, src.Name, "")}}
+		return f
+	case src.Kind == "VolumeSnapshot":
+		// Snapshots are not read: the provisioner's own event says when the one named is not there.
+		for _, e := range ix.eventsFor(ref, "ProvisioningFailed") {
+			if !reSnapshotMissing.MatchString(e.Message) {
+				continue
+			}
+			f.Cause = fmt.Sprintf("PersistentVolumeClaim %s is to be restored from VolumeSnapshot %s (its dataSource), and the provisioner finds no such snapshot in namespace %s, so it creates no volume", name, src.Name, srcNS)
+			f.Fix = fmt.Sprintf("Check the snapshot's name and that it is in namespace %s and ready (kubectl get volumesnapshot -n %s): a restore reads a snapshot of the claim's own namespace. Then create the claim again; its data source cannot be changed.", srcNS, srcNS)
+			if strings.Contains(e.Message, "could not find the requested resource") {
+				f.Cause = fmt.Sprintf("PersistentVolumeClaim %s is to be restored from VolumeSnapshot %s, and the cluster does not serve VolumeSnapshots at all: the snapshot CRDs and controller are not installed", name, src.Name)
+				f.Fix = "Install the external-snapshotter CRDs and controller (and a CSI driver that supports snapshots), then create the snapshot and the claim again."
+			}
+			f.Evidence = []Evidence{state, eventEvidence(ref, e)}
+			return f
+		}
 	}
 	return nil
 }

@@ -1004,8 +1004,12 @@ type PersistentVolumeClaim struct {
 		// VolumeMode is Filesystem (the default) or Block; a claim binds only to a volume of the same mode.
 		VolumeMode string `json:"volumeMode,omitempty"`
 		// Selector narrows the PersistentVolumes the claim may bind to by their labels.
-		Selector  *LabelSelector `json:"selector,omitempty"`
-		Resources struct {
+		Selector *LabelSelector `json:"selector,omitempty"`
+		// DataSource and DataSourceRef name what a new volume is filled from: another claim (a clone) or a
+		// VolumeSnapshot. The API keeps the two in step; DataSourceRef may also name another namespace.
+		DataSource    *DataSource `json:"dataSource,omitempty"`
+		DataSourceRef *DataSource `json:"dataSourceRef,omitempty"`
+		Resources     struct {
 			Requests map[string]string `json:"requests,omitempty"`
 		} `json:"resources,omitempty"`
 	} `json:"spec"`
@@ -1014,6 +1018,14 @@ type PersistentVolumeClaim struct {
 		Capacity   map[string]string `json:"capacity,omitempty"`
 		Conditions []Condition       `json:"conditions,omitempty"`
 	} `json:"status"`
+}
+
+// DataSource is what a claim's volume is to be filled from.
+type DataSource struct {
+	APIGroup  *string `json:"apiGroup,omitempty"`
+	Kind      string  `json:"kind"`
+	Name      string  `json:"name"`
+	Namespace *string `json:"namespace,omitempty"`
 }
 
 func (p PersistentVolumeClaim) Ref() Ref {
