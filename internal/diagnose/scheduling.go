@@ -240,6 +240,21 @@ func classifySched(ix *index, p kube.Pod, r schedReason) (*problem, string) {
 			"no node can run the pod: "+cause, "spread|"+what, fix,
 			Evidence{Object: p.Ref(), What: "pod scheduling constraints",
 				Command: cmdGet("pod", p.Metadata.Namespace, p.Metadata.Name, "{.spec.topologySpreadConstraints}{\"\\n\"}{.spec.affinity}")}), cause
+	case strings.Contains(r.text, "exceed max volume count"):
+		var claims []string
+		for _, v := range p.Spec.Volumes {
+			if v.PersistentVolumeClaim != nil {
+				claims = append(claims, v.PersistentVolumeClaim.ClaimName)
+			}
+		}
+		cause := nodesVerb(r.nodes, "has", "have") + " as many volumes attached as the storage driver allows on a node, and the pod's volume would be one more"
+		if len(claims) > 0 {
+			cause = fmt.Sprintf("%s as many volumes attached as the storage driver allows on a node, and the pod's claim %s would be one more", nodesVerb(r.nodes, "has", "have"), strings.Join(claims, ", "))
+		}
+		return newProblem(p, "", "KD256", "Nodes are at their limit of attached volumes", Critical, "no node can run the pod: "+cause, "maxvolumes",
+			"Spread the pods that mount volumes over more nodes (add nodes, or a topology spread or anti-affinity rule), or use nodes whose limit is higher: the limit is the CSI driver's for the node type (CSINode shows it; for a cloud disk it depends on the instance type). CPU and memory to spare do not help.",
+			Evidence{Object: kube.Ref{Kind: "CSINode", Name: "*"}, What: "each node's volume limit per driver",
+				Command: `kubectl get csinodes -o custom-columns=NODE:.metadata.name,DRIVERS:.spec.drivers[*].name,LIMIT:.spec.drivers[*].allocatable.count`}), cause
 	case strings.Contains(r.text, "volume node affinity conflict"):
 		var vols []string
 		var ev []Evidence

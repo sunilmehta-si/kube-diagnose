@@ -7307,3 +7307,18 @@ func TestTaintsKubernetesSetsAreExplained(t *testing.T) {
 		t.Errorf("fix %q", f.Fix)
 	}
 }
+
+func TestNodesAreAtTheirLimitOfAttachedVolumes(t *testing.T) {
+	s := snap()
+	p := unschedulablePod("0/3 nodes are available: 3 node(s) exceed max volume count. preemption: 0/3 nodes are available: 3 No preemption victims found for incoming pod.")
+	p.Spec.Volumes = []kube.Volume{{Name: "data", PersistentVolumeClaim: &kube.PVCVolumeSource{ClaimName: "orders-data"}}}
+	s.Pods = []kube.Pod{p}
+	claim := kube.PersistentVolumeClaim{Metadata: kube.ObjectMeta{Name: "orders-data", Namespace: "shop"}}
+	claim.Status.Phase = "Bound"
+	s.PVCs = []kube.PersistentVolumeClaim{claim}
+	f := only(t, Diagnose(s))
+	expect(t, f, "KD256", "Pod shop/web", "3 nodes have as many volumes attached as the storage driver allows on a node, and the pod's claim orders-data would be one more")
+	if !strings.Contains(f.Fix, "CSINode shows it") {
+		t.Errorf("fix %q", f.Fix)
+	}
+}
