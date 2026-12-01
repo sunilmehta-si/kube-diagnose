@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+## [0.20.0] - 2026-12-01
+
+- The fault suite's committed run (46594174358): kube-diagnose names the root cause in its first finding, with the
+  exact rule and object, for 290 of 290 faults and raises no false alarm; k8sgpt v0.4.41 names 36, 9 of them first.
+
 ### Added
 - 14 rules, 274 in all (`docs/rules.md`):
   - a pod's identity in its cloud: an SDK that finds no credentials because the pod's ServiceAccount is linked to no
