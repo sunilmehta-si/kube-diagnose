@@ -1,15 +1,15 @@
-# Claim orders-copy is to be a clone of claim order-data, and the namespace's claim is orders-data, so nothing is provisioned and the pod that mounts the copy waits.
+# Claim orders-copy is to be a clone of claim orders-data, and the cluster's StorageClass is provisioned by rancher.io/local-path, which cannot copy volumes: it ignores the data source, binds a new, empty volume, and the report that mounts it finds no data.
 apiVersion: v1
 kind: Namespace
 metadata:
-  name: kd-claim-clone-source-missing
+  name: kd-claim-clone-ignored
 
 ---
 apiVersion: v1
 kind: PersistentVolumeClaim
 metadata:
   name: orders-data
-  namespace: kd-claim-clone-source-missing
+  namespace: kd-claim-clone-ignored
 spec:
   accessModes: ["ReadWriteOnce"]
   resources:
@@ -21,7 +21,7 @@ apiVersion: apps/v1
 kind: Deployment
 metadata:
   name: orders
-  namespace: kd-claim-clone-source-missing
+  namespace: kd-claim-clone-ignored
 spec:
   replicas: 1
   selector:
@@ -35,7 +35,7 @@ spec:
       containers:
         - name: orders
           image: docker.io/library/busybox:1.37.0@sha256:a7dbc319b1438115a207e11930dc4bb3e643dcb3ec0bdd694bb36cd8fad289ec
-          command: ["sh", "-c", "date > /data/started && sleep 3600"]
+          command: ["sh", "-c", "date > /data/orders.csv && sleep 3600"]
           volumeMounts:
             - name: data
               mountPath: /data
@@ -45,12 +45,12 @@ spec:
             claimName: orders-data
 
 ---
-# A copy of the orders volume for a report job; the source's name lost its s.
+# A copy of the orders volume for a report job, written for a cluster whose storage driver clones volumes.
 apiVersion: v1
 kind: PersistentVolumeClaim
 metadata:
   name: orders-copy
-  namespace: kd-claim-clone-source-missing
+  namespace: kd-claim-clone-ignored
 spec:
   accessModes: ["ReadWriteOnce"]
   resources:
@@ -58,14 +58,14 @@ spec:
       storage: 1Gi
   dataSource:
     kind: PersistentVolumeClaim
-    name: order-data
+    name: orders-data
 
 ---
 apiVersion: apps/v1
 kind: Deployment
 metadata:
   name: report
-  namespace: kd-claim-clone-source-missing
+  namespace: kd-claim-clone-ignored
 spec:
   replicas: 1
   selector:
@@ -79,7 +79,8 @@ spec:
       containers:
         - name: report
           image: docker.io/library/busybox:1.37.0@sha256:a7dbc319b1438115a207e11930dc4bb3e643dcb3ec0bdd694bb36cd8fad289ec
-          command: ["sh", "-c", "ls -l /data && sleep 3600"]
+          # It finds no orders.csv to report on, and waits.
+          command: ["sh", "-c", "ls -l /data; sleep 3600"]
           volumeMounts:
             - name: data
               mountPath: /data
