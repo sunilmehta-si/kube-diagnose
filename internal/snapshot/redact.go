@@ -275,6 +275,9 @@ func (r *redactor) collect(s *Snapshot) {
 	}
 	for _, x := range s.Services {
 		r.addName("svc", x.Metadata.Name)
+		if c := x.Spec.LoadBalancerClass; c != nil {
+			r.addName("lbclass", *c) // a class is named for whoever implements it: example.com/internal-lb
+		}
 		for _, lb := range x.Status.LoadBalancer.Ingress {
 			r.addName("host", lb.Hostname)
 		}
@@ -411,6 +414,12 @@ func (r *redactor) collect(s *Snapshot) {
 	for _, x := range s.PVCs {
 		r.addName("pvc", x.Metadata.Name)
 		r.addName("pv", x.Spec.VolumeName)
+		// The claim or snapshot a claim is to be filled from is a name too, and may be one that does not exist (KD255).
+		for _, src := range []*kube.DataSource{x.Spec.DataSource, x.Spec.DataSourceRef} {
+			if src != nil {
+				r.addName("source", src.Name)
+			}
+		}
 	}
 	for _, x := range s.PVs {
 		r.addName("pv", x.Metadata.Name)

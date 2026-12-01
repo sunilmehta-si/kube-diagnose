@@ -492,3 +492,31 @@ func TestRedactReplacesLiteralCredentials(t *testing.T) {
 		t.Errorf("args %q env %+v", c.Args, c.Env[6])
 	}
 }
+
+// TestRedactRenamesWhatAClaimIsFilledFromAndALoadBalancerClass covers two names 0.20.0 began to read.
+func TestRedactRenamesWhatAClaimIsFilledFromAndALoadBalancerClass(t *testing.T) {
+	var claim kube.PersistentVolumeClaim
+	claim.Metadata = kube.ObjectMeta{Name: "orders-copy", Namespace: "shop"}
+	claim.Spec.DataSource = &kube.DataSource{Kind: "PersistentVolumeClaim", Name: "order-data"}
+	claim.Spec.DataSourceRef = &kube.DataSource{Kind: "PersistentVolumeClaim", Name: "order-data"}
+	var svc kube.Service
+	svc.Metadata = kube.ObjectMeta{Name: "web", Namespace: "shop"}
+	class := "lb.acme.example/internal"
+	svc.Spec.Type, svc.Spec.LoadBalancerClass = "LoadBalancer", &class
+	s := &Snapshot{SchemaVersion: SchemaVersion, Namespaces: []string{"shop"}, PVCs: []kube.PersistentVolumeClaim{claim}, Services: []kube.Service{svc}}
+	red, err := redactWithKey(s, []byte("k"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, _ := json.Marshal(red)
+	for _, leak := range []string{"order-data", "orders-copy", "acme"} {
+		if strings.Contains(string(b), leak) {
+			t.Errorf("redacted snapshot still contains %q: %s", leak, b)
+		}
+	}
+	// The claim still names a source, the same one in both fields, and the Service still names a class.
+	c := red.PVCs[0].Spec
+	if c.DataSource == nil || c.DataSource.Name == "" || c.DataSource.Name != c.DataSourceRef.Name || red.Services[0].Spec.LoadBalancerClass == nil || *red.Services[0].Spec.LoadBalancerClass == "" {
+		t.Errorf("%+v %+v", c.DataSource, red.Services[0].Spec.LoadBalancerClass)
+	}
+}
