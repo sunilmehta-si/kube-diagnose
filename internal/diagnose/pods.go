@@ -2165,8 +2165,11 @@ func readinessNotYet(ix *index, p kube.Pod, cs kube.ContainerStatus) *problem {
 var (
 	reEmptyDirLimit  = regexp.MustCompile(`Usage of EmptyDir volume "([^"]+)" exceeds the limit "([^"]+)"`)
 	reEphemeralLimit = regexp.MustCompile(`(?i)(?:Container (\S+) exceeded its local ephemeral storage limit "([^"]+)"|Pod ephemeral local storage usage exceeds the total limit of containers (\S+?)\.?\s*$)`)
-	reNodeLow        = regexp.MustCompile(`The node was low on resource: ([a-z.-]+)`)
+	reNodeLow        = regexp.MustCompile(`The node was low on resource: ([a-z-]+(?:\.[a-z-]+)*)`)
 )
+
+// reEvictedUsing is the kubelet naming the container it measured: "Container web was using 1500Mi, request is 0".
+var reEvictedUsing = regexp.MustCompile(`Container (\S+) was using ([0-9.]+[A-Za-z]*), (?:which exceeds its )?request (?:is|of) ([0-9.]+[A-Za-z]*)`)
 
 func evicted(p kube.Pod) *problem {
 	msg := p.Status.Message
@@ -2190,9 +2193,23 @@ func evicted(p kube.Pod) *problem {
 	if m := reNodeLow.FindStringSubmatch(msg); m != nil {
 		cause = fmt.Sprintf("the node ran low on %s and evicted the pod: %s", m[1], clip(msg, 200))
 	}
+	fix := "Set requests close to real use (pods over their requests are evicted first) and check the node's disk and memory pressure; delete evicted pods once handled."
+	// The kubelet says which container was furthest over its request, which is why this pod was the one to go.
+	if m := reEvictedUsing.FindStringSubmatch(msg); m != nil {
+		res := "memory"
+		if n := reNodeLow.FindStringSubmatch(msg); n != nil {
+			res = n[1]
+		}
+		if m[3] == "0" {
+			cause += fmt.Sprintf("; container %s was using %s and requests none, and a pod with no request for the resource is the first the kubelet evicts", m[1], m[2])
+			fix = fmt.Sprintf("Give container %s a %s request near what it uses (%s here): the kubelet evicts pods in order of how far over their requests they are, and the scheduler stops placing more on a node than it holds. Delete the evicted pods once handled.", m[1], res, m[2])
+		} else {
+			cause += fmt.Sprintf("; container %s was using %s against a request of %s, and the kubelet evicts first the pods furthest over their requests", m[1], m[2], m[3])
+			fix = fmt.Sprintf("Raise container %s's %s request to what it uses (%s here, against %s), so the scheduler leaves room for it and the kubelet does not pick it first. Delete the evicted pods once handled.", m[1], res, m[2], m[3])
+		}
+	}
 	return &problem{rule: "KD192", title: "Pod was evicted", severity: Warning, pod: p,
-		cause: cause, key: "KD192|" + msg, evidence: ev,
-		fix: "Set requests close to real use (pods over their requests are evicted first) and check the node's disk and memory pressure; delete evicted pods once handled."}
+		cause: cause, key: "KD192|" + msg, evidence: ev, fix: fix}
 }
 
 // deadlineExceeded explains a pod the kubelet stopped at its own spec.activeDeadlineSeconds. In a Job's pod template the

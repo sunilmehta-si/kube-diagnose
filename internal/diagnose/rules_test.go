@@ -7376,3 +7376,22 @@ func TestLoadBalancerClassNoControllerImplements(t *testing.T) {
 	}
 	expect(t, got, "KD168", "Service shop/web", "Service api, without that class, has an address, so the cluster does provision load balancers")
 }
+
+func TestEvictedPodWasFurthestOverItsRequest(t *testing.T) {
+	s := snap()
+	p := pod("web", "")
+	p.Status.Phase, p.Status.Reason = "Failed", "Evicted"
+	p.Status.Message = "The node was low on resource: memory. Threshold quantity: 100Mi, available: 61872Ki. Container web was using 1437804Ki, request is 0, has larger consumption of memory. "
+	s.Pods = []kube.Pod{p}
+	f := only(t, Diagnose(s))
+	expect(t, f, "KD192", "Pod shop/web", "the node ran low on memory", "container web was using 1437804Ki and requests none, and a pod with no request for the resource is the first the kubelet evicts")
+	if !strings.Contains(f.Fix, "Give container web a memory request near what it uses (1437804Ki here)") {
+		t.Errorf("fix %q", f.Fix)
+	}
+	s.Pods[0].Status.Message = "The node was low on resource: ephemeral-storage. Threshold quantity: 10%, available: 1500Mi. Container web was using 12Gi, request is 2Gi, has larger consumption of ephemeral-storage. "
+	f = only(t, Diagnose(s))
+	expect(t, f, "KD192", "Pod shop/web", "container web was using 12Gi against a request of 2Gi")
+	if !strings.Contains(f.Fix, "Raise container web's ephemeral-storage request") {
+		t.Errorf("fix %q", f.Fix)
+	}
+}
