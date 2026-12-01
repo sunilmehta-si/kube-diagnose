@@ -3,7 +3,7 @@
 ## [Unreleased]
 
 ### Added
-- 12 rules, 272 in all (`docs/rules.md`):
+- 13 rules, 273 in all (`docs/rules.md`):
   - a pod's identity in its cloud: an SDK that finds no credentials because the pod's ServiceAccount is linked to no
     IAM role, Google service account or Azure identity (KD347); an identity that does not trust the ServiceAccount,
     with the subject or member to add (KD348); an app refused a permission as the node, whose identity it fell back
@@ -13,18 +13,25 @@
     an image (KD353), and a runtime that will not guess the registry of a short image name (KD354);
   - workloads and storage: a rolling update that waits on its own old pod for a host port, an anti-affinity rule, a
     ReadWriteOnce volume or a ReadWriteOncePod claim (KD248); a pending claim whose clone source or VolumeSnapshot
-    does not exist (KD255);
+    does not exist (KD255); a pod no node takes because each is at its limit of attached volumes (KD256);
   - networking: lookups that get no answer from cluster DNS while nothing in the pod or its namespace explains it
     (KD382).
-- A Deployment's update strategy and a claim's dataSource are read.
-- 4 fault scenarios, 289 broken namespaces in all: three rollouts that wait on their own old pod and a clone of a
-  claim that does not exist. The other new rules need a cloud, a JVM or a node at its limits, which a kind cluster
-  does not give, and are held by unit tests on the messages.
+- A Deployment's update strategy, a claim's dataSource and a Service's loadBalancerClass are read.
+- 5 fault scenarios, 290 broken namespaces in all: three rollouts that wait on their own old pod, a clone of a
+  claim that does not exist and a LoadBalancer Service of a class nothing implements. The other new rules need a
+  cloud, a JVM or a node at its limits, which a kind cluster does not give, and are held by unit tests on the
+  messages.
 
 ### Changed
 - With more than one namespace read, a missing ConfigMap, Secret, claim, ServiceAccount or Service that exists under
   the very name in another namespace is said to be there (KD130, KD131, KD153, KD171, KD121, KD165, KD362), with the
   name that resolves from here for a Service (db.data).
+- KD142 explains the taints Kubernetes, the GPU operator and autoscalers set themselves (not-ready, disk-pressure,
+  control-plane, uninitialized, nvidia.com/gpu, a node being removed), most of which are not to be tolerated.
+- KD168 says when a LoadBalancer Service names a loadBalancerClass that no controller implements.
+- KD192 says why this pod was the one evicted: the container the kubelet measured, its use and its request.
+- KD110 names more signals behind an exit code, and says what SIGILL means: a binary built for processor features
+  the node lacks.
 - A snapshot leaves out kubectl's last-applied-configuration annotation, a second copy of each manifest.
 - `record --redact` replaces annotation values (but Kubernetes' own, numbers and booleans) and the credentials a pod
   spec holds in the clear: variables and flags named for a password, token or key, and a connection URL's password.
