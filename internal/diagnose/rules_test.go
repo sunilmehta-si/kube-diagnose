@@ -7255,3 +7255,32 @@ func TestMissingClaimOrServiceAccountIsInAnotherNamespace(t *testing.T) {
 		t.Errorf("fix %q", f.Fix)
 	}
 }
+
+func TestBackendServiceIsInAnotherNamespace(t *testing.T) {
+	// An Ingress routes only within its namespace.
+	s := snap()
+	s.Namespaces = nil
+	defaultIngressClass(s)
+	s.Ingresses = []kube.Ingress{ingress("shop", "web", 80, "")}
+	backend := pod("web-0", "")
+	backend.Metadata.Namespace = "apps"
+	svc := service("web", map[string]string{"app": "web"}, port(8080))
+	svc.Metadata.Namespace = "apps"
+	sl := slice("web", 1)
+	sl.Metadata.Namespace = "apps"
+	s.Pods, s.Services, s.EndpointSlices = []kube.Pod{backend}, []kube.Service{svc}, []kube.EndpointSlice{sl}
+	f := only(t, Diagnose(s))
+	expect(t, f, "KD165", "Ingress shop/shop", "Service web is in namespace apps, and an Ingress routes only to Services of its own namespace")
+	if !strings.Contains(f.Fix, "Move Ingress shop to namespace apps") || !strings.Contains(f.Fix, "web.apps.svc.cluster.local") {
+		t.Errorf("fix %q", f.Fix)
+	}
+	// A route may cross, when it names the namespace and is granted.
+	s = gatewaySnapshot()
+	s.Namespaces = nil
+	s.Services[0].Metadata.Namespace, s.EndpointSlices[0].Metadata.Namespace, s.Pods[0].Metadata.Namespace = "apps", "apps", "apps"
+	f = only(t, Diagnose(s))
+	expect(t, f, "KD362", "HTTPRoute shop/shop", "Service web is in namespace apps, and a backendRef with no namespace means the route's own")
+	if !strings.Contains(f.Fix, "namespace: apps") || !strings.Contains(f.Fix, "ReferenceGrant in namespace apps from kind HTTPRoute of namespace shop") {
+		t.Errorf("fix %q", f.Fix)
+	}
+}

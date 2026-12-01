@@ -117,3 +117,17 @@ func inNamespaces(nss []string) string {
 	}
 	return fmt.Sprintf("namespaces %s and %d more", strings.Join(nss[:2], ", "), len(nss)-2)
 }
+
+// serviceElsewhere finds, for the first of some missing Service names that another namespace of the snapshot has,
+// the name and the namespaces that hold it.
+func serviceElsewhere(ix *index, ns string, missing []string) (name string, nss []string) {
+	for _, m := range missing {
+		if strings.Contains(m, "/") {
+			continue // named with its namespace already
+		}
+		if found := ix.elsewhere("service", ns, m); len(found) > 0 {
+			return m, found
+		}
+	}
+	return "", nil
+}

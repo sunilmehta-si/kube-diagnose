@@ -101,6 +101,10 @@ func ingressFindings(ix *index) []Finding {
 		if len(fixes) > 0 {
 			fix = fmt.Sprintf("Correct the backend Service name in Ingress %s (%s), or create the Service if it is another.", ing.Metadata.Name, strings.Join(fixes, ", "))
 		}
+		if svc, nss := serviceElsewhere(ix, ns, names); svc != "" && len(fixes) == 0 {
+			note = fmt.Sprintf("; Service %s is in %s, and an Ingress routes only to Services of its own namespace", svc, inNamespaces(nss))
+			fix = fmt.Sprintf("Move Ingress %s to %s, where the Service is; or keep it here and add an ExternalName Service %s in namespace %s that points to %s.%s.svc.cluster.local (a controller that follows ExternalName Services is needed for that).", ing.Metadata.Name, inNamespaces(nss[:1]), svc, ns, svc, nss[0])
+		}
 		out = append(out, Finding{Rule: "KD165", Title: "Ingress sends traffic to a Service that does not exist", Severity: Critical, Object: ing.Ref(),
 			Cause:    fmt.Sprintf("Ingress %s sends traffic to Service %s, which does not exist in namespace %s, so the controller answers those requests with an error (usually 503)%s", ing.Metadata.Name, strings.Join(parts, " and "), ns, note),
 			Evidence: ev, Fix: fix})
