@@ -157,6 +157,21 @@ the unanswering API its own conditions name, and a Deployment, Service or claim 
 was fixed and has not arrived: a StatefulSet whose failing pod is of an earlier template, which a StatefulSet
 that creates its pods in order does not replace while the pod is not Ready.
 
+On a cloud it follows a pod's identity: an SDK that finds no credentials because the pod's ServiceAccount is linked
+to no role or account (EKS, GKE and AKS each have their annotation, and AKS a pod label as well), an identity that
+does not trust the ServiceAccount, with the exact subject or member to add, and an app refused a permission as the
+node, because it had no identity of its own and fell back on the node's. It tells a runtime that ran out of its own
+heap from a container that ran out of memory (a JVM takes a quarter of the memory limit unless told otherwise), and
+names what a container meets on its node whose message misleads: inotify limits, which the kernel reports as too many
+open files or no space left, the pod's process limit, the open file limit, a disk too full to pull an image, and a
+runtime that will not guess the registry of a short image name. A rolling update that waits on its own old pod, for a
+host port, an anti-affinity rule or a volume, is said to be that; so are a claim whose clone source or snapshot does
+not exist, and cluster DNS that does not answer.
+
+With more than one namespace read, a ConfigMap, Secret, claim, ServiceAccount or Service that is missing here and
+exists under the very name in another namespace is said to be there, with what follows from it: a Service one
+namespace over is called as db.data, an Ingress cannot reach it, and a Gateway route can with a ReferenceGrant.
+
 ## Install
 
 Download an archive for your platform from the [releases](https://github.com/sunilmehta-si/kube-diagnose/releases),

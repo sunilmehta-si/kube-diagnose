@@ -2,6 +2,34 @@
 
 ## [Unreleased]
 
+### Added
+- 12 rules, 272 in all (`docs/rules.md`):
+  - a pod's identity in its cloud: an SDK that finds no credentials because the pod's ServiceAccount is linked to no
+    IAM role, Google service account or Azure identity (KD347); an identity that does not trust the ServiceAccount,
+    with the subject or member to add (KD348); an app refused a permission as the node, whose identity it fell back
+    on (KD349);
+  - what a container meets on its node: a JVM or Node heap that fills inside the memory limit (KD319), the pod's
+    process limit (KD350), the node's inotify limits (KD351), the open file limit (KD352), a disk too full to pull
+    an image (KD353), and a runtime that will not guess the registry of a short image name (KD354);
+  - workloads and storage: a rolling update that waits on its own old pod for a host port, an anti-affinity rule, a
+    ReadWriteOnce volume or a ReadWriteOncePod claim (KD248); a pending claim whose clone source or VolumeSnapshot
+    does not exist (KD255);
+  - networking: lookups that get no answer from cluster DNS while nothing in the pod or its namespace explains it
+    (KD382).
+- A Deployment's update strategy and a claim's dataSource are read.
+- 4 fault scenarios, 289 broken namespaces in all: three rollouts that wait on their own old pod and a clone of a
+  claim that does not exist. The other new rules need a cloud, a JVM or a node at its limits, which a kind cluster
+  does not give, and are held by unit tests on the messages.
+
+### Changed
+- With more than one namespace read, a missing ConfigMap, Secret, claim, ServiceAccount or Service that exists under
+  the very name in another namespace is said to be there (KD130, KD131, KD153, KD171, KD121, KD165, KD362), with the
+  name that resolves from here for a Service (db.data).
+- A snapshot leaves out kubectl's last-applied-configuration annotation, a second copy of each manifest.
+- `record --redact` replaces annotation values (but Kubernetes' own, numbers and booleans) and the credentials a pod
+  spec holds in the clear: variables and flags named for a password, token or key, and a connection URL's password.
+- Findings print a URL's password as `***`.
+
 ## [0.19.0] - 2026-11-30
 
 - The fault suite's committed run (46403732042): kube-diagnose names the root cause in its first finding, with the
