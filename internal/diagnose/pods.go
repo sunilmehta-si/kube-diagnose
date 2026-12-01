@@ -1506,7 +1506,7 @@ func crash(ix *index, p kube.Pod, cs kube.ContainerStatus) *problem {
 			if c, ok := containerSpec(p, cs.Name); ok {
 				for _, e := range c.Env {
 					if wordIn(e.Value, svc) {
-						where = fmt.Sprintf("%s=%s", e.Name, e.Value)
+						where = fmt.Sprintf("%s=%s", e.Name, shown(e.Value))
 						break
 					}
 				}
