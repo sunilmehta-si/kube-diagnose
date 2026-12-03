@@ -490,6 +490,22 @@ func (r *redactor) collect(s *Snapshot) {
 			}
 		}
 	}
+	// A ReplicaSet's pods are named for it, NAME-<five generated letters>, and a diagnosis reads that: a pod the
+	// scheduler preempted is gone and left only its name in events (KD391). Such a pod keeps its ReplicaSet's
+	// pseudonym and the generated suffix, which says nothing of the cluster.
+	for _, p := range s.Pods {
+		for _, o := range p.Metadata.OwnerReferences {
+			pseudo, prefix := r.names[o.Name], o.Name+"-"
+			if o.Kind != "ReplicaSet" || pseudo == "" {
+				continue
+			}
+			for n := range r.names {
+				if suffix, ok := strings.CutPrefix(n, prefix); ok && rePodSuffix.MatchString(suffix) {
+					r.names[n] = pseudo + "-" + suffix
+				}
+			}
+		}
+	}
 	// A pod's hostAliases name hosts. One that starts with a name the snapshot holds (a Service: db, or
 	// db.shop.svc.cluster.local) is left to the text pass, which gives it that name's pseudonym, so KD317 still matches
 	// it to its Service; any other is a machine outside the cluster, named label by label.
@@ -505,6 +521,9 @@ func (r *redactor) collect(s *Snapshot) {
 }
 
 var reRunSuffix = regexp.MustCompile(`^\d{6,}$`)
+
+// rePodSuffix is the suffix the API server generates for a ReplicaSet's pod names.
+var rePodSuffix = regexp.MustCompile(`^[bcdfghjklmnpqrstvwxz2456789]{5}$`)
 
 type kubeContainer struct{ name, image string }
 
