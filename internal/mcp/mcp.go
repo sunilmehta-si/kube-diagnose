@@ -42,6 +42,8 @@ type Server struct {
 	Instructions string
 	// Tools are offered to the client in this order.
 	Tools []Tool
+	// Prompts are offered to the user through the client; none means the server does not declare the capability.
+	Prompts []Prompt
 
 	out sync.Mutex // one message at a time on stdout
 	w   io.Writer
@@ -158,6 +160,14 @@ func (s *Server) dispatch(ctx context.Context, req *request) (any, error) {
 		return map[string]any{"tools": s.Tools}, nil
 	case "tools/call":
 		return s.call(ctx, req.Params)
+	case "prompts/list":
+		if len(s.Prompts) > 0 {
+			return map[string]any{"prompts": s.Prompts}, nil
+		}
+	case "prompts/get":
+		if len(s.Prompts) > 0 {
+			return s.getPrompt(req.Params)
+		}
 	}
 	if req.Method == "notifications/cancelled" {
 		var p struct {
@@ -189,9 +199,13 @@ func (s *Server) initialize(params json.RawMessage) (any, error) {
 	if slices.Contains(Versions, p.ProtocolVersion) {
 		version = p.ProtocolVersion
 	}
+	caps := map[string]any{"tools": map[string]any{"listChanged": false}}
+	if len(s.Prompts) > 0 {
+		caps["prompts"] = map[string]any{"listChanged": false}
+	}
 	return map[string]any{
 		"protocolVersion": version,
-		"capabilities":    map[string]any{"tools": map[string]any{"listChanged": false}},
+		"capabilities":    caps,
 		"serverInfo":      s.Info,
 		"instructions":    s.Instructions,
 	}, nil
