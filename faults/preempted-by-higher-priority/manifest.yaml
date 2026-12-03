@@ -1,0 +1,162 @@
+# The node advertises one kd.example.com/slot; Deployment web holds it, and a minute later Deployment train, of PriorityClass kd-faults-preempt-high, asks for it, so the scheduler preempts web's pod and its replacement waits for a slot.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: kd-preempted-by-higher-priority
+
+---
+# The one node gets a resource no other scenario uses, so taking it from web leaves every other namespace alone.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: setup
+  namespace: kd-preempted-by-higher-priority
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: kd-faults-preempt-node-slot
+rules:
+  - apiGroups: [""]
+    resources: ["nodes", "nodes/status"]
+    verbs: ["get", "patch"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: kd-faults-preempt-node-slot
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: kd-faults-preempt-node-slot
+subjects:
+  - kind: ServiceAccount
+    name: setup
+    namespace: kd-preempted-by-higher-priority
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: scaler
+  namespace: kd-preempted-by-higher-priority
+rules:
+  - apiGroups: ["apps"]
+    resources: ["deployments", "deployments/scale"]
+    verbs: ["get", "patch", "update"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: scaler
+  namespace: kd-preempted-by-higher-priority
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: scaler
+subjects:
+  - kind: ServiceAccount
+    name: setup
+    namespace: kd-preempted-by-higher-priority
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: advertise-slot
+  namespace: kd-preempted-by-higher-priority
+spec:
+  backoffLimit: 4
+  template:
+    spec:
+      serviceAccountName: setup
+      restartPolicy: Never
+      containers:
+        - name: patch
+          image: registry.k8s.io/kubectl:v1.37.2@sha256:fe049faa65ae483ac200009a949a68fa4c9985daea12c9cb1195c9c7965301fc
+          args: ["patch", "node", "kd-faults-control-plane", "--subresource=status", "--type=json",
+                 "-p", '[{"op":"add","path":"/status/capacity/kd.example.com~1slot","value":"1"}]']
+
+---
+apiVersion: scheduling.k8s.io/v1
+kind: PriorityClass
+metadata:
+  name: kd-faults-preempt-high
+value: 1000
+description: the fault suite's preemption scenario; higher than the default 0
+
+---
+# Takes the slot as soon as the node has it.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: web
+  namespace: kd-preempted-by-higher-priority
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: web
+  template:
+    metadata:
+      labels:
+        app: web
+    spec:
+      terminationGracePeriodSeconds: 1
+      containers:
+        - name: web
+          image: docker.io/library/busybox:1.37.0@sha256:a7dbc319b1438115a207e11930dc4bb3e643dcb3ec0bdd694bb36cd8fad289ec
+          command: ["httpd", "-f", "-p", "8080", "-h", "/tmp"]
+          resources:
+            requests:
+              kd.example.com/slot: "1"
+            limits:
+              kd.example.com/slot: "1"
+
+---
+# Scaled up by the Job below once web holds the slot; created at 1 it could take the slot first, and web would wait
+# without having been preempted.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: train
+  namespace: kd-preempted-by-higher-priority
+spec:
+  replicas: 0
+  selector:
+    matchLabels:
+      app: train
+  template:
+    metadata:
+      labels:
+        app: train
+    spec:
+      priorityClassName: kd-faults-preempt-high
+      containers:
+        - name: train
+          image: docker.io/library/busybox:1.37.0@sha256:a7dbc319b1438115a207e11930dc4bb3e643dcb3ec0bdd694bb36cd8fad289ec
+          command: ["sleep", "infinity"]
+          resources:
+            requests:
+              kd.example.com/slot: "1"
+            limits:
+              kd.example.com/slot: "1"
+
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: scale-up
+  namespace: kd-preempted-by-higher-priority
+spec:
+  backoffLimit: 2
+  template:
+    spec:
+      serviceAccountName: setup
+      restartPolicy: Never
+      initContainers:
+        - name: wait
+          image: docker.io/library/busybox:1.37.0@sha256:a7dbc319b1438115a207e11930dc4bb3e643dcb3ec0bdd694bb36cd8fad289ec
+          command: ["sleep", "60"]
+      containers:
+        - name: scale
+          image: registry.k8s.io/kubectl:v1.37.2@sha256:fe049faa65ae483ac200009a949a68fa4c9985daea12c9cb1195c9c7965301fc
+          args: ["scale", "deployment/train", "--replicas=1"]
