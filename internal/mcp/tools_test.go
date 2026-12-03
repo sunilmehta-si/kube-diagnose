@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"testing"
+	"time"
 )
 
 func echoServer() *Server {
@@ -53,6 +54,7 @@ func TestToolsCall(t *testing.T) {
 		`{"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"name":"echo"}}`,
 		`{"jsonrpc":"2.0","id":5,"method":"tools/call","params":{"name":"shout","arguments":{}}}`,
 		`{"jsonrpc":"2.0","id":6,"method":"tools/call","params":{}}`)
+	msgs = byID(t, msgs, 6) // calls run side by side, so answers come in any order
 	text := func(m map[string]any) (string, bool) {
 		r := m["result"].(map[string]any)
 		c := r["content"].([]any)[0].(map[string]any)
@@ -83,4 +85,69 @@ func TestInitializeOffersTools(t *testing.T) {
 	if _, ok := caps["tools"]; !ok {
 		t.Errorf("capabilities %v", caps)
 	}
+}
+
+func waitServer(done chan<- error) *Server {
+	return &Server{Tools: []Tool{
+		{Name: "wait", InputSchema: json.RawMessage(`{"type":"object"}`), Call: func(ctx context.Context, _ json.RawMessage) (Result, error) {
+			<-ctx.Done()
+			done <- ctx.Err()
+			return Text("too late"), nil
+		}},
+		{Name: "slow", InputSchema: json.RawMessage(`{"type":"object"}`), Call: func(context.Context, json.RawMessage) (Result, error) {
+			time.Sleep(50 * time.Millisecond)
+			return Text("done"), nil
+		}},
+	}}
+}
+
+func TestCancelledCallIsStoppedAndNotAnswered(t *testing.T) {
+	done := make(chan error, 1)
+	msgs := session(t, waitServer(done),
+		`{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"wait"}}`,
+		`{"jsonrpc":"2.0","id":2,"method":"ping"}`,
+		`{"jsonrpc":"2.0","method":"notifications/cancelled","params":{"requestId":1,"reason":"user stopped it"}}`)
+	if err := <-done; !errors.Is(err, context.Canceled) {
+		t.Errorf("the tool's context: %v", err)
+	}
+	// While the tool ran, ping was answered; the cancelled call gets no answer.
+	if len(msgs) != 1 || msgs[0]["id"] != float64(2) {
+		t.Errorf("want only the ping's answer, got %v", msgs)
+	}
+}
+
+func TestCallsInFlightAreAnsweredAfterStdinCloses(t *testing.T) {
+	msgs := session(t, waitServer(nil),
+		`{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"slow"}}`,
+		`{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"slow"}}`,
+		`{"jsonrpc":"2.0","id":3,"method":"ping"}`)
+	if len(msgs) != 3 || msgs[0]["id"] != float64(3) {
+		t.Fatalf("want ping first, then both calls: %v", msgs)
+	}
+	ids := map[float64]bool{}
+	for _, m := range msgs[1:] {
+		ids[m["id"].(float64)] = true
+	}
+	if !ids[1] || !ids[2] {
+		t.Errorf("calls not answered: %v", msgs)
+	}
+}
+
+// byID orders answers by their numeric id 1..n.
+func byID(t *testing.T, msgs []map[string]any, n int) []map[string]any {
+	t.Helper()
+	out := make([]map[string]any, n)
+	for _, m := range msgs {
+		id, ok := m["id"].(float64)
+		if !ok || id < 1 || int(id) > n || out[int(id)-1] != nil {
+			t.Fatalf("unexpected answer %v", m)
+		}
+		out[int(id)-1] = m
+	}
+	for i, m := range out {
+		if m == nil {
+			t.Fatalf("no answer to %d", i+1)
+		}
+	}
+	return out
 }

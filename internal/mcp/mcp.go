@@ -45,6 +45,10 @@ type Server struct {
 
 	out sync.Mutex // one message at a time on stdout
 	w   io.Writer
+
+	mu      sync.Mutex
+	running map[string]context.CancelFunc // tools/call requests in flight, by id
+	wg      sync.WaitGroup
 }
 
 type request struct {
@@ -74,6 +78,9 @@ type response struct {
 // Serve reads messages from r and writes the answers to w until r ends or ctx is done.
 func (s *Server) Serve(ctx context.Context, r io.Reader, w io.Writer) error {
 	s.w = w
+	s.running = map[string]context.CancelFunc{}
+	// The client may close stdin as soon as it has sent its last request: answer what is in flight first.
+	defer s.wg.Wait()
 	br := bufio.NewReader(r)
 	for {
 		if ctx.Err() != nil {
@@ -105,10 +112,35 @@ func (s *Server) handle(ctx context.Context, line []byte) {
 		}
 		return
 	}
+	if req.Method == "tools/call" && !req.notification() {
+		// A tool can take a while (a cluster read): run it beside the reader, so ping and cancellation still work.
+		cctx, cancel := context.WithCancel(ctx)
+		s.mu.Lock()
+		s.running[string(req.ID)] = cancel
+		s.mu.Unlock()
+		s.wg.Add(1)
+		go func() {
+			defer s.wg.Done()
+			result, err := s.dispatch(cctx, &req)
+			s.mu.Lock()
+			delete(s.running, string(req.ID))
+			s.mu.Unlock()
+			if cctx.Err() != nil && ctx.Err() == nil {
+				return // cancelled by the client, which no longer wants an answer
+			}
+			cancel()
+			s.answer(&req, result, err)
+		}()
+		return
+	}
 	result, err := s.dispatch(ctx, &req)
 	if req.notification() {
 		return
 	}
+	s.answer(&req, result, err)
+}
+
+func (s *Server) answer(req *request, result any, err error) {
 	var re *rpcError
 	if err != nil && !errors.As(err, &re) {
 		re = &rpcError{codeInternal, err.Error()}
@@ -126,6 +158,19 @@ func (s *Server) dispatch(ctx context.Context, req *request) (any, error) {
 		return map[string]any{"tools": s.Tools}, nil
 	case "tools/call":
 		return s.call(ctx, req.Params)
+	}
+	if req.Method == "notifications/cancelled" {
+		var p struct {
+			RequestID json.RawMessage `json:"requestId"`
+		}
+		if json.Unmarshal(req.Params, &p) == nil {
+			s.mu.Lock()
+			if cancel, ok := s.running[string(p.RequestID)]; ok {
+				cancel()
+			}
+			s.mu.Unlock()
+		}
+		return nil, nil
 	}
 	if req.notification() {
 		return nil, nil // notifications/initialized and any other the server has no use for
