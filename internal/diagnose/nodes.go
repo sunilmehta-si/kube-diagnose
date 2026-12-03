@@ -76,9 +76,17 @@ func terminating(ix *index, p kube.Pod) *problem {
 	case node != "" && !nodeReady(ix, node):
 		ev = append(ev, Evidence{Object: kube.Ref{Kind: "Node", Name: node}, What: "node " + node + " is not ready",
 			Command: cmdGet("node", "", node, `{.status.conditions[?(@.type=="Ready")]}`)})
-		return &problem{rule: "KD194", title: "Pod is stuck terminating", severity: Warning, pod: p, key: "KD194|node|" + node, evidence: ev,
+		pr := &problem{rule: "KD194", title: "Pod is stuck terminating", severity: Warning, pod: p, key: "KD194|node|" + node, evidence: ev,
 			cause: fmt.Sprintf("%s: its node %s is not ready, so no kubelet can confirm the pod has stopped", head, node),
 			fix:   fmt.Sprintf("Bring node %s back, or, if it is gone for good, delete the Node object, which lets the pods on it go. Force-deleting the pod (--grace-period=0 --force) is safe only when the node is really down.", node)}
+		if o, ok := p.Metadata.Controller(); ok && o.Kind == "StatefulSet" {
+			// A StatefulSet's pod has a fixed name: no replacement starts while this one exists, so the replica is down,
+			// not just slow to clean up.
+			pr.severity = Critical
+			pr.cause += fmt.Sprintf("; StatefulSet %s starts no replacement for %s while it exists, so that replica stays down until the node returns or the pod is removed", o.Name, name)
+			pr.fix = fmt.Sprintf("If node %s is down for good (or will stay down), taint it out of service: kubectl taint nodes %s node.kubernetes.io/out-of-service=nodeshutdown:NoExecute. Kubernetes then deletes its pods and detaches their volumes, and the StatefulSet starts %s elsewhere; remove the taint once the node is back or deleted. Do not do this while the node may still be running the pod: two copies could write one volume.", node, node, name)
+		}
+		return pr
 	}
 	return &problem{rule: "KD194", title: "Pod is stuck terminating", severity: Warning, pod: p, key: "KD194|kubelet", evidence: append(ev, eventsEvidence(p)),
 		cause: fmt.Sprintf("%s: the kubelet on %s has not finished stopping it, usually because a container ignores SIGTERM past its grace period or a volume will not unmount", head, orNode(node)),
