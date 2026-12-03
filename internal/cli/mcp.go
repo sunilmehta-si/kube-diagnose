@@ -33,6 +33,7 @@ func serveMCP(args []string, env Env) int {
 	fs := newFlagSet("kube-diagnose mcp", env, mcpUsage)
 	sf.register(fs)
 	snap := fs.String("snapshot", "", "serve this snapshot file (from kube-diagnose record) instead of a cluster")
+	allow := fs.String("allow-namespaces", "", "comma-separated namespaces the client may read; no others, and not -A")
 	if err := fs.Parse(args); err != nil {
 		return parseExit(err)
 	}
@@ -41,6 +42,28 @@ func serveMCP(args []string, env Env) int {
 		return 2
 	}
 	src := source{scope: sf, env: env}
+	for _, ns := range strings.Split(*allow, ",") {
+		if ns = strings.TrimSpace(ns); ns == "" {
+			continue
+		}
+		if !validNamespace.MatchString(ns) {
+			fmt.Fprintf(env.Stderr, "kube-diagnose mcp: --allow-namespaces: %q is not a namespace name\n", ns)
+			return 2
+		}
+		src.allowed = append(src.allowed, ns)
+	}
+	if len(src.allowed) > 0 {
+		switch {
+		case sf.allNamespaces:
+			fmt.Fprintln(env.Stderr, "kube-diagnose mcp: -A reads every namespace; --allow-namespaces limits them")
+			return 2
+		case sf.namespace == "":
+			src.scope.namespace = src.allowed[0] // not the kubectl context's, which may be outside the list
+		case !slices.Contains(src.allowed, sf.namespace):
+			fmt.Fprintf(env.Stderr, "kube-diagnose mcp: -n %s is not in --allow-namespaces\n", sf.namespace)
+			return 2
+		}
+	}
 	if *snap != "" {
 		if sf.namespace != "" || sf.allNamespaces || sf.context != "" {
 			fmt.Fprintln(env.Stderr, "kube-diagnose mcp: --snapshot reads a file; -n, -A and --context do not apply")
@@ -67,10 +90,23 @@ type source struct {
 	scope scopeFlags
 	env   Env
 	snap  *snapshot.Snapshot
+	// allowed, when set, are the only namespaces a call may read.
+	allowed []string
 }
 
 // read returns the snapshot to diagnose for a call, and the namespace whose findings to keep ("" for all).
 func (src *source) read(ctx context.Context, namespace string, all bool) (*snapshot.Snapshot, string, error) {
+	if len(src.allowed) > 0 {
+		if all {
+			return nil, "", fmt.Errorf("this server may read only %s, not every namespace", strings.Join(src.allowed, ", "))
+		}
+		if namespace != "" && !slices.Contains(src.allowed, namespace) {
+			return nil, "", fmt.Errorf("this server may read only %s, not %s", strings.Join(src.allowed, ", "), namespace)
+		}
+		if namespace == "" && src.snap != nil {
+			namespace = src.scope.namespace
+		}
+	}
 	if src.snap != nil {
 		if namespace != "" && len(src.snap.Namespaces) > 0 && !slices.Contains(src.snap.Namespaces, namespace) {
 			return nil, "", fmt.Errorf("the snapshot holds namespaces %s, not %s", strings.Join(src.snap.Namespaces, ", "), namespace)
@@ -113,11 +149,19 @@ func newMCPServer(src *source) *mcp.Server {
 	}
 }
 
+// allowedNote tells the model up front which namespaces it may ask for, so it does not learn by failing.
+func allowedNote(allowed []string) string {
+	if len(allowed) == 0 {
+		return ""
+	}
+	return "Only these namespaces may be read: " + strings.Join(allowed, ", ") + ". "
+}
+
 func diagnoseTool(src *source) mcp.Tool {
 	return mcp.Tool{
 		Name:  "diagnose",
 		Title: "Diagnose Kubernetes workloads",
-		Description: "Reads a namespace (or every namespace) through kubectl, read-only, and reports each root cause " +
+		Description: allowedNote(src.allowed) + "Reads a namespace (or every namespace) through kubectl, read-only, and reports each root cause " +
 			"of a broken workload: the rule, the object to change, the evidence with the kubectl command that shows " +
 			"it, and the fix. Without arguments it reads the namespace the server was started for, or the kubectl " +
 			"context's.",

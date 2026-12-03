@@ -176,3 +176,48 @@ func TestKeepNamespace(t *testing.T) {
 		t.Errorf("kept %v", r.Findings)
 	}
 }
+
+func TestMCPAllowNamespaces(t *testing.T) {
+	env, _, _, calls := testEnv(broken())
+	a := mcpSession(t, env, []string{"--allow-namespaces", "payments, shop"},
+		`{"jsonrpc":"2.0","id":1,"method":"tools/list"}`,
+		call(2, "diagnose", `{}`),
+		call(3, "diagnose", `{"namespace":"kube-system"}`),
+		call(4, "diagnose", `{"all_namespaces":true}`),
+		call(5, "diagnose", `{"namespace":"shop"}`))
+	desc := a[1]["result"].(map[string]any)["tools"].([]any)[0].(map[string]any)["description"].(string)
+	if !strings.HasPrefix(desc, "Only these namespaces may be read: payments, shop. ") {
+		t.Errorf("the model is not told the list: %q", desc)
+	}
+	for _, id := range []float64{3, 4} {
+		if got, isErr := toolText(t, a[id]); !isErr || !strings.HasPrefix(got, "this server may read only payments, shop, not ") {
+			t.Errorf("call %v: %q", id, got)
+		}
+	}
+	read := map[string]bool{}
+	for _, c := range *calls {
+		if c[1] == "config" && c[2] == "view" {
+			t.Errorf("with a list, the kubectl context's namespace is not used: %v", c)
+		}
+		if c[1] == "get" && c[2] == "pods" {
+			read[strings.Join(c[len(c)-2:], " ")] = true
+		}
+	}
+	if len(read) != 2 || !read["-n payments"] || !read["-n shop"] {
+		t.Errorf("read %v; want the first listed by default and shop when asked", read)
+	}
+}
+
+func TestMCPAllowNamespacesFlags(t *testing.T) {
+	for _, args := range [][]string{
+		{"--allow-namespaces", "shop", "-A"},
+		{"--allow-namespaces", "shop", "-n", "db"},
+		{"--allow-namespaces", "Shop"},
+	} {
+		env, _, errb, _ := testEnv(nil)
+		env.Stdin = strings.NewReader("")
+		if code := Run(append([]string{"mcp"}, args...), env); code != 2 {
+			t.Errorf("%v: exit %d (%s)", args, code, errb)
+		}
+	}
+}
