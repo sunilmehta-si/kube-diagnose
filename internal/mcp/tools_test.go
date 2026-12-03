@@ -1,9 +1,13 @@
 package mcp
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
+	"regexp"
+	"slices"
+	"strings"
 	"testing"
 	"time"
 )
@@ -178,5 +182,20 @@ func TestProgressIsSentOnlyWhenAsked(t *testing.T) {
 	}
 	if msgs := session(t, s, `{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"steps"}}`); len(msgs) != 1 {
 		t.Errorf("progress without a token: %v", msgs)
+	}
+}
+
+func TestCallsAreLogged(t *testing.T) {
+	var log bytes.Buffer
+	s := echoServer()
+	s.Info.Name, s.Log = "kd", &log
+	session(t, s,
+		`{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"echo","arguments":{ "say" : "hi" }}}`,
+		`{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"echo","arguments":{"say":""}}}`)
+	lines := strings.Split(strings.TrimSpace(log.String()), "\n")
+	slices.Sort(lines)
+	if len(lines) != 2 || !regexp.MustCompile(`^kd echo \{"say":""\} in \d+m?s: failed: say is empty$`).MatchString(lines[0]) ||
+		!regexp.MustCompile(`^kd echo \{"say":"hi"\} in \d+m?s: ok$`).MatchString(lines[1]) {
+		t.Errorf("log:\n%s", log.String())
 	}
 }

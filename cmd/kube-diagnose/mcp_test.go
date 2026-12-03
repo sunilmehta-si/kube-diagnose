@@ -7,6 +7,7 @@ import (
 	"io"
 	"os"
 	"os/exec"
+	"regexp"
 	"strings"
 	"testing"
 	"time"
@@ -81,7 +82,8 @@ func TestMCPOverPipes(t *testing.T) {
 	if err := cmd.Wait(); err != nil {
 		t.Errorf("exit: %v (stderr: %s)", err, stderr.String())
 	}
-	if stderr.Len() != 0 {
-		t.Errorf("stderr: %s", stderr.String())
+	// stderr is the server's log: one line per tool call.
+	if !regexp.MustCompile(`^kube-diagnose diagnose \{\} in \d+m?s: ok\n$`).MatchString(stderr.String()) {
+		t.Errorf("stderr: %q", stderr.String())
 	}
 }

@@ -46,6 +46,9 @@ type Server struct {
 	Prompts []Prompt
 	// Resources, when set, are documents the client may list and read.
 	Resources *Resources
+	// Log, when set, gets a line for each tool call: what was called, how long it took, and whether it failed.
+	// Clients keep a server's stderr as its log, so that is where it goes.
+	Log io.Writer
 
 	out sync.Mutex // one message at a time on stdout
 	w   io.Writer

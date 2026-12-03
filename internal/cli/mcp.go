@@ -99,6 +99,7 @@ func serveMCP(args []string, env Env) int {
 		}
 	}
 	s := newMCPServer(&src)
+	s.Log = env.Stderr
 	ctx, stop := interruptible()
 	defer stop()
 	if err := s.Serve(ctx, env.Stdin, env.Stdout); err != nil {

@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"time"
 )
 
 // Tool is one thing the client's model may call.
@@ -72,7 +73,9 @@ func (s *Server) call(ctx context.Context, params json.RawMessage) (any, error) 
 					"progressToken": tok, "progress": done, "total": total, "message": message}})
 			})
 		}
+		start := time.Now()
 		res, err := t.Call(ctx, args)
+		s.logCall(t.Name, args, time.Since(start), err, ctx.Err())
 		if err != nil {
 			return Result{Content: []Content{{Type: "text", Text: err.Error()}}, IsError: true}, nil
 		}
@@ -103,4 +106,24 @@ func Progress(ctx context.Context, done, total int, message string) {
 	if f, ok := ctx.Value(progressKey{}).(func(int, int, string)); ok {
 		f(done, total, message)
 	}
+}
+
+func (s *Server) logCall(name string, args json.RawMessage, took time.Duration, err, cancelled error) {
+	if s.Log == nil {
+		return
+	}
+	outcome := "ok"
+	switch {
+	case cancelled != nil:
+		outcome = "cancelled"
+	case err != nil:
+		outcome = "failed: " + err.Error()
+	}
+	var compact bytes.Buffer
+	if json.Compact(&compact, args) != nil {
+		compact.Reset()
+	}
+	s.out.Lock() // the same lock as stdout, so lines from calls side by side do not interleave
+	defer s.out.Unlock()
+	fmt.Fprintf(s.Log, "%s %s %s in %s: %s\n", s.Info.Name, name, compact.String(), took.Round(time.Millisecond), outcome)
 }
