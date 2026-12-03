@@ -2,6 +2,38 @@
 
 ## [Unreleased]
 
+### Added
+- `kube-diagnose mcp` serves kube-diagnose to an AI client (Claude Code, Claude Desktop, any Model Context Protocol
+  client) over stdio, with the standard library only (`docs/mcp.md`):
+  - tools: `diagnose`, which reads a namespace through the same read-only kubectl allowlist and returns the report as
+    text and as `structuredContent` with an `outputSchema`, and `list_rules` and `explain_rule`; all marked read-only;
+  - a `triage` prompt that has the model explain each finding and its fix and change nothing, and the rules as
+    resources (`kube-diagnose://rules`, `kube-diagnose://rules/{id}`);
+  - `--allow-namespaces` limits what the model may read, `--redact` replaces names before a report leaves the
+    server, `--snapshot` serves a recording, `--kubectl` names kubectl for clients without the shell's PATH;
+  - cancellation stops a call's kubectl commands, progress is reported when asked, a report is capped at 25
+    findings by default (`max_findings`, `min_severity`), and each call is logged to stderr.
+- 5 rules, 279 in all (`docs/rules.md`):
+  - the cluster autoscaler or Karpenter will not add a node for a pending pod, because node groups are at their
+    maximum size, in backoff after a failed scale-up or held by a cluster-wide or NodePool limit (KD390);
+  - a pod's room was taken by a pod of higher priority, which is named with both priorities (KD391);
+  - a Service with internalTrafficPolicy Local has no ready pod on the caller's node, so kube-proxy drops the call
+    (KD383);
+  - a container lists a Block claim under volumeMounts, or a Filesystem claim under volumeDevices (KD258);
+  - a container's environment or arguments are too large to start (argument list too long), with the long values
+    and the Service link variables of a namespace with hundreds of Services (KD355).
+- 2 fault scenarios: a Deployment preempted from a node resource by a pod of higher priority, and an Indexed Job
+  whose shard 1 fails.
+
+### Changed
+- KD111: a container with no memory limit at all is said to have been killed by its node running out of memory,
+  not to have passed a limit.
+- KD110 names an Indexed Job's failed indexes and the crashed pod's index when the Job retries per index.
+- KD112 and KD120: a probe that times out in a container with a CPU limit of 200m or less names the throttling.
+- When the cluster autoscaler or Karpenter says no node group would fit a pending pod, their words join the
+  scheduler's finding.
+- A Service's internalTrafficPolicy and a Job's completionMode, backoffLimitPerIndex and failedIndexes are read.
+
 ## [0.20.0] - 2026-12-01
 
 - The fault suite's committed run (46594174358): kube-diagnose names the root cause in its first finding, with the
