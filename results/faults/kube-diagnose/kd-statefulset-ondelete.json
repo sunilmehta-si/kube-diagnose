@@ -4,7 +4,7 @@
   "namespaces": [
     "kd-statefulset-ondelete"
   ],
-  "collectedAt": "2026-12-01 07:14 UTC",
+  "collectedAt": "2026-12-03 05:52 UTC",
   "findings": [
     {
       "rule": "KD294",

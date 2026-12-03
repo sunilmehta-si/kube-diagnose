@@ -14,11 +14,11 @@
           "Sensitive": [
             {
               "Unmasked": "kd-localhost-for-service",
-              "Masked": "PVFNczNiNi1scHxhI3hIKXpEbHRlZzd4"
+              "Masked": "UUtBUS1OSSV4I1V3WjVJSFdzKiw4djdD"
             },
             {
               "Unmasked": "worker",
-              "Masked": "THxQaixk"
+              "Masked": "QWltakQl"
             }
           ]
         }
@@ -28,10 +28,10 @@
     },
     {
       "kind": "Pod",
-      "name": "kd-localhost-for-service/worker-59b4bbb7cd-z4npn",
+      "name": "kd-localhost-for-service/worker-59b4bbb7cd-rp8wd",
       "error": [
         {
-          "Text": "the last termination reason is Error container=worker pod=worker-59b4bbb7cd-z4npn",
+          "Text": "the last termination reason is Error container=worker pod=worker-59b4bbb7cd-rp8wd",
           "KubernetesDoc": "",
           "Sensitive": []
         }

@@ -2,7 +2,7 @@
   "provider": "",
   "errors": null,
   "status": "ProblemDetected",
-  "problems": 2,
+  "problems": 3,
   "results": [
     {
       "kind": "Deployment",
@@ -14,11 +14,25 @@
           "Sensitive": [
             {
               "Unmasked": "kd-insufficient-cpu",
-              "Masked": "RkQjQ1JXNDUnN1RnSzMlO2VTWA=="
+              "Masked": "S3p4fG9HSFdxW2syI1kseSJLUA=="
             },
             {
               "Unmasked": "web",
-              "Masked": "NSh2"
+              "Masked": "XXha"
+            }
+          ]
+        },
+        {
+          "Text": "Deployment kd-insufficient-cpu/web has condition Progressing=False, reason ProgressDeadlineExceeded: ReplicaSet \"web-84467bd69f\" has timed out progressing.",
+          "KubernetesDoc": "",
+          "Sensitive": [
+            {
+              "Unmasked": "kd-insufficient-cpu",
+              "Masked": "ZDdtTDk1d29kYloyK2hKMkNHRA=="
+            },
+            {
+              "Unmasked": "web",
+              "Masked": "eS54"
             }
           ]
         }
@@ -28,7 +42,7 @@
     },
     {
       "kind": "Pod",
-      "name": "kd-insufficient-cpu/web-84467bd69f-dckrt",
+      "name": "kd-insufficient-cpu/web-84467bd69f-s8f4b",
       "error": [
         {
           "Text": "0/1 nodes are available: 1 Insufficient cpu. preemption: 0/1 nodes are available: 1 Preemption is not helpful for scheduling.",

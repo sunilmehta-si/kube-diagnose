@@ -5,19 +5,6 @@
   "problems": 4,
   "results": [
     {
-      "kind": "ReplicaSet",
-      "name": "kd-quota-requires-limits/web-6d754df847",
-      "error": [
-        {
-          "Text": "pods \"web-6d754df847-jtp7v\" is forbidden: failed quota: compute: must specify limits.memory for: web",
-          "KubernetesDoc": "",
-          "Sensitive": []
-        }
-      ],
-      "details": "",
-      "parentObject": "Deployment/web"
-    },
-    {
       "kind": "Deployment",
       "name": "kd-quota-requires-limits/web",
       "error": [
@@ -27,11 +14,11 @@
           "Sensitive": [
             {
               "Unmasked": "kd-quota-requires-limits",
-              "Masked": "ZipEIWgxb3o1KnFRdG80VEtQMGZKVm9j"
+              "Masked": "Mk4zSHEvOk4jN2k2LUlwUCNRYyk4OiNb"
             },
             {
               "Unmasked": "web",
-              "Masked": "SGMv"
+              "Masked": "SkZ5"
             }
           ]
         },
@@ -41,11 +28,11 @@
           "Sensitive": [
             {
               "Unmasked": "kd-quota-requires-limits",
-              "Masked": "M20udE8mMVFOaVolRjN7ckApRD9mdjoo"
+              "Masked": "dmJ1QGdzTi45R25oYzV6NXUoJlJKTkBo"
             },
             {
               "Unmasked": "web",
-              "Masked": "TlVF"
+              "Masked": "TUhC"
             }
           ]
         }
@@ -65,6 +52,19 @@
       ],
       "details": "",
       "parentObject": ""
+    },
+    {
+      "kind": "ReplicaSet",
+      "name": "kd-quota-requires-limits/web-6d754df847",
+      "error": [
+        {
+          "Text": "pods \"web-6d754df847-stqsq\" is forbidden: failed quota: compute: must specify limits.memory for: web",
+          "KubernetesDoc": "",
+          "Sensitive": []
+        }
+      ],
+      "details": "",
+      "parentObject": "Deployment/web"
     }
   ]
 }

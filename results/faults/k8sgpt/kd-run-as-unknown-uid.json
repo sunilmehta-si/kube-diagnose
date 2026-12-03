@@ -14,11 +14,11 @@
           "Sensitive": [
             {
               "Unmasked": "kd-run-as-unknown-uid",
-              "Masked": "XVA6alQvXip5KlgsO2xoMHNkZWpD"
+              "Masked": "TnB7UXt1Rkpea0BaZjNuQH0vOk43"
             },
             {
               "Unmasked": "reporter",
-              "Masked": "J2VNXnd9ZjQ="
+              "Masked": "cmh5OHVPZGI="
             }
           ]
         }
@@ -28,10 +28,10 @@
     },
     {
       "kind": "Pod",
-      "name": "kd-run-as-unknown-uid/reporter-78c5b4fbf-hrdsg",
+      "name": "kd-run-as-unknown-uid/reporter-78c5b4fbf-f4bhh",
       "error": [
         {
-          "Text": "the last termination reason is Error container=reporter pod=reporter-78c5b4fbf-hrdsg",
+          "Text": "the last termination reason is Error container=reporter pod=reporter-78c5b4fbf-f4bhh",
           "KubernetesDoc": "",
           "Sensitive": []
         }

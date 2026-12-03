@@ -1,0 +1,65 @@
+{
+  "context": "kind-kd-faults",
+  "serverVersion": "v1.37.0",
+  "namespaces": [
+    "kd-indexed-job-index-fails"
+  ],
+  "collectedAt": "2026-12-03 05:37 UTC",
+  "findings": [
+    {
+      "rule": "KD110",
+      "title": "Container fails",
+      "severity": "critical",
+      "object": {
+        "kind": "Job",
+        "namespace": "kd-indexed-job-index-fails",
+        "name": "shard"
+      },
+      "cause": "container shard exited with code 3 (the app reported an error); its log says: \"shard 1: input /data/part-1.csv not found\"; Job shard gives each index its own retries (backoffLimitPerIndex 0), and index 1, this pod's, used them up (failed indexes: 1), so the Job failed (FailedIndexes) once the other indexes ended",
+      "evidence": [
+        {
+          "object": {
+            "kind": "Pod",
+            "namespace": "kd-indexed-job-index-fails",
+            "name": "shard-1-8hjjq"
+          },
+          "what": "container shard exited with code 3 (Error)",
+          "command": "kubectl get pod shard-1-8hjjq -n kd-indexed-job-index-fails -o jsonpath='{.status.containerStatuses[?(@.name==\"shard\")].state.terminated}'"
+        },
+        {
+          "object": {
+            "kind": "Pod",
+            "namespace": "kd-indexed-job-index-fails",
+            "name": "shard-1-8hjjq"
+          },
+          "what": "last lines of container shard's log (current run)",
+          "detail": "shard 1: input /data/part-1.csv not found",
+          "command": "kubectl logs shard-1-8hjjq -n kd-indexed-job-index-fails -c shard --tail=20"
+        },
+        {
+          "object": {
+            "kind": "Job",
+            "namespace": "kd-indexed-job-index-fails",
+            "name": "shard"
+          },
+          "what": "Job's failed indexes: 1",
+          "command": "kubectl get job shard -n kd-indexed-job-index-fails -o jsonpath='{.status.failedIndexes}{\" of \"}{.spec.completions}{\", backoffLimitPerIndex \"}{.spec.backoffLimitPerIndex}'"
+        }
+      ],
+      "fix": "Fix what the log reports; the process exits on its own, so the cause is in the app or its configuration.",
+      "affects": [
+        {
+          "kind": "Pod",
+          "namespace": "kd-indexed-job-index-fails",
+          "name": "shard-1-8hjjq"
+        }
+      ]
+    }
+  ],
+  "checked": {
+    "pods": 3,
+    "services": 0,
+    "persistentVolumeClaims": 0,
+    "nodes": 1
+  }
+}

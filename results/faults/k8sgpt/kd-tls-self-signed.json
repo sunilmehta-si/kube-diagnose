@@ -14,11 +14,11 @@
           "Sensitive": [
             {
               "Unmasked": "kd-tls-self-signed",
-              "Masked": "RzQ9ZnhrQyMwR2Y4MDd7dWNV"
+              "Masked": "amhVaiFnWk0yb1Q2N3EwTjNu"
             },
             {
               "Unmasked": "web",
-              "Masked": "bnNJ"
+              "Masked": "SkhN"
             }
           ]
         }
@@ -28,10 +28,10 @@
     },
     {
       "kind": "Pod",
-      "name": "kd-tls-self-signed/web-95cbd686f-jw9ds",
+      "name": "kd-tls-self-signed/web-95cbd686f-7lhnb",
       "error": [
         {
-          "Text": "the termination reason is Error exitCode=1 container=web pod=web-95cbd686f-jw9ds",
+          "Text": "the termination reason is Error exitCode=1 container=web pod=web-95cbd686f-7lhnb",
           "KubernetesDoc": "",
           "Sensitive": []
         }

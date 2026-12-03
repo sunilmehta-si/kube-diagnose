@@ -2,7 +2,7 @@
   "provider": "",
   "errors": null,
   "status": "ProblemDetected",
-  "problems": 3,
+  "problems": 4,
   "results": [
     {
       "kind": "Deployment",
@@ -14,17 +14,44 @@
           "Sensitive": [
             {
               "Unmasked": "kd-limitrange-max-memory",
-              "Masked": "a1YkLEcpQyQnTTlpeCJlL19LNClQezs6"
+              "Masked": "UWQ7LThtJF1KYltmMyhDaVQpQ2d2Y1gn"
             },
             {
               "Unmasked": "web",
-              "Masked": "SkVk"
+              "Masked": "QXtd"
+            }
+          ]
+        },
+        {
+          "Text": "Deployment kd-limitrange-max-memory/web has condition Progressing=False, reason ProgressDeadlineExceeded: ReplicaSet \"web-6bc7c8f797\" has timed out progressing.",
+          "KubernetesDoc": "",
+          "Sensitive": [
+            {
+              "Unmasked": "kd-limitrange-max-memory",
+              "Masked": "R1lSWXdGM1MuMmZSdVJrODUwM244Knde"
+            },
+            {
+              "Unmasked": "web",
+              "Masked": "RUs+"
             }
           ]
         }
       ],
       "details": "",
       "parentObject": ""
+    },
+    {
+      "kind": "ReplicaSet",
+      "name": "kd-limitrange-max-memory/web-6bc7c8f797",
+      "error": [
+        {
+          "Text": "pods \"web-6bc7c8f797-xz45l\" is forbidden: maximum memory usage per Container is 64Mi, but limit is 128Mi",
+          "KubernetesDoc": "",
+          "Sensitive": []
+        }
+      ],
+      "details": "",
+      "parentObject": "Deployment/web"
     },
     {
       "kind": "ConfigMap",
@@ -38,19 +65,6 @@
       ],
       "details": "",
       "parentObject": ""
-    },
-    {
-      "kind": "ReplicaSet",
-      "name": "kd-limitrange-max-memory/web-6bc7c8f797",
-      "error": [
-        {
-          "Text": "pods \"web-6bc7c8f797-s82z5\" is forbidden: maximum memory usage per Container is 64Mi, but limit is 128Mi",
-          "KubernetesDoc": "",
-          "Sensitive": []
-        }
-      ],
-      "details": "",
-      "parentObject": "Deployment/web"
     }
   ]
 }

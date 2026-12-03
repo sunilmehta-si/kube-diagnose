@@ -14,11 +14,11 @@
           "Sensitive": [
             {
               "Unmasked": "kd-subpath-key-missing",
-              "Masked": "I3dZIWlVdkpqUWpXIVJjWG8raigwUg=="
+              "Masked": "OUo0dzhGRiY/NiVSXldxRzQxOShxTA=="
             },
             {
               "Unmasked": "app",
-              "Masked": "OV1N"
+              "Masked": "OV93"
             }
           ]
         }
@@ -28,10 +28,10 @@
     },
     {
       "kind": "Pod",
-      "name": "kd-subpath-key-missing/app-78795587d8-n8qm9",
+      "name": "kd-subpath-key-missing/app-78795587d8-7rmkt",
       "error": [
         {
-          "Text": "the termination reason is Error exitCode=1 container=app pod=app-78795587d8-n8qm9",
+          "Text": "the termination reason is Error exitCode=1 container=app pod=app-78795587d8-7rmkt",
           "KubernetesDoc": "",
           "Sensitive": []
         }

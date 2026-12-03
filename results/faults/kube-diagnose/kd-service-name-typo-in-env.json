@@ -4,7 +4,7 @@
   "namespaces": [
     "kd-service-name-typo-in-env"
   ],
-  "collectedAt": "2026-12-01 07:12 UTC",
+  "collectedAt": "2026-12-03 05:50 UTC",
   "findings": [
     {
       "rule": "KD121",
@@ -21,20 +21,20 @@
           "object": {
             "kind": "Pod",
             "namespace": "kd-service-name-typo-in-env",
-            "name": "api-7d955fcdc-8td48"
+            "name": "api-7d955fcdc-4xgsd"
           },
-          "what": "container api exited with code 1 (Error), restarted 7 times",
-          "command": "kubectl get pod api-7d955fcdc-8td48 -n kd-service-name-typo-in-env -o jsonpath='{.status.containerStatuses[?(@.name==\"api\")].lastState.terminated}'"
+          "what": "container api exited with code 1 (Error), restarted 9 times",
+          "command": "kubectl get pod api-7d955fcdc-4xgsd -n kd-service-name-typo-in-env -o jsonpath='{.status.containerStatuses[?(@.name==\"api\")].lastState.terminated}'"
         },
         {
           "object": {
             "kind": "Pod",
             "namespace": "kd-service-name-typo-in-env",
-            "name": "api-7d955fcdc-8td48"
+            "name": "api-7d955fcdc-4xgsd"
           },
           "what": "last lines of container api's log (run that exited)",
           "detail": "connecting to postgress:5432\nwget: bad address 'postgress:5432'",
-          "command": "kubectl logs api-7d955fcdc-8td48 -n kd-service-name-typo-in-env -c api --tail=20 --previous"
+          "command": "kubectl logs api-7d955fcdc-4xgsd -n kd-service-name-typo-in-env -c api --tail=20 --previous"
         },
         {
           "object": {
@@ -51,7 +51,7 @@
         {
           "kind": "Pod",
           "namespace": "kd-service-name-typo-in-env",
-          "name": "api-7d955fcdc-8td48"
+          "name": "api-7d955fcdc-4xgsd"
         }
       ]
     }

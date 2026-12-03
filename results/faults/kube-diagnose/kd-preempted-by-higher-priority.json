@@ -1,0 +1,74 @@
+{
+  "context": "kind-kd-faults",
+  "serverVersion": "v1.37.0",
+  "namespaces": [
+    "kd-preempted-by-higher-priority"
+  ],
+  "collectedAt": "2026-12-03 05:44 UTC",
+  "findings": [
+    {
+      "rule": "KD391",
+      "title": "Pod's room was taken by a pod of higher priority",
+      "severity": "critical",
+      "object": {
+        "kind": "Deployment",
+        "namespace": "kd-preempted-by-higher-priority",
+        "name": "web"
+      },
+      "cause": "the scheduler removed pod web-64db54bf94-vvgbg from node kd-faults-control-plane to make room for pod kd-preempted-by-higher-priority/train-85496954f6-db9b7 (PriorityClass kd-faults-preempt-high, 1000), and its replacement waits: the pod requests 1 kd.example.com/slot and no node has that much free (other pods hold the rest); this pod's priority (no PriorityClass: 0, unless a global default class is set) is lower, so it cannot take the room back; Deployment web has 0 of 1 replicas ready",
+      "evidence": [
+        {
+          "object": {
+            "kind": "Pod",
+            "namespace": "kd-preempted-by-higher-priority",
+            "name": "web-64db54bf94-dxwn6"
+          },
+          "what": "pod is not scheduled: Unschedulable",
+          "detail": "0/1 nodes are available: 1 Insufficient kd.example.com/slot. preemption: 0/1 nodes are available: 1 No preemption victims found for incoming pod.",
+          "command": "kubectl get pod web-64db54bf94-dxwn6 -n kd-preempted-by-higher-priority -o jsonpath='{.status.conditions[?(@.type==\"PodScheduled\")].message}'"
+        },
+        {
+          "object": {
+            "kind": "Pod",
+            "namespace": "kd-preempted-by-higher-priority",
+            "name": "web-64db54bf94-dxwn6"
+          },
+          "what": "pod requests 1 kd.example.com/slot",
+          "command": "kubectl get pod web-64db54bf94-dxwn6 -n kd-preempted-by-higher-priority -o jsonpath='{.spec.containers[*].resources.requests}'"
+        },
+        {
+          "object": {
+            "kind": "Node",
+            "name": "kd-faults-control-plane"
+          },
+          "what": "the largest node, kd-faults-control-plane, has 1 kd.example.com/slot allocatable",
+          "command": "kubectl get nodes -o custom-columns=NAME:.metadata.name,KD_EXAMPLE_COM_SLOT:.status.allocatable.kd\\.example\\.com/slot"
+        },
+        {
+          "object": {
+            "kind": "Pod",
+            "namespace": "kd-preempted-by-higher-priority",
+            "name": "web-64db54bf94-vvgbg"
+          },
+          "what": "event Preempted",
+          "detail": "Preempted by pod d3ddb7f5-53b5-4e7e-bcaf-d0b7d6373a1e on node kd-faults-control-plane",
+          "command": "kubectl get events -n kd-preempted-by-higher-priority --field-selector involvedObject.kind=Pod,involvedObject.name=web-64db54bf94-vvgbg"
+        }
+      ],
+      "fix": "Give this workload a PriorityClass at least as high as the one that preempted it, if it matters as much; or add capacity (a node, or a larger node group) so both fit; or lower the requests so both fit on the nodes there are.",
+      "affects": [
+        {
+          "kind": "Pod",
+          "namespace": "kd-preempted-by-higher-priority",
+          "name": "web-64db54bf94-dxwn6"
+        }
+      ]
+    }
+  ],
+  "checked": {
+    "pods": 4,
+    "services": 0,
+    "persistentVolumeClaims": 0,
+    "nodes": 1
+  }
+}

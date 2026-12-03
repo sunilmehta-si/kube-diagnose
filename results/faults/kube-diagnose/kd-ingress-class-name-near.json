@@ -4,7 +4,7 @@
   "namespaces": [
     "kd-ingress-class-name-near"
   ],
-  "collectedAt": "2026-12-01 07:05 UTC",
+  "collectedAt": "2026-12-03 05:37 UTC",
   "findings": [
     {
       "rule": "KD167",

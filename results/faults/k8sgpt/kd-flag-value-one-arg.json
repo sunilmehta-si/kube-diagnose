@@ -5,19 +5,6 @@
   "problems": 2,
   "results": [
     {
-      "kind": "Pod",
-      "name": "kd-flag-value-one-arg/web-5769d4bf87-vgnkf",
-      "error": [
-        {
-          "Text": "the last termination reason is Error container=web pod=web-5769d4bf87-vgnkf",
-          "KubernetesDoc": "",
-          "Sensitive": []
-        }
-      ],
-      "details": "",
-      "parentObject": "Deployment/web"
-    },
-    {
       "kind": "Deployment",
       "name": "kd-flag-value-one-arg/web",
       "error": [
@@ -27,17 +14,30 @@
           "Sensitive": [
             {
               "Unmasked": "kd-flag-value-one-arg",
-              "Masked": "QVFDbVFrJzYtLSYzQEZIR3kkJ1JH"
+              "Masked": "LjN6YmpBMGN7NklVPV9obnZGSlY2"
             },
             {
               "Unmasked": "web",
-              "Masked": "KUpT"
+              "Masked": "Tnk4"
             }
           ]
         }
       ],
       "details": "",
       "parentObject": ""
+    },
+    {
+      "kind": "Pod",
+      "name": "kd-flag-value-one-arg/web-5769d4bf87-bcj29",
+      "error": [
+        {
+          "Text": "the last termination reason is Error container=web pod=web-5769d4bf87-bcj29",
+          "KubernetesDoc": "",
+          "Sensitive": []
+        }
+      ],
+      "details": "",
+      "parentObject": "Deployment/web"
     }
   ]
 }

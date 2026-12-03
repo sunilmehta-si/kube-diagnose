@@ -4,7 +4,7 @@
   "namespaces": [
     "kd-pv-released"
   ],
-  "collectedAt": "2026-12-01 07:10 UTC",
+  "collectedAt": "2026-12-03 05:46 UTC",
   "findings": [
     {
       "rule": "KD251",
@@ -49,7 +49,7 @@
         {
           "kind": "Pod",
           "namespace": "kd-pv-released",
-          "name": "db-56f8666648-mzlh2"
+          "name": "db-56f8666648-l7hhb"
         }
       ]
     }

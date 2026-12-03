@@ -14,11 +14,11 @@
           "Sensitive": [
             {
               "Unmasked": "kd-service-ip-hardcoded",
-              "Masked": "Lit2Rlk1UlI7e2cuYj9QJVYxMkhhIiU="
+              "Masked": "RjR1cHlFLkoiSmZveEhBaTk2IzdzJ3c="
             },
             {
               "Unmasked": "api",
-              "Masked": "MmYn"
+              "Masked": "T0VN"
             }
           ]
         }
@@ -28,10 +28,10 @@
     },
     {
       "kind": "Pod",
-      "name": "kd-service-ip-hardcoded/api-55c5f8dc65-gjb8v",
+      "name": "kd-service-ip-hardcoded/api-55c5f8dc65-bmflz",
       "error": [
         {
-          "Text": "the last termination reason is Error container=api pod=api-55c5f8dc65-gjb8v",
+          "Text": "the last termination reason is Error container=api pod=api-55c5f8dc65-bmflz",
           "KubernetesDoc": "",
           "Sensitive": []
         }
