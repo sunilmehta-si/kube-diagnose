@@ -386,3 +386,32 @@ func TestMCPTriagePrompt(t *testing.T) {
 		t.Errorf("a prompt read the cluster: %v", *calls)
 	}
 }
+
+func TestMCPRuleResources(t *testing.T) {
+	env, _, _, _ := testEnv(nil)
+	a := mcpSession(t, env, nil,
+		`{"jsonrpc":"2.0","id":1,"method":"resources/read","params":{"uri":"kube-diagnose://rules"}}`,
+		`{"jsonrpc":"2.0","id":2,"method":"resources/read","params":{"uri":"kube-diagnose://rules/kd112"}}`,
+		`{"jsonrpc":"2.0","id":3,"method":"resources/read","params":{"uri":"kube-diagnose://rules/KD999"}}`,
+		`{"jsonrpc":"2.0","id":4,"method":"resources/templates/list"}`)
+	content := func(id float64) string {
+		return a[id]["result"].(map[string]any)["contents"].([]any)[0].(map[string]any)["text"].(string)
+	}
+	table := content(1)
+	if rows := strings.Count(table, "\n| KD"); rows != len(diagnose.Rules) {
+		t.Errorf("%d rows for %d rules", rows, len(diagnose.Rules))
+	}
+	if !strings.Contains(table, "| KD112 | critical | Liveness probe kills the container |") {
+		t.Errorf("table lacks KD112")
+	}
+	if got := content(2); !strings.HasPrefix(got, "KD112 Liveness probe kills the container (critical)") {
+		t.Errorf("one rule: %q", got)
+	}
+	if e, ok := a[3]["error"].(map[string]any); !ok || e["code"] != float64(-32002) {
+		t.Errorf("unknown rule: %v", a[3])
+	}
+	tpl := a[4]["result"].(map[string]any)["resourceTemplates"].([]any)[0].(map[string]any)
+	if tpl["uriTemplate"] != "kube-diagnose://rules/{id}" {
+		t.Errorf("template %v", tpl)
+	}
+}

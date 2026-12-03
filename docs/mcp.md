@@ -15,6 +15,9 @@ One prompt, `triage` (argument: `namespace`), asks the model to call `diagnose` 
 broken, the evidence with its kubectl command, and the exact fix, changing nothing. In Claude Code it is the slash
 command `/mcp__kube-diagnose__triage shop`.
 
+The rules are also resources, to attach to a conversation: `kube-diagnose://rules`, every rule as one table, and
+`kube-diagnose://rules/KD101`, one rule.
+
 Every tool is marked read-only and idempotent. kube-diagnose runs only `kubectl get`, `logs`, `version`,
 `config current-context` and the lookup of the context's namespace, whatever the model asks.
 

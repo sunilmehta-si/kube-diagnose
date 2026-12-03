@@ -209,6 +209,38 @@ func newMCPServer(src *source) *mcp.Server {
 		Instructions: mcpInstructions,
 		Tools:        []mcp.Tool{diagnoseTool(src), listRulesTool(), explainRuleTool()},
 		Prompts:      []mcp.Prompt{triagePrompt(src)},
+		Resources:    ruleResources(),
+	}
+}
+
+const rulesURI = "kube-diagnose://rules"
+
+// ruleResources offers the rule catalogue to attach to a conversation: all of it as one table, or one rule by ID.
+func ruleResources() *mcp.Resources {
+	return &mcp.Resources{
+		List: []mcp.Resource{{URI: rulesURI, Name: "rules", Title: "kube-diagnose rules", MIMEType: "text/markdown",
+			Description: fmt.Sprintf("All %d rules: ID, severity, title and what each detects.", len(diagnose.Rules))}},
+		Templates: []mcp.ResourceTemplate{{URITemplate: rulesURI + "/{id}", Name: "rule", Title: "One kube-diagnose rule",
+			MIMEType: "text/plain", Description: "What one rule (KD101) detects and the evidence it rests on."}},
+		Read: func(uri string) (mcp.ResourceText, bool) {
+			if uri == rulesURI {
+				var b strings.Builder
+				b.WriteString("| Rule | Severity | Title | Detects |\n|---|---|---|---|\n")
+				for _, r := range diagnose.Rules {
+					fmt.Fprintf(&b, "| %s | %s | %s | %s |\n", r.ID, r.Severity, r.Title, strings.ReplaceAll(r.Detects, "|", "\\|"))
+				}
+				return mcp.ResourceText{URI: uri, MIMEType: "text/markdown", Text: b.String()}, true
+			}
+			id, ok := strings.CutPrefix(uri, rulesURI+"/")
+			if !ok {
+				return mcp.ResourceText{}, false
+			}
+			r, ok := diagnose.RuleByID(strings.ToUpper(id))
+			if !ok {
+				return mcp.ResourceText{}, false
+			}
+			return mcp.ResourceText{URI: uri, MIMEType: "text/plain", Text: explainRule(r)}, true
+		},
 	}
 }
 

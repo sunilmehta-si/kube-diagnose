@@ -110,3 +110,16 @@ func TestMCPDocsNameThePrompts(t *testing.T) {
 		}
 	}
 }
+
+func TestMCPDocsNameTheResources(t *testing.T) {
+	doc, _ := os.ReadFile("../../docs/mcp.md")
+	r := newMCPServer(&source{}).Resources
+	for _, res := range r.List {
+		if !strings.Contains(string(doc), "`"+res.URI+"`") {
+			t.Errorf("docs/mcp.md does not name resource %s", res.URI)
+		}
+	}
+	if _, ok := r.Read("kube-diagnose://rules/KD101"); !ok || !strings.Contains(string(doc), "`kube-diagnose://rules/KD101`") {
+		t.Error("the documented one-rule resource does not read")
+	}
+}
