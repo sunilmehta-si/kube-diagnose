@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+## [0.21.0] - 2026-12-03
+
+- The fault suite's committed run (47042040297): kube-diagnose names the root cause in its first finding, with the
+  exact rule and object, for 293 of 293 faults and raises no false alarm; k8sgpt v0.4.41 names 37, 7 of them first.
+
 ### Added
 - `kube-diagnose mcp` serves kube-diagnose to an AI client (Claude Code, Claude Desktop, any Model Context Protocol
   client) over stdio, with the standard library only (`docs/mcp.md`):
@@ -22,8 +27,8 @@
   - a container lists a Block claim under volumeMounts, or a Filesystem claim under volumeDevices (KD258);
   - a container's environment or arguments are too large to start (argument list too long), with the long values
     and the Service link variables of a namespace with hundreds of Services (KD355).
-- 2 fault scenarios: a Deployment preempted from a node resource by a pod of higher priority, and an Indexed Job
-  whose shard 1 fails.
+- 3 fault scenarios, 293 broken namespaces in all: a Deployment preempted from a node resource by a pod of higher
+  priority, an Indexed Job whose shard 1 fails, and a liveness check a 20m CPU limit throttles past its timeout.
 
 ### Changed
 - KD111: a container with no memory limit at all is said to have been killed by its node running out of memory,
@@ -36,6 +41,8 @@
 - KD112 and KD120: a probe that times out in a container with a CPU limit of 200m or less names the throttling.
 - When the cluster autoscaler or Karpenter says no node group would fit a pending pod, their words join the
   scheduler's finding.
+- `record --redact` gives Karpenter's NodePool names pseudonyms, and a ReplicaSet's pods keep its pseudonym with their
+  generated suffix.
 - A Service's internalTrafficPolicy and a Job's completionMode, backoffLimitPerIndex and failedIndexes are read.
 
 ## [0.20.0] - 2026-12-01
