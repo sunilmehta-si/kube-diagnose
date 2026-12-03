@@ -27,6 +27,7 @@ var version = "dev"
 
 // Env is what the command line needs from the outside world, replaced in tests.
 type Env struct {
+	Stdin          io.Reader
 	Stdout, Stderr io.Writer
 	// Kubectl returns the runner for a kubectl context ("" for the current one).
 	Kubectl func(context string) collect.Runner
@@ -41,7 +42,7 @@ func DefaultEnv() Env {
 	if fi, err := os.Stdout.Stat(); err == nil {
 		tty = fi.Mode()&os.ModeCharDevice != 0
 	}
-	return Env{Stdout: os.Stdout, Stderr: os.Stderr, IsTTY: tty, Getenv: os.Getenv, Now: time.Now,
+	return Env{Stdin: os.Stdin, Stdout: os.Stdout, Stderr: os.Stderr, IsTTY: tty, Getenv: os.Getenv, Now: time.Now,
 		Kubectl: func(c string) collect.Runner { return collect.Kubectl{Context: c} }}
 }
 
@@ -73,6 +74,8 @@ func Run(args []string, env Env) int {
 			return rules(args[1:], env)
 		case "record":
 			return record(args[1:], env)
+		case "mcp":
+			return serveMCP(args[1:], env)
 		case "scan":
 			args = args[1:]
 		}
@@ -251,44 +254,49 @@ var (
 	reRulePrefix = regexp.MustCompile(`(?i)^KD\d{1,2}$`)
 )
 
-func rules(args []string, env Env) int {
-	if len(args) == 0 {
-		for _, r := range diagnose.Rules {
-			fmt.Fprintf(env.Stdout, "%s  %-8s  %s\n", r.ID, r.Severity, r.Title)
-		}
-		return 0
-	}
-	if len(args) == 1 && reRulePrefix.MatchString(args[0]) {
-		// A range: KD2 is every KD2xx rule, KD14 every rule about scheduling.
-		prefix, n := strings.ToUpper(args[0]), 0
+// findRules lists the rules a query names: a range (KD2 is every KD2xx rule, KD14 every rule about scheduling) or
+// words that the title or description must all mention.
+func findRules(query []string) (found []diagnose.Rule) {
+	if len(query) == 1 && reRulePrefix.MatchString(query[0]) {
+		prefix := strings.ToUpper(query[0])
 		for _, r := range diagnose.Rules {
 			if strings.HasPrefix(r.ID, prefix) {
-				fmt.Fprintf(env.Stdout, "%s  %-8s  %s\n", r.ID, r.Severity, r.Title)
-				n++
+				found = append(found, r)
 			}
 		}
-		if n == 0 {
-			fmt.Fprintf(env.Stderr, "kube-diagnose: no rule starts with %s (kube-diagnose rules lists them)\n", prefix)
-			return 2
-		}
-		return 0
+		return found
 	}
-	if !reRuleID.MatchString(args[0]) {
-		// Words, not IDs: list the rules whose title or description mentions every one of them.
-		n := 0
-		for _, r := range diagnose.Rules {
-			text := strings.ToLower(r.Title + " " + r.Detects)
-			all := true
-			for _, w := range args {
-				all = all && strings.Contains(text, strings.ToLower(w))
-			}
-			if all {
-				fmt.Fprintf(env.Stdout, "%s  %-8s  %s\n", r.ID, r.Severity, r.Title)
-				n++
-			}
+	for _, r := range diagnose.Rules {
+		text := strings.ToLower(r.Title + " " + r.Detects)
+		all := true
+		for _, w := range query {
+			all = all && strings.Contains(text, strings.ToLower(w))
 		}
-		if n == 0 {
-			fmt.Fprintf(env.Stderr, "kube-diagnose: no rule mentions %s (kube-diagnose rules lists them)\n", strings.Join(args, " "))
+		if all {
+			found = append(found, r)
+		}
+	}
+	return found
+}
+
+func ruleLine(r diagnose.Rule) string { return fmt.Sprintf("%s  %-8s  %s", r.ID, r.Severity, r.Title) }
+
+func explainRule(r diagnose.Rule) string {
+	return fmt.Sprintf("%s %s (%s)\n\nDetects: %s\n\nEvidence: %s\n", r.ID, r.Title, r.Severity, r.Detects, r.Evidence)
+}
+
+func rules(args []string, env Env) int {
+	if len(args) == 0 || !reRuleID.MatchString(args[0]) {
+		found := findRules(args)
+		for _, r := range found {
+			fmt.Fprintln(env.Stdout, ruleLine(r))
+		}
+		if len(found) == 0 {
+			if len(args) == 1 && reRulePrefix.MatchString(args[0]) {
+				fmt.Fprintf(env.Stderr, "kube-diagnose: no rule starts with %s (kube-diagnose rules lists them)\n", strings.ToUpper(args[0]))
+			} else {
+				fmt.Fprintf(env.Stderr, "kube-diagnose: no rule mentions %s (kube-diagnose rules lists them)\n", strings.Join(args, " "))
+			}
 			return 2
 		}
 		return 0
@@ -301,7 +309,7 @@ func rules(args []string, env Env) int {
 			code = 2
 			continue
 		}
-		fmt.Fprintf(env.Stdout, "%s %s (%s)\n\nDetects: %s\n\nEvidence: %s\n\n", r.ID, r.Title, r.Severity, r.Detects, r.Evidence)
+		fmt.Fprintln(env.Stdout, explainRule(r))
 	}
 	return code
 }
