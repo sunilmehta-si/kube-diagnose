@@ -699,6 +699,9 @@ type Service struct {
 		// PublishNotReadyAddresses gives pods DNS records before they are ready, which peers that find each other by
 		// name while they start need.
 		PublishNotReadyAddresses bool `json:"publishNotReadyAddresses,omitempty"`
+		// InternalTrafficPolicy Local sends a pod's calls to the Service only to the Service's pods on the caller's
+		// node; with none there, kube-proxy drops them.
+		InternalTrafficPolicy string `json:"internalTrafficPolicy,omitempty"`
 	} `json:"spec"`
 	Status struct {
 		LoadBalancer struct {
