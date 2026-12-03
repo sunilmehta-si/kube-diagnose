@@ -941,8 +941,36 @@ var (
 	reMountSecret = regexp.MustCompile(`secret "([^"]+)" not found`)
 	reMountKey    = regexp.MustCompile(`references non-existent (config|secret) key: (\S+)`)
 	reCSIMissing  = regexp.MustCompile(`driver name (\S+) not found in the list of registered CSI drivers|timed out waiting for external-attacher of (\S+) CSI driver`)
-	reHostPath    = regexp.MustCompile(`for volume "([^"]+)" : hostPath type check failed[:,] (\S+) is not a (directory|file|socket file|character device|block device)`)
+	// The kubelet's check of a claim's volumeMode against how a container uses it.
+	reVolumeMode = regexp.MustCompile(`volume (\S+) has volumeMode (\w+), but is specified in (volumeMounts|volumeDevices)`)
+	reHostPath   = regexp.MustCompile(`for volume "([^"]+)" : hostPath type check failed[:,] (\S+) is not a (directory|file|socket file|character device|block device)`)
 )
+
+// volumeModeMismatch explains a pod whose container uses a claim the wrong way for the claim's volume mode: a raw
+// block device listed under volumeMounts, which wants a filesystem, or a filesystem under volumeDevices.
+func volumeModeMismatch(p kube.Pod, vol, mode, field string, ev []Evidence) *problem {
+	claim := ""
+	for _, v := range p.Spec.Volumes {
+		if v.Name == vol && v.PersistentVolumeClaim != nil {
+			claim = v.PersistentVolumeClaim.ClaimName
+		}
+	}
+	want, other := "volumeDevices (devicePath)", "Filesystem"
+	if field == "volumeDevices" {
+		want, other = "volumeMounts (mountPath)", "Block"
+	}
+	what := "volume " + vol
+	if claim != "" {
+		what = fmt.Sprintf("volume %s (claim %s)", vol, claim)
+		ev = append(ev, Evidence{Object: kube.Ref{Kind: "PersistentVolumeClaim", Namespace: p.Metadata.Namespace, Name: claim},
+			What: fmt.Sprintf("claim %s has volumeMode %s", claim, mode), Command: cmdGet("pvc", p.Metadata.Namespace, claim, "{.spec.volumeMode}")})
+	}
+	return newProblem(p, "", "KD258", "Container uses a volume against its volume mode", Critical,
+		fmt.Sprintf("%s has volumeMode %s, and a container lists it under %s, so the kubelet will not mount it and the pod stays in ContainerCreating", what, mode, field),
+		"volumemode|"+vol+"|"+mode,
+		fmt.Sprintf("List %s under the container's %s instead, or, if the container needs a %s, use a claim of volumeMode %s (a claim's volumeMode cannot be changed: create a new one).", vol, want, map[string]string{"Block": "filesystem", "Filesystem": "raw block device"}[mode], other),
+		ev...)
+}
 
 // mountProblem finds a pod stuck creating its containers because a volume cannot be mounted.
 func mountProblem(ix *index, p kube.Pod) *problem {
@@ -998,6 +1026,9 @@ func mountProblem(ix *index, p kube.Pod) *problem {
 			if name != "" {
 				return missingKey(ix, p, "", kind, name, m[2], ev)
 			}
+		}
+		if m := reVolumeMode.FindStringSubmatch(e.Message); m != nil {
+			return volumeModeMismatch(p, m[1], m[2], m[3], ev)
 		}
 		return newProblem(p, "", "KD133", "Volume cannot be mounted", Critical,
 			"a volume of the pod cannot be mounted: "+e.Message, "mount|"+e.Message,
