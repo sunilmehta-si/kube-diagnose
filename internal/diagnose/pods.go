@@ -1154,6 +1154,9 @@ func startError(ix *index, p kube.Pod, cs kube.ContainerStatus, msg string) *pro
 	if pr := memoryInBytes(p, cs, ev); pr != nil {
 		return pr
 	}
+	if pr := envTooLarge(ix, p, cs, c, msg, ev); pr != nil {
+		return pr
+	}
 	if pr := subPathOntoFile(ix, p, cs.Name, msg, ev); pr != nil {
 		return pr
 	}
