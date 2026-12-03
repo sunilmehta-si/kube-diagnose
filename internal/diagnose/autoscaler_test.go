@@ -50,3 +50,16 @@ func TestAutoscalerFindsNoGroupThatFits(t *testing.T) {
 	expect(t, f, "KD140", "Pod shop/web", "the pod requests 4 cpu",
 		"; the cluster autoscaler adds no node for it either, because no node group's nodes would fit it: it wouldn't fit if a new node is added")
 }
+
+func TestKarpenterAtItsNodePoolLimit(t *testing.T) {
+	s := pendingForCPU()
+	s.Events = []kube.Event{event("Pod", "web", "FailedScheduling", `Failed to schedule pod, all available instance types exceed limits for nodepool: "default"`, 60e9)}
+	f := only(t, Diagnose(s))
+	expect(t, f, "KD390", "Pod shop/web", "the pod requests 4 cpu", "and Karpenter will not launch a node: every instance type that fits would take NodePool default past its limits")
+	if !strings.HasPrefix(f.Fix, "Raise NodePool default's spec.limits") {
+		t.Errorf("fix %q", f.Fix)
+	}
+
+	s.Events[0].Message = `Failed to schedule pod, incompatible with nodepool "gpu", daemonset overhead={"cpu":"200m"}, did not tolerate nvidia.com/gpu=true:NoSchedule`
+	expect(t, only(t, Diagnose(s)), "KD140", "Pod shop/web", "; Karpenter launches no node for it either: NodePool gpu cannot make a node that fits it")
+}
