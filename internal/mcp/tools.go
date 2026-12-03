@@ -82,6 +82,9 @@ func (s *Server) call(ctx context.Context, params json.RawMessage) (any, error) 
 		if res.Content == nil {
 			res.Content = []Content{}
 		}
+		if s.agreed() < "2025-06-18" {
+			res.StructuredContent = nil // structured results came in 2025-06-18; the text says the same
+		}
 		return res, nil
 	}
 	return nil, &rpcError{codeInvalidParams, fmt.Sprintf("unknown tool %q", p.Name)}

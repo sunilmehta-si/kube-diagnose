@@ -199,3 +199,35 @@ func TestCallsAreLogged(t *testing.T) {
 		t.Errorf("log:\n%s", log.String())
 	}
 }
+
+func TestOlderRevisionsGetOnlyWhatTheyDefine(t *testing.T) {
+	newServer := func() *Server {
+		s := echoServer()
+		s.Info = Info{Name: "kd", Title: "Kube Diagnose", Version: "1"}
+		s.Tools[0].Title, s.Tools[0].OutputSchema = "Echo", json.RawMessage(`{"type":"object"}`)
+		call := s.Tools[0].Call
+		s.Tools[0].Call = func(ctx context.Context, a json.RawMessage) (Result, error) {
+			r, err := call(ctx, a)
+			r.StructuredContent = map[string]string{"said": "hi"}
+			return r, err
+		}
+		return s
+	}
+	run := func(version string) []map[string]any {
+		return byID(t, session(t, newServer(),
+			`{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"`+version+`"}}`,
+			`{"jsonrpc":"2.0","id":2,"method":"tools/list"}`,
+			`{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"echo","arguments":{"say":"hi"}}}`), 3)
+	}
+	for version, want := range map[string][3]bool{"2025-06-18": {true, true, true}, "2025-03-26": {false, true, false}, "2024-11-05": {false, false, false}} {
+		msgs := run(version)
+		_, title := msgs[0]["result"].(map[string]any)["serverInfo"].(map[string]any)["title"]
+		tool := msgs[1]["result"].(map[string]any)["tools"].([]any)[0].(map[string]any)
+		_, schema := tool["outputSchema"]
+		_, ann := tool["annotations"]
+		_, structured := msgs[2]["result"].(map[string]any)["structuredContent"]
+		if title != want[0] || schema != want[0] || ann != want[1] || structured != want[2] {
+			t.Errorf("%s: title %v, outputSchema %v, annotations %v, structuredContent %v", version, title, schema, ann, structured)
+		}
+	}
+}

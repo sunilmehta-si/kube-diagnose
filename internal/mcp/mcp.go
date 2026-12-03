@@ -55,6 +55,7 @@ type Server struct {
 
 	mu      sync.Mutex
 	running map[string]context.CancelFunc // tools/call requests in flight, by id
+	version string                        // the protocol revision agreed in initialize
 	wg      sync.WaitGroup
 }
 
@@ -162,7 +163,7 @@ func (s *Server) dispatch(ctx context.Context, req *request) (any, error) {
 	case "ping":
 		return struct{}{}, nil
 	case "tools/list":
-		return map[string]any{"tools": s.Tools}, nil
+		return map[string]any{"tools": s.toolsFor(s.agreed())}, nil
 	case "tools/call":
 		return s.call(ctx, req.Params)
 	case "prompts/list":
@@ -216,6 +217,13 @@ func (s *Server) initialize(params json.RawMessage) (any, error) {
 	if slices.Contains(Versions, p.ProtocolVersion) {
 		version = p.ProtocolVersion
 	}
+	s.mu.Lock()
+	s.version = version
+	s.mu.Unlock()
+	info := s.Info
+	if version < "2025-06-18" {
+		info.Title = ""
+	}
 	caps := map[string]any{"tools": map[string]any{"listChanged": false}}
 	if len(s.Prompts) > 0 {
 		caps["prompts"] = map[string]any{"listChanged": false}
@@ -226,7 +234,7 @@ func (s *Server) initialize(params json.RawMessage) (any, error) {
 	return map[string]any{
 		"protocolVersion": version,
 		"capabilities":    caps,
-		"serverInfo":      s.Info,
+		"serverInfo":      info,
 		"instructions":    s.Instructions,
 	}, nil
 }
@@ -255,4 +263,30 @@ func nonNil[T any](list []T) []T {
 		return []T{}
 	}
 	return list
+}
+
+// agreed is the protocol revision agreed with the client, the newest before initialize.
+func (s *Server) agreed() string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.version == "" {
+		return Versions[0]
+	}
+	return s.version
+}
+
+// toolsFor leaves out of the tool list what an older revision does not define: titles and output schemas came in
+// 2025-06-18, annotations in 2025-03-26. A strict client of an older revision may refuse fields it does not know.
+func (s *Server) toolsFor(version string) []Tool {
+	tools := make([]Tool, len(s.Tools))
+	for i, t := range s.Tools {
+		if version < "2025-06-18" {
+			t.Title, t.OutputSchema = "", nil
+		}
+		if version < "2025-03-26" {
+			t.Annotations = nil
+		}
+		tools[i] = t
+	}
+	return tools
 }

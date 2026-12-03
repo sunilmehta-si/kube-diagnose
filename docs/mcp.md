@@ -70,4 +70,5 @@ when the client sends a `progressToken`, the server says when the read is done a
 call the client cancels stops its kubectl commands.
 
 The server speaks protocol revisions 2025-11-25, 2025-06-18, 2025-03-26 and 2024-11-05, newline-delimited JSON-RPC
-over stdio. Nothing but protocol messages goes to stdout; stderr, which clients keep as the server's log, gets one line per tool call: the tool, its arguments, how long it took and whether it failed.
+over stdio. A client of an older revision gets only what that revision defines: no titles, output schemas or
+structuredContent before 2025-06-18, no tool annotations before 2025-03-26. Nothing but protocol messages goes to stdout; stderr, which clients keep as the server's log, gets one line per tool call: the tool, its arguments, how long it took and whether it failed.
