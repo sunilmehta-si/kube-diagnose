@@ -40,6 +40,8 @@ type Server struct {
 	Info Info
 	// Instructions tell the client's model what the server is for and how to use it.
 	Instructions string
+	// Tools are offered to the client in this order.
+	Tools []Tool
 
 	out sync.Mutex // one message at a time on stdout
 	w   io.Writer
@@ -114,12 +116,16 @@ func (s *Server) handle(ctx context.Context, line []byte) {
 	s.reply(req.ID, result, re)
 }
 
-func (s *Server) dispatch(_ context.Context, req *request) (any, error) {
+func (s *Server) dispatch(ctx context.Context, req *request) (any, error) {
 	switch req.Method {
 	case "initialize":
 		return s.initialize(req.Params)
 	case "ping":
 		return struct{}{}, nil
+	case "tools/list":
+		return map[string]any{"tools": s.Tools}, nil
+	case "tools/call":
+		return s.call(ctx, req.Params)
 	}
 	if req.notification() {
 		return nil, nil // notifications/initialized and any other the server has no use for
@@ -140,7 +146,7 @@ func (s *Server) initialize(params json.RawMessage) (any, error) {
 	}
 	return map[string]any{
 		"protocolVersion": version,
-		"capabilities":    map[string]any{},
+		"capabilities":    map[string]any{"tools": map[string]any{"listChanged": false}},
 		"serverInfo":      s.Info,
 		"instructions":    s.Instructions,
 	}, nil
