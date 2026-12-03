@@ -101,10 +101,13 @@ func (s *scopeFlags) register(fs *flag.FlagSet) {
 	fs.IntVar(&s.maxLogs, "max-logs", 40, "most containers to read logs from")
 }
 
-// collectSnapshot reads the cluster, resolving the namespace from the kubectl context when none is given.
-func (s *scopeFlags) collect(env Env) (*snapshot.Snapshot, error) {
-	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
-	defer stop()
+// interruptible is the context of one command line run: Ctrl-C stops the cluster read.
+func interruptible() (context.Context, context.CancelFunc) {
+	return signal.NotifyContext(context.Background(), os.Interrupt)
+}
+
+// collect reads the cluster, resolving the namespace from the kubectl context when none is given.
+func (s *scopeFlags) collect(ctx context.Context, env Env) (*snapshot.Snapshot, error) {
 	ctx, cancel := context.WithTimeout(ctx, 3*time.Minute)
 	defer cancel()
 	r := env.Kubectl(s.context)
@@ -147,17 +150,10 @@ func scan(args []string, env Env) int {
 		fmt.Fprintf(env.Stderr, "kube-diagnose: unexpected argument %q\n", fs.Arg(0))
 		return 2
 	}
-	ignored := map[string]bool{}
-	for _, id := range strings.Split(*ignore, ",") {
-		id = strings.ToUpper(strings.TrimSpace(id))
-		if id == "" {
-			continue
-		}
-		if _, ok := diagnose.RuleByID(id); !ok {
-			fmt.Fprintf(env.Stderr, "kube-diagnose: --ignore: no rule %s (kube-diagnose rules lists them)\n", id)
-			return 2
-		}
-		ignored[id] = true
+	ignored, err := ruleSet(strings.Split(*ignore, ","))
+	if err != nil {
+		fmt.Fprintf(env.Stderr, "kube-diagnose: --ignore: %v (kube-diagnose rules lists them)\n", err)
+		return 2
 	}
 	threshold, ok := map[string]int{"": -1, "critical": int(diagnose.Critical), "warning": int(diagnose.Warning)}[*failOn]
 	if !ok {
@@ -165,7 +161,6 @@ func scan(args []string, env Env) int {
 		return 2
 	}
 	var s *snapshot.Snapshot
-	var err error
 	if *snap != "" {
 		if sf.namespace != "" || sf.allNamespaces || sf.context != "" {
 			fmt.Fprintln(env.Stderr, "kube-diagnose: --snapshot reads a file; -n, -A and --context do not apply")
@@ -173,26 +168,17 @@ func scan(args []string, env Env) int {
 		}
 		s, err = snapshot.Read(*snap)
 	} else {
-		s, err = sf.collect(env)
+		ctx, stop := interruptible()
+		s, err = sf.collect(ctx, env)
+		stop()
 	}
 	if err != nil {
 		fmt.Fprintf(env.Stderr, "kube-diagnose: %v\n", err)
 		return 2
 	}
 	r := diagnose.Diagnose(s)
-	if len(ignored) > 0 {
-		kept, left := r.Findings[:0], 0
-		for _, f := range r.Findings {
-			if ignored[f.Rule] {
-				left++
-				continue
-			}
-			kept = append(kept, f)
-		}
-		r.Findings = kept
-		if left > 0 {
-			fmt.Fprintf(env.Stderr, "kube-diagnose: %d findings of ignored rules left out\n", left)
-		}
+	if left := dropRules(&r, ignored); left > 0 {
+		fmt.Fprintf(env.Stderr, "kube-diagnose: %d findings of ignored rules left out\n", left)
 	}
 	switch *output {
 	case "text":
@@ -234,7 +220,9 @@ func record(args []string, env Env) int {
 		fs.Usage()
 		return 2
 	}
-	s, err := sf.collect(env)
+	ctx, stop := interruptible()
+	defer stop()
+	s, err := sf.collect(ctx, env)
 	if err == nil && *redact {
 		s, err = snapshot.Redact(s)
 	}
@@ -312,6 +300,39 @@ func rules(args []string, env Env) int {
 		fmt.Fprintln(env.Stdout, explainRule(r))
 	}
 	return code
+}
+
+// ruleSet reads rule IDs, in any case, with blanks ignored; an ID that is no rule is an error.
+func ruleSet(ids []string) (map[string]bool, error) {
+	set := map[string]bool{}
+	for _, id := range ids {
+		id = strings.ToUpper(strings.TrimSpace(id))
+		if id == "" {
+			continue
+		}
+		if _, ok := diagnose.RuleByID(id); !ok {
+			return nil, fmt.Errorf("no rule %s", id)
+		}
+		set[id] = true
+	}
+	return set, nil
+}
+
+// dropRules leaves out the findings of the given rules and returns how many it left out.
+func dropRules(r *diagnose.Report, rules map[string]bool) int {
+	if len(rules) == 0 {
+		return 0
+	}
+	kept, left := r.Findings[:0], 0
+	for _, f := range r.Findings {
+		if rules[f.Rule] {
+			left++
+			continue
+		}
+		kept = append(kept, f)
+	}
+	r.Findings = kept
+	return left
 }
 
 func parseExit(err error) int {

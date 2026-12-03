@@ -4,12 +4,11 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"os"
-	"os/signal"
 	"strings"
 
 	"github.com/sunilmehta-si/kube-diagnose/internal/diagnose"
 	"github.com/sunilmehta-si/kube-diagnose/internal/mcp"
+	"github.com/sunilmehta-si/kube-diagnose/internal/report"
 )
 
 const mcpUsage = `Usage: kube-diagnose mcp [flags]
@@ -28,7 +27,9 @@ the cluster. Rules have IDs like KD101; list_rules finds them and explain_rule s
 var readOnly = &mcp.Annotations{ReadOnly: true, Idempotent: true}
 
 func serveMCP(args []string, env Env) int {
+	var sf scopeFlags
 	fs := newFlagSet("kube-diagnose mcp", env, mcpUsage)
+	sf.register(fs)
 	if err := fs.Parse(args); err != nil {
 		return parseExit(err)
 	}
@@ -36,8 +37,8 @@ func serveMCP(args []string, env Env) int {
 		fmt.Fprintf(env.Stderr, "kube-diagnose mcp: unexpected argument %q\n", fs.Arg(0))
 		return 2
 	}
-	s := newMCPServer()
-	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
+	s := newMCPServer(&sf, env)
+	ctx, stop := interruptible()
 	defer stop()
 	if err := s.Serve(ctx, env.Stdin, env.Stdout); err != nil {
 		fmt.Fprintf(env.Stderr, "kube-diagnose mcp: %v\n", err)
@@ -46,11 +47,63 @@ func serveMCP(args []string, env Env) int {
 	return 0
 }
 
-func newMCPServer() *mcp.Server {
+func newMCPServer(sf *scopeFlags, env Env) *mcp.Server {
 	return &mcp.Server{
 		Info:         mcp.Info{Name: "kube-diagnose", Title: "kube-diagnose", Version: version},
 		Instructions: mcpInstructions,
-		Tools:        []mcp.Tool{listRulesTool(), explainRuleTool()},
+		Tools:        []mcp.Tool{diagnoseTool(sf, env), listRulesTool(), explainRuleTool()},
+	}
+}
+
+func diagnoseTool(sf *scopeFlags, env Env) mcp.Tool {
+	return mcp.Tool{
+		Name:  "diagnose",
+		Title: "Diagnose Kubernetes workloads",
+		Description: "Reads a namespace (or every namespace) through kubectl, read-only, and reports each root cause " +
+			"of a broken workload: the rule, the object to change, the evidence with the kubectl command that shows " +
+			"it, and the fix. Without arguments it reads the namespace the server was started for, or the kubectl " +
+			"context's.",
+		InputSchema: json.RawMessage(`{"type":"object","properties":{` +
+			`"namespace":{"type":"string","description":"namespace to read"},` +
+			`"all_namespaces":{"type":"boolean","description":"read every namespace"},` +
+			`"ignore":{"type":"array","items":{"type":"string"},"description":"rule IDs whose findings to leave out"}},` +
+			`"additionalProperties":false}`),
+		Annotations: &mcp.Annotations{ReadOnly: true, Idempotent: true, OpenWorld: true},
+		Call: func(ctx context.Context, args json.RawMessage) (mcp.Result, error) {
+			var a struct {
+				Namespace     string   `json:"namespace"`
+				AllNamespaces bool     `json:"all_namespaces"`
+				Ignore        []string `json:"ignore"`
+			}
+			if err := mcp.Decode(args, &a); err != nil {
+				return mcp.Result{}, err
+			}
+			if a.Namespace != "" && a.AllNamespaces {
+				return mcp.Result{}, fmt.Errorf("give namespace or all_namespaces, not both")
+			}
+			if a.Namespace != "" && !validNamespace.MatchString(a.Namespace) {
+				return mcp.Result{}, fmt.Errorf("%q is not a namespace name", a.Namespace)
+			}
+			ignored, err := ruleSet(a.Ignore)
+			if err != nil {
+				return mcp.Result{}, fmt.Errorf("ignore: %v; list_rules lists them", err)
+			}
+			scope := *sf
+			if a.Namespace != "" || a.AllNamespaces {
+				scope.namespace, scope.allNamespaces = a.Namespace, a.AllNamespaces
+			}
+			s, err := scope.collect(ctx, env)
+			if err != nil {
+				return mcp.Result{}, err
+			}
+			r := diagnose.Diagnose(s)
+			dropRules(&r, ignored)
+			var b strings.Builder
+			if err := report.Text(&b, r, report.Style{}); err != nil {
+				return mcp.Result{}, err
+			}
+			return mcp.Text(b.String()), nil
+		},
 	}
 }
 
