@@ -14,11 +14,11 @@
           "Sensitive": [
             {
               "Unmasked": "kd-optional-envfrom-missing",
-              "Masked": "UFg+UEw2KnhfN2xPSHpzI1NzZzI0RExfelpH"
+              "Masked": "eHB2dy0tJWR2ZzN3JVdsbUktZEkwaFpPSEJs"
             },
             {
               "Unmasked": "api",
-              "Masked": "J0VV"
+              "Masked": "fHQp"
             }
           ]
         }
@@ -41,10 +41,10 @@
     },
     {
       "kind": "Pod",
-      "name": "kd-optional-envfrom-missing/api-7dc995dd89-q66ft",
+      "name": "kd-optional-envfrom-missing/api-7dc995dd89-qbp4h",
       "error": [
         {
-          "Text": "the termination reason is Error exitCode=1 container=api pod=api-7dc995dd89-q66ft",
+          "Text": "the last termination reason is Error container=api pod=api-7dc995dd89-qbp4h",
           "KubernetesDoc": "",
           "Sensitive": []
         }

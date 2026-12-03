@@ -1,6 +1,7 @@
 package diagnose
 
 import (
+	"cmp"
 	"fmt"
 	"path"
 	"regexp"
@@ -587,9 +588,15 @@ func imagePull(ix *index, p kube.Pod, cs kube.ContainerStatus) *problem {
 				fmt.Sprintf("image %s names registry %s, and on node %s that is the node itself, where no registry answers: the image was built on a workstation (podman and buildah name local builds localhost/...) or pushed to a registry there, and the node cannot reach either", image, host, p.Spec.NodeName),
 				"net|"+host, "Push the image to a registry the nodes can reach and use that name, or load it onto the nodes (kind load docker-image, minikube image load) and set imagePullPolicy: IfNotPresent so the kubelet does not pull it.", ev...)
 		}
-		return newProblem(p, cs.Name, "KD103", "Registry cannot be reached", Critical,
-			fmt.Sprintf("the node cannot reach the registry for image %s", image), "net|"+registry(image),
-			"Check the registry host name in the image, and that nodes can resolve and reach it (DNS, egress, proxy).", ev...)
+		cause := fmt.Sprintf("the node cannot reach the registry for image %s", image)
+		fix := "Check the registry host name in the image, and that nodes can resolve and reach it (DNS, egress, proxy)."
+		if c, ok := containerSpec(p, cs.Name); ok && pullsEveryTime(c) {
+			if q := runningImage(ix, p, image); q != "" {
+				cause += fmt.Sprintf("; the image is already on %s (pod %s runs it), but imagePullPolicy %s makes every start pull it again, so while the registry is out of reach no new container of it starts", orNode(p.Spec.NodeName), q, pullPolicy(c))
+				fix += " Until it is back, imagePullPolicy: IfNotPresent (with a tag that is not latest, or a digest) lets the node start containers from the image it has."
+			}
+		}
+		return newProblem(p, cs.Name, "KD103", "Registry cannot be reached", Critical, cause, "net|"+registry(image), fix, ev...)
 	case reDenied.MatchString(msg):
 		if pr := pullSecretProblem(ix, p, cs, image, ev); pr != nil {
 			return pr
@@ -941,8 +948,36 @@ var (
 	reMountSecret = regexp.MustCompile(`secret "([^"]+)" not found`)
 	reMountKey    = regexp.MustCompile(`references non-existent (config|secret) key: (\S+)`)
 	reCSIMissing  = regexp.MustCompile(`driver name (\S+) not found in the list of registered CSI drivers|timed out waiting for external-attacher of (\S+) CSI driver`)
-	reHostPath    = regexp.MustCompile(`for volume "([^"]+)" : hostPath type check failed[:,] (\S+) is not a (directory|file|socket file|character device|block device)`)
+	// The kubelet's check of a claim's volumeMode against how a container uses it.
+	reVolumeMode = regexp.MustCompile(`volume (\S+) has volumeMode (\w+), but is specified in (volumeMounts|volumeDevices)`)
+	reHostPath   = regexp.MustCompile(`for volume "([^"]+)" : hostPath type check failed[:,] (\S+) is not a (directory|file|socket file|character device|block device)`)
 )
+
+// volumeModeMismatch explains a pod whose container uses a claim the wrong way for the claim's volume mode: a raw
+// block device listed under volumeMounts, which wants a filesystem, or a filesystem under volumeDevices.
+func volumeModeMismatch(p kube.Pod, vol, mode, field string, ev []Evidence) *problem {
+	claim := ""
+	for _, v := range p.Spec.Volumes {
+		if v.Name == vol && v.PersistentVolumeClaim != nil {
+			claim = v.PersistentVolumeClaim.ClaimName
+		}
+	}
+	want, other := "volumeDevices (devicePath)", "Filesystem"
+	if field == "volumeDevices" {
+		want, other = "volumeMounts (mountPath)", "Block"
+	}
+	what := "volume " + vol
+	if claim != "" {
+		what = fmt.Sprintf("volume %s (claim %s)", vol, claim)
+		ev = append(ev, Evidence{Object: kube.Ref{Kind: "PersistentVolumeClaim", Namespace: p.Metadata.Namespace, Name: claim},
+			What: fmt.Sprintf("claim %s has volumeMode %s", claim, mode), Command: cmdGet("pvc", p.Metadata.Namespace, claim, "{.spec.volumeMode}")})
+	}
+	return newProblem(p, "", "KD258", "Container uses a volume against its volume mode", Critical,
+		fmt.Sprintf("%s has volumeMode %s, and a container lists it under %s, so the kubelet will not mount it and the pod stays in ContainerCreating", what, mode, field),
+		"volumemode|"+vol+"|"+mode,
+		fmt.Sprintf("List %s under the container's %s instead, or, if the container needs a %s, use a claim of volumeMode %s (a claim's volumeMode cannot be changed: create a new one).", vol, want, map[string]string{"Block": "filesystem", "Filesystem": "raw block device"}[mode], other),
+		ev...)
+}
 
 // mountProblem finds a pod stuck creating its containers because a volume cannot be mounted.
 func mountProblem(ix *index, p kube.Pod) *problem {
@@ -998,6 +1033,9 @@ func mountProblem(ix *index, p kube.Pod) *problem {
 			if name != "" {
 				return missingKey(ix, p, "", kind, name, m[2], ev)
 			}
+		}
+		if m := reVolumeMode.FindStringSubmatch(e.Message); m != nil {
+			return volumeModeMismatch(p, m[1], m[2], m[3], ev)
 		}
 		return newProblem(p, "", "KD133", "Volume cannot be mounted", Critical,
 			"a volume of the pod cannot be mounted: "+e.Message, "mount|"+e.Message,
@@ -1120,6 +1158,9 @@ func startError(ix *index, p kube.Pod, cs kube.ContainerStatus, msg string) *pro
 		Command: cmdContainerState(p, cs.Name, "state")}}
 	c, _ := containerSpec(p, cs.Name)
 	if pr := memoryInBytes(p, cs, ev); pr != nil {
+		return pr
+	}
+	if pr := envTooLarge(ix, p, cs, c, msg, ev); pr != nil {
 		return pr
 	}
 	if pr := subPathOntoFile(ix, p, cs.Name, msg, ev); pr != nil {
@@ -1509,6 +1550,9 @@ func crash(ix *index, p kube.Pod, cs kube.ContainerStatus) *problem {
 	if pr := apiServerBlocked(ix, p, cs, log.Lines, ev); pr != nil {
 		return pr
 	}
+	if pr := localTrafficDropped(ix, p, cs, log.Lines, ev); pr != nil {
+		return pr
+	}
 	if pr := policyBlocksService(ix, p, cs, log.Lines, ev); pr != nil {
 		return pr
 	}
@@ -1633,7 +1677,63 @@ func crash(ix *index, p kube.Pod, cs kube.ContainerStatus) *problem {
 		ev = append(ev, Evidence{Object: j.Ref(), What: "Job condition Failed: PodFailurePolicy", Detail: c.Message,
 			Command: cmdGet("job", j.Metadata.Namespace, j.Metadata.Name, `{.spec.podFailurePolicy}{"\n"}{.status.conditions[?(@.type=="Failed")]}`)})
 	}
+	if j, idx, ok := indexedJob(ix, p); ok && j.Status.FailedIndexes != nil && *j.Status.FailedIndexes != "" {
+		failed := *j.Status.FailedIndexes
+		cause += fmt.Sprintf("; Job %s gives each index its own retries (backoffLimitPerIndex %d), and index %s, this pod's, used them up (failed indexes: %s)", j.Metadata.Name, *j.Spec.BackoffLimitPerIndex, idx, failed)
+		if c, ok := kube.FindCondition(j.Status.Conditions, "Failed"); ok && c.Status == "True" {
+			cause += fmt.Sprintf(", so the Job failed (%s) once the other indexes ended", c.Reason)
+		} else {
+			cause += ", and the Job runs the other indexes on and then fails"
+		}
+		ev = append(ev, Evidence{Object: j.Ref(), What: "Job's failed indexes: " + failed,
+			Command: cmdGet("job", j.Metadata.Namespace, j.Metadata.Name, `{.status.failedIndexes}{" of "}{.spec.completions}{", backoffLimitPerIndex "}{.spec.backoffLimitPerIndex}`)})
+	}
 	return newProblem(p, cs.Name, rule, title, Critical, cause, "exit|"+strconv.Itoa(int(t.ExitCode)), fix, ev...)
+}
+
+// indexedJob returns the Job that owns the pod when it is an Indexed Job with retries per index, and the pod's index.
+func indexedJob(ix *index, p kube.Pod) (*kube.Job, string, bool) {
+	o, ok := p.Metadata.Controller()
+	if !ok || o.Kind != "Job" {
+		return nil, "", false
+	}
+	j, ok := ix.jobs[kube.Ref{Kind: "Job", Namespace: p.Metadata.Namespace, Name: o.Name}]
+	if !ok || j.Spec.CompletionMode != "Indexed" || j.Spec.BackoffLimitPerIndex == nil {
+		return nil, "", false
+	}
+	return j, cmp.Or(p.Metadata.Annotations["batch.kubernetes.io/job-completion-index"], "?"), true
+}
+
+// pullPolicy is a container's imagePullPolicy as the API defaults it: Always for :latest or no tag, else IfNotPresent.
+func pullPolicy(c kube.Container) string {
+	if c.ImagePullPolicy != "" {
+		return c.ImagePullPolicy
+	}
+	ref := c.Image
+	if strings.Contains(ref, "@") {
+		return "IfNotPresent"
+	}
+	if i := strings.LastIndex(ref, ":"); i < 0 || strings.Contains(ref[i:], "/") || ref[i+1:] == "latest" {
+		return "Always"
+	}
+	return "IfNotPresent"
+}
+
+func pullsEveryTime(c kube.Container) bool { return pullPolicy(c) == "Always" }
+
+// runningImage names another pod on the same node with a running container of the image, which shows the node has it.
+func runningImage(ix *index, p kube.Pod, image string) string {
+	for _, q := range ix.s.Pods {
+		if q.Spec.NodeName != p.Spec.NodeName || p.Spec.NodeName == "" || q.Metadata.Name == p.Metadata.Name && q.Metadata.Namespace == p.Metadata.Namespace {
+			continue
+		}
+		for _, qs := range q.Status.ContainerStatuses {
+			if qs.State.Running != nil && imageOf(q, qs) == image {
+				return q.Metadata.Namespace + "/" + q.Metadata.Name
+			}
+		}
+	}
+	return ""
 }
 
 // lastExit is the container's most recent termination: the current state when it has just exited, else the last
@@ -1873,6 +1973,26 @@ func oomKilled(ix *index, p kube.Pod, cs kube.ContainerStatus) *problem {
 		ev = append(ev, Evidence{Object: p.Ref(), What: fmt.Sprintf("the pod has memory limit %s, and container %s has none", limit, cs.Name),
 			Command: cmdGet("pod", p.Metadata.Namespace, p.Metadata.Name, fmt.Sprintf(`{.spec.resources}{" "}{.spec.containers[?(@.name=="%s")].resources}`, cs.Name))})
 	}
+	if limit == "" {
+		// No limit anywhere: nothing caps the container's own memory, so the kill came from the node running out,
+		// and the kernel chose the process furthest over its request.
+		req := c.Resources.Requests["memory"]
+		asked := "requests no memory, so its pod is among the first the kernel picks"
+		if req != "" {
+			asked = fmt.Sprintf("requests %s and used more than that, which put it ahead of pods within their requests", req)
+		}
+		cause = fmt.Sprintf("container %s has no memory limit and is killed (OOMKilled) because %s ran out of memory: the kernel kills the process furthest over its memory request, and %s %s", cs.Name, orNode(p.Spec.NodeName), cs.Name, asked)
+		fix = fmt.Sprintf("Set container %s's memory request to what it uses and a limit to what it may use at peak: the scheduler then keeps that much free for it, and it is killed only when it passes its own limit. Find what else fills %s's memory (kubectl top pods -A --sort-by=memory).", cs.Name, orNode(p.Spec.NodeName))
+		ev = append(ev, Evidence{Object: p.Ref(), What: fmt.Sprintf("container %s sets no memory limit (request: %s), and the pod none", cs.Name, cmp.Or(req, "none")),
+			Command: cmdGet("pod", p.Metadata.Namespace, p.Metadata.Name, fmt.Sprintf(`{.spec.resources}{" "}{.spec.containers[?(@.name=="%s")].resources}`, cs.Name))})
+		if n := findNode(ix, p.Spec.NodeName); n != nil {
+			if mp, ok := kube.FindCondition(n.Status.Conditions, "MemoryPressure"); ok && mp.Status == "True" {
+				cause += fmt.Sprintf("; the node reports MemoryPressure: %s", mp.Message)
+				ev = append(ev, Evidence{Object: kube.Ref{Kind: "Node", Name: p.Spec.NodeName}, What: "MemoryPressure is True", Detail: mp.Message,
+					Command: cmdGet("node", "", p.Spec.NodeName, `{.status.conditions[?(@.type=="MemoryPressure")]}`)})
+			}
+		}
+	}
 	if lim, err := kube.ParseQuantity(limit); err == nil && lim > 0 {
 		if where, setting, size, ok := memorySetting(c); ok && size >= lim {
 			cause += fmt.Sprintf("; the app is told to use more than that: %s, %s, in %s", setting, kube.FormatQuantity("memory", size), where)
@@ -1988,6 +2108,10 @@ func livenessKilled(ix *index, p kube.Pod, cs kube.ContainerStatus) *problem {
 		}
 		cause = fmt.Sprintf("container %s's %s probe times out: the app does not answer within the probe's %ds timeoutSeconds, so the kubelet restarts it (%d restarts)", cs.Name, kind, limit, cs.RestartCount)
 		fix = fmt.Sprintf("Raise the probe's timeoutSeconds above how long the check takes under load (it is %ds), keep the health endpoint cheap, or find why the app stops answering.", limit)
+		if note, tip := cpuThrottled(c); note != "" {
+			cause += note
+			fix = tip + " " + fix
+		}
 	}
 	if exe := probeExecMissing(ix, p, cs.Name, kind); exe != "" {
 		cause = fmt.Sprintf("container %s's %s probe %s, so the probe can never pass and the kubelet restarts the container (%d restarts)", cs.Name, kind, probeExecWhy(exe, imageOf(p, cs)), cs.RestartCount)
@@ -2123,6 +2247,10 @@ func probeProblem(ix *index, p kube.Pod, cs kube.ContainerStatus) *problem {
 			}
 			cause = fmt.Sprintf("container %s runs but its readiness probe times out: the app does not answer within the probe's %ds timeoutSeconds, so it gets no traffic", cs.Name, limit)
 			fix = fmt.Sprintf("Raise the readiness probe's timeoutSeconds above how long the check takes (it is %ds), or make the health check cheaper: one that waits on a database or another service is slow whenever they are.", limit)
+			if note, tip := cpuThrottled(c); note != "" {
+				cause += note
+				fix = tip + " " + fix
+			}
 		}
 		if exe := probeExecMissing(ix, p, cs.Name, "readiness"); exe != "" {
 			cause = fmt.Sprintf("container %s's readiness probe %s, so the probe can never pass and the container gets no traffic", cs.Name, probeExecWhy(exe, imageOf(p, cs)))
@@ -2261,6 +2389,22 @@ func csiMissing(p kube.Pod, driver string, e kube.Event) *problem {
 var reProbeTimeout = regexp.MustCompile(`Client\.Timeout exceeded|context deadline exceeded|command timed out|command ".*" timed out|i/o timeout`)
 
 // probeTimedOut reports whether the newest failure of the probe of the given kind was a timeout.
+// tightCPU is the CPU limit at or below which a probe that times out is likely waiting on throttling: in each 100 ms
+// period the container may run for limit × 100 ms, and a burst of work (a garbage collection, a request) uses that up
+// and leaves the health check to wait for the next period.
+const tightCPU = 0.2
+
+// cpuThrottled says, for a container whose probe times out, when its CPU limit is low enough to be the reason.
+func cpuThrottled(c kube.Container) (note, fix string) {
+	limit := c.Resources.Limits["cpu"]
+	q, err := kube.ParseQuantity(limit)
+	if err != nil || q <= 0 || q > tightCPU {
+		return "", ""
+	}
+	return fmt.Sprintf("; its CPU limit is %s, so the kernel throttles it to %.0f ms of CPU in each 100 ms, and a check that arrives while it is throttled waits", limit, q*100),
+		fmt.Sprintf("Raise the container's CPU limit above %s (or remove it and keep the request), then see whether the probe still times out.", limit)
+}
+
 func probeTimedOut(ix *index, p kube.Pod, container, kind string) bool {
 	for _, e := range ix.eventsFor(p.Ref(), "Unhealthy") {
 		if mentionsContainer(e, container) && strings.HasPrefix(strings.ToLower(e.Message), kind+" probe") {

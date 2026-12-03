@@ -2,7 +2,7 @@
   "provider": "",
   "errors": null,
   "status": "ProblemDetected",
-  "problems": 2,
+  "problems": 3,
   "results": [
     {
       "kind": "Deployment",
@@ -14,11 +14,25 @@
           "Sensitive": [
             {
               "Unmasked": "kd-limitrange-default-request",
-              "Masked": "NSFVVyhyMHJvc2N7bkZGUzx5NyFGOXFrY2Y3WnU="
+              "Masked": "WXEwPm1ua2lYaU1AMShYUEBlJTQhXSYiN0wpKkA="
             },
             {
               "Unmasked": "web",
-              "Masked": "X2ko"
+              "Masked": "b0Uo"
+            }
+          ]
+        },
+        {
+          "Text": "Deployment kd-limitrange-default-request/web has condition Progressing=False, reason ProgressDeadlineExceeded: ReplicaSet \"web-54b9bbc47f\" has timed out progressing.",
+          "KubernetesDoc": "",
+          "Sensitive": [
+            {
+              "Unmasked": "kd-limitrange-default-request",
+              "Masked": "VXMlOyEhTSZ5aT44UExYdyprUGtWTkkxek9SQjY="
+            },
+            {
+              "Unmasked": "web",
+              "Masked": "JCUz"
             }
           ]
         }
@@ -28,7 +42,7 @@
     },
     {
       "kind": "Pod",
-      "name": "kd-limitrange-default-request/web-54b9bbc47f-jrxbv",
+      "name": "kd-limitrange-default-request/web-54b9bbc47f-2z9fh",
       "error": [
         {
           "Text": "0/1 nodes are available: 1 Insufficient cpu. preemption: 0/1 nodes are available: 1 Preemption is not helpful for scheduling.",

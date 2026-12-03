@@ -4,7 +4,7 @@
   "namespaces": [
     "kd-pv-too-small"
   ],
-  "collectedAt": "2026-12-01 07:10 UTC",
+  "collectedAt": "2026-12-03 05:46 UTC",
   "findings": [
     {
       "rule": "KD250",
@@ -49,7 +49,7 @@
         {
           "kind": "Pod",
           "namespace": "kd-pv-too-small",
-          "name": "db-56f8666648-h5mf9"
+          "name": "db-56f8666648-46m6k"
         }
       ]
     }

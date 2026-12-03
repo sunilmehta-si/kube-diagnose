@@ -1,0 +1,24 @@
+# Indexed Job shard runs three shards with backoffLimitPerIndex 0; shard 1 exits 3 because its input is missing, so index 1 fails and the Job fails once shards 0 and 2 finish.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: kd-indexed-job-index-fails
+
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: shard
+  namespace: kd-indexed-job-index-fails
+spec:
+  completionMode: Indexed
+  completions: 3
+  parallelism: 3
+  backoffLimitPerIndex: 0
+  template:
+    spec:
+      restartPolicy: Never
+      containers:
+        - name: shard
+          image: docker.io/library/busybox:1.37.0@sha256:a7dbc319b1438115a207e11930dc4bb3e643dcb3ec0bdd694bb36cd8fad289ec
+          command: ["sh", "-c", "if [ \"$JOB_COMPLETION_INDEX\" = 1 ]; then echo \"shard 1: input /data/part-1.csv not found\" >&2; exit 3; fi; echo \"shard $JOB_COMPLETION_INDEX done\""]

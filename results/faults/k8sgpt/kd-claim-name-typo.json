@@ -14,11 +14,11 @@
           "Sensitive": [
             {
               "Unmasked": "kd-claim-name-typo",
-              "Masked": "eng+eWRNbGZHS2ovNjx6TkA1"
+              "Masked": "SUMycWZNWSFyZnZRNUwiSTxr"
             },
             {
               "Unmasked": "db",
-              "Masked": "e0w="
+              "Masked": "cXE="
             }
           ]
         }
@@ -28,7 +28,7 @@
     },
     {
       "kind": "Pod",
-      "name": "kd-claim-name-typo/db-654bc87596-j5s7j",
+      "name": "kd-claim-name-typo/db-654bc87596-l6xg5",
       "error": [
         {
           "Text": "0/1 nodes are available: persistentvolumeclaim \"date\" not found. not found",

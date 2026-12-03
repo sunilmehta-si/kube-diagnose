@@ -27,6 +27,7 @@ var version = "dev"
 
 // Env is what the command line needs from the outside world, replaced in tests.
 type Env struct {
+	Stdin          io.Reader
 	Stdout, Stderr io.Writer
 	// Kubectl returns the runner for a kubectl context ("" for the current one).
 	Kubectl func(context string) collect.Runner
@@ -41,7 +42,7 @@ func DefaultEnv() Env {
 	if fi, err := os.Stdout.Stat(); err == nil {
 		tty = fi.Mode()&os.ModeCharDevice != 0
 	}
-	return Env{Stdout: os.Stdout, Stderr: os.Stderr, IsTTY: tty, Getenv: os.Getenv, Now: time.Now,
+	return Env{Stdin: os.Stdin, Stdout: os.Stdout, Stderr: os.Stderr, IsTTY: tty, Getenv: os.Getenv, Now: time.Now,
 		Kubectl: func(c string) collect.Runner { return collect.Kubectl{Context: c} }}
 }
 
@@ -56,6 +57,7 @@ Usage:
   kube-diagnose record -n shop -o s.json.gz   save what it reads, to diagnose later or elsewhere
   kube-diagnose record -n shop --redact -o s.json.gz   the same with names replaced, to share in an issue
   kube-diagnose rules [KD101 | KD14 | words]   list the rules, explain one, list a range, or find those that mention words
+  kube-diagnose mcp -n shop               serve kube-diagnose to an AI client as MCP tools (docs/mcp.md)
   kube-diagnose version
 
 Flags:
@@ -73,6 +75,8 @@ func Run(args []string, env Env) int {
 			return rules(args[1:], env)
 		case "record":
 			return record(args[1:], env)
+		case "mcp":
+			return serveMCP(args[1:], env)
 		case "scan":
 			args = args[1:]
 		}
@@ -98,10 +102,13 @@ func (s *scopeFlags) register(fs *flag.FlagSet) {
 	fs.IntVar(&s.maxLogs, "max-logs", 40, "most containers to read logs from")
 }
 
-// collectSnapshot reads the cluster, resolving the namespace from the kubectl context when none is given.
-func (s *scopeFlags) collect(env Env) (*snapshot.Snapshot, error) {
-	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
-	defer stop()
+// interruptible is the context of one command line run: Ctrl-C stops the cluster read.
+func interruptible() (context.Context, context.CancelFunc) {
+	return signal.NotifyContext(context.Background(), os.Interrupt)
+}
+
+// collect reads the cluster, resolving the namespace from the kubectl context when none is given.
+func (s *scopeFlags) collect(ctx context.Context, env Env) (*snapshot.Snapshot, error) {
 	ctx, cancel := context.WithTimeout(ctx, 3*time.Minute)
 	defer cancel()
 	r := env.Kubectl(s.context)
@@ -144,17 +151,10 @@ func scan(args []string, env Env) int {
 		fmt.Fprintf(env.Stderr, "kube-diagnose: unexpected argument %q\n", fs.Arg(0))
 		return 2
 	}
-	ignored := map[string]bool{}
-	for _, id := range strings.Split(*ignore, ",") {
-		id = strings.ToUpper(strings.TrimSpace(id))
-		if id == "" {
-			continue
-		}
-		if _, ok := diagnose.RuleByID(id); !ok {
-			fmt.Fprintf(env.Stderr, "kube-diagnose: --ignore: no rule %s (kube-diagnose rules lists them)\n", id)
-			return 2
-		}
-		ignored[id] = true
+	ignored, err := ruleSet(strings.Split(*ignore, ","))
+	if err != nil {
+		fmt.Fprintf(env.Stderr, "kube-diagnose: --ignore: %v (kube-diagnose rules lists them)\n", err)
+		return 2
 	}
 	threshold, ok := map[string]int{"": -1, "critical": int(diagnose.Critical), "warning": int(diagnose.Warning)}[*failOn]
 	if !ok {
@@ -162,7 +162,6 @@ func scan(args []string, env Env) int {
 		return 2
 	}
 	var s *snapshot.Snapshot
-	var err error
 	if *snap != "" {
 		if sf.namespace != "" || sf.allNamespaces || sf.context != "" {
 			fmt.Fprintln(env.Stderr, "kube-diagnose: --snapshot reads a file; -n, -A and --context do not apply")
@@ -170,26 +169,17 @@ func scan(args []string, env Env) int {
 		}
 		s, err = snapshot.Read(*snap)
 	} else {
-		s, err = sf.collect(env)
+		ctx, stop := interruptible()
+		s, err = sf.collect(ctx, env)
+		stop()
 	}
 	if err != nil {
 		fmt.Fprintf(env.Stderr, "kube-diagnose: %v\n", err)
 		return 2
 	}
 	r := diagnose.Diagnose(s)
-	if len(ignored) > 0 {
-		kept, left := r.Findings[:0], 0
-		for _, f := range r.Findings {
-			if ignored[f.Rule] {
-				left++
-				continue
-			}
-			kept = append(kept, f)
-		}
-		r.Findings = kept
-		if left > 0 {
-			fmt.Fprintf(env.Stderr, "kube-diagnose: %d findings of ignored rules left out\n", left)
-		}
+	if left := dropRules(&r, ignored); left > 0 {
+		fmt.Fprintf(env.Stderr, "kube-diagnose: %d findings of ignored rules left out\n", left)
 	}
 	switch *output {
 	case "text":
@@ -231,7 +221,9 @@ func record(args []string, env Env) int {
 		fs.Usage()
 		return 2
 	}
-	s, err := sf.collect(env)
+	ctx, stop := interruptible()
+	defer stop()
+	s, err := sf.collect(ctx, env)
 	if err == nil && *redact {
 		s, err = snapshot.Redact(s)
 	}
@@ -251,44 +243,49 @@ var (
 	reRulePrefix = regexp.MustCompile(`(?i)^KD\d{1,2}$`)
 )
 
-func rules(args []string, env Env) int {
-	if len(args) == 0 {
-		for _, r := range diagnose.Rules {
-			fmt.Fprintf(env.Stdout, "%s  %-8s  %s\n", r.ID, r.Severity, r.Title)
-		}
-		return 0
-	}
-	if len(args) == 1 && reRulePrefix.MatchString(args[0]) {
-		// A range: KD2 is every KD2xx rule, KD14 every rule about scheduling.
-		prefix, n := strings.ToUpper(args[0]), 0
+// findRules lists the rules a query names: a range (KD2 is every KD2xx rule, KD14 every rule about scheduling) or
+// words that the title or description must all mention.
+func findRules(query []string) (found []diagnose.Rule) {
+	if len(query) == 1 && reRulePrefix.MatchString(query[0]) {
+		prefix := strings.ToUpper(query[0])
 		for _, r := range diagnose.Rules {
 			if strings.HasPrefix(r.ID, prefix) {
-				fmt.Fprintf(env.Stdout, "%s  %-8s  %s\n", r.ID, r.Severity, r.Title)
-				n++
+				found = append(found, r)
 			}
 		}
-		if n == 0 {
-			fmt.Fprintf(env.Stderr, "kube-diagnose: no rule starts with %s (kube-diagnose rules lists them)\n", prefix)
-			return 2
-		}
-		return 0
+		return found
 	}
-	if !reRuleID.MatchString(args[0]) {
-		// Words, not IDs: list the rules whose title or description mentions every one of them.
-		n := 0
-		for _, r := range diagnose.Rules {
-			text := strings.ToLower(r.Title + " " + r.Detects)
-			all := true
-			for _, w := range args {
-				all = all && strings.Contains(text, strings.ToLower(w))
-			}
-			if all {
-				fmt.Fprintf(env.Stdout, "%s  %-8s  %s\n", r.ID, r.Severity, r.Title)
-				n++
-			}
+	for _, r := range diagnose.Rules {
+		text := strings.ToLower(r.Title + " " + r.Detects)
+		all := true
+		for _, w := range query {
+			all = all && strings.Contains(text, strings.ToLower(w))
 		}
-		if n == 0 {
-			fmt.Fprintf(env.Stderr, "kube-diagnose: no rule mentions %s (kube-diagnose rules lists them)\n", strings.Join(args, " "))
+		if all {
+			found = append(found, r)
+		}
+	}
+	return found
+}
+
+func ruleLine(r diagnose.Rule) string { return fmt.Sprintf("%s  %-8s  %s", r.ID, r.Severity, r.Title) }
+
+func explainRule(r diagnose.Rule) string {
+	return fmt.Sprintf("%s %s (%s)\n\nDetects: %s\n\nEvidence: %s\n", r.ID, r.Title, r.Severity, r.Detects, r.Evidence)
+}
+
+func rules(args []string, env Env) int {
+	if len(args) == 0 || !reRuleID.MatchString(args[0]) {
+		found := findRules(args)
+		for _, r := range found {
+			fmt.Fprintln(env.Stdout, ruleLine(r))
+		}
+		if len(found) == 0 {
+			if len(args) == 1 && reRulePrefix.MatchString(args[0]) {
+				fmt.Fprintf(env.Stderr, "kube-diagnose: no rule starts with %s (kube-diagnose rules lists them)\n", strings.ToUpper(args[0]))
+			} else {
+				fmt.Fprintf(env.Stderr, "kube-diagnose: no rule mentions %s (kube-diagnose rules lists them)\n", strings.Join(args, " "))
+			}
 			return 2
 		}
 		return 0
@@ -301,9 +298,42 @@ func rules(args []string, env Env) int {
 			code = 2
 			continue
 		}
-		fmt.Fprintf(env.Stdout, "%s %s (%s)\n\nDetects: %s\n\nEvidence: %s\n\n", r.ID, r.Title, r.Severity, r.Detects, r.Evidence)
+		fmt.Fprintln(env.Stdout, explainRule(r))
 	}
 	return code
+}
+
+// ruleSet reads rule IDs, in any case, with blanks ignored; an ID that is no rule is an error.
+func ruleSet(ids []string) (map[string]bool, error) {
+	set := map[string]bool{}
+	for _, id := range ids {
+		id = strings.ToUpper(strings.TrimSpace(id))
+		if id == "" {
+			continue
+		}
+		if _, ok := diagnose.RuleByID(id); !ok {
+			return nil, fmt.Errorf("no rule %s", id)
+		}
+		set[id] = true
+	}
+	return set, nil
+}
+
+// dropRules leaves out the findings of the given rules and returns how many it left out.
+func dropRules(r *diagnose.Report, rules map[string]bool) int {
+	if len(rules) == 0 {
+		return 0
+	}
+	kept, left := r.Findings[:0], 0
+	for _, f := range r.Findings {
+		if rules[f.Rule] {
+			left++
+			continue
+		}
+		kept = append(kept, f)
+	}
+	r.Findings = kept
+	return left
 }
 
 func parseExit(err error) int {

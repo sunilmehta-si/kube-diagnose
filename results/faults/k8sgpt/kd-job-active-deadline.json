@@ -5,6 +5,19 @@
   "problems": 2,
   "results": [
     {
+      "kind": "ConfigMap",
+      "name": "kd-job-active-deadline/kube-root-ca.crt",
+      "error": [
+        {
+          "Text": "ConfigMap kube-root-ca.crt is not used by any pods in the namespace",
+          "KubernetesDoc": "",
+          "Sensitive": []
+        }
+      ],
+      "details": "",
+      "parentObject": ""
+    },
+    {
       "kind": "Job",
       "name": "kd-job-active-deadline/export",
       "error": [
@@ -14,26 +27,13 @@
           "Sensitive": [
             {
               "Unmasked": "kd-job-active-deadline",
-              "Masked": "KjVCMjg6cEpxK2U+MUsyVCE5L1NOVw=="
+              "Masked": "TDZxTzk2N09YTE06UFttRUd5JVNQYw=="
             },
             {
               "Unmasked": "export",
-              "Masked": "LSRhSXhW"
+              "Masked": "WFA0UzM4"
             }
           ]
-        }
-      ],
-      "details": "",
-      "parentObject": ""
-    },
-    {
-      "kind": "ConfigMap",
-      "name": "kd-job-active-deadline/kube-root-ca.crt",
-      "error": [
-        {
-          "Text": "ConfigMap kube-root-ca.crt is not used by any pods in the namespace",
-          "KubernetesDoc": "",
-          "Sensitive": []
         }
       ],
       "details": "",

@@ -4,7 +4,7 @@
   "namespaces": [
     "kd-headless-port-remap"
   ],
-  "collectedAt": "2026-12-01 07:04 UTC",
+  "collectedAt": "2026-12-03 05:35 UTC",
   "findings": [
     {
       "rule": "KD265",

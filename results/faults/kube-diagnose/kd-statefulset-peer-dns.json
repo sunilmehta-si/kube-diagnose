@@ -4,7 +4,7 @@
   "namespaces": [
     "kd-statefulset-peer-dns"
   ],
-  "collectedAt": "2026-12-01 07:14 UTC",
+  "collectedAt": "2026-12-03 05:52 UTC",
   "findings": [
     {
       "rule": "KD373",
@@ -23,7 +23,7 @@
             "namespace": "kd-statefulset-peer-dns",
             "name": "quorum-0"
           },
-          "what": "container member exited with code 1 (Error), restarted 8 times",
+          "what": "container member exited with code 1 (Error), restarted 10 times",
           "command": "kubectl get pod quorum-0 -n kd-statefulset-peer-dns -o jsonpath='{.status.containerStatuses[?(@.name==\"member\")].lastState.terminated}'"
         },
         {

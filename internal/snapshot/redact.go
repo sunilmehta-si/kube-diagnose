@@ -15,6 +15,9 @@ import (
 	"github.com/sunilmehta-si/kube-diagnose/internal/kube"
 )
 
+// reNodePool finds a NodePool's name in Karpenter's messages: nodepool "gpu", or nodepool: "gpu".
+var reNodePool = regexp.MustCompile(`(?i)nodepool:? "([a-z0-9.-]+)"`)
+
 // Redact returns a copy of the snapshot that can be shared: every namespace, object, node and container name is
 // replaced by a pseudonym wherever it appears (fields, event messages, conditions), image repositories are
 // replaced (tags are kept; Docker Hub's official base images, busybox or ubuntu, are kept whole), IP addresses are replaced, the context name is dropped, and container logs are removed.
@@ -471,6 +474,10 @@ func (r *redactor) collect(s *Snapshot) {
 		r.addName("ns", e.InvolvedObject.Namespace)
 		r.addName("obj", e.InvolvedObject.Name)
 		r.addName("event", e.Metadata.Name)
+		// Karpenter names its NodePools in the events it posts on pods (KD390); the snapshot holds them nowhere else.
+		for _, m := range reNodePool.FindAllStringSubmatch(e.Message, -1) {
+			r.addName("nodepool", m[1])
+		}
 	}
 	// A CronJob's runs are named for it, NAME-<the minute it was scheduled for>, and a diagnosis reads that: a run
 	// that is deleted leaves only its name in events (KD297). The run keeps its CronJob's pseudonym and its suffix,
@@ -480,6 +487,22 @@ func (r *redactor) collect(s *Snapshot) {
 		for n := range r.names {
 			if suffix, ok := strings.CutPrefix(n, prefix); ok && pseudo != "" && reRunSuffix.MatchString(suffix) {
 				r.names[n] = pseudo + "-" + suffix
+			}
+		}
+	}
+	// A ReplicaSet's pods are named for it, NAME-<five generated letters>, and a diagnosis reads that: a pod the
+	// scheduler preempted is gone and left only its name in events (KD391). Such a pod keeps its ReplicaSet's
+	// pseudonym and the generated suffix, which says nothing of the cluster.
+	for _, p := range s.Pods {
+		for _, o := range p.Metadata.OwnerReferences {
+			pseudo, prefix := r.names[o.Name], o.Name+"-"
+			if o.Kind != "ReplicaSet" || pseudo == "" {
+				continue
+			}
+			for n := range r.names {
+				if suffix, ok := strings.CutPrefix(n, prefix); ok && rePodSuffix.MatchString(suffix) {
+					r.names[n] = pseudo + "-" + suffix
+				}
 			}
 		}
 	}
@@ -498,6 +521,9 @@ func (r *redactor) collect(s *Snapshot) {
 }
 
 var reRunSuffix = regexp.MustCompile(`^\d{6,}$`)
+
+// rePodSuffix is the suffix the API server generates for a ReplicaSet's pod names.
+var rePodSuffix = regexp.MustCompile(`^[bcdfghjklmnpqrstvwxz2456789]{5}$`)
 
 type kubeContainer struct{ name, image string }
 

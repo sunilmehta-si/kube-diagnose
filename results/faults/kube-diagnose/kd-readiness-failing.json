@@ -4,7 +4,7 @@
   "namespaces": [
     "kd-readiness-failing"
   ],
-  "collectedAt": "2026-12-01 07:11 UTC",
+  "collectedAt": "2026-12-03 05:47 UTC",
   "findings": [
     {
       "rule": "KD120",
@@ -21,20 +21,20 @@
           "object": {
             "kind": "Pod",
             "namespace": "kd-readiness-failing",
-            "name": "web-ff6bfb896-flgnm"
+            "name": "web-ff6bfb896-cgljl"
           },
-          "what": "event Unhealthy (206 times)",
+          "what": "event Unhealthy (409 times)",
           "detail": "Readiness probe failed: HTTP probe failed with statuscode: 404",
-          "command": "kubectl get events -n kd-readiness-failing --field-selector involvedObject.kind=Pod,involvedObject.name=web-ff6bfb896-flgnm"
+          "command": "kubectl get events -n kd-readiness-failing --field-selector involvedObject.kind=Pod,involvedObject.name=web-ff6bfb896-cgljl"
         },
         {
           "object": {
             "kind": "Pod",
             "namespace": "kd-readiness-failing",
-            "name": "web-ff6bfb896-flgnm"
+            "name": "web-ff6bfb896-cgljl"
           },
           "what": "container web is running but not ready",
-          "command": "kubectl get pod web-ff6bfb896-flgnm -n kd-readiness-failing -o jsonpath='{.status.containerStatuses[?(@.name==\"web\")].ready}'"
+          "command": "kubectl get pod web-ff6bfb896-cgljl -n kd-readiness-failing -o jsonpath='{.status.containerStatuses[?(@.name==\"web\")].ready}'"
         }
       ],
       "fix": "Set the probe's path to one the app serves (its health endpoint), or add that endpoint to the app.",
@@ -42,12 +42,12 @@
         {
           "kind": "Pod",
           "namespace": "kd-readiness-failing",
-          "name": "web-ff6bfb896-flgnm"
+          "name": "web-ff6bfb896-cgljl"
         },
         {
           "kind": "Pod",
           "namespace": "kd-readiness-failing",
-          "name": "web-ff6bfb896-tn8nc"
+          "name": "web-ff6bfb896-frtbg"
         },
         {
           "kind": "Service",

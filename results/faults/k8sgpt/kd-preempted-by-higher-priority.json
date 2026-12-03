@@ -1,0 +1,43 @@
+{
+  "provider": "",
+  "errors": null,
+  "status": "ProblemDetected",
+  "problems": 2,
+  "results": [
+    {
+      "kind": "Deployment",
+      "name": "kd-preempted-by-higher-priority/web",
+      "error": [
+        {
+          "Text": "Deployment kd-preempted-by-higher-priority/web has 1 replicas but 0 are available with status running",
+          "KubernetesDoc": "",
+          "Sensitive": [
+            {
+              "Unmasked": "kd-preempted-by-higher-priority",
+              "Masked": "UXx1a0dLVXhbPnZDJS8xTylCdSghW0VbUVMpJ2RFQg=="
+            },
+            {
+              "Unmasked": "web",
+              "Masked": "LjMk"
+            }
+          ]
+        }
+      ],
+      "details": "",
+      "parentObject": ""
+    },
+    {
+      "kind": "Pod",
+      "name": "kd-preempted-by-higher-priority/web-64db54bf94-dxwn6",
+      "error": [
+        {
+          "Text": "0/1 nodes are available: 1 Insufficient kd.example.com/slot. preemption: 0/1 nodes are available: 1 No preemption victims found for incoming pod.",
+          "KubernetesDoc": "",
+          "Sensitive": []
+        }
+      ],
+      "details": "",
+      "parentObject": "Deployment/web"
+    }
+  ]
+}

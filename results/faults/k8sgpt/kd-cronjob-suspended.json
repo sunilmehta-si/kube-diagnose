@@ -5,6 +5,19 @@
   "problems": 2,
   "results": [
     {
+      "kind": "ConfigMap",
+      "name": "kd-cronjob-suspended/kube-root-ca.crt",
+      "error": [
+        {
+          "Text": "ConfigMap kube-root-ca.crt is not used by any pods in the namespace",
+          "KubernetesDoc": "",
+          "Sensitive": []
+        }
+      ],
+      "details": "",
+      "parentObject": ""
+    },
+    {
       "kind": "CronJob",
       "name": "kd-cronjob-suspended/report",
       "error": [
@@ -14,26 +27,13 @@
           "Sensitive": [
             {
               "Unmasked": "kd-cronjob-suspended",
-              "Masked": "J0hqYl5jayRwRj1QR2U4KmxLKls="
+              "Masked": "VnpeLTVuaXFpdFR0T2hQKmEvRXo="
             },
             {
               "Unmasked": "report",
-              "Masked": "T0lxV21m"
+              "Masked": "ezE0KUFD"
             }
           ]
-        }
-      ],
-      "details": "",
-      "parentObject": ""
-    },
-    {
-      "kind": "ConfigMap",
-      "name": "kd-cronjob-suspended/kube-root-ca.crt",
-      "error": [
-        {
-          "Text": "ConfigMap kube-root-ca.crt is not used by any pods in the namespace",
-          "KubernetesDoc": "",
-          "Sensitive": []
         }
       ],
       "details": "",

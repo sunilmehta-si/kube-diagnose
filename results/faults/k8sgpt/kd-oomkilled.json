@@ -14,11 +14,11 @@
           "Sensitive": [
             {
               "Unmasked": "kd-oomkilled",
-              "Masked": "N150VXRzbE80aTxY"
+              "Masked": "QyEhMmFiYTYzWnd4"
             },
             {
               "Unmasked": "web",
-              "Masked": "ajkv"
+              "Masked": "dTBO"
             }
           ]
         }
@@ -28,10 +28,10 @@
     },
     {
       "kind": "Pod",
-      "name": "kd-oomkilled/web-6f499f987f-dxbml",
+      "name": "kd-oomkilled/web-6f499f987f-h9cws",
       "error": [
         {
-          "Text": "the termination reason is OOMKilled exitCode=137 container=web pod=web-6f499f987f-dxbml",
+          "Text": "the last termination reason is OOMKilled container=web pod=web-6f499f987f-h9cws",
           "KubernetesDoc": "",
           "Sensitive": []
         }

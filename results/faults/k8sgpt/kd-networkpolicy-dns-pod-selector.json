@@ -5,19 +5,6 @@
   "problems": 2,
   "results": [
     {
-      "kind": "Pod",
-      "name": "kd-networkpolicy-dns-pod-selector/web-67d57f7c4d-h7m4s",
-      "error": [
-        {
-          "Text": "the last termination reason is Error container=web pod=web-67d57f7c4d-h7m4s",
-          "KubernetesDoc": "",
-          "Sensitive": []
-        }
-      ],
-      "details": "",
-      "parentObject": "Deployment/web"
-    },
-    {
       "kind": "Deployment",
       "name": "kd-networkpolicy-dns-pod-selector/web",
       "error": [
@@ -27,17 +14,30 @@
           "Sensitive": [
             {
               "Unmasked": "kd-networkpolicy-dns-pod-selector",
-              "Masked": "cmUzP08+Rzk0Q1N8Nj0wIi18Y1lMbWw0LmIjcy8oWHlE"
+              "Masked": "KDU0YUU8OTJrZSgqSHh4I156V3M4Z088YT92V2k9YyhL"
             },
             {
               "Unmasked": "web",
-              "Masked": "Tz51"
+              "Masked": "RWks"
             }
           ]
         }
       ],
       "details": "",
       "parentObject": ""
+    },
+    {
+      "kind": "Pod",
+      "name": "kd-networkpolicy-dns-pod-selector/web-67d57f7c4d-hgr9c",
+      "error": [
+        {
+          "Text": "the last termination reason is Error container=web pod=web-67d57f7c4d-hgr9c",
+          "KubernetesDoc": "",
+          "Sensitive": []
+        }
+      ],
+      "details": "",
+      "parentObject": "Deployment/web"
     }
   ]
 }

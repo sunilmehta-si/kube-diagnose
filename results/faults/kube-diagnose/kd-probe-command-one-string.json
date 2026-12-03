@@ -4,7 +4,7 @@
   "namespaces": [
     "kd-probe-command-one-string"
   ],
-  "collectedAt": "2026-12-01 07:09 UTC",
+  "collectedAt": "2026-12-03 05:45 UTC",
   "findings": [
     {
       "rule": "KD120",
@@ -21,20 +21,20 @@
           "object": {
             "kind": "Pod",
             "namespace": "kd-probe-command-one-string",
-            "name": "web-7ffb5945f5-969km"
+            "name": "web-7ffb5945f5-8zq55"
           },
-          "what": "event Unhealthy (117 times)",
-          "detail": "(combined from similar events): Readiness probe errored and resulted in unknown state: rpc error: code = Unknown desc = failed to exec in container: failed to start exec \"03c381b354260bfb01026588eaec5848455c521dff16644f3bfa650c3178e6aa\": OCI runtime exec failed: exec failed: unable to start container process: exec: \"cat /tmp/ready\": stat cat /tmp/ready: no such file or directory",
-          "command": "kubectl get events -n kd-probe-command-one-string --field-selector involvedObject.kind=Pod,involvedObject.name=web-7ffb5945f5-969km"
+          "what": "event Unhealthy (178 times)",
+          "detail": "(combined from similar events): Readiness probe errored and resulted in unknown state: rpc error: code = Unknown desc = failed to exec in container: failed to start exec \"b49383a3295f9b00fcfac94f91c6ecf84a64723c50da4d3dcc0752e645764244\": OCI runtime exec failed: exec failed: unable to start container process: exec: \"cat /tmp/ready\": stat cat /tmp/ready: no such file or directory",
+          "command": "kubectl get events -n kd-probe-command-one-string --field-selector involvedObject.kind=Pod,involvedObject.name=web-7ffb5945f5-8zq55"
         },
         {
           "object": {
             "kind": "Pod",
             "namespace": "kd-probe-command-one-string",
-            "name": "web-7ffb5945f5-969km"
+            "name": "web-7ffb5945f5-8zq55"
           },
           "what": "container web is running but not ready",
-          "command": "kubectl get pod web-7ffb5945f5-969km -n kd-probe-command-one-string -o jsonpath='{.status.containerStatuses[?(@.name==\"web\")].ready}'"
+          "command": "kubectl get pod web-7ffb5945f5-8zq55 -n kd-probe-command-one-string -o jsonpath='{.status.containerStatuses[?(@.name==\"web\")].ready}'"
         }
       ],
       "fix": "Write each word of the probe's command as its own item: command: [\"cat\", \"/tmp/ready\"]. If it needs a pipe, \u0026\u0026 or a variable, run it through a shell: [\"sh\", \"-c\", \"cat /tmp/ready\"].",
@@ -42,7 +42,7 @@
         {
           "kind": "Pod",
           "namespace": "kd-probe-command-one-string",
-          "name": "web-7ffb5945f5-969km"
+          "name": "web-7ffb5945f5-8zq55"
         },
         {
           "kind": "Service",

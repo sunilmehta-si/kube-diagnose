@@ -1,0 +1,17 @@
+{
+  "namespace": "kd-liveness-cpu-throttled",
+  "description": "The container's CPU limit is 20m, and its liveness check does half a second of work, which the throttled container cannot finish within the probe's 2s timeout, so the kubelet restarts it again and again.",
+  "rule": "KD112",
+  "object": "Deployment/web",
+  "keywords": [
+    [
+      "throttl"
+    ],
+    [
+      "CPU limit"
+    ],
+    [
+      "liveness"
+    ]
+  ]
+}

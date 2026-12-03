@@ -4,7 +4,7 @@
   "namespaces": [
     "kd-storageclass-name-typo"
   ],
-  "collectedAt": "2026-12-01 07:14 UTC",
+  "collectedAt": "2026-12-03 05:53 UTC",
   "findings": [
     {
       "rule": "KD150",
@@ -49,7 +49,7 @@
         {
           "kind": "Pod",
           "namespace": "kd-storageclass-name-typo",
-          "name": "web-689b97894-bdt9q"
+          "name": "web-689b97894-2kzl6"
         }
       ]
     }

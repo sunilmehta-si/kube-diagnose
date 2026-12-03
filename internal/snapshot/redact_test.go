@@ -124,13 +124,18 @@ func TestRedactNamesObjectsThatDoNotExist(t *testing.T) {
 	}{Name: "invoice-sweep-29002"})
 	s := &Snapshot{SchemaVersion: SchemaVersion, Namespaces: []string{"shop"}, Pods: []kube.Pod{p}, Workloads: []kube.Workload{ss},
 		Ingresses: []kube.Ingress{ing}, Services: []kube.Service{svc}, Jobs: []kube.Job{job}, CronJobs: []kube.CronJob{cj}, PVs: []kube.PersistentVolume{pv}}
+	// Karpenter names a NodePool only in its events.
+	var ke kube.Event
+	ke.InvolvedObject.Kind, ke.InvolvedObject.Namespace, ke.InvolvedObject.Name = "Pod", "shop", "web-1"
+	ke.Reason, ke.Message = "FailedScheduling", `Failed to schedule pod, all available instance types exceed limits for nodepool: "payments-gpu"`
+	s.Events = []kube.Event{ke}
 	red, err := redactWithKey(s, []byte("k"))
 	if err != nil {
 		t.Fatal(err)
 	}
 	b, _ := json.Marshal(red)
 	for _, name := range []string{"web-config", "db-password", "orders-data", "regcred", "db-headless", "storefront", "acme-tls", "shop.acme.example", "a1b2.elb.acme.example", "nightly-export",
-		"orders-pv", "orders-data-old", "team-payments", "invoice-sweep", "feature-flags", "partner-api-keys",
+		"orders-pv", "orders-data-old", "team-payments", "payments-gpu", "invoice-sweep", "feature-flags", "partner-api-keys",
 		"health.corp.acme.example", "192.168.40.12", "172.16.9.4"} {
 		if strings.Contains(string(b), name) {
 			t.Errorf("redacted snapshot still contains %q", name)

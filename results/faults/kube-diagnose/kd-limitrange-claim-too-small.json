@@ -4,7 +4,7 @@
   "namespaces": [
     "kd-limitrange-claim-too-small"
   ],
-  "collectedAt": "2026-12-01 07:06 UTC",
+  "collectedAt": "2026-12-03 05:39 UTC",
   "findings": [
     {
       "rule": "KD174",
@@ -23,7 +23,7 @@
             "namespace": "kd-limitrange-claim-too-small",
             "name": "db"
           },
-          "what": "event FailedCreate (17 times)",
+          "what": "event FailedCreate (18 times)",
           "detail": "Create Claim data-db-0 for Pod db-0 in StatefulSet db failed error: persistentvolumeclaims \"data-db-0\" is forbidden: minimum storage usage per PersistentVolumeClaim is 1Gi, but request is 100Mi",
           "command": "kubectl get events -n kd-limitrange-claim-too-small --field-selector involvedObject.kind=StatefulSet,involvedObject.name=db"
         },

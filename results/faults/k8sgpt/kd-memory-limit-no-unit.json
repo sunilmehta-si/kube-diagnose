@@ -14,11 +14,11 @@
           "Sensitive": [
             {
               "Unmasked": "kd-memory-limit-no-unit",
-              "Masked": "dHE/ITEjb3E5aFF2M1o+cm9YYzZWT20="
+              "Masked": "LnVtOm44XW9GSycqcjZjR0YlP3FkQHU="
             },
             {
               "Unmasked": "api",
-              "Masked": "OFFz"
+              "Masked": "N3Ml"
             }
           ]
         },
@@ -28,11 +28,11 @@
           "Sensitive": [
             {
               "Unmasked": "kd-memory-limit-no-unit",
-              "Masked": "cDVPPG9wRHclLTBhMVdva0U1S3FeVCo="
+              "Masked": "bjAmLSYsOls2S01BUEJTLzI5emIyZz4="
             },
             {
               "Unmasked": "api",
-              "Masked": "VV9O"
+              "Masked": "aiIy"
             }
           ]
         }
@@ -42,10 +42,10 @@
     },
     {
       "kind": "Pod",
-      "name": "kd-memory-limit-no-unit/api-6f9bcbd468-k5f7b",
+      "name": "kd-memory-limit-no-unit/api-6f9bcbd468-zgnhb",
       "error": [
         {
-          "Text": "(combined from similar events): MountVolume.SetUp failed for volume \"kube-api-access-j6npg\" : write /var/lib/kubelet/pods/79fcb50e-66ea-418f-96c5-74bf33e13c43/volumes/kubernetes.io~projected/kube-api-access-j6npg/..2026_12_01_07_04_59.1256298065/namespace: no space left on device",
+          "Text": "(combined from similar events): MountVolume.SetUp failed for volume \"kube-api-access-sk9v7\" : write /var/lib/kubelet/pods/8bedb0dc-95cc-46db-b308-d9641ed554b4/volumes/kubernetes.io~projected/kube-api-access-sk9v7/..2026_12_03_05_39_08.1074123631/ca.crt: no space left on device",
           "KubernetesDoc": "",
           "Sensitive": []
         }

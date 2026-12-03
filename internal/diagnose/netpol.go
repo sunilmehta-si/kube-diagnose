@@ -255,6 +255,43 @@ func apiServerBlocked(ix *index, p kube.Pod, cs kube.ContainerStatus, lines []st
 		ev...)
 }
 
+// localTrafficDropped finds a container that exits after its connection to a Service of its namespace timed out,
+// while the Service sets internalTrafficPolicy: Local and none of its ready pods runs on the client's node: kube-proxy
+// on that node drops the traffic rather than send it to another node.
+func localTrafficDropped(ix *index, p kube.Pod, cs kube.ContainerStatus, lines []string, ev []Evidence) *problem {
+	host, _, line := timedOutHost(lines)
+	if host == "" || p.Spec.NodeName == "" {
+		return nil
+	}
+	ns := p.Metadata.Namespace
+	svc, ok := serviceByHost(ix, ns, host)
+	if !ok || svc.Spec.InternalTrafficPolicy != "Local" || len(svc.Spec.Selector) == 0 {
+		return nil
+	}
+	nodes := map[string]bool{}
+	for _, q := range ix.s.Pods {
+		if q.Metadata.Namespace == ns && q.Ready() && kube.MatchesMap(svc.Spec.Selector, q.Metadata.Labels) {
+			if q.Spec.NodeName == p.Spec.NodeName {
+				return nil // a local pod serves it: the timeout is something else
+			}
+			nodes[q.Spec.NodeName] = true
+		}
+	}
+	if len(nodes) == 0 {
+		return nil // no ready pods at all: that is the cause, not the policy
+	}
+	where := strings.Join(sortedKeys(nodes), ", ")
+	ev = append(ev, Evidence{Object: svc.Ref(), What: fmt.Sprintf("Service %s sets internalTrafficPolicy: Local; its ready pods run on %s", svc.Metadata.Name, where),
+		Command: cmdGet("service", ns, svc.Metadata.Name, "{.spec.internalTrafficPolicy}")},
+		Evidence{Object: p.Ref(), What: "the client runs on node " + p.Spec.NodeName,
+			Command: fmt.Sprintf("kubectl get pods -n %s -o wide -l %s", ns, kube.FormatMap(svc.Spec.Selector))})
+	return newProblem(p, cs.Name, "KD383", "Service with internalTrafficPolicy Local has no pod on the caller's node", Critical,
+		fmt.Sprintf("container %s exits because its connection to Service %s times out: the Service sets internalTrafficPolicy: Local, so a call goes only to its pods on the caller's node, and node %s has none (they run on %s), so kube-proxy drops it; its log says: %q",
+			cs.Name, svc.Metadata.Name, p.Spec.NodeName, where, clip(line, 200)),
+		"itplocal|"+svc.Metadata.Name,
+		fmt.Sprintf("Run a pod of Service %s on every node that calls it (a DaemonSet, as node-local agents and caches are meant to be), or set its internalTrafficPolicy to Cluster.", svc.Metadata.Name), ev...)
+}
+
 // policyBlocksService finds a container that exits after its connection to a Service of its namespace timed out,
 // while the Service has ready pods and NetworkPolicies, on the client's egress or the backends' ingress, allow
 // nothing between them on that port.

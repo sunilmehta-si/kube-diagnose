@@ -109,6 +109,28 @@ func TestRegistryUnreachable(t *testing.T) {
 	s.Pods = []kube.Pod{p}
 	s.Events = []kube.Event{event("Pod", "web", "Failed", `Failed to pull image "registry.internal/web:1": failed to resolve reference "registry.internal/web:1": failed to do request: Head "https://registry.internal/v2/web/manifests/1": dial tcp: lookup registry.internal on 10.96.0.10:53: no such host`, 0)}
 	expect(t, only(t, Diagnose(s)), "KD103", "Pod shop/web", "cannot reach the registry")
+
+	// The node has the image (another pod runs it), and pull policy Always pulls it again on every start.
+	s.Pods[0].Spec.Containers[0].Image = "registry.internal/web:latest"
+	s.Pods[0].Status.ContainerStatuses[0].Image = "registry.internal/web:latest"
+	old := pod("web-old", "")
+	old.Spec.Containers[0].Image = "registry.internal/web:latest"
+	s.Pods = append(s.Pods, old)
+	f := only(t, Diagnose(s))
+	expect(t, f, "KD103", "Pod shop/web", "the image is already on node node-1 (pod shop/web-old runs it), but imagePullPolicy Always makes every start pull it again")
+	if !strings.Contains(f.Fix, "imagePullPolicy: IfNotPresent") {
+		t.Errorf("fix %q", f.Fix)
+	}
+	s.Pods[0].Spec.Containers[0].ImagePullPolicy = "IfNotPresent"
+	if f := only(t, Diagnose(s)); strings.Contains(f.Cause, "already on") {
+		t.Errorf("IfNotPresent: %s", f.Cause)
+	}
+	for img, want := range map[string]string{"web": "Always", "web:latest": "Always", "localhost:5000/web": "Always", "web:1.2": "IfNotPresent",
+		"localhost:5000/web:1": "IfNotPresent", "web@sha256:ab": "IfNotPresent"} {
+		if got := pullPolicy(kube.Container{Image: img}); got != want {
+			t.Errorf("pullPolicy(%s) = %s, want %s", img, got, want)
+		}
+	}
 }
 
 func TestInvalidImageName(t *testing.T) {
@@ -1956,6 +1978,18 @@ func TestLivenessProbeTimesOut(t *testing.T) {
 
 	s.Pods[0].Spec.Containers[0].LivenessProbe.TimeoutSeconds = 3
 	expect(t, only(t, Diagnose(s)), "KD112", "Pod shop/web", "3s timeoutSeconds")
+
+	// A tight CPU limit is the likely reason the app does not answer in time; a generous one says nothing.
+	s.Pods[0].Spec.Containers[0].Resources.Limits = map[string]string{"cpu": "100m"}
+	f = only(t, Diagnose(s))
+	expect(t, f, "KD112", "Pod shop/web", "; its CPU limit is 100m, so the kernel throttles it to 10 ms of CPU in each 100 ms")
+	if !strings.HasPrefix(f.Fix, "Raise the container's CPU limit above 100m") {
+		t.Errorf("fix %q", f.Fix)
+	}
+	s.Pods[0].Spec.Containers[0].Resources.Limits = map[string]string{"cpu": "2"}
+	if f := only(t, Diagnose(s)); strings.Contains(f.Cause, "throttles") {
+		t.Errorf("2 cores: %s", f.Cause)
+	}
 }
 
 func TestInitContainerWaitsForAServiceWithNoReadyPods(t *testing.T) {

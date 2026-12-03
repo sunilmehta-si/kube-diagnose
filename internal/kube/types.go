@@ -699,6 +699,9 @@ type Service struct {
 		// PublishNotReadyAddresses gives pods DNS records before they are ready, which peers that find each other by
 		// name while they start need.
 		PublishNotReadyAddresses bool `json:"publishNotReadyAddresses,omitempty"`
+		// InternalTrafficPolicy Local sends a pod's calls to the Service only to the Service's pods on the caller's
+		// node; with none there, kube-proxy drops them.
+		InternalTrafficPolicy string `json:"internalTrafficPolicy,omitempty"`
 	} `json:"spec"`
 	Status struct {
 		LoadBalancer struct {
@@ -897,13 +900,20 @@ type Job struct {
 		// any other value to that controller.
 		ManagedBy string      `json:"managedBy,omitempty"`
 		Template  PodTemplate `json:"template"`
+		// CompletionMode Indexed gives each pod an index; BackoffLimitPerIndex gives each index its own retries, and
+		// MaxFailedIndexes ends the Job early once that many indexes have failed.
+		CompletionMode       string `json:"completionMode,omitempty"`
+		BackoffLimitPerIndex *int32 `json:"backoffLimitPerIndex,omitempty"`
+		MaxFailedIndexes     *int32 `json:"maxFailedIndexes,omitempty"`
 	} `json:"spec"`
 	Status struct {
-		StartTime  *time.Time  `json:"startTime,omitempty"`
-		Active     int32       `json:"active,omitempty"`
-		Succeeded  int32       `json:"succeeded,omitempty"`
-		Failed     int32       `json:"failed,omitempty"`
-		Conditions []Condition `json:"conditions,omitempty"`
+		// FailedIndexes lists, as ranges ("1,3-5"), the indexes that used up their retries.
+		FailedIndexes *string     `json:"failedIndexes,omitempty"`
+		StartTime     *time.Time  `json:"startTime,omitempty"`
+		Active        int32       `json:"active,omitempty"`
+		Succeeded     int32       `json:"succeeded,omitempty"`
+		Failed        int32       `json:"failed,omitempty"`
+		Conditions    []Condition `json:"conditions,omitempty"`
 	} `json:"status"`
 }
 

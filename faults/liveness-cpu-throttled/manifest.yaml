@@ -1,0 +1,40 @@
+# The container's CPU limit is 20m, and its liveness check does half a second of work, which the throttled container cannot finish within the probe's 2s timeout, so the kubelet restarts it again and again.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: kd-liveness-cpu-throttled
+
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: web
+  namespace: kd-liveness-cpu-throttled
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: web
+  template:
+    metadata:
+      labels:
+        app: web
+    spec:
+      containers:
+        - name: web
+          image: docker.io/library/busybox:1.37.0@sha256:a7dbc319b1438115a207e11930dc4bb3e643dcb3ec0bdd694bb36cd8fad289ec
+          command: ["sh", "-c", "mkdir -p /www && echo ok > /www/index.html && exec httpd -f -p 8080 -h /www"]
+          ports:
+            - containerPort: 8080
+          resources:
+            requests:
+              cpu: 20m
+            limits:
+              cpu: 20m
+          livenessProbe:
+            # The check sums a work queue: about half a second of CPU, unthrottled.
+            exec:
+              command: ["sh", "-c", "i=0; while [ $i -lt 100000 ]; do i=$((i+1)); done"]
+            initialDelaySeconds: 5
+            periodSeconds: 10
+            timeoutSeconds: 2

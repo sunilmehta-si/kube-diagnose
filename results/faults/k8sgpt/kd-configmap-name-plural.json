@@ -14,11 +14,11 @@
           "Sensitive": [
             {
               "Unmasked": "kd-configmap-name-plural",
-              "Masked": "RnBtSiFSYSU6Z2trWUhMeVtxI1Q6WnhP"
+              "Masked": "SHw6SGltMGVuRXZYJjxBKl4yTyUxOjN1"
             },
             {
               "Unmasked": "api",
-              "Masked": "WGNE"
+              "Masked": "UHA1"
             }
           ]
         }
@@ -28,7 +28,7 @@
     },
     {
       "kind": "Pod",
-      "name": "kd-configmap-name-plural/api-6d5d5b47b9-xb2nq",
+      "name": "kd-configmap-name-plural/api-6d5d5b47b9-b88bc",
       "error": [
         {
           "Text": "configmap \"api-configs\" not found",

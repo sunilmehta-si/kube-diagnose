@@ -25,7 +25,8 @@ uses; a test fails if a command outside the allowlist appears in the evidence.
 | `internal/snapshot` | the snapshot format, and redaction for sharing one |
 | `internal/diagnose` | the rules, the order they run in, grouping by owner, the rule catalogue |
 | `internal/report` | text, Markdown and JSON output |
-| `internal/cli` | the command line |
+| `internal/cli` | the command line, and the MCP server's tools, prompt and resources (`mcp.go`) |
+| `internal/mcp` | the Model Context Protocol over stdio: JSON-RPC, tools, prompts, resources, cancellation |
 | `internal/faults`, `cmd/faultsuite` | loading and scoring the fault suite, and running it on kind |
 
 ## Adding a rule
@@ -42,6 +43,17 @@ uses; a test fails if a command outside the allowlist appears in the evidence.
 6. If the rule reads a new field, or names an object the snapshot only refers to (one that may not exist), make
    `snapshot.Redact` pseudonymise it and extend `TestRedactNamesObjectsThatDoNotExist`; a redacted snapshot must
    diagnose the same and keep no names.
+
+## Adding an MCP tool
+
+1. Add it in `internal/cli/mcp.go` beside `diagnose`, with an input schema that sets `additionalProperties: false`,
+   and decode its arguments with `mcp.Decode`, which refuses names the schema does not have.
+2. A tool only reads. Mark it with `readOnly` (or `ReadOnly: true, Idempotent: true`); a test fails otherwise.
+   It takes no file path, kubeconfig, context or kubectl flag from the model: those are the server's flags.
+3. A failure the model can act on (a bad argument, a namespace outside `--allow-namespaces`) is an error returned
+   from the tool, which reaches the model as a result with `isError`; a protocol error is for a call that cannot be
+   understood at all.
+4. Describe it in `docs/mcp.md`; the tests hold the flags and examples there to the code.
 
 ## Commits
 

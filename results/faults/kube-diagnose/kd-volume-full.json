@@ -4,7 +4,7 @@
   "namespaces": [
     "kd-volume-full"
   ],
-  "collectedAt": "2026-12-01 07:14 UTC",
+  "collectedAt": "2026-12-03 05:54 UTC",
   "findings": [
     {
       "rule": "KD249",
@@ -21,29 +21,29 @@
           "object": {
             "kind": "Pod",
             "namespace": "kd-volume-full",
-            "name": "web-79bdf7bdcf-zbgvs"
+            "name": "web-79bdf7bdcf-rdfvx"
           },
-          "what": "container web exited with code 1 (Error), restarted 8 times",
-          "command": "kubectl get pod web-79bdf7bdcf-zbgvs -n kd-volume-full -o jsonpath='{.status.containerStatuses[?(@.name==\"web\")].state.terminated}'"
+          "what": "container web exited with code 1 (Error), restarted 10 times",
+          "command": "kubectl get pod web-79bdf7bdcf-rdfvx -n kd-volume-full -o jsonpath='{.status.containerStatuses[?(@.name==\"web\")].state.terminated}'"
         },
         {
           "object": {
             "kind": "Pod",
             "namespace": "kd-volume-full",
-            "name": "web-79bdf7bdcf-zbgvs"
+            "name": "web-79bdf7bdcf-rdfvx"
           },
           "what": "last lines of container web's log (current run)",
-          "detail": "downloading to /cache/model.bin\ndd: error writing '/cache/model.bin': No space left on device\n17+0 records in\n16+0 records out\n16777216 bytes (16.0MB) copied, 0.051395 seconds, 311.3MB/s",
-          "command": "kubectl logs web-79bdf7bdcf-zbgvs -n kd-volume-full -c web --tail=20"
+          "detail": "downloading to /cache/model.bin\ndd: error writing '/cache/model.bin': No space left on device\n17+0 records in\n16+0 records out\n16777216 bytes (16.0MB) copied, 0.040651 seconds, 393.6MB/s",
+          "command": "kubectl logs web-79bdf7bdcf-rdfvx -n kd-volume-full -c web --tail=20"
         },
         {
           "object": {
             "kind": "Pod",
             "namespace": "kd-volume-full",
-            "name": "web-79bdf7bdcf-zbgvs"
+            "name": "web-79bdf7bdcf-rdfvx"
           },
           "what": "container web mounts volume cache (emptyDir) at /cache",
-          "command": "kubectl get pod web-79bdf7bdcf-zbgvs -n kd-volume-full -o jsonpath='{.spec.volumes[?(@.name==\"cache\")]}'"
+          "command": "kubectl get pod web-79bdf7bdcf-rdfvx -n kd-volume-full -o jsonpath='{.spec.volumes[?(@.name==\"cache\")]}'"
         }
       ],
       "fix": "Raise volume cache's sizeLimit to what the app writes there (it counts toward the container's memory limit, so raise that with it), or use a disk-backed emptyDir or a claim for data of that size. What is already written stays across the container's restarts, so it fails again until the pod is replaced.",
@@ -51,7 +51,7 @@
         {
           "kind": "Pod",
           "namespace": "kd-volume-full",
-          "name": "web-79bdf7bdcf-zbgvs"
+          "name": "web-79bdf7bdcf-rdfvx"
         }
       ]
     }

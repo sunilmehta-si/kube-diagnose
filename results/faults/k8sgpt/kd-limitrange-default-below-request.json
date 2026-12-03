@@ -2,7 +2,7 @@
   "provider": "",
   "errors": null,
   "status": "ProblemDetected",
-  "problems": 3,
+  "problems": 4,
   "results": [
     {
       "kind": "Deployment",
@@ -14,11 +14,25 @@
           "Sensitive": [
             {
               "Unmasked": "kd-limitrange-default-below-request",
-              "Masked": "Vm1xcEMmRSMqamhLQ1ZdVUB7LWpKPHJtKDhpOE5MQF8wcU0="
+              "Masked": "PyY1VEA2MTthbjlZJXQkOWMrPSYmWWcnZjlSNWhQJDV2RVk="
             },
             {
               "Unmasked": "web",
-              "Masked": "VXBp"
+              "Masked": "aS89"
+            }
+          ]
+        },
+        {
+          "Text": "Deployment kd-limitrange-default-below-request/web has condition Progressing=False, reason ProgressDeadlineExceeded: ReplicaSet \"web-6c8ddf67c6\" has timed out progressing.",
+          "KubernetesDoc": "",
+          "Sensitive": [
+            {
+              "Unmasked": "kd-limitrange-default-below-request",
+              "Masked": "Lntjb29TNGdWUl5yVml2MkUqMWhOJHRWYkx8QWVSUFJKWlY="
+            },
+            {
+              "Unmasked": "web",
+              "Masked": "QUtz"
             }
           ]
         }
@@ -31,7 +45,7 @@
       "name": "kd-limitrange-default-below-request/web-6c8ddf67c6",
       "error": [
         {
-          "Text": "Pod \"web-6c8ddf67c6-n2l7b\" is invalid: spec.containers[0].resources.requests: Invalid value: \"256Mi\": must be less than or equal to memory limit of 128Mi",
+          "Text": "Pod \"web-6c8ddf67c6-g4h48\" is invalid: spec.containers[0].resources.requests: Invalid value: \"256Mi\": must be less than or equal to memory limit of 128Mi",
           "KubernetesDoc": "",
           "Sensitive": []
         }

@@ -1,0 +1,17 @@
+{
+  "namespace": "kd-preempted-by-higher-priority",
+  "description": "The node advertises one kd.example.com/slot; Deployment web holds it, and a minute later Deployment train, of PriorityClass kd-faults-preempt-high, asks for it, so the scheduler preempts web's pod and its replacement waits for a slot.",
+  "rule": "KD391",
+  "object": "Deployment/web",
+  "keywords": [
+    [
+      "preempt"
+    ],
+    [
+      "train"
+    ],
+    [
+      "kd-faults-preempt-high"
+    ]
+  ]
+}
