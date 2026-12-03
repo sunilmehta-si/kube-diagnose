@@ -41,6 +41,10 @@ wrong port, on kind ([`testdata/faults`](testdata/faults)). A test keeps this bl
   rests on, each with the kubectl command that shows it. It never claims something is missing from a list it could
   not read: what RBAC hid is reported as a gap.
 - **No AI needed, and nothing leaves your machine.** The diagnosis is deterministic code over what kubectl returns.
+- **An AI client gets the same answer, and no write access.** [`kube-diagnose mcp`](docs/mcp.md) serves the
+  diagnosis as Model Context Protocol tools: the model is handed the computed cause and its evidence to explain,
+  rather than guessing one from raw kubectl output, and the tools can only read, optionally only some namespaces and
+  with names replaced. Then the report does leave your machine, for the client's model.
 - **Read-only by construction.** All kubectl calls go through one allowlist ([`CheckReadOnly`](internal/collect/kubectl.go))
   that refuses anything but `get`, `logs`, `version` and two `config` reads, and the tests hold every command the
   tool prints as evidence to the same allowlist. Secrets are read as key names only, through a kubectl template, so
