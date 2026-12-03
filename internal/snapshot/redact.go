@@ -15,6 +15,9 @@ import (
 	"github.com/sunilmehta-si/kube-diagnose/internal/kube"
 )
 
+// reNodePool finds a NodePool's name in Karpenter's messages: nodepool "gpu", or nodepool: "gpu".
+var reNodePool = regexp.MustCompile(`(?i)nodepool:? "([a-z0-9.-]+)"`)
+
 // Redact returns a copy of the snapshot that can be shared: every namespace, object, node and container name is
 // replaced by a pseudonym wherever it appears (fields, event messages, conditions), image repositories are
 // replaced (tags are kept; Docker Hub's official base images, busybox or ubuntu, are kept whole), IP addresses are replaced, the context name is dropped, and container logs are removed.
@@ -471,6 +474,10 @@ func (r *redactor) collect(s *Snapshot) {
 		r.addName("ns", e.InvolvedObject.Namespace)
 		r.addName("obj", e.InvolvedObject.Name)
 		r.addName("event", e.Metadata.Name)
+		// Karpenter names its NodePools in the events it posts on pods (KD390); the snapshot holds them nowhere else.
+		for _, m := range reNodePool.FindAllStringSubmatch(e.Message, -1) {
+			r.addName("nodepool", m[1])
+		}
 	}
 	// A CronJob's runs are named for it, NAME-<the minute it was scheduled for>, and a diagnosis reads that: a run
 	// that is deleted leaves only its name in events (KD297). The run keeps its CronJob's pseudonym and its suffix,

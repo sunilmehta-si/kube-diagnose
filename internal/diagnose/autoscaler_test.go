@@ -60,6 +60,16 @@ func TestKarpenterAtItsNodePoolLimit(t *testing.T) {
 		t.Errorf("fix %q", f.Fix)
 	}
 
+	// Redacted, the NodePool gets a pseudonym and the finding stands.
+	s.Events[0].Message = `Failed to schedule pod, all available instance types exceed limits for nodepool: "payments-gpu"`
+	red, err := snapshot.Redact(s)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if f := only(t, Diagnose(red)); f.Rule != "KD390" || strings.Contains(f.Cause, "payments-gpu") || !strings.Contains(f.Cause, "NodePool nodepool-") {
+		t.Errorf("redacted: %s %s", f.Rule, f.Cause)
+	}
+
 	s.Events[0].Message = `Failed to schedule pod, incompatible with nodepool "gpu", daemonset overhead={"cpu":"200m"}, did not tolerate nvidia.com/gpu=true:NoSchedule`
 	expect(t, only(t, Diagnose(s)), "KD140", "Pod shop/web", "; Karpenter launches no node for it either: NodePool gpu cannot make a node that fits it")
 }
