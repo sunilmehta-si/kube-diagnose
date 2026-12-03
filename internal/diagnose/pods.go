@@ -588,9 +588,15 @@ func imagePull(ix *index, p kube.Pod, cs kube.ContainerStatus) *problem {
 				fmt.Sprintf("image %s names registry %s, and on node %s that is the node itself, where no registry answers: the image was built on a workstation (podman and buildah name local builds localhost/...) or pushed to a registry there, and the node cannot reach either", image, host, p.Spec.NodeName),
 				"net|"+host, "Push the image to a registry the nodes can reach and use that name, or load it onto the nodes (kind load docker-image, minikube image load) and set imagePullPolicy: IfNotPresent so the kubelet does not pull it.", ev...)
 		}
-		return newProblem(p, cs.Name, "KD103", "Registry cannot be reached", Critical,
-			fmt.Sprintf("the node cannot reach the registry for image %s", image), "net|"+registry(image),
-			"Check the registry host name in the image, and that nodes can resolve and reach it (DNS, egress, proxy).", ev...)
+		cause := fmt.Sprintf("the node cannot reach the registry for image %s", image)
+		fix := "Check the registry host name in the image, and that nodes can resolve and reach it (DNS, egress, proxy)."
+		if c, ok := containerSpec(p, cs.Name); ok && pullsEveryTime(c) {
+			if q := runningImage(ix, p, image); q != "" {
+				cause += fmt.Sprintf("; the image is already on %s (pod %s runs it), but imagePullPolicy %s makes every start pull it again, so while the registry is out of reach no new container of it starts", orNode(p.Spec.NodeName), q, pullPolicy(c))
+				fix += " Until it is back, imagePullPolicy: IfNotPresent (with a tag that is not latest, or a digest) lets the node start containers from the image it has."
+			}
+		}
+		return newProblem(p, cs.Name, "KD103", "Registry cannot be reached", Critical, cause, "net|"+registry(image), fix, ev...)
 	case reDenied.MatchString(msg):
 		if pr := pullSecretProblem(ix, p, cs, image, ev); pr != nil {
 			return pr
@@ -1696,6 +1702,38 @@ func indexedJob(ix *index, p kube.Pod) (*kube.Job, string, bool) {
 		return nil, "", false
 	}
 	return j, cmp.Or(p.Metadata.Annotations["batch.kubernetes.io/job-completion-index"], "?"), true
+}
+
+// pullPolicy is a container's imagePullPolicy as the API defaults it: Always for :latest or no tag, else IfNotPresent.
+func pullPolicy(c kube.Container) string {
+	if c.ImagePullPolicy != "" {
+		return c.ImagePullPolicy
+	}
+	ref := c.Image
+	if strings.Contains(ref, "@") {
+		return "IfNotPresent"
+	}
+	if i := strings.LastIndex(ref, ":"); i < 0 || strings.Contains(ref[i:], "/") || ref[i+1:] == "latest" {
+		return "Always"
+	}
+	return "IfNotPresent"
+}
+
+func pullsEveryTime(c kube.Container) bool { return pullPolicy(c) == "Always" }
+
+// runningImage names another pod on the same node with a running container of the image, which shows the node has it.
+func runningImage(ix *index, p kube.Pod, image string) string {
+	for _, q := range ix.s.Pods {
+		if q.Spec.NodeName != p.Spec.NodeName || p.Spec.NodeName == "" || q.Metadata.Name == p.Metadata.Name && q.Metadata.Namespace == p.Metadata.Namespace {
+			continue
+		}
+		for _, qs := range q.Status.ContainerStatuses {
+			if qs.State.Running != nil && imageOf(q, qs) == image {
+				return q.Metadata.Namespace + "/" + q.Metadata.Name
+			}
+		}
+	}
+	return ""
 }
 
 // lastExit is the container's most recent termination: the current state when it has just exited, else the last

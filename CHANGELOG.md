@@ -31,6 +31,8 @@
 - KD110 names an Indexed Job's failed indexes and the crashed pod's index when the Job retries per index.
 - KD194: a StatefulSet's pod stuck on a node that is down is critical, since no replacement starts under its name,
   and the fix is the node.kubernetes.io/out-of-service taint (non-graceful node shutdown).
+- KD103: when the registry is out of reach and the node already has the image (another pod runs it), a pull policy
+  of Always, set or implied by a latest or missing tag, is named as what keeps new containers from starting.
 - KD112 and KD120: a probe that times out in a container with a CPU limit of 200m or less names the throttling.
 - When the cluster autoscaler or Karpenter says no node group would fit a pending pod, their words join the
   scheduler's finding.
