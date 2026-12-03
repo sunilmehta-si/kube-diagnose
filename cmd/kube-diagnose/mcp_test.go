@@ -87,3 +87,39 @@ func TestMCPOverPipes(t *testing.T) {
 		t.Errorf("stderr: %q", stderr.String())
 	}
 }
+
+// TestMCPDocsTryItRuns runs the docs' shell session: the lines it sends, the flags it uses, and what it says the
+// second answer holds.
+func TestMCPDocsTryItRuns(t *testing.T) {
+	doc, err := os.ReadFile("../../docs/mcp.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	block := strings.Split(strings.Split(string(doc), "## Try it without a client")[1], "```bash\n")[1]
+	block = strings.Split(block, "```")[0]
+	var lines []string
+	for _, m := range regexp.MustCompile(`'(\{.*\})'`).FindAllStringSubmatch(block, -1) {
+		lines = append(lines, m[1])
+	}
+	cmdLine := regexp.MustCompile(`kube-diagnose (mcp .*)`).FindStringSubmatch(block)
+	if len(lines) != 2 || cmdLine == nil {
+		t.Fatalf("cannot read the session from:\n%s", block)
+	}
+	args := strings.Fields(cmdLine[1])
+	for i, a := range args {
+		if strings.HasPrefix(a, "testdata/") {
+			args[i] = "../../" + a
+		}
+	}
+	cmd := exec.Command(os.Args[0], args...)
+	cmd.Env = append(os.Environ(), "KD_AS_MAIN=1", "KUBECONFIG=/dev/null")
+	cmd.Stdin = strings.NewReader(strings.Join(lines, "\n") + "\n")
+	out, err := cmd.Output()
+	if err != nil {
+		t.Fatal(err)
+	}
+	answers := strings.Split(strings.TrimSpace(string(out)), "\n")
+	if len(answers) != 2 || !strings.Contains(answers[1], "KD112") || !strings.Contains(answers[1], "port 9090") {
+		t.Errorf("answers:\n%s", out)
+	}
+}

@@ -49,6 +49,20 @@ Add the server to the client's configuration; for Claude Desktop that is `claude
 A desktop app does not start servers from your shell, so it may not have your `PATH` or `KUBECONFIG`: give the
 absolute path of both binaries and the kubeconfig.
 
+## Try it without a client
+
+The protocol is one JSON message per line, so a shell can play the client. On a recording from the fault suite,
+with no cluster:
+
+```bash
+printf '%s\n' \
+  '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18"}}' \
+  '{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"diagnose","arguments":{}}}' |
+  kube-diagnose mcp --snapshot testdata/faults/kd-liveness-wrong-port.snapshot.json.gz
+```
+
+The second line it prints is the report, as the model would get it: KD112, a liveness probe on the wrong port.
+
 ## Flags
 
 | Flag | Effect |

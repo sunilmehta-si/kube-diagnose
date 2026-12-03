@@ -63,9 +63,12 @@ func TestMCPDocsExamplesUseRealFlags(t *testing.T) {
 		text, n := string(b), 0
 		for _, m := range regexp.MustCompile(`kube-diagnose mcp((?: -[^ #\x60\n]+(?: [a-z0-9,/.-]+)?)*)`).FindAllStringSubmatch(text, -1) {
 			n++
-			for _, f := range regexp.MustCompile(`-+([a-zA-Z-]+)`).FindAllStringSubmatch(m[1], -1) {
-				if !slices.Contains(flags, f[1]) {
-					t.Errorf("%s: %q uses -%s, which is no flag", file, m[0], f[1])
+			for _, tok := range strings.Fields(m[1]) {
+				if !strings.HasPrefix(tok, "-") {
+					continue // a flag's value
+				}
+				if f := strings.TrimLeft(tok, "-"); !slices.Contains(flags, f) {
+					t.Errorf("%s: %q uses -%s, which is no flag", file, m[0], f)
 				}
 			}
 		}
