@@ -5,6 +5,9 @@ import (
 	"fmt"
 	"strings"
 	"testing"
+
+	"github.com/sunilmehta-si/kube-diagnose/internal/diagnose"
+	"github.com/sunilmehta-si/kube-diagnose/internal/kube"
 )
 
 // mcpSession runs `kube-diagnose mcp` with the lines on stdin and returns its answers by id.
@@ -127,5 +130,49 @@ func TestMCPDiagnoseNamesTheNamespaceAsked(t *testing.T) {
 		if c[1] == "get" && c[2] == "pods" && strings.Join(c[len(c)-2:], " ") != "-n payments" {
 			t.Errorf("the call's namespace did not win over -n: %v", c)
 		}
+	}
+}
+
+func TestMCPServesASnapshot(t *testing.T) {
+	env, _, _, calls := testEnv(nil)
+	snap := "../../testdata/faults/kd-liveness-wrong-port.snapshot.json.gz"
+	a := mcpSession(t, env, []string{"--snapshot", snap},
+		call(1, "diagnose", `{}`),
+		call(2, "diagnose", `{"namespace":"kd-liveness-wrong-port"}`),
+		call(3, "diagnose", `{"namespace":"shop"}`))
+	if len(*calls) != 0 {
+		t.Errorf("a snapshot server ran kubectl: %v", *calls)
+	}
+	for _, id := range []float64{1, 2} {
+		if got, isErr := toolText(t, a[id]); isErr || !strings.Contains(got, "KD112") {
+			t.Errorf("call %v:\n%s", id, got)
+		}
+	}
+	if got, isErr := toolText(t, a[3]); !isErr || got != "the snapshot holds namespaces kd-liveness-wrong-port, not shop" {
+		t.Errorf("other namespace: %q", got)
+	}
+}
+
+func TestMCPSnapshotFlags(t *testing.T) {
+	env, _, errb, _ := testEnv(nil)
+	env.Stdin = strings.NewReader("")
+	if code := Run([]string{"mcp", "--snapshot", "x.json", "-n", "shop"}, env); code != 2 || !strings.Contains(errb.String(), "do not apply") {
+		t.Errorf("exit %d: %s", code, errb)
+	}
+	if code := Run([]string{"mcp", "--snapshot", "/nonexistent.json"}, env); code != 2 {
+		t.Errorf("unreadable snapshot: exit %d", code)
+	}
+}
+
+func TestKeepNamespace(t *testing.T) {
+	r := diagnose.Report{Findings: []diagnose.Finding{
+		{Rule: "KD101", Object: kube.Ref{Kind: "Deployment", Namespace: "shop", Name: "web"}},
+		{Rule: "KD101", Object: kube.Ref{Kind: "Deployment", Namespace: "db", Name: "pg"}},
+		{Rule: "KD142", Object: kube.Ref{Kind: "Node", Name: "n1"}, Affects: []kube.Ref{{Kind: "Pod", Namespace: "shop", Name: "web-1"}}},
+		{Rule: "KD142", Object: kube.Ref{Kind: "Node", Name: "n2"}, Affects: []kube.Ref{{Kind: "Pod", Namespace: "db", Name: "pg-0"}}},
+	}}
+	keepNamespace(&r, "shop")
+	if len(r.Findings) != 2 || r.Findings[0].Object.Name != "web" || r.Findings[1].Object.Name != "n1" {
+		t.Errorf("kept %v", r.Findings)
 	}
 }

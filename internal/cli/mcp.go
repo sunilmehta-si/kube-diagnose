@@ -4,11 +4,13 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/sunilmehta-si/kube-diagnose/internal/diagnose"
 	"github.com/sunilmehta-si/kube-diagnose/internal/mcp"
 	"github.com/sunilmehta-si/kube-diagnose/internal/report"
+	"github.com/sunilmehta-si/kube-diagnose/internal/snapshot"
 )
 
 const mcpUsage = `Usage: kube-diagnose mcp [flags]
@@ -20,7 +22,7 @@ Flags:
 `
 
 const mcpInstructions = `kube-diagnose finds why Kubernetes workloads are broken and shows the evidence for each cause. It only reads
-the cluster. Rules have IDs like KD101; list_rules finds them and explain_rule says what one detects.`
+the cluster (or, when the server was started with --snapshot, a recording of it). Rules have IDs like KD101; list_rules finds them and explain_rule says what one detects.`
 
 // readOnly describes every kube-diagnose tool: nothing is changed, and the same call gives the same answer while
 // the cluster stays as it is.
@@ -30,6 +32,7 @@ func serveMCP(args []string, env Env) int {
 	var sf scopeFlags
 	fs := newFlagSet("kube-diagnose mcp", env, mcpUsage)
 	sf.register(fs)
+	snap := fs.String("snapshot", "", "serve this snapshot file (from kube-diagnose record) instead of a cluster")
 	if err := fs.Parse(args); err != nil {
 		return parseExit(err)
 	}
@@ -37,7 +40,19 @@ func serveMCP(args []string, env Env) int {
 		fmt.Fprintf(env.Stderr, "kube-diagnose mcp: unexpected argument %q\n", fs.Arg(0))
 		return 2
 	}
-	s := newMCPServer(&sf, env)
+	src := source{scope: sf, env: env}
+	if *snap != "" {
+		if sf.namespace != "" || sf.allNamespaces || sf.context != "" {
+			fmt.Fprintln(env.Stderr, "kube-diagnose mcp: --snapshot reads a file; -n, -A and --context do not apply")
+			return 2
+		}
+		var err error
+		if src.snap, err = snapshot.Read(*snap); err != nil {
+			fmt.Fprintf(env.Stderr, "kube-diagnose mcp: %v\n", err)
+			return 2
+		}
+	}
+	s := newMCPServer(&src)
 	ctx, stop := interruptible()
 	defer stop()
 	if err := s.Serve(ctx, env.Stdin, env.Stdout); err != nil {
@@ -47,15 +62,58 @@ func serveMCP(args []string, env Env) int {
 	return 0
 }
 
-func newMCPServer(sf *scopeFlags, env Env) *mcp.Server {
+// source is where the diagnose tool reads from: the cluster, or a snapshot read once at start.
+type source struct {
+	scope scopeFlags
+	env   Env
+	snap  *snapshot.Snapshot
+}
+
+// read returns the snapshot to diagnose for a call, and the namespace whose findings to keep ("" for all).
+func (src *source) read(ctx context.Context, namespace string, all bool) (*snapshot.Snapshot, string, error) {
+	if src.snap != nil {
+		if namespace != "" && len(src.snap.Namespaces) > 0 && !slices.Contains(src.snap.Namespaces, namespace) {
+			return nil, "", fmt.Errorf("the snapshot holds namespaces %s, not %s", strings.Join(src.snap.Namespaces, ", "), namespace)
+		}
+		return src.snap, namespace, nil
+	}
+	scope := src.scope
+	if namespace != "" || all {
+		scope.namespace, scope.allNamespaces = namespace, all
+	}
+	s, err := scope.collect(ctx, src.env)
+	return s, "", err
+}
+
+// keepNamespace leaves the findings about one namespace: those on its objects, and cluster-wide ones (a node, a
+// storage class) that break something in it.
+func keepNamespace(r *diagnose.Report, ns string) {
+	if ns == "" {
+		return
+	}
+	kept := r.Findings[:0]
+	for _, f := range r.Findings {
+		in := f.Object.Namespace == ns
+		for _, a := range f.Affects {
+			in = in || a.Namespace == ns
+		}
+		if in {
+			kept = append(kept, f)
+		}
+	}
+	r.Findings = kept
+	r.Namespaces = []string{ns}
+}
+
+func newMCPServer(src *source) *mcp.Server {
 	return &mcp.Server{
 		Info:         mcp.Info{Name: "kube-diagnose", Title: "kube-diagnose", Version: version},
 		Instructions: mcpInstructions,
-		Tools:        []mcp.Tool{diagnoseTool(sf, env), listRulesTool(), explainRuleTool()},
+		Tools:        []mcp.Tool{diagnoseTool(src), listRulesTool(), explainRuleTool()},
 	}
 }
 
-func diagnoseTool(sf *scopeFlags, env Env) mcp.Tool {
+func diagnoseTool(src *source) mcp.Tool {
 	return mcp.Tool{
 		Name:  "diagnose",
 		Title: "Diagnose Kubernetes workloads",
@@ -88,15 +146,12 @@ func diagnoseTool(sf *scopeFlags, env Env) mcp.Tool {
 			if err != nil {
 				return mcp.Result{}, fmt.Errorf("ignore: %v; list_rules lists them", err)
 			}
-			scope := *sf
-			if a.Namespace != "" || a.AllNamespaces {
-				scope.namespace, scope.allNamespaces = a.Namespace, a.AllNamespaces
-			}
-			s, err := scope.collect(ctx, env)
+			s, only, err := src.read(ctx, a.Namespace, a.AllNamespaces)
 			if err != nil {
 				return mcp.Result{}, err
 			}
 			r := diagnose.Diagnose(s)
+			keepNamespace(&r, only)
 			dropRules(&r, ignored)
 			var b strings.Builder
 			if err := report.Text(&b, r, report.Style{}); err != nil {
