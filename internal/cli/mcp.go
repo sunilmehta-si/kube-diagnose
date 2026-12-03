@@ -33,6 +33,7 @@ func serveMCP(args []string, env Env) int {
 	fs := newFlagSet("kube-diagnose mcp", env, mcpUsage)
 	sf.register(fs)
 	snap := fs.String("snapshot", "", "serve this snapshot file (from kube-diagnose record) instead of a cluster")
+	redact := fs.Bool("redact", false, "replace names, images and IP addresses with pseudonyms and drop logs before the client sees them")
 	allow := fs.String("allow-namespaces", "", "comma-separated namespaces the client may read; no others, and not -A")
 	if err := fs.Parse(args); err != nil {
 		return parseExit(err)
@@ -41,7 +42,7 @@ func serveMCP(args []string, env Env) int {
 		fmt.Fprintf(env.Stderr, "kube-diagnose mcp: unexpected argument %q\n", fs.Arg(0))
 		return 2
 	}
-	src := source{scope: sf, env: env}
+	src := source{scope: sf, env: env, redact: *redact}
 	for _, ns := range strings.Split(*allow, ",") {
 		if ns = strings.TrimSpace(ns); ns == "" {
 			continue
@@ -70,7 +71,13 @@ func serveMCP(args []string, env Env) int {
 			return 2
 		}
 		var err error
-		if src.snap, err = snapshot.Read(*snap); err != nil {
+		if src.orig, err = snapshot.Read(*snap); err == nil {
+			src.snap = src.orig
+			if *redact {
+				src.snap, err = snapshot.Redact(src.orig)
+			}
+		}
+		if err != nil {
 			fmt.Fprintf(env.Stderr, "kube-diagnose mcp: %v\n", err)
 			return 2
 		}
@@ -90,6 +97,9 @@ type source struct {
 	scope scopeFlags
 	env   Env
 	snap  *snapshot.Snapshot
+	orig  *snapshot.Snapshot // the snapshot as read, when snap is its redacted copy
+	// redact replaces names before a report leaves the server.
+	redact bool
 	// allowed, when set, are the only namespaces a call may read.
 	allowed []string
 }
@@ -108,16 +118,28 @@ func (src *source) read(ctx context.Context, namespace string, all bool) (*snaps
 		}
 	}
 	if src.snap != nil {
-		if namespace != "" && len(src.snap.Namespaces) > 0 && !slices.Contains(src.snap.Namespaces, namespace) {
-			return nil, "", fmt.Errorf("the snapshot holds namespaces %s, not %s", strings.Join(src.snap.Namespaces, ", "), namespace)
+		held := src.orig.Namespaces
+		if namespace == "" || len(held) == 0 {
+			if namespace != "" && src.redact {
+				return nil, "", fmt.Errorf("the snapshot was read from every namespace and is redacted: name no namespace")
+			}
+			return src.snap, namespace, nil
 		}
-		return src.snap, namespace, nil
+		i := slices.Index(held, namespace)
+		if i < 0 {
+			return nil, "", fmt.Errorf("the snapshot holds namespaces %s, not %s", strings.Join(held, ", "), namespace)
+		}
+		// Redaction replaces the list in place, so the redacted copy's i-th namespace is this one's pseudonym.
+		return src.snap, src.snap.Namespaces[i], nil
 	}
 	scope := src.scope
 	if namespace != "" || all {
 		scope.namespace, scope.allNamespaces = namespace, all
 	}
 	s, err := scope.collect(ctx, src.env)
+	if err == nil && src.redact {
+		s, err = snapshot.Redact(s)
+	}
 	return s, "", err
 }
 
@@ -157,11 +179,20 @@ func allowedNote(allowed []string) string {
 	return "Only these namespaces may be read: " + strings.Join(allowed, ", ") + ". "
 }
 
+// redactedNote warns the model that the names it reads are not the cluster's, so it does not hand them to kubectl.
+func redactedNote(redact bool) string {
+	if !redact {
+		return ""
+	}
+	return "Names, images and IP addresses in the report are pseudonyms (ns-1a2b3c4d), and logs are left out: " +
+		"ask the user for the real name before suggesting a command. "
+}
+
 func diagnoseTool(src *source) mcp.Tool {
 	return mcp.Tool{
 		Name:  "diagnose",
 		Title: "Diagnose Kubernetes workloads",
-		Description: allowedNote(src.allowed) + "Reads a namespace (or every namespace) through kubectl, read-only, and reports each root cause " +
+		Description: allowedNote(src.allowed) + redactedNote(src.redact) + "Reads a namespace (or every namespace) through kubectl, read-only, and reports each root cause " +
 			"of a broken workload: the rule, the object to change, the evidence with the kubectl command that shows " +
 			"it, and the fix. Without arguments it reads the namespace the server was started for, or the kubectl " +
 			"context's.",

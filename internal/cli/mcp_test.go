@@ -221,3 +221,34 @@ func TestMCPAllowNamespacesFlags(t *testing.T) {
 		}
 	}
 }
+
+func TestMCPRedact(t *testing.T) {
+	snap := "../../testdata/faults/kd-liveness-wrong-port.snapshot.json.gz"
+	env, _, _, _ := testEnv(broken())
+	a := mcpSession(t, env, []string{"--redact"},
+		`{"jsonrpc":"2.0","id":1,"method":"tools/list"}`,
+		call(2, "diagnose", `{"namespace":"shop"}`))
+	desc := a[1]["result"].(map[string]any)["tools"].([]any)[0].(map[string]any)["description"].(string)
+	if !strings.Contains(desc, "pseudonyms") {
+		t.Errorf("the model is not told: %q", desc)
+	}
+	got, isErr := toolText(t, a[2])
+	if isErr || !strings.Contains(got, "KD101") {
+		t.Fatalf("redacted cluster report:\n%s", got)
+	}
+	for _, name := range []string{"shop", "web-1", "registry.example.com"} {
+		if strings.Contains(got, name) {
+			t.Errorf("%q left in the redacted report:\n%s", name, got)
+		}
+	}
+
+	env, _, _, _ = testEnv(nil)
+	a = mcpSession(t, env, []string{"--redact", "--snapshot", snap},
+		call(1, "diagnose", `{}`), call(2, "diagnose", `{"namespace":"kd-liveness-wrong-port"}`))
+	for _, id := range []float64{1, 2} {
+		got, isErr := toolText(t, a[id])
+		if isErr || !strings.Contains(got, "KD112") || strings.Contains(got, "liveness-wrong-port") {
+			t.Errorf("redacted snapshot, call %v:\n%s", id, got)
+		}
+	}
+}
