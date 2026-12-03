@@ -259,10 +259,12 @@ func diagnoseTool(src *source) mcp.Tool {
 			if err != nil {
 				return mcp.Result{}, fmt.Errorf("ignore: %v; list_rules lists them", err)
 			}
+			mcp.Progress(ctx, 0, 2, "reading the cluster")
 			s, only, err := src.read(ctx, a.Namespace, a.AllNamespaces)
 			if err != nil {
 				return mcp.Result{}, err
 			}
+			mcp.Progress(ctx, 1, 2, fmt.Sprintf("diagnosing %d pods, %d events", len(s.Pods), len(s.Events)))
 			r := diagnose.Diagnose(s)
 			keepNamespace(&r, only)
 			dropRules(&r, ignored)

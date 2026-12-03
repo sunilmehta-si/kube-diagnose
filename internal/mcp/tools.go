@@ -51,6 +51,9 @@ func (s *Server) call(ctx context.Context, params json.RawMessage) (any, error) 
 	var p struct {
 		Name      string          `json:"name"`
 		Arguments json.RawMessage `json:"arguments"`
+		Meta      struct {
+			ProgressToken json.RawMessage `json:"progressToken"`
+		} `json:"_meta"`
 	}
 	if err := json.Unmarshal(params, &p); err != nil || p.Name == "" {
 		return nil, &rpcError{codeInvalidParams, "tools/call needs params.name"}
@@ -62,6 +65,12 @@ func (s *Server) call(ctx context.Context, params json.RawMessage) (any, error) 
 		args := p.Arguments
 		if len(args) == 0 || string(args) == "null" {
 			args = json.RawMessage("{}")
+		}
+		if tok := p.Meta.ProgressToken; len(tok) > 0 && string(tok) != "null" {
+			ctx = context.WithValue(ctx, progressKey{}, func(done, total int, message string) {
+				s.write(map[string]any{"jsonrpc": "2.0", "method": "notifications/progress", "params": map[string]any{
+					"progressToken": tok, "progress": done, "total": total, "message": message}})
+			})
 		}
 		res, err := t.Call(ctx, args)
 		if err != nil {
@@ -84,4 +93,14 @@ func Decode(args json.RawMessage, v any) error {
 		return fmt.Errorf("arguments: %v", err)
 	}
 	return nil
+}
+
+type progressKey struct{}
+
+// Progress tells the client how far a call has got, when it asked to be told (a progressToken in the call's
+// _meta); otherwise it does nothing. A client may keep a long call alive while progress arrives.
+func Progress(ctx context.Context, done, total int, message string) {
+	if f, ok := ctx.Value(progressKey{}).(func(int, int, string)); ok {
+		f(done, total, message)
+	}
 }

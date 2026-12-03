@@ -3,6 +3,7 @@ package cli
 import (
 	"encoding/json"
 	"fmt"
+	"slices"
 	"strings"
 	"testing"
 
@@ -24,7 +25,11 @@ func mcpSession(t *testing.T, env Env, args []string, lines ...string) map[float
 		if err := json.Unmarshal([]byte(l), &m); err != nil {
 			t.Fatalf("stdout carries something other than protocol messages: %q", l)
 		}
-		answers[m["id"].(float64)] = m
+		id, ok := m["id"].(float64)
+		if !ok {
+			id = -float64(len(answers) + 1) // a notification: kept under a negative key, in order
+		}
+		answers[id] = m
 	}
 	return answers
 }
@@ -312,5 +317,21 @@ func TestMCPDiagnoseCapsTheReport(t *testing.T) {
 		if _, isErr := toolText(t, a[id]); !isErr {
 			t.Errorf("call %v accepted", id)
 		}
+	}
+}
+
+func TestMCPDiagnoseReportsProgress(t *testing.T) {
+	env, _, _, _ := testEnv(broken())
+	a := mcpSession(t, env, nil,
+		`{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"diagnose","arguments":{},"_meta":{"progressToken":7}}}`)
+	var got []string
+	for id, m := range a {
+		if id < 0 && m["method"] == "notifications/progress" {
+			got = append(got, m["params"].(map[string]any)["message"].(string))
+		}
+	}
+	slices.Sort(got)
+	if strings.Join(got, "|") != "diagnosing 1 pods, 1 events|reading the cluster" {
+		t.Errorf("progress %q", got)
 	}
 }

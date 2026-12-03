@@ -151,3 +151,32 @@ func byID(t *testing.T, msgs []map[string]any, n int) []map[string]any {
 	}
 	return out
 }
+
+func TestProgressIsSentOnlyWhenAsked(t *testing.T) {
+	s := &Server{Tools: []Tool{{Name: "steps", InputSchema: json.RawMessage(`{"type":"object"}`),
+		Call: func(ctx context.Context, _ json.RawMessage) (Result, error) {
+			Progress(ctx, 1, 2, "reading")
+			Progress(ctx, 2, 2, "done")
+			return Text("ok"), nil
+		}}}}
+	msgs := session(t, s, `{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"steps","_meta":{"progressToken":"p1"}}}`)
+	if len(msgs) != 3 {
+		t.Fatalf("want 2 progress notifications and the answer: %v", msgs)
+	}
+	for i, want := range []string{"reading", "done"} {
+		p := msgs[i]["params"].(map[string]any)
+		if msgs[i]["method"] != "notifications/progress" || p["progressToken"] != "p1" || p["message"] != want ||
+			p["progress"] != float64(i+1) || p["total"] != float64(2) {
+			t.Errorf("notification %d: %v", i, msgs[i])
+		}
+		if _, ok := msgs[i]["id"]; ok {
+			t.Errorf("a notification carries no id: %v", msgs[i])
+		}
+	}
+	if msgs[2]["id"] != float64(1) {
+		t.Errorf("answer %v", msgs[2])
+	}
+	if msgs := session(t, s, `{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"steps"}}`); len(msgs) != 1 {
+		t.Errorf("progress without a token: %v", msgs)
+	}
+}
