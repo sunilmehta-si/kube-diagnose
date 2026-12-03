@@ -202,6 +202,14 @@ kube-diagnose rules cronjob            # the rules that mention every word given
 kube-diagnose rules KD14               # a range: KD14 is scheduling (docs/rules.md lists the ranges)
 ```
 
+For an AI client, `kube-diagnose mcp` serves the same diagnosis as [Model Context Protocol](docs/mcp.md) tools over
+stdio, read-only, optionally limited to some namespaces (`--allow-namespaces`) and with names replaced
+(`--redact`):
+
+```bash
+claude mcp add kube-diagnose -- kube-diagnose mcp -n shop    # Claude Code; docs/mcp.md has Claude Desktop
+```
+
 It needs permission to `get` and `list` pods, events, Services, EndpointSlices, Ingresses, workloads, Jobs, CronJobs,
 HorizontalPodAutoscalers, PodDisruptionBudgets, claims, NetworkPolicies, ResourceQuotas, ServiceAccounts, Roles,
 RoleBindings, ConfigMaps and Secrets in the namespace, nodes, StorageClasses, IngressClasses, RuntimeClasses,

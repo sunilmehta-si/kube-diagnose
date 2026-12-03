@@ -57,6 +57,7 @@ Usage:
   kube-diagnose record -n shop -o s.json.gz   save what it reads, to diagnose later or elsewhere
   kube-diagnose record -n shop --redact -o s.json.gz   the same with names replaced, to share in an issue
   kube-diagnose rules [KD101 | KD14 | words]   list the rules, explain one, list a range, or find those that mention words
+  kube-diagnose mcp -n shop               serve kube-diagnose to an AI client as MCP tools (docs/mcp.md)
   kube-diagnose version
 
 Flags:

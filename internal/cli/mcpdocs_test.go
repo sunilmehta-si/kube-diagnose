@@ -1,0 +1,103 @@
+package cli
+
+import (
+	"encoding/json"
+	"os"
+	"regexp"
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/sunilmehta-si/kube-diagnose/internal/mcp"
+)
+
+// mcpFlags returns the flags `kube-diagnose mcp -h` prints.
+func mcpFlags(t *testing.T) []string {
+	env, _, errb, _ := testEnv(nil)
+	env.Stdin = strings.NewReader("")
+	Run([]string{"mcp", "-h"}, env)
+	var names []string
+	for _, m := range regexp.MustCompile(`(?m)^  -([a-z-]+|[A-Za-z])`).FindAllStringSubmatch(errb.String(), -1) {
+		names = append(names, m[1])
+	}
+	if len(names) < 5 {
+		t.Fatalf("no flags in the help:\n%s", errb)
+	}
+	return names
+}
+
+func TestMCPDocsFlagTableIsTheFlags(t *testing.T) {
+	doc, err := os.ReadFile("../../docs/mcp.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	table := strings.Split(strings.Split(string(doc), "## Flags")[1], "\n## ")[0]
+	var documented []string
+	for _, m := range regexp.MustCompile("`--?([a-zA-Z-]+)`").FindAllStringSubmatch(table, -1) {
+		documented = append(documented, m[1])
+	}
+	flags := mcpFlags(t)
+	for _, f := range flags {
+		if !slices.Contains(documented, f) {
+			t.Errorf("flag -%s is not in docs/mcp.md", f)
+		}
+	}
+	for _, f := range documented {
+		if !slices.Contains(flags, f) {
+			t.Errorf("docs/mcp.md documents -%s, which is no flag", f)
+		}
+	}
+	for _, v := range mcp.Versions {
+		if !strings.Contains(string(doc), v) {
+			t.Errorf("docs/mcp.md does not name protocol revision %s", v)
+		}
+	}
+}
+
+// TestMCPDocsExamplesUseRealFlags checks every `kube-diagnose mcp` command line and the client configuration in
+// the README and docs/mcp.md.
+func TestMCPDocsExamplesUseRealFlags(t *testing.T) {
+	flags := mcpFlags(t)
+	for _, file := range []string{"../../README.md", "../../docs/mcp.md"} {
+		b, _ := os.ReadFile(file)
+		text, n := string(b), 0
+		for _, m := range regexp.MustCompile(`kube-diagnose mcp((?: -[^ #\x60\n]+(?: [a-z0-9,/.-]+)?)*)`).FindAllStringSubmatch(text, -1) {
+			n++
+			for _, f := range regexp.MustCompile(`-+([a-zA-Z-]+)`).FindAllStringSubmatch(m[1], -1) {
+				if !slices.Contains(flags, f[1]) {
+					t.Errorf("%s: %q uses -%s, which is no flag", file, m[0], f[1])
+				}
+			}
+		}
+		if n == 0 {
+			t.Errorf("%s has no kube-diagnose mcp example", file)
+		}
+		if blocks := strings.Split(text, "```json\n"); len(blocks) > 1 {
+			var cfg struct {
+				MCPServers map[string]struct {
+					Args []string `json:"args"`
+				} `json:"mcpServers"`
+			}
+			if err := json.Unmarshal([]byte(strings.Split(blocks[1], "```")[0]), &cfg); err != nil {
+				t.Fatalf("%s: client configuration: %v", file, err)
+			}
+			args := cfg.MCPServers["kube-diagnose"].Args
+			if len(args) == 0 || args[0] != "mcp" {
+				t.Errorf("%s: args %v", file, args)
+			}
+			for _, a := range args[1:] {
+				if strings.HasPrefix(a, "-") && !slices.Contains(flags, strings.TrimLeft(a, "-")) {
+					t.Errorf("%s: configuration uses %s, which is no flag", file, a)
+				}
+			}
+		}
+	}
+}
+
+func TestMCPToolsAreAllReadOnlyAndIdempotent(t *testing.T) {
+	for _, tool := range newMCPServer(&source{}).Tools {
+		if a := tool.Annotations; a == nil || !a.ReadOnly || !a.Idempotent || a.Destructive {
+			t.Errorf("%s: %+v", tool.Name, tool.Annotations)
+		}
+	}
+}
