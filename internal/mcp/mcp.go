@@ -1,0 +1,165 @@
+// Package mcp is a Model Context Protocol server over stdio: JSON-RPC 2.0 messages, one per line, read from the
+// client on stdin and answered on stdout. It implements what kube-diagnose needs to offer read-only tools to an
+// AI client (initialize, ping, tools/list, tools/call, cancellation) and nothing else, with the standard library.
+package mcp
+
+import (
+	"bufio"
+	"bytes"
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"slices"
+	"sync"
+)
+
+// Versions are the protocol revisions this server speaks, newest first. A client that asks for one of them gets it;
+// a client that asks for another gets the newest, and decides whether it can go on.
+var Versions = []string{"2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"}
+
+// JSON-RPC error codes.
+const (
+	codeParse          = -32700
+	codeInvalidRequest = -32600
+	codeMethodNotFound = -32601
+	codeInvalidParams  = -32602
+	codeInternal       = -32603
+)
+
+// Info names the server to the client.
+type Info struct {
+	Name    string `json:"name"`
+	Title   string `json:"title,omitempty"`
+	Version string `json:"version"`
+}
+
+// Server answers one client.
+type Server struct {
+	Info Info
+	// Instructions tell the client's model what the server is for and how to use it.
+	Instructions string
+
+	out sync.Mutex // one message at a time on stdout
+	w   io.Writer
+}
+
+type request struct {
+	JSONRPC string          `json:"jsonrpc"`
+	ID      json.RawMessage `json:"id,omitempty"`
+	Method  string          `json:"method"`
+	Params  json.RawMessage `json:"params,omitempty"`
+}
+
+// notification reports whether the message expects no answer: it has no id.
+func (r *request) notification() bool { return len(r.ID) == 0 }
+
+type rpcError struct {
+	Code    int    `json:"code"`
+	Message string `json:"message"`
+}
+
+func (e *rpcError) Error() string { return e.Message }
+
+type response struct {
+	JSONRPC string          `json:"jsonrpc"`
+	ID      json.RawMessage `json:"id"`
+	Result  any             `json:"result,omitempty"`
+	Error   *rpcError       `json:"error,omitempty"`
+}
+
+// Serve reads messages from r and writes the answers to w until r ends or ctx is done.
+func (s *Server) Serve(ctx context.Context, r io.Reader, w io.Writer) error {
+	s.w = w
+	br := bufio.NewReader(r)
+	for {
+		if ctx.Err() != nil {
+			return nil
+		}
+		line, err := br.ReadBytes('\n')
+		if line = bytes.TrimSpace(line); len(line) > 0 {
+			s.handle(ctx, line)
+		}
+		if errors.Is(err, io.EOF) {
+			return nil
+		}
+		if err != nil {
+			return err
+		}
+	}
+}
+
+func (s *Server) handle(ctx context.Context, line []byte) {
+	var req request
+	if err := json.Unmarshal(line, &req); err != nil {
+		// A batch (a JSON array) was removed from the protocol in 2025-06-18 and is refused like any other non-object.
+		s.reply(json.RawMessage("null"), nil, &rpcError{codeParse, "parse error: each line must be one JSON-RPC object"})
+		return
+	}
+	if req.JSONRPC != "2.0" || req.Method == "" {
+		if !req.notification() {
+			s.reply(req.ID, nil, &rpcError{codeInvalidRequest, `invalid request: jsonrpc must be "2.0" and method set`})
+		}
+		return
+	}
+	result, err := s.dispatch(ctx, &req)
+	if req.notification() {
+		return
+	}
+	var re *rpcError
+	if err != nil && !errors.As(err, &re) {
+		re = &rpcError{codeInternal, err.Error()}
+	}
+	s.reply(req.ID, result, re)
+}
+
+func (s *Server) dispatch(_ context.Context, req *request) (any, error) {
+	switch req.Method {
+	case "initialize":
+		return s.initialize(req.Params)
+	case "ping":
+		return struct{}{}, nil
+	}
+	if req.notification() {
+		return nil, nil // notifications/initialized and any other the server has no use for
+	}
+	return nil, &rpcError{codeMethodNotFound, "method not found: " + req.Method}
+}
+
+func (s *Server) initialize(params json.RawMessage) (any, error) {
+	var p struct {
+		ProtocolVersion string `json:"protocolVersion"`
+	}
+	if err := json.Unmarshal(params, &p); err != nil || p.ProtocolVersion == "" {
+		return nil, &rpcError{codeInvalidParams, "initialize needs params.protocolVersion"}
+	}
+	version := Versions[0]
+	if slices.Contains(Versions, p.ProtocolVersion) {
+		version = p.ProtocolVersion
+	}
+	return map[string]any{
+		"protocolVersion": version,
+		"capabilities":    map[string]any{},
+		"serverInfo":      s.Info,
+		"instructions":    s.Instructions,
+	}, nil
+}
+
+func (s *Server) reply(id json.RawMessage, result any, err *rpcError) {
+	resp := response{JSONRPC: "2.0", ID: id, Error: err}
+	if err == nil {
+		resp.Result = result
+	}
+	s.write(resp)
+}
+
+func (s *Server) write(msg any) {
+	b, err := json.Marshal(msg)
+	if err != nil {
+		b = fmt.Appendf(nil, `{"jsonrpc":"2.0","id":null,"error":{"code":%d,"message":%q}}`, codeInternal, err.Error())
+	}
+	s.out.Lock()
+	defer s.out.Unlock()
+	s.w.Write(append(b, '\n'))
+}
