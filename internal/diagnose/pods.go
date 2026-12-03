@@ -1668,7 +1668,31 @@ func crash(ix *index, p kube.Pod, cs kube.ContainerStatus) *problem {
 		ev = append(ev, Evidence{Object: j.Ref(), What: "Job condition Failed: PodFailurePolicy", Detail: c.Message,
 			Command: cmdGet("job", j.Metadata.Namespace, j.Metadata.Name, `{.spec.podFailurePolicy}{"\n"}{.status.conditions[?(@.type=="Failed")]}`)})
 	}
+	if j, idx, ok := indexedJob(ix, p); ok && j.Status.FailedIndexes != nil && *j.Status.FailedIndexes != "" {
+		failed := *j.Status.FailedIndexes
+		cause += fmt.Sprintf("; Job %s gives each index its own retries (backoffLimitPerIndex %d), and index %s, this pod's, used them up (failed indexes: %s)", j.Metadata.Name, *j.Spec.BackoffLimitPerIndex, idx, failed)
+		if c, ok := kube.FindCondition(j.Status.Conditions, "Failed"); ok && c.Status == "True" {
+			cause += fmt.Sprintf(", so the Job failed (%s) once the other indexes ended", c.Reason)
+		} else {
+			cause += ", and the Job runs the other indexes on and then fails"
+		}
+		ev = append(ev, Evidence{Object: j.Ref(), What: "Job's failed indexes: " + failed,
+			Command: cmdGet("job", j.Metadata.Namespace, j.Metadata.Name, `{.status.failedIndexes}{" of "}{.spec.completions}{", backoffLimitPerIndex "}{.spec.backoffLimitPerIndex}`)})
+	}
 	return newProblem(p, cs.Name, rule, title, Critical, cause, "exit|"+strconv.Itoa(int(t.ExitCode)), fix, ev...)
+}
+
+// indexedJob returns the Job that owns the pod when it is an Indexed Job with retries per index, and the pod's index.
+func indexedJob(ix *index, p kube.Pod) (*kube.Job, string, bool) {
+	o, ok := p.Metadata.Controller()
+	if !ok || o.Kind != "Job" {
+		return nil, "", false
+	}
+	j, ok := ix.jobs[kube.Ref{Kind: "Job", Namespace: p.Metadata.Namespace, Name: o.Name}]
+	if !ok || j.Spec.CompletionMode != "Indexed" || j.Spec.BackoffLimitPerIndex == nil {
+		return nil, "", false
+	}
+	return j, cmp.Or(p.Metadata.Annotations["batch.kubernetes.io/job-completion-index"], "?"), true
 }
 
 // lastExit is the container's most recent termination: the current state when it has just exited, else the last

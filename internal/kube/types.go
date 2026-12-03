@@ -900,13 +900,20 @@ type Job struct {
 		// any other value to that controller.
 		ManagedBy string      `json:"managedBy,omitempty"`
 		Template  PodTemplate `json:"template"`
+		// CompletionMode Indexed gives each pod an index; BackoffLimitPerIndex gives each index its own retries, and
+		// MaxFailedIndexes ends the Job early once that many indexes have failed.
+		CompletionMode       string `json:"completionMode,omitempty"`
+		BackoffLimitPerIndex *int32 `json:"backoffLimitPerIndex,omitempty"`
+		MaxFailedIndexes     *int32 `json:"maxFailedIndexes,omitempty"`
 	} `json:"spec"`
 	Status struct {
-		StartTime  *time.Time  `json:"startTime,omitempty"`
-		Active     int32       `json:"active,omitempty"`
-		Succeeded  int32       `json:"succeeded,omitempty"`
-		Failed     int32       `json:"failed,omitempty"`
-		Conditions []Condition `json:"conditions,omitempty"`
+		// FailedIndexes lists, as ranges ("1,3-5"), the indexes that used up their retries.
+		FailedIndexes *string     `json:"failedIndexes,omitempty"`
+		StartTime     *time.Time  `json:"startTime,omitempty"`
+		Active        int32       `json:"active,omitempty"`
+		Succeeded     int32       `json:"succeeded,omitempty"`
+		Failed        int32       `json:"failed,omitempty"`
+		Conditions    []Condition `json:"conditions,omitempty"`
 	} `json:"status"`
 }
 
