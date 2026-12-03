@@ -2070,6 +2070,10 @@ func livenessKilled(ix *index, p kube.Pod, cs kube.ContainerStatus) *problem {
 		}
 		cause = fmt.Sprintf("container %s's %s probe times out: the app does not answer within the probe's %ds timeoutSeconds, so the kubelet restarts it (%d restarts)", cs.Name, kind, limit, cs.RestartCount)
 		fix = fmt.Sprintf("Raise the probe's timeoutSeconds above how long the check takes under load (it is %ds), keep the health endpoint cheap, or find why the app stops answering.", limit)
+		if note, tip := cpuThrottled(c); note != "" {
+			cause += note
+			fix = tip + " " + fix
+		}
 	}
 	if exe := probeExecMissing(ix, p, cs.Name, kind); exe != "" {
 		cause = fmt.Sprintf("container %s's %s probe %s, so the probe can never pass and the kubelet restarts the container (%d restarts)", cs.Name, kind, probeExecWhy(exe, imageOf(p, cs)), cs.RestartCount)
@@ -2205,6 +2209,10 @@ func probeProblem(ix *index, p kube.Pod, cs kube.ContainerStatus) *problem {
 			}
 			cause = fmt.Sprintf("container %s runs but its readiness probe times out: the app does not answer within the probe's %ds timeoutSeconds, so it gets no traffic", cs.Name, limit)
 			fix = fmt.Sprintf("Raise the readiness probe's timeoutSeconds above how long the check takes (it is %ds), or make the health check cheaper: one that waits on a database or another service is slow whenever they are.", limit)
+			if note, tip := cpuThrottled(c); note != "" {
+				cause += note
+				fix = tip + " " + fix
+			}
 		}
 		if exe := probeExecMissing(ix, p, cs.Name, "readiness"); exe != "" {
 			cause = fmt.Sprintf("container %s's readiness probe %s, so the probe can never pass and the container gets no traffic", cs.Name, probeExecWhy(exe, imageOf(p, cs)))
@@ -2343,6 +2351,22 @@ func csiMissing(p kube.Pod, driver string, e kube.Event) *problem {
 var reProbeTimeout = regexp.MustCompile(`Client\.Timeout exceeded|context deadline exceeded|command timed out|command ".*" timed out|i/o timeout`)
 
 // probeTimedOut reports whether the newest failure of the probe of the given kind was a timeout.
+// tightCPU is the CPU limit at or below which a probe that times out is likely waiting on throttling: in each 100 ms
+// period the container may run for limit × 100 ms, and a burst of work (a garbage collection, a request) uses that up
+// and leaves the health check to wait for the next period.
+const tightCPU = 0.2
+
+// cpuThrottled says, for a container whose probe times out, when its CPU limit is low enough to be the reason.
+func cpuThrottled(c kube.Container) (note, fix string) {
+	limit := c.Resources.Limits["cpu"]
+	q, err := kube.ParseQuantity(limit)
+	if err != nil || q <= 0 || q > tightCPU {
+		return "", ""
+	}
+	return fmt.Sprintf("; its CPU limit is %s, so the kernel throttles it to %.0f ms of CPU in each 100 ms, and a check that arrives while it is throttled waits", limit, q*100),
+		fmt.Sprintf("Raise the container's CPU limit above %s (or remove it and keep the request), then see whether the probe still times out.", limit)
+}
+
 func probeTimedOut(ix *index, p kube.Pod, container, kind string) bool {
 	for _, e := range ix.eventsFor(p.Ref(), "Unhealthy") {
 		if mentionsContainer(e, container) && strings.HasPrefix(strings.ToLower(e.Message), kind+" probe") {

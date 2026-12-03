@@ -1956,6 +1956,18 @@ func TestLivenessProbeTimesOut(t *testing.T) {
 
 	s.Pods[0].Spec.Containers[0].LivenessProbe.TimeoutSeconds = 3
 	expect(t, only(t, Diagnose(s)), "KD112", "Pod shop/web", "3s timeoutSeconds")
+
+	// A tight CPU limit is the likely reason the app does not answer in time; a generous one says nothing.
+	s.Pods[0].Spec.Containers[0].Resources.Limits = map[string]string{"cpu": "100m"}
+	f = only(t, Diagnose(s))
+	expect(t, f, "KD112", "Pod shop/web", "; its CPU limit is 100m, so the kernel throttles it to 10 ms of CPU in each 100 ms")
+	if !strings.HasPrefix(f.Fix, "Raise the container's CPU limit above 100m") {
+		t.Errorf("fix %q", f.Fix)
+	}
+	s.Pods[0].Spec.Containers[0].Resources.Limits = map[string]string{"cpu": "2"}
+	if f := only(t, Diagnose(s)); strings.Contains(f.Cause, "throttles") {
+		t.Errorf("2 cores: %s", f.Cause)
+	}
 }
 
 func TestInitContainerWaitsForAServiceWithNoReadyPods(t *testing.T) {
