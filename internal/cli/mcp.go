@@ -24,6 +24,10 @@ Flags:
 const mcpInstructions = `kube-diagnose finds why Kubernetes workloads are broken and shows the evidence for each cause. It only reads
 the cluster (or, when the server was started with --snapshot, a recording of it). Rules have IDs like KD101; list_rules finds them and explain_rule says what one detects.`
 
+// defaultMaxFindings keeps a report for a whole cluster from filling the model's context. Findings come most severe
+// first, so the ones left out are the least severe.
+const defaultMaxFindings = 25
+
 // readOnly describes every kube-diagnose tool: nothing is changed, and the same call gives the same answer while
 // the cluster stays as it is.
 var readOnly = &mcp.Annotations{ReadOnly: true, Idempotent: true}
@@ -163,6 +167,23 @@ func keepNamespace(r *diagnose.Report, ns string) {
 	r.Namespaces = []string{ns}
 }
 
+// trimFindings leaves out findings less severe than least, then all but the first max (the most severe), and
+// returns how many of the second kind it left out.
+func trimFindings(r *diagnose.Report, least diagnose.Severity, max int) int {
+	kept := r.Findings[:0]
+	for _, f := range r.Findings {
+		if f.Severity <= least {
+			kept = append(kept, f)
+		}
+	}
+	r.Findings = kept
+	if len(kept) <= max {
+		return 0
+	}
+	r.Findings = kept[:max]
+	return len(kept) - max
+}
+
 func newMCPServer(src *source) *mcp.Server {
 	return &mcp.Server{
 		Info:         mcp.Info{Name: "kube-diagnose", Title: "kube-diagnose", Version: version},
@@ -199,7 +220,9 @@ func diagnoseTool(src *source) mcp.Tool {
 		InputSchema: json.RawMessage(`{"type":"object","properties":{` +
 			`"namespace":{"type":"string","description":"namespace to read"},` +
 			`"all_namespaces":{"type":"boolean","description":"read every namespace"},` +
-			`"ignore":{"type":"array","items":{"type":"string"},"description":"rule IDs whose findings to leave out"}},` +
+			`"ignore":{"type":"array","items":{"type":"string"},"description":"rule IDs whose findings to leave out"},` +
+			`"min_severity":{"type":"string","enum":["critical","warning","info"],"description":"leave out less severe findings (default info: all)"},` +
+			`"max_findings":{"type":"integer","minimum":1,"description":"most findings to return, most severe first (default 25)"}},` +
 			`"additionalProperties":false}`),
 		OutputSchema: reportSchema,
 		Annotations:  &mcp.Annotations{ReadOnly: true, Idempotent: true, OpenWorld: true},
@@ -208,6 +231,8 @@ func diagnoseTool(src *source) mcp.Tool {
 				Namespace     string   `json:"namespace"`
 				AllNamespaces bool     `json:"all_namespaces"`
 				Ignore        []string `json:"ignore"`
+				MinSeverity   string   `json:"min_severity"`
+				MaxFindings   int      `json:"max_findings"`
 			}
 			if err := mcp.Decode(args, &a); err != nil {
 				return mcp.Result{}, err
@@ -217,6 +242,18 @@ func diagnoseTool(src *source) mcp.Tool {
 			}
 			if a.Namespace != "" && !validNamespace.MatchString(a.Namespace) {
 				return mcp.Result{}, fmt.Errorf("%q is not a namespace name", a.Namespace)
+			}
+			least := diagnose.Info
+			if a.MinSeverity != "" {
+				if err := least.UnmarshalText([]byte(a.MinSeverity)); err != nil {
+					return mcp.Result{}, fmt.Errorf("min_severity must be critical, warning or info, not %q", a.MinSeverity)
+				}
+			}
+			if a.MaxFindings < 0 {
+				return mcp.Result{}, fmt.Errorf("max_findings must be at least 1")
+			}
+			if a.MaxFindings == 0 {
+				a.MaxFindings = defaultMaxFindings
 			}
 			ignored, err := ruleSet(a.Ignore)
 			if err != nil {
@@ -229,9 +266,14 @@ func diagnoseTool(src *source) mcp.Tool {
 			r := diagnose.Diagnose(s)
 			keepNamespace(&r, only)
 			dropRules(&r, ignored)
+			more := trimFindings(&r, least, a.MaxFindings)
 			var b strings.Builder
 			if err := report.Text(&b, r, report.Style{}); err != nil {
 				return mcp.Result{}, err
+			}
+			if more > 0 {
+				fmt.Fprintf(&b, "\n%d less severe findings were left out: call again with a larger max_findings, or "+
+					"with namespace or min_severity to narrow it.\n", more)
 			}
 			// The text is for a model to read; the same report as data is for a client that acts on it.
 			res := mcp.Text(b.String())

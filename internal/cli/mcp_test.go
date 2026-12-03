@@ -272,3 +272,45 @@ func TestMCPDiagnoseReturnsTheReportAsData(t *testing.T) {
 		t.Error("no findings is an empty array, not null")
 	}
 }
+
+func TestTrimFindings(t *testing.T) {
+	r := diagnose.Report{Findings: []diagnose.Finding{
+		{Rule: "KD101", Severity: diagnose.Critical}, {Rule: "KD102", Severity: diagnose.Critical},
+		{Rule: "KD160", Severity: diagnose.Warning}, {Rule: "KD187", Severity: diagnose.Info}}}
+	if more := trimFindings(&r, diagnose.Warning, 25); more != 0 || len(r.Findings) != 3 {
+		t.Errorf("min warning: %v, %d more", r.Findings, more)
+	}
+	if more := trimFindings(&r, diagnose.Info, 1); more != 2 || len(r.Findings) != 1 || r.Findings[0].Rule != "KD101" {
+		t.Errorf("max 1: %v, %d more", r.Findings, more)
+	}
+}
+
+func TestMCPDiagnoseCapsTheReport(t *testing.T) {
+	var pods []string
+	for i := range 30 {
+		pods = append(pods, fmt.Sprintf(`{"metadata":{"name":"web-%d","namespace":"shop"},
+		 "spec":{"containers":[{"name":"web","image":"web:%d"}]},
+		 "status":{"phase":"Pending","conditions":[{"type":"PodScheduled","status":"True"}],
+		  "containerStatuses":[{"name":"web","ready":false,"state":{"waiting":{"reason":"ImagePullBackOff"}}}]}}`, i, i))
+	}
+	answers := broken()
+	answers["get pods"] = `{"items":[` + strings.Join(pods, ",") + `]}`
+	answers["get events"] = `{"items":[]}`
+	env, _, _, _ := testEnv(answers)
+	a := mcpSession(t, env, nil, call(1, "diagnose", `{}`), call(2, "diagnose", `{"max_findings":40}`),
+		call(3, "diagnose", `{"min_severity":"severe"}`), call(4, "diagnose", `{"max_findings":-1}`))
+	count := func(id float64) int {
+		return len(a[id]["result"].(map[string]any)["structuredContent"].(map[string]any)["findings"].([]any))
+	}
+	if got, _ := toolText(t, a[1]); count(1) != 25 || !strings.Contains(got, "5 less severe findings were left out") {
+		t.Errorf("default cap: %d findings\n%s", count(1), got)
+	}
+	if got, _ := toolText(t, a[2]); count(2) != 30 || strings.Contains(got, "left out") {
+		t.Errorf("max 40: %d findings", count(2))
+	}
+	for _, id := range []float64{3, 4} {
+		if _, isErr := toolText(t, a[id]); !isErr {
+			t.Errorf("call %v accepted", id)
+		}
+	}
+}
