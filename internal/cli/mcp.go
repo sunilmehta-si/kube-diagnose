@@ -201,7 +201,8 @@ func diagnoseTool(src *source) mcp.Tool {
 			`"all_namespaces":{"type":"boolean","description":"read every namespace"},` +
 			`"ignore":{"type":"array","items":{"type":"string"},"description":"rule IDs whose findings to leave out"}},` +
 			`"additionalProperties":false}`),
-		Annotations: &mcp.Annotations{ReadOnly: true, Idempotent: true, OpenWorld: true},
+		OutputSchema: reportSchema,
+		Annotations:  &mcp.Annotations{ReadOnly: true, Idempotent: true, OpenWorld: true},
 		Call: func(ctx context.Context, args json.RawMessage) (mcp.Result, error) {
 			var a struct {
 				Namespace     string   `json:"namespace"`
@@ -232,7 +233,10 @@ func diagnoseTool(src *source) mcp.Tool {
 			if err := report.Text(&b, r, report.Style{}); err != nil {
 				return mcp.Result{}, err
 			}
-			return mcp.Text(b.String()), nil
+			// The text is for a model to read; the same report as data is for a client that acts on it.
+			res := mcp.Text(b.String())
+			res.StructuredContent = r
+			return res, nil
 		},
 	}
 }

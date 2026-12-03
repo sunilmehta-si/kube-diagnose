@@ -252,3 +252,23 @@ func TestMCPRedact(t *testing.T) {
 		}
 	}
 }
+
+func TestMCPDiagnoseReturnsTheReportAsData(t *testing.T) {
+	env, _, _, _ := testEnv(broken())
+	a := mcpSession(t, env, nil, `{"jsonrpc":"2.0","id":1,"method":"tools/list"}`, call(2, "diagnose", `{}`),
+		call(3, "diagnose", `{"ignore":["KD101"]}`))
+	tool := a[1]["result"].(map[string]any)["tools"].([]any)[0].(map[string]any)
+	if tool["outputSchema"].(map[string]any)["type"] != "object" {
+		t.Errorf("no output schema: %v", tool)
+	}
+	var r struct {
+		Findings []diagnose.Finding `json:"findings"`
+	}
+	b, _ := json.Marshal(a[2]["result"].(map[string]any)["structuredContent"])
+	if err := json.Unmarshal(b, &r); err != nil || len(r.Findings) != 1 || r.Findings[0].Rule != "KD101" || r.Findings[0].Severity != diagnose.Critical {
+		t.Errorf("structuredContent %s (%v)", b, err)
+	}
+	if f := a[3]["result"].(map[string]any)["structuredContent"].(map[string]any)["findings"]; f == nil {
+		t.Error("no findings is an empty array, not null")
+	}
+}
