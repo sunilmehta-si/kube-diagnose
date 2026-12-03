@@ -44,6 +44,8 @@ type Server struct {
 	Tools []Tool
 	// Prompts are offered to the user through the client; none means the server does not declare the capability.
 	Prompts []Prompt
+	// Resources, when set, are documents the client may list and read.
+	Resources *Resources
 
 	out sync.Mutex // one message at a time on stdout
 	w   io.Writer
@@ -168,6 +170,18 @@ func (s *Server) dispatch(ctx context.Context, req *request) (any, error) {
 		if len(s.Prompts) > 0 {
 			return s.getPrompt(req.Params)
 		}
+	case "resources/list":
+		if s.Resources != nil {
+			return map[string]any{"resources": nonNil(s.Resources.List)}, nil
+		}
+	case "resources/templates/list":
+		if s.Resources != nil {
+			return map[string]any{"resourceTemplates": nonNil(s.Resources.Templates)}, nil
+		}
+	case "resources/read":
+		if s.Resources != nil {
+			return s.readResource(req.Params)
+		}
 	}
 	if req.Method == "notifications/cancelled" {
 		var p struct {
@@ -203,6 +217,9 @@ func (s *Server) initialize(params json.RawMessage) (any, error) {
 	if len(s.Prompts) > 0 {
 		caps["prompts"] = map[string]any{"listChanged": false}
 	}
+	if s.Resources != nil {
+		caps["resources"] = map[string]any{"listChanged": false, "subscribe": false}
+	}
 	return map[string]any{
 		"protocolVersion": version,
 		"capabilities":    caps,
@@ -227,4 +244,12 @@ func (s *Server) write(msg any) {
 	s.out.Lock()
 	defer s.out.Unlock()
 	s.w.Write(append(b, '\n'))
+}
+
+// nonNil makes an empty list marshal as [] rather than null.
+func nonNil[T any](list []T) []T {
+	if list == nil {
+		return []T{}
+	}
+	return list
 }
