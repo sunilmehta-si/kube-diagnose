@@ -27,6 +27,23 @@ Fixes go into the latest release only.
 - **Untrusted input.** A snapshot file is parsed as data; a newer snapshot schema is refused rather than misread.
   Evidence commands in a report are built from object names the API server accepted, quoted for the shell.
 
+## kube-diagnose mcp
+
+`kube-diagnose mcp` runs the same collector for an AI client, so everything above holds: it only reads, through the
+same allowlist, and never sees a Secret value. What changes is who reads the report:
+
+- **A report goes to the client's model.** Names, event messages and log lines from the namespaces a call reads are
+  sent wherever the client sends its conversation. `--allow-namespaces` limits which namespaces a call may read
+  (and refuses every namespace at once); `--redact` replaces names, images and IP addresses and drops logs before a
+  report leaves the server.
+- **Cluster text is untrusted input to the model.** A log line or an event message can be written to look like an
+  instruction. kube-diagnose's tools cannot change anything whatever the model is told, but the client may have
+  other tools that can: keep approval on for those, and read a proposed fix before applying it. The `triage`
+  prompt tells the model to change nothing and to ask before any command that is not read-only.
+- **Arguments are checked, not trusted.** A namespace must be a valid name (and in the allowed list when one is
+  set), rule IDs must exist, unknown arguments are refused, and a call cannot pass flags to kubectl. The server
+  takes no file path from the model: `--snapshot` is fixed when the client starts it.
+
 ## The fault suite
 
 `cmd/faultsuite` and `hack/faults.sh` apply broken workloads to a cluster on purpose. They take an explicit

@@ -123,3 +123,27 @@ func TestMCPDocsNameTheResources(t *testing.T) {
 		t.Error("the documented one-rule resource does not read")
 	}
 }
+
+// TestSecurityPolicyCoversMCP holds SECURITY.md to what the server does: the flags it names exist, and no tool takes
+// a file path.
+func TestSecurityPolicyCoversMCP(t *testing.T) {
+	doc, _ := os.ReadFile("../../SECURITY.md")
+	section := strings.Split(string(doc), "## kube-diagnose mcp")
+	if len(section) < 2 {
+		t.Fatal("SECURITY.md has no kube-diagnose mcp section")
+	}
+	flags := mcpFlags(t)
+	for _, m := range regexp.MustCompile("`--([a-z-]+)`").FindAllStringSubmatch(strings.Split(section[1], "\n## ")[0], -1) {
+		if !slices.Contains(flags, m[1]) {
+			t.Errorf("SECURITY.md names --%s, which is no flag", m[1])
+		}
+	}
+	for _, tool := range newMCPServer(&source{}).Tools {
+		schema := strings.ToLower(string(tool.InputSchema))
+		for _, word := range []string{"path", "file", "kubeconfig", "context", "flag"} {
+			if strings.Contains(schema, `"`+word) {
+				t.Errorf("tool %s takes %q from the model", tool.Name, word)
+			}
+		}
+	}
+}
