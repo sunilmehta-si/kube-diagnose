@@ -1,6 +1,7 @@
 package diagnose
 
 import (
+	"cmp"
 	"fmt"
 	"path"
 	"regexp"
@@ -1906,6 +1907,26 @@ func oomKilled(ix *index, p kube.Pod, cs kube.ContainerStatus) *problem {
 		fix = fmt.Sprintf("Raise the pod-level memory limit (spec.resources.limits.memory, now %s) to what all the pod's containers use together at peak, or give %s a limit of its own inside it so that one container's growth is told apart.", limit, cs.Name)
 		ev = append(ev, Evidence{Object: p.Ref(), What: fmt.Sprintf("the pod has memory limit %s, and container %s has none", limit, cs.Name),
 			Command: cmdGet("pod", p.Metadata.Namespace, p.Metadata.Name, fmt.Sprintf(`{.spec.resources}{" "}{.spec.containers[?(@.name=="%s")].resources}`, cs.Name))})
+	}
+	if limit == "" {
+		// No limit anywhere: nothing caps the container's own memory, so the kill came from the node running out,
+		// and the kernel chose the process furthest over its request.
+		req := c.Resources.Requests["memory"]
+		asked := "requests no memory, so its pod is among the first the kernel picks"
+		if req != "" {
+			asked = fmt.Sprintf("requests %s and used more than that, which put it ahead of pods within their requests", req)
+		}
+		cause = fmt.Sprintf("container %s has no memory limit and is killed (OOMKilled) because %s ran out of memory: the kernel kills the process furthest over its memory request, and %s %s", cs.Name, orNode(p.Spec.NodeName), cs.Name, asked)
+		fix = fmt.Sprintf("Set container %s's memory request to what it uses and a limit to what it may use at peak: the scheduler then keeps that much free for it, and it is killed only when it passes its own limit. Find what else fills %s's memory (kubectl top pods -A --sort-by=memory).", cs.Name, orNode(p.Spec.NodeName))
+		ev = append(ev, Evidence{Object: p.Ref(), What: fmt.Sprintf("container %s sets no memory limit (request: %s), and the pod none", cs.Name, cmp.Or(req, "none")),
+			Command: cmdGet("pod", p.Metadata.Namespace, p.Metadata.Name, fmt.Sprintf(`{.spec.resources}{" "}{.spec.containers[?(@.name=="%s")].resources}`, cs.Name))})
+		if n := findNode(ix, p.Spec.NodeName); n != nil {
+			if mp, ok := kube.FindCondition(n.Status.Conditions, "MemoryPressure"); ok && mp.Status == "True" {
+				cause += fmt.Sprintf("; the node reports MemoryPressure: %s", mp.Message)
+				ev = append(ev, Evidence{Object: kube.Ref{Kind: "Node", Name: p.Spec.NodeName}, What: "MemoryPressure is True", Detail: mp.Message,
+					Command: cmdGet("node", "", p.Spec.NodeName, `{.status.conditions[?(@.type=="MemoryPressure")]}`)})
+			}
+		}
 	}
 	if lim, err := kube.ParseQuantity(limit); err == nil && lim > 0 {
 		if where, setting, size, ok := memorySetting(c); ok && size >= lim {
