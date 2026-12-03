@@ -1,0 +1,18 @@
+{
+  "namespace": "kd-indexed-job-index-fails",
+  "description": "Indexed Job shard runs three shards with backoffLimitPerIndex 0; shard 1 exits 3 because its input is missing, so index 1 fails and the Job fails once shards 0 and 2 finish.",
+  "rule": "KD110",
+  "object": "Job/shard",
+  "keywords": [
+    [
+      "index 1"
+    ],
+    [
+      "exit",
+      "code 3"
+    ],
+    [
+      "input"
+    ]
+  ]
+}
