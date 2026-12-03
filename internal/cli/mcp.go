@@ -4,9 +4,12 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 
+	"github.com/sunilmehta-si/kube-diagnose/internal/collect"
 	"github.com/sunilmehta-si/kube-diagnose/internal/diagnose"
 	"github.com/sunilmehta-si/kube-diagnose/internal/mcp"
 	"github.com/sunilmehta-si/kube-diagnose/internal/report"
@@ -38,6 +41,7 @@ func serveMCP(args []string, env Env) int {
 	sf.register(fs)
 	snap := fs.String("snapshot", "", "serve this snapshot file (from kube-diagnose record) instead of a cluster")
 	redact := fs.Bool("redact", false, "replace names, images and IP addresses with pseudonyms and drop logs before the client sees them")
+	kubectl := fs.String("kubectl", "", "absolute path of kubectl, for a client that starts servers without your shell's PATH")
 	allow := fs.String("allow-namespaces", "", "comma-separated namespaces the client may read; no others, and not -A")
 	if err := fs.Parse(args); err != nil {
 		return parseExit(err)
@@ -45,6 +49,14 @@ func serveMCP(args []string, env Env) int {
 	if fs.NArg() > 0 {
 		fmt.Fprintf(env.Stderr, "kube-diagnose mcp: unexpected argument %q\n", fs.Arg(0))
 		return 2
+	}
+	if *kubectl != "" {
+		if fi, err := os.Stat(*kubectl); err != nil || !filepath.IsAbs(*kubectl) || fi.IsDir() {
+			fmt.Fprintf(env.Stderr, "kube-diagnose mcp: --kubectl %s is not the absolute path of a file\n", *kubectl)
+			return 2
+		}
+		path := *kubectl
+		env.Kubectl = func(c string) collect.Runner { return collect.Kubectl{Path: path, Context: c} }
 	}
 	src := source{scope: sf, env: env, redact: *redact}
 	for _, ns := range strings.Split(*allow, ",") {
@@ -167,6 +179,13 @@ func keepNamespace(r *diagnose.Report, ns string) {
 	r.Namespaces = []string{ns}
 }
 
+func plural(n int, word string) string {
+	if n == 1 {
+		return "1 " + word
+	}
+	return fmt.Sprintf("%d %ss", n, word)
+}
+
 // trimFindings leaves out findings less severe than least, then all but the first max (the most severe), and
 // returns how many of the second kind it left out.
 func trimFindings(r *diagnose.Report, least diagnose.Severity, max int) int {
@@ -264,7 +283,7 @@ func diagnoseTool(src *source) mcp.Tool {
 			if err != nil {
 				return mcp.Result{}, err
 			}
-			mcp.Progress(ctx, 1, 2, fmt.Sprintf("diagnosing %d pods, %d events", len(s.Pods), len(s.Events)))
+			mcp.Progress(ctx, 1, 2, fmt.Sprintf("diagnosing %s and %s", plural(len(s.Pods), "pod"), plural(len(s.Events), "event")))
 			r := diagnose.Diagnose(s)
 			keepNamespace(&r, only)
 			dropRules(&r, ignored)

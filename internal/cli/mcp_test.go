@@ -3,6 +3,8 @@ package cli
 import (
 	"encoding/json"
 	"fmt"
+	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -331,7 +333,29 @@ func TestMCPDiagnoseReportsProgress(t *testing.T) {
 		}
 	}
 	slices.Sort(got)
-	if strings.Join(got, "|") != "diagnosing 1 pods, 1 events|reading the cluster" {
+	if strings.Join(got, "|") != "diagnosing 1 pod and 1 event|reading the cluster" {
 		t.Errorf("progress %q", got)
+	}
+}
+
+func TestMCPKubectlPath(t *testing.T) {
+	for _, path := range []string{"kubectl", "/nonexistent/kubectl", t.TempDir()} {
+		env, _, errb, _ := testEnv(nil)
+		env.Stdin = strings.NewReader("")
+		if code := Run([]string{"mcp", "--kubectl", path}, env); code != 2 || !strings.Contains(errb.String(), "not the absolute path of a file") {
+			t.Errorf("--kubectl %s: exit %d %s", path, code, errb)
+		}
+	}
+	// A real file: the server starts, and its diagnose runs that file (here a script that fails like a missing
+	// cluster), not the fake.
+	kubectl := filepath.Join(t.TempDir(), "kubectl")
+	os.WriteFile(kubectl, []byte("#!/bin/sh\necho 'no cluster here' >&2\nexit 1\n"), 0o755)
+	env, _, _, calls := testEnv(broken())
+	a := mcpSession(t, env, []string{"--kubectl", kubectl, "-n", "shop"}, call(1, "diagnose", `{}`))
+	if len(*calls) != 0 {
+		t.Errorf("the fake ran instead of --kubectl: %v", *calls)
+	}
+	if got, isErr := toolText(t, a[1]); !isErr || !strings.Contains(got, "no cluster here") {
+		t.Errorf("diagnose with --kubectl: %q", got)
 	}
 }
