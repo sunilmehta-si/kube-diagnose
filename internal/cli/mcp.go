@@ -208,6 +208,42 @@ func newMCPServer(src *source) *mcp.Server {
 		Info:         mcp.Info{Name: "kube-diagnose", Title: "kube-diagnose", Version: version},
 		Instructions: mcpInstructions,
 		Tools:        []mcp.Tool{diagnoseTool(src), listRulesTool(), explainRuleTool()},
+		Prompts:      []mcp.Prompt{triagePrompt(src)},
+	}
+}
+
+// triagePrompt is the request a user would otherwise type each time: diagnose, explain, propose, and change nothing.
+func triagePrompt(src *source) mcp.Prompt {
+	return mcp.Prompt{
+		Name:  "triage",
+		Title: "Triage a namespace",
+		Description: "Diagnose a namespace with kube-diagnose and explain each root cause, its evidence and the fix, " +
+			"without changing anything.",
+		Arguments: []mcp.Argument{{Name: "namespace", Description: "namespace to triage (default: the server's)"}},
+		Get: func(a map[string]string) ([]mcp.Message, error) {
+			ns := strings.TrimSpace(a["namespace"])
+			if ns != "" && !validNamespace.MatchString(ns) {
+				return nil, fmt.Errorf("%q is not a namespace name", ns)
+			}
+			if ns != "" && len(src.allowed) > 0 && !slices.Contains(src.allowed, ns) {
+				return nil, fmt.Errorf("this server may read only %s", strings.Join(src.allowed, ", "))
+			}
+			call := "Call the kube-diagnose diagnose tool with no arguments."
+			if ns != "" {
+				call = fmt.Sprintf("Call the kube-diagnose diagnose tool with namespace %q.", ns)
+			}
+			text := call + ` Then, for each finding, most severe first:
+
+1. Say in one or two plain sentences what is broken and why, naming the object to change.
+2. Quote the evidence that shows it, with the read-only kubectl command for each piece.
+3. Propose the fix as the exact change: the field and value, or the manifest lines, or the command.
+
+Some findings are caused by another (pods failing because a Service has no ready pods): say which is the root.
+If a rule is unclear, call explain_rule. If the report lists gaps (what could not be read), say what they may hide.
+Do not change the cluster: kube-diagnose only reads, and every fix is the user's to apply. Ask before running any
+command that is not read-only.`
+			return []mcp.Message{{Role: "user", Content: mcp.Content{Type: "text", Text: text}}}, nil
+		},
 	}
 }
 

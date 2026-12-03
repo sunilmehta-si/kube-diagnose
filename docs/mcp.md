@@ -11,6 +11,10 @@ and no dependency beyond the Go standard library.
 | `list_rules` | Lists the rules, or those whose title or description mention every word of `query`, or a range such as `KD14`. |
 | `explain_rule` | Says what one rule (`id`, such as `KD101`) detects and the evidence it rests on. |
 
+One prompt, `triage` (argument: `namespace`), asks the model to call `diagnose` and explain each finding: what is
+broken, the evidence with its kubectl command, and the exact fix, changing nothing. In Claude Code it is the slash
+command `/mcp__kube-diagnose__triage shop`.
+
 Every tool is marked read-only and idempotent. kube-diagnose runs only `kubectl get`, `logs`, `version`,
 `config current-context` and the lookup of the context's namespace, whatever the model asks.
 

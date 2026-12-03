@@ -359,3 +359,30 @@ func TestMCPKubectlPath(t *testing.T) {
 		t.Errorf("diagnose with --kubectl: %q", got)
 	}
 }
+
+func TestMCPTriagePrompt(t *testing.T) {
+	env, _, _, calls := testEnv(broken())
+	a := mcpSession(t, env, []string{"--allow-namespaces", "shop"},
+		`{"jsonrpc":"2.0","id":1,"method":"prompts/list"}`,
+		`{"jsonrpc":"2.0","id":2,"method":"prompts/get","params":{"name":"triage","arguments":{"namespace":"shop"}}}`,
+		`{"jsonrpc":"2.0","id":3,"method":"prompts/get","params":{"name":"triage"}}`,
+		`{"jsonrpc":"2.0","id":4,"method":"prompts/get","params":{"name":"triage","arguments":{"namespace":"payments"}}}`)
+	if p := a[1]["result"].(map[string]any)["prompts"].([]any)[0].(map[string]any); p["name"] != "triage" {
+		t.Errorf("prompts %v", p)
+	}
+	text := func(id float64) string {
+		return a[id]["result"].(map[string]any)["messages"].([]any)[0].(map[string]any)["content"].(map[string]any)["text"].(string)
+	}
+	if got := text(2); !strings.HasPrefix(got, `Call the kube-diagnose diagnose tool with namespace "shop".`) || !strings.Contains(got, "Do not change the cluster") {
+		t.Errorf("triage shop:\n%s", got)
+	}
+	if got := text(3); !strings.HasPrefix(got, "Call the kube-diagnose diagnose tool with no arguments.") {
+		t.Errorf("triage:\n%s", got)
+	}
+	if e, ok := a[4]["error"].(map[string]any); !ok || !strings.Contains(e["message"].(string), "may read only shop") {
+		t.Errorf("namespace outside the list: %v", a[4])
+	}
+	if len(*calls) != 0 {
+		t.Errorf("a prompt read the cluster: %v", *calls)
+	}
+}

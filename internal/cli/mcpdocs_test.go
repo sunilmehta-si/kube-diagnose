@@ -101,3 +101,12 @@ func TestMCPToolsAreAllReadOnlyAndIdempotent(t *testing.T) {
 		}
 	}
 }
+
+func TestMCPDocsNameThePrompts(t *testing.T) {
+	doc, _ := os.ReadFile("../../docs/mcp.md")
+	for _, p := range newMCPServer(&source{}).Prompts {
+		if !strings.Contains(string(doc), "`"+p.Name+"`") || !strings.Contains(string(doc), "/mcp__kube-diagnose__"+p.Name) {
+			t.Errorf("docs/mcp.md does not describe prompt %s", p.Name)
+		}
+	}
+}
