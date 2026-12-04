@@ -1,7 +1,7 @@
 {
   "namespace": "kd-cronjob-fails",
   "description": "A CronJob runs every minute and every run fails because BACKUP_TARGET is not set.",
-  "rule": "KD110",
+  "rule": "KD404",
   "object": "CronJob/backup",
   "keywords": [
     [

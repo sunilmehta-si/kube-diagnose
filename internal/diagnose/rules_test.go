@@ -79,8 +79,8 @@ func TestCrashLoopCaughtWhileRunning(t *testing.T) {
 	p.Status.ContainerStatuses[0].RestartCount = 4
 	p.Status.ContainerStatuses[0].LastTerminationState = kube.ContainerState{Terminated: &kube.ContainerStateTerminated{ExitCode: 1, Reason: "Error"}}
 	s.Pods = []kube.Pod{p}
-	s.Logs = []snapshot.Log{{Pod: p.Ref(), Container: "web", Previous: true, Lines: []string{"error: DATABASE_URL is not set"}}}
-	expect(t, only(t, Diagnose(s)), "KD110", "Pod shop/web", "DATABASE_URL")
+	s.Logs = []snapshot.Log{{Pod: p.Ref(), Container: "web", Previous: true, Lines: []string{"error: schema version 12 is newer than this build supports (11)"}}}
+	expect(t, only(t, Diagnose(s)), "KD110", "Pod shop/web", "schema version 12")
 
 	p.Status.ContainerStatuses[0].RestartCount = 1 // one restart while running is not yet a loop
 	s.Pods = []kube.Pod{p}
@@ -149,10 +149,10 @@ func TestCrashLoopQuotesTheErrorLine(t *testing.T) {
 	crashed(&p, 1, "Error", 6)
 	s.Pods = []kube.Pod{p}
 	s.Logs = []snapshot.Log{{Pod: p.Ref(), Container: "web", Previous: true,
-		Lines: []string{"starting web 1.4.2", "loading config", "error: DATABASE_URL is not set", "exiting"}}}
+		Lines: []string{"starting web 1.4.2", "loading config", "error: schema version 12 is newer than this build supports (11)", "exiting"}}}
 	f := only(t, Diagnose(s))
-	expect(t, f, "KD110", "Deployment shop/web", "exits with code 1", `"error: DATABASE_URL is not set"`)
-	if !strings.Contains(f.Evidence[1].Command, "--previous") || !strings.Contains(f.Evidence[1].Detail, "DATABASE_URL") {
+	expect(t, f, "KD110", "Deployment shop/web", "exits with code 1", `"error: schema version 12 is newer than this build supports (11)"`)
+	if !strings.Contains(f.Evidence[1].Command, "--previous") || !strings.Contains(f.Evidence[1].Detail, "schema version 12") {
 		t.Errorf("log evidence: %+v", f.Evidence)
 	}
 }
@@ -676,9 +676,9 @@ func TestJustExitedContainers(t *testing.T) {
 	p := pod("web", "")
 	exited(&p, 1, "Error")
 	s.Pods = []kube.Pod{p}
-	s.Logs = []snapshot.Log{{Pod: p.Ref(), Container: "web", Lines: []string{"starting web", "error: DATABASE_URL is not set"}}}
+	s.Logs = []snapshot.Log{{Pod: p.Ref(), Container: "web", Lines: []string{"starting web", "error: schema version 12 is newer than this build supports (11)"}}}
 	f := only(t, Diagnose(s))
-	expect(t, f, "KD110", "Pod shop/web", "DATABASE_URL")
+	expect(t, f, "KD110", "Pod shop/web", "schema version 12")
 	if !strings.Contains(f.Evidence[0].Command, "state.terminated") || strings.Contains(f.Evidence[1].Command, "--previous") {
 		t.Errorf("a container that just exited is described by its current state and log: %+v", f.Evidence)
 	}

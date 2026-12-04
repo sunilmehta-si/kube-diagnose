@@ -185,3 +185,42 @@ func TestAppListensOnAnotherPortThanItsProbeChecks(t *testing.T) {
 		t.Errorf("took a loopback address for another port: %s", f.Cause)
 	}
 }
+
+func TestAppNeedsAVariableTheContainerDoesNotSet(t *testing.T) {
+	s := limitApp("Traceback (most recent call last):", `  File "/app/main.py", line 4, in <module>`, "KeyError: 'DATABASE_URL'")
+	c := &s.Pods[0].Spec.Containers[0]
+	c.Env = []kube.EnvVar{{Name: "DATABASE_URI", Value: "postgres://db/shop"}}
+	f := only(t, Diagnose(s))
+	expect(t, f, "KD404", "Deployment shop/web", "DATABASE_URL is not set, and nothing sets it", "it does set DATABASE_URI, which differs by a letter")
+	if !strings.Contains(f.Fix, "Rename DATABASE_URI to DATABASE_URL") {
+		t.Errorf("fix %q", f.Fix)
+	}
+
+	// Set in the pod's other container only.
+	c.Env = nil
+	s.Pods[0].Spec.Containers = append(s.Pods[0].Spec.Containers, kube.Container{Name: "migrate", Env: []kube.EnvVar{{Name: "DATABASE_URL", Value: "x"}}})
+	s.Logs[0].Lines = []string{"fatal: missing required environment variable: DATABASE_URL"}
+	expect(t, only(t, Diagnose(s)), "KD404", "Deployment shop/web", "container migrate of the same pod sets it")
+	s.Pods[0].Spec.Containers = s.Pods[0].Spec.Containers[:1]
+	c = &s.Pods[0].Spec.Containers[0]
+
+	// A ConfigMap of the namespace has the key, and the container does not load it.
+	s.ConfigMaps = []kube.KeySet{keys("shop", "web-env", "DATABASE_URL", "LOG_LEVEL")}
+	s.Logs[0].Lines = []string{"error: DATABASE_URL is not set"}
+	f = only(t, Diagnose(s))
+	expect(t, f, "KD404", "Deployment shop/web", "ConfigMap web-env of the namespace has key DATABASE_URL, and the container does not load it")
+	if !strings.Contains(f.Fix, "Load ConfigMap web-env in container web") {
+		t.Errorf("fix %q", f.Fix)
+	}
+
+	// Loaded with envFrom, it is set: the app's complaint is about something else.
+	c.EnvFrom = []kube.EnvFromSource{{ConfigMapRef: &kube.NameRef{Name: "web-env"}}}
+	if f := only(t, Diagnose(s)); f.Rule == "KD404" {
+		t.Errorf("said a variable envFrom sets is unset: %s", f.Cause)
+	}
+	// An envFrom whose keys were not read could set it, so nothing is claimed.
+	s.Gaps = []snapshot.Gap{{Resource: "configmaps"}}
+	if f := only(t, Diagnose(s)); f.Rule == "KD404" {
+		t.Errorf("claimed absence from keys it never read: %s", f.Cause)
+	}
+}

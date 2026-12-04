@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"path"
 	"regexp"
+	"slices"
 	"strings"
 
 	"github.com/sunilmehta-si/kube-diagnose/internal/kube"
@@ -291,4 +292,100 @@ func probeOtherPort(ix *index, p kube.Pod, cs kube.ContainerStatus, kind string)
 		fmt.Sprintf("Point the probe at port %s (and the containerPort and any Service targetPort with it), or have the app listen on %d: its port flag or variable.", at, n),
 		eventEvidence(p.Ref(), e), probeSpecEvidence(p, cs.Name, kind),
 		Evidence{Object: p.Ref(), What: fmt.Sprintf("container %s's log says where it listens", cs.Name), Detail: line, Command: cmdLogs(p, cs.Name, false)})
+}
+
+// reNeedVar is an app saying it cannot run without a variable: "DATABASE_URL is not set", "missing required
+// environment variable: API_KEY", Python's KeyError: 'API_KEY' from os.environ[...]. The name is upper case, as
+// environment variables are.
+var reNeedVar = regexp.MustCompile(`\b([A-Z][A-Z0-9_]{2,})\b['"]?\s+(?:environment variable\s+)?(?:is\s+)?(?:not set|unset|required|missing|must be (?:set|provided|defined)|is empty|empty|not defined|undefined|not provided)\b` +
+	`|(?i:(?:missing|required|undefined|unset|no)\s+(?:required\s+)?(?:env(?:ironment)?\s+)?(?:variable|var|setting)s?:?\s+)['"]?([A-Z][A-Z0-9_]{2,})\b` +
+	`|KeyError: '([A-Z][A-Z0-9_]{2,})'` +
+	`|(?i:environment variable)\s+['"]?([A-Z][A-Z0-9_]{2,})['"]?\s+(?i:is not set|not set|is missing|is required|not found)`)
+
+// varNeverSet is KD404: the app exits because a variable it needs is not set, and nothing in the container's env
+// or envFrom sets it. Where it most likely went is named: a variable of a similar name the container does set,
+// another container of the pod that sets it (each container has its own environment), or a ConfigMap or Secret of
+// the namespace with that key which the container does not load.
+func varNeverSet(ix *index, p kube.Pod, cs kube.ContainerStatus, lines []string, ev []Evidence) *problem {
+	c, _ := containerSpec(p, cs.Name)
+	ns := p.Metadata.Namespace
+	var name, line string
+	for i := len(lines) - 1; i >= 0 && name == ""; i-- {
+		if m := reNeedVar.FindStringSubmatch(lines[i]); m != nil {
+			name, line = m[1]+m[2]+m[3]+m[4], lines[i]
+		}
+	}
+	if name == "" || definesVar(c, name) || strings.HasPrefix(name, "KUBERNETES_") || serviceLinkVar(ix, ns, name) {
+		return nil
+	}
+	// What the container does have, from env and from every envFrom; an envFrom whose keys are unknown could hold it.
+	have := []string{}
+	for _, e := range c.Env {
+		have = append(have, e.Name)
+	}
+	for _, src := range c.EnvFrom {
+		kind, ref := "configmap", src.ConfigMapRef
+		if ref == nil {
+			kind, ref = "secret", src.SecretRef
+		}
+		if ref == nil {
+			continue
+		}
+		ks, exists, known := ix.keySet(kind, ns, ref.Name)
+		if !known || !exists {
+			return nil // unknown keys, or a missing object (KD130, KD131, KD235)
+		}
+		for _, k := range ks.Keys {
+			have = append(have, src.Prefix+k)
+		}
+	}
+	if slices.Contains(have, name) {
+		return nil
+	}
+	exits := "exits"
+	if t := lastExit(cs); t != nil && t.ExitCode != 0 {
+		exits = fmt.Sprintf("exits with code %d", t.ExitCode)
+	}
+	cause := fmt.Sprintf("container %s %s because %s is not set, and nothing sets it: no env entry of the container names it, and no ConfigMap or Secret it loads with envFrom has the key", cs.Name, exits, name)
+	fix := fmt.Sprintf("Set %s in the container's env (a value, or valueFrom a ConfigMap or Secret key), or load a ConfigMap or Secret that has it with envFrom.", name)
+	key := "needvar|" + name
+	switch other, otherC, src := nearestName(name, have), otherContainerSetting(p, cs.Name, name), namespaceKeyHolder(ix, ns, name); {
+	case other != "":
+		cause += fmt.Sprintf("; it does set %s, which differs by a letter or its spelling", other)
+		fix = fmt.Sprintf("Rename %s to %s in the container's env (or the key in the ConfigMap or Secret it comes from), the name the app reads.", other, name)
+	case otherC != "":
+		cause += fmt.Sprintf("; container %s of the same pod sets it, and each container has only its own env", otherC)
+		fix = fmt.Sprintf("Set %s in container %s's env as well; containers of a pod do not share variables.", name, cs.Name)
+	case src != "":
+		cause += fmt.Sprintf("; %s of the namespace has key %s, and the container does not load it", src, name)
+		fix = fmt.Sprintf("Load %s in container %s: envFrom, or an env entry with valueFrom for key %s.", src, cs.Name, name)
+	}
+	return newProblem(p, cs.Name, "KD404", "App needs a variable the container does not set", Critical, fmt.Sprintf("%s; its log says: %q", cause, clip(line, 200)), key, fix,
+		append(ev, Evidence{Object: p.Ref(), What: fmt.Sprintf("container %s's env and envFrom", cs.Name),
+			Command: cmdGet("pod", ns, p.Metadata.Name, fmt.Sprintf(`{.spec.containers[?(@.name=="%s")].env[*].name}{" "}{.spec.containers[?(@.name=="%s")].envFrom}`, cs.Name, cs.Name))})...)
+}
+
+// otherContainerSetting names another container of the pod whose env sets the variable.
+func otherContainerSetting(p kube.Pod, container, name string) string {
+	for _, c := range append(append([]kube.Container{}, p.Spec.InitContainers...), p.Spec.Containers...) {
+		if c.Name != container && definesVar(c, name) {
+			return c.Name
+		}
+	}
+	return ""
+}
+
+// namespaceKeyHolder names a ConfigMap or Secret of the namespace that has the key, "ConfigMap shop-env".
+func namespaceKeyHolder(ix *index, ns, key string) string {
+	for _, l := range []struct {
+		kind string
+		ks   []kube.KeySet
+	}{{"ConfigMap", ix.s.ConfigMaps}, {"Secret", ix.s.Secrets}} {
+		for _, k := range l.ks {
+			if k.Namespace == ns && k.Has(key) {
+				return l.kind + " " + k.Name
+			}
+		}
+	}
+	return ""
 }
