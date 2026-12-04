@@ -7,9 +7,9 @@ import (
 	"github.com/sunilmehta-si/kube-diagnose/internal/kube"
 )
 
-// An operator may be what writes a Secret: cert-manager writes a Certificate's signed certificate to its secretName.
-// When such a Secret is missing, the Secret is not what to fix: KD420 and on say which object should have written it
-// and why it has not.
+// An operator may be what writes a Secret: cert-manager writes a Certificate's signed certificate to its secretName,
+// External Secrets Operator copies a secret held outside the cluster to an ExternalSecret's target. When such a Secret
+// is missing, the Secret is not what to fix: KD420 and on say which object should have written it and why it has not.
 
 // unwritten is why a missing Secret has not been written, by the object that should write it.
 type unwritten struct {
@@ -56,8 +56,8 @@ func unreadyState(conds []kube.Condition, controller string) (string, bool) {
 	return fmt.Sprintf("it is not ready (%s): %q", c.Reason, clip(c.Message, 200)), true
 }
 
-// secretUnwritten finds the Certificate that should have written a missing Secret, and why it has not; nil when none
-// does, or when the one that does reports itself ready.
+// secretUnwritten finds the Certificate or ExternalSecret that should have written a missing Secret, and why it has
+// not; nil when none does, or when the one that does reports itself ready.
 func secretUnwritten(ix *index, ns, name string) *unwritten {
 	for _, c := range ix.s.Certificates {
 		if c.Metadata.Namespace != ns || c.Spec.SecretName != name {
@@ -93,10 +93,39 @@ func secretUnwritten(ix *index, ns, name string) *unwritten {
 		}
 		return u
 	}
+	for _, e := range ix.s.ExternalSecrets {
+		if e.Metadata.Namespace != ns || e.TargetName() != name {
+			continue
+		}
+		state, bad := unreadyState(e.Status.Conditions, "External Secrets Operator")
+		if !bad {
+			continue
+		}
+		u := &unwritten{rule: "KD421", title: "Secret is missing because its ExternalSecret does not sync",
+			ev: []Evidence{{Object: e.Ref(), What: fmt.Sprintf("ExternalSecret %s writes Secret %s, and %s", e.Metadata.Name, name, state),
+				Command: cmdGet("externalsecret", ns, e.Metadata.Name, `{.spec.secretStoreRef}{"\n"}{range .status.conditions[*]}{.type}={.status} {.reason}: {.message}{"\n"}{end}`)}}}
+		u.why = fmt.Sprintf("ExternalSecret %s writes it from %s %s, and %s", e.Metadata.Name, e.StoreKind(), e.Spec.SecretStoreRef.Name, state)
+		u.fix = fmt.Sprintf("kubectl describe externalsecret %s -n %s shows the provider's error: a key that does not exist there (remoteRef), or a store whose credentials may not read it.", e.Metadata.Name, ns)
+		kind, store := e.StoreKind(), e.Spec.SecretStoreRef.Name
+		var storeBad string
+		if kind == "ClusterSecretStore" {
+			storeBad = providerState(ix.read("clustersecretstores.external-secrets.io"), ix.s.ClusterSecretStores, kind, store)
+		} else {
+			storeBad = providerState(ix.read("secretstores.external-secrets.io") && ix.nsRead(ns), issuersIn(ix.s.SecretStores, ns), kind, store)
+		}
+		if storeBad != "" {
+			u.why += "; the store it reads through is the cause: " + storeBad
+			u.fix = fmt.Sprintf("Fix the store: point secretStoreRef at a %s that exists and is ready, or create %s %s and see that it becomes ready (kubectl describe %s %s): its provider address and the credentials it reads with.", kind, kind, store, strings.ToLower(kind), store)
+		}
+		if strings.Contains(state, "no status") {
+			u.fix = "Check that External Secrets Operator runs (kubectl get pods -n external-secrets) and that its log names this ExternalSecret."
+		}
+		return u
+	}
 	return nil
 }
 
-// issuersIn are the namespaced issuers of one namespace.
+// issuersIn are the namespaced issuers or stores of one namespace.
 func issuersIn(have []kube.Provider, ns string) []kube.Provider {
 	var out []kube.Provider
 	for _, x := range have {

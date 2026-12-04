@@ -143,3 +143,52 @@ func TestIngressAndGatewaySecretFromAnUnissuedCertificate(t *testing.T) {
 	expect(t, only(t, Diagnose(g)), "KD420", "Gateway shop/public", "listener https of Gateway public (port 443, HTTPS) terminates TLS with Secret shop-tls, which does not exist in namespace shop: cert-manager's Certificate shop-tls writes it",
 		"the controller cannot serve the listener")
 }
+
+func TestSecretMissingBecauseExternalSecretDoesNotSync(t *testing.T) {
+	s := snap()
+	deployment(s, "api", 1, 0)
+	p := pod("api-rs-a", "api")
+	p.Spec.Containers[0].EnvFrom = []kube.EnvFromSource{{SecretRef: &kube.NameRef{Name: "db-credentials"}}}
+	waiting(&p, "CreateContainerConfigError", `secret "db-credentials" not found`)
+	s.Pods = []kube.Pod{p}
+	var es kube.ExternalSecret
+	es.Metadata = kube.ObjectMeta{Name: "db", Namespace: "shop"}
+	es.Spec.SecretStoreRef.Name, es.Spec.Target.Name = "vault", "db-credentials"
+	es.Status.Conditions = []kube.Condition{{Type: "Ready", Status: "False", Reason: "SecretSyncedError", Message: "could not get secret data from provider"}}
+	s.ExternalSecrets = []kube.ExternalSecret{es}
+	s.SecretStores = []kube.Provider{provider("shop", "vault", kube.Condition{Type: "Ready", Status: "True"})}
+	f := only(t, Diagnose(s))
+	expect(t, f, "KD421", "Deployment shop/api", "container web needs Secret db-credentials, which does not exist in namespace shop: ExternalSecret db writes it from SecretStore vault",
+		`it is not ready (SecretSyncedError): "could not get secret data from provider"`)
+	if strings.Contains(f.Cause, "store it reads through") || !strings.Contains(f.Fix, "kubectl describe externalsecret db -n shop") {
+		t.Errorf("cause %q fix %q", f.Cause, f.Fix)
+	}
+
+	// The store is not ready: its own message is the cause.
+	s.SecretStores[0].Status.Conditions = []kube.Condition{{Type: "Ready", Status: "False", Reason: "InvalidProviderConfig", Message: "unable to log in with Kubernetes auth: permission denied"}}
+	f = only(t, Diagnose(s))
+	expect(t, f, "KD421", "Deployment shop/api", `the store it reads through is the cause: SecretStore vault is not ready (InvalidProviderConfig): "unable to log in with Kubernetes auth: permission denied"`)
+	if !strings.Contains(f.Fix, "create SecretStore vault") {
+		t.Errorf("fix %q", f.Fix)
+	}
+	// A ClusterSecretStore that does not exist, with a near one.
+	s.ExternalSecrets[0].Spec.SecretStoreRef.Kind, s.ExternalSecrets[0].Spec.SecretStoreRef.Name = "ClusterSecretStore", "aws-secret-manager"
+	s.ClusterSecretStores = []kube.Provider{provider("", "aws-secrets-manager", kube.Condition{Type: "Ready", Status: "True"})}
+	expect(t, only(t, Diagnose(s)), "KD421", "Deployment shop/api", "ClusterSecretStore aws-secret-manager does not exist; there is a ClusterSecretStore aws-secrets-manager")
+
+	// No target name: the Secret is the ExternalSecret's own name.
+	s.ExternalSecrets[0].Spec.Target.Name, s.ExternalSecrets[0].Metadata.Name = "", "db-credentials"
+	expect(t, only(t, Diagnose(s)), "KD421", "Deployment shop/api", "ExternalSecret db-credentials writes it")
+	// No status: the operator has not seen it.
+	s.ExternalSecrets[0].Status.Conditions = nil
+	f = only(t, Diagnose(s))
+	expect(t, f, "KD421", "Deployment shop/api", "so External Secrets Operator has not acted on it")
+	if !strings.Contains(f.Fix, "kubectl get pods -n external-secrets") {
+		t.Errorf("fix %q", f.Fix)
+	}
+	// Ready, or writing another Secret: KD131.
+	s.ExternalSecrets[0].Status.Conditions = []kube.Condition{{Type: "Ready", Status: "True"}}
+	expect(t, only(t, Diagnose(s)), "KD131", "Deployment shop/api", "needs Secret db-credentials")
+	s.ExternalSecrets[0].Status.Conditions, s.ExternalSecrets[0].Spec.Target.Name = []kube.Condition{{Type: "Ready", Status: "False"}}, "other"
+	expect(t, only(t, Diagnose(s)), "KD131", "Deployment shop/api", "needs Secret db-credentials")
+}
