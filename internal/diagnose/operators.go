@@ -3,6 +3,7 @@ package diagnose
 import (
 	"fmt"
 	"strings"
+	"time"
 
 	"github.com/sunilmehta-si/kube-diagnose/internal/kube"
 )
@@ -134,4 +135,113 @@ func issuersIn(have []kube.Provider, ns string) []kube.Provider {
 		}
 	}
 	return out
+}
+
+// certificateConsumers names what serves or mounts a Certificate's Secret: Ingresses, Gateway listeners, pods.
+func certificateConsumers(ix *index, ns, secret string) []string {
+	var out []string
+	for _, ing := range ix.s.Ingresses {
+		for _, t := range ing.Spec.TLS {
+			if ing.Metadata.Namespace == ns && t.SecretName == secret {
+				out = append(out, "Ingress "+ing.Metadata.Name)
+				break
+			}
+		}
+	}
+	for _, gw := range ix.s.Gateways {
+		for _, l := range gw.Spec.Listeners {
+			if l.TLS == nil {
+				continue
+			}
+			for _, c := range l.TLS.CertificateRefs {
+				refNS := c.Namespace
+				if refNS == "" {
+					refNS = gw.Metadata.Namespace
+				}
+				if refNS == ns && c.Name == secret {
+					out = append(out, fmt.Sprintf("listener %s of Gateway %s", l.Name, gw.Metadata.Name))
+				}
+			}
+		}
+	}
+	seen := map[string]bool{}
+	for _, p := range ix.s.Pods {
+		for _, v := range p.Spec.Volumes {
+			if p.Metadata.Namespace == ns && v.Secret != nil && v.Secret.SecretName == secret {
+				r := ix.owner(p)
+				if o := r.Kind + " " + r.Name; !seen[o] {
+					seen[o] = true
+					out = append(out, o)
+				}
+			}
+		}
+	}
+	return out
+}
+
+// certificateNotRenewed is KD422: a Certificate whose certificate has expired, or is past the time cert-manager meant
+// to renew it, and whose renewal fails. The Secret still holds the old certificate, so nothing else notices until it
+// expires: then every client that checks certificates refuses the servers that serve it.
+func certificateNotRenewed(ix *index) []Finding {
+	var out []Finding
+	now := ix.s.CollectedAt
+	for _, c := range ix.s.Certificates {
+		st := c.Status
+		if st.NotAfter == nil || now.IsZero() {
+			continue
+		}
+		expired := now.After(*st.NotAfter)
+		overdue := st.RenewalTime != nil && now.Sub(*st.RenewalTime) > time.Hour && (st.LastFailureTime != nil || st.FailedIssuanceAttempts > 0)
+		if !expired && !overdue {
+			continue
+		}
+		ns := c.Metadata.Namespace
+		users := certificateConsumers(ix, ns, c.Spec.SecretName)
+		served := "nothing in the namespace serves it yet"
+		if len(users) > 0 {
+			served = "it is served by " + strings.Join(users, ", ")
+		}
+		why := "cert-manager has not renewed it"
+		if cond, ok := kube.FindCondition(st.Conditions, "Issuing"); ok && cond.Message != "" {
+			why = fmt.Sprintf("its renewal fails (%s): %q", cond.Reason, clipStart(cond.Message, 240))
+		} else if cond, ok := kube.FindCondition(st.Conditions, "Ready"); ok && cond.Status == "False" {
+			why = fmt.Sprintf("it is not ready (%s): %q", cond.Reason, clip(cond.Message, 200))
+		}
+		if st.FailedIssuanceAttempts > 0 {
+			why += fmt.Sprintf("; %d issuance attempts have failed, and cert-manager waits longer before each retry", st.FailedIssuanceAttempts)
+		}
+		f := Finding{Rule: "KD422", Title: "Certificate is not renewed", Severity: Warning, Object: c.Ref(),
+			Evidence: []Evidence{{Object: c.Ref(), What: fmt.Sprintf("Certificate %s writes Secret %s, and %s", c.Metadata.Name, c.Spec.SecretName, why),
+				Command: cmdGet("certificate", ns, c.Metadata.Name, `{.status.notAfter} {.status.renewalTime} {.status.failedIssuanceAttempts}{"\n"}{range .status.conditions[*]}{.type}={.status} {.reason}: {.message}{"\n"}{end}`)}},
+			Fix: fmt.Sprintf("kubectl describe certificate %s -n %s and its latest CertificateRequest (and, for ACME, Order and Challenges) say why issuance fails; fix that, then kubectl cert-manager renew %s -n %s (or delete the failed CertificateRequest) to retry at once.", c.Metadata.Name, ns, c.Metadata.Name, ns)}
+		if expired {
+			f.Cause = fmt.Sprintf("the certificate in Secret %s expired at %s, and %s, so clients that check certificates refuse it; %s", c.Spec.SecretName, st.NotAfter.UTC().Format(time.RFC3339), why, served)
+			if len(users) > 0 {
+				f.Severity = Critical
+			}
+		} else {
+			f.Cause = fmt.Sprintf("cert-manager meant to renew the certificate in Secret %s at %s, and %s; it expires at %s, %s after this diagnosis, and then clients that check certificates refuse it; %s",
+				c.Spec.SecretName, st.RenewalTime.UTC().Format(time.RFC3339), why, st.NotAfter.UTC().Format(time.RFC3339), inDays(st.NotAfter.Sub(now)), served)
+		}
+		out = append(out, f)
+	}
+	return out
+}
+
+// clipStart keeps the end of a long message, where cert-manager and many controllers put the cause after the
+// layers that wrap it.
+func clipStart(s string, n int) string {
+	s = strings.TrimSpace(s)
+	if len(s) > n {
+		return "…" + s[len(s)-n:]
+	}
+	return s
+}
+
+// inDays says a duration of two days or more in days, a shorter one in hours.
+func inDays(d time.Duration) string {
+	if d >= 48*time.Hour {
+		return fmt.Sprintf("%d days", int(d.Hours()/24))
+	}
+	return fmt.Sprintf("%d hours", int(d.Hours()))
 }

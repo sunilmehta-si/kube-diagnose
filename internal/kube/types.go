@@ -1425,6 +1425,11 @@ type Certificate struct {
 	} `json:"spec"`
 	Status struct {
 		Conditions []Condition `json:"conditions,omitempty"`
+		// NotAfter is when the certificate in the Secret expires, RenewalTime when cert-manager means to renew it.
+		NotAfter               *time.Time `json:"notAfter,omitempty"`
+		RenewalTime            *time.Time `json:"renewalTime,omitempty"`
+		LastFailureTime        *time.Time `json:"lastFailureTime,omitempty"`
+		FailedIssuanceAttempts int        `json:"failedIssuanceAttempts,omitempty"`
 	} `json:"status"`
 }
 

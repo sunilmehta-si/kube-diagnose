@@ -3,6 +3,7 @@ package diagnose
 import (
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/sunilmehta-si/kube-diagnose/internal/kube"
 	"github.com/sunilmehta-si/kube-diagnose/internal/snapshot"
@@ -191,4 +192,50 @@ func TestSecretMissingBecauseExternalSecretDoesNotSync(t *testing.T) {
 	expect(t, only(t, Diagnose(s)), "KD131", "Deployment shop/api", "needs Secret db-credentials")
 	s.ExternalSecrets[0].Status.Conditions, s.ExternalSecrets[0].Spec.Target.Name = []kube.Condition{{Type: "Ready", Status: "False"}}, "other"
 	expect(t, only(t, Diagnose(s)), "KD131", "Deployment shop/api", "needs Secret db-credentials")
+}
+
+func TestCertificateIsNotRenewed(t *testing.T) {
+	s := snap()
+	now := s.CollectedAt
+	at := func(d time.Duration) *time.Time { x := now.Add(d); return &x }
+	c := certificate("shop-tls", "shop-tls", "ClusterIssuer", "letsencrypt",
+		kube.Condition{Type: "Ready", Status: "True", Reason: "Ready"},
+		kube.Condition{Type: "Issuing", Status: "False", Reason: "Failed", Message: `The certificate request has failed to complete and will be retried: Failed to wait for order resource "shop-tls-1-123" to become ready: order is in "errored" state: Failed to finalize Order: 429 urn:ietf:params:acme:error:rateLimited`})
+	c.Status.NotAfter, c.Status.RenewalTime, c.Status.LastFailureTime, c.Status.FailedIssuanceAttempts = at(9*24*time.Hour), at(-21*24*time.Hour), at(-time.Hour), 6
+	s.Certificates = []kube.Certificate{c}
+	s.Secrets = []kube.KeySet{{Namespace: "shop", Name: "shop-tls", Type: "kubernetes.io/tls", Keys: []string{"tls.crt", "tls.key"}}}
+	f := only(t, Diagnose(s))
+	expect(t, f, "KD422", "Certificate shop/shop-tls", "meant to renew the certificate in Secret shop-tls at", "its renewal fails (Failed)", "rateLimited", "6 issuance attempts have failed", "9 days after this diagnosis", "nothing in the namespace serves it yet")
+	if f.Severity != Warning || !strings.Contains(f.Fix, "kubectl cert-manager renew shop-tls -n shop") {
+		t.Errorf("severity %s fix %q", f.Severity, f.Fix)
+	}
+
+	// Expired, and served by an Ingress and mounted by a workload: critical.
+	s.Certificates[0].Status.NotAfter = at(-2 * time.Hour)
+	ing := ingress("shop", "web", 80, "")
+	ing.Spec.TLS = []kube.IngressTLS{{Hosts: []string{"shop.example.com"}, SecretName: "shop-tls"}}
+	s.Ingresses = []kube.Ingress{ing}
+	defaultIngressClass(s)
+	deployment(s, "web", 1, 1)
+	p := pod("web-rs-a", "web")
+	p.Spec.Volumes = []kube.Volume{{Name: "tls", Secret: &kube.SecretVolumeSource{SecretName: "shop-tls"}}}
+	s.Pods = []kube.Pod{p}
+	s.Services = []kube.Service{service("web", map[string]string{"app": "web"}, named("http"))}
+	s.EndpointSlices = []kube.EndpointSlice{slice("web", 1)}
+	f = only(t, Diagnose(s))
+	expect(t, f, "KD422", "Certificate shop/shop-tls", "the certificate in Secret shop-tls expired at", "it is served by Ingress shop, Deployment web")
+	if f.Severity != Critical {
+		t.Errorf("severity %s", f.Severity)
+	}
+
+	// Renewal due less than an hour ago, or no failure yet: cert-manager is at work.
+	s.Certificates[0].Status.NotAfter = at(9 * 24 * time.Hour)
+	s.Certificates[0].Status.RenewalTime = at(-30 * time.Minute)
+	if r := Diagnose(s); len(r.Findings) != 0 {
+		t.Errorf("renewal just due: %+v", r.Findings)
+	}
+	s.Certificates[0].Status.RenewalTime, s.Certificates[0].Status.LastFailureTime, s.Certificates[0].Status.FailedIssuanceAttempts = at(-48*time.Hour), nil, 0
+	if r := Diagnose(s); len(r.Findings) != 0 {
+		t.Errorf("no failure: %+v", r.Findings)
+	}
 }
