@@ -62,6 +62,14 @@ type Snapshot struct {
 	LocalQueues []kube.LocalQueue `json:"localQueues,omitempty"`
 	// BackendTLSPolicies: empty in snapshots recorded before 0.17.0.
 	BackendTLSPolicies []kube.BackendTLSPolicy `json:"backendTLSPolicies,omitempty"`
+	// cert-manager's and External Secrets Operator's objects: empty when the cluster does not serve them, and in
+	// snapshots recorded before 0.22.0. The issuers and stores are kept by name and readiness.
+	Certificates        []kube.Certificate    `json:"certificates,omitempty"`
+	Issuers             []kube.Provider       `json:"issuers,omitempty"`
+	ClusterIssuers      []kube.Provider       `json:"clusterIssuers,omitempty"`
+	ExternalSecrets     []kube.ExternalSecret `json:"externalSecrets,omitempty"`
+	SecretStores        []kube.Provider       `json:"secretStores,omitempty"`
+	ClusterSecretStores []kube.Provider       `json:"clusterSecretStores,omitempty"`
 	// Dynamic resource allocation's objects (resource.k8s.io). ResourceAllocationRead says they were read: the
 	// cluster serves the API, and the snapshot was recorded by 0.15.0 or later.
 	ResourceAllocationRead bool                           `json:"resourceAllocationRead,omitempty"`
