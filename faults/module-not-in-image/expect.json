@@ -1,0 +1,18 @@
+{
+  "namespace": "kd-module-not-in-image",
+  "description": "The worker Deployment runs a Python script that imports requests in the python slim image, which does not have the requests package, so it exits with ModuleNotFoundError.",
+  "rule": "KD401",
+  "object": "Deployment/worker",
+  "keywords": [
+    [
+      "requests"
+    ],
+    [
+      "module",
+      "Module"
+    ],
+    [
+      "image"
+    ]
+  ]
+}

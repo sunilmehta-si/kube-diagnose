@@ -1,0 +1,27 @@
+# The worker Deployment runs a Python script that imports requests in the python slim image, which does not have the requests package, so it exits with ModuleNotFoundError.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: kd-module-not-in-image
+
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: worker
+  namespace: kd-module-not-in-image
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: worker
+  template:
+    metadata:
+      labels:
+        app: worker
+    spec:
+      containers:
+        - name: worker
+          image: docker.io/library/python:3.14.9-slim@sha256:35caba83af2fe6da9a5d922f9b0156f21d1246a48278c58a08bd253303ba42e8
+          # Nothing installed requests in the slim python image.
+          command: ["python3", "-c", "import requests\nprint(requests.get('http://web').status_code)"]
