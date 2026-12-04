@@ -205,7 +205,7 @@ func dbFull(ix *index, p kube.Pod, cs kube.ContainerStatus, lines []string, ev [
 			continue
 		}
 		if n, err := strconv.Atoi(e.Value); err == nil && replicas > 0 {
-			cause += fmt.Sprintf("; %s runs %d replicas and each opens up to %d (%s=%s), %d connections in all", owner, replicas, n, e.Name, e.Value, int(replicas)*n)
+			cause += fmt.Sprintf("; %s runs %s and each opens up to %d (%s=%s), %d connections in all", owner, plural(int(replicas), "replica"), n, e.Name, e.Value, int(replicas)*n)
 			for _, h := range ix.s.HPAs {
 				if h.Metadata.Namespace == owner.Namespace && h.Spec.ScaleTargetRef.Kind == owner.Kind && h.Spec.ScaleTargetRef.Name == owner.Name {
 					cause += fmt.Sprintf(", and HPA %s may scale it to %d replicas, %d connections", h.Metadata.Name, h.Spec.MaxReplicas, int(h.Spec.MaxReplicas)*n)

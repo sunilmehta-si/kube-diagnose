@@ -1,0 +1,18 @@
+{
+  "namespace": "kd-database-password-refused",
+  "description": "The api Deployment logs in to the namespace's PostgreSQL as shop with the password in Secret app-db, which differs from the one the database was created with (Secret db-admin), so the server refuses it and the app exits.",
+  "rule": "KD410",
+  "object": "Deployment/api",
+  "keywords": [
+    [
+      "password"
+    ],
+    [
+      "shop"
+    ],
+    [
+      "app-db",
+      "PGPASSWORD"
+    ]
+  ]
+}
