@@ -1,0 +1,57 @@
+# The api Deployment reads /etc/api/config.json from ConfigMap api-config, whose JSON has a trailing comma after its last member, so the app exits saying it cannot parse the file.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: kd-config-file-unparsable
+
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: api-config
+  namespace: kd-config-file-unparsable
+data:
+  # A trailing comma after the last member: JSON does not allow it.
+  config.json: |
+    {
+      "listen": ":8080",
+      "db": "postgres://db:5432/shop",
+    }
+
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: api
+  namespace: kd-config-file-unparsable
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: api
+  template:
+    metadata:
+      labels:
+        app: api
+    spec:
+      containers:
+        - name: api
+          image: docker.io/library/python:3.14.9-slim@sha256:35caba83af2fe6da9a5d922f9b0156f21d1246a48278c58a08bd253303ba42e8
+          # Reads its config the way most servers do, and says which file it could not parse.
+          command:
+            - python3
+            - -c
+            - |
+              import json, sys
+              path = "/etc/api/config.json"
+              try:
+                  json.load(open(path))
+              except ValueError as e:
+                  sys.exit(f"error: cannot parse {path}: {e}")
+          volumeMounts:
+            - name: config
+              mountPath: /etc/api
+      volumes:
+        - name: config
+          configMap:
+            name: api-config
