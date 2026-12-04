@@ -2,6 +2,52 @@
 
 ## [Unreleased]
 
+### Added
+- 18 rules, 297 in all (`docs/rules.md`). KD400 and on are the app itself, from KD410 the databases it calls, and
+  from KD420 the Secrets an operator writes:
+  - an interpreter that cannot find the script its command names, with the working directory and any volume over
+    the path (KD400);
+  - a Python module, Node package, Ruby library, Java class or shared library the image does not have, with the
+    volume that hides the image's packages (KD401);
+  - a config file from a ConfigMap or Secret that does not parse (YAML, JSON, TOML, INI, XML, nginx, HAProxy),
+    named down to the key, the line and the tool that checks it (KD402);
+  - a probe refused on one port while the app's log says it listens on another, with the PORT variable that moved
+    it (KD403);
+  - a variable the app needs that nothing in its env or envFrom sets, with the near name, the other container or
+    the unloaded ConfigMap that has it (KD404);
+  - a server running as a user other than root that may not bind a port below 1024 (KD405);
+  - a database that refuses the app's credentials, has no database of the name it asks for, has no connections
+    left, turns its address away (pg_hba.conf, MySQL host patterns) or refuses its write as a read-only replica
+    (PostgreSQL, MySQL, Redis, MongoDB, RabbitMQ), with the database pod behind the Service the app names, its
+    init-only settings, pool sizes times replicas and the primary's Service (KD410-KD414);
+  - a Secret missing because its cert-manager Certificate is not issued or its ExternalSecret does not sync, with
+    the issuer or store that does not exist or is not ready (KD420, KD421); a Certificate whose renewal fails or
+    that has expired, with what uses it (KD422); an ExternalSecret that no longer syncs a Secret that exists, so a
+    rotated value never reaches the cluster (KD423);
+  - an egress NetworkPolicy that lets nothing reach an address outside the cluster (KD384);
+  - an init container whose traffic an Istio or Linkerd mesh redirects to a proxy that has not started (KD385),
+    and an istio-proxy that gets no configuration from istiod (KD387).
+- It reads cert-manager's Certificates, Issuers and ClusterIssuers and External Secrets Operator's ExternalSecrets,
+  SecretStores and ClusterSecretStores where the cluster serves them (of an issuer or a store, only its name and
+  readiness); a cluster without them is no gap.
+- 10 fault scenarios, 303 broken namespaces in all, and a pinned PostgreSQL image: a script the image's working
+  directory does not have, a module not in the slim image, a JSON config with a trailing comma, a probe left on the
+  old port, a variable set under a near name, a password out of date, a database never created, a pool larger
+  than max_connections, a pg_hba.conf for an old network, and a DNS-only egress policy.
+
+### Changed
+- KD335 reads the peer from Python requests' HTTPConnectionPool and busybox wget's Connecting line.
+- KD410 names a Secret written by an ExternalSecret that no longer syncs as where an old password comes from.
+- KD169 and KD370: a TLS Secret asked of cert-manager by annotation with no Certificate to write it says
+  cert-manager is not installed or, for a Gateway, runs without the Gateway API, which is off by default.
+- crashloop-missing-env and cronjob-fails now expect KD404, the variable nothing sets, in place of the generic
+  crash.
+
+### Fixed
+- KD176 blamed metrics-server for a custom or external metric that no adapter serves, since such a message names
+  metrics.k8s.io too; it now names the custom.metrics.k8s.io or external.metrics.k8s.io adapter, or the metric the
+  adapter does not have.
+
 ## [0.21.0] - 2026-12-03
 
 - The fault suite's committed run (47042040297): kube-diagnose names the root cause in its first finding, with the
