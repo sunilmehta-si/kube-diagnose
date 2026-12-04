@@ -82,6 +82,11 @@ func TestAppsModuleOrLibraryIsNotInTheImage(t *testing.T) {
 	if !strings.Contains(f.Fix, "Mount volume src where the image keeps no files") {
 		t.Errorf("fix %q", f.Fix)
 	}
+	// Code from a ConfigMap hides no packages.
+	s.Pods[0].Spec.Volumes = []kube.Volume{{Name: "src", ConfigMap: &kube.ConfigMapVolumeSource{Name: "src"}}}
+	if f := only(t, Diagnose(s)); f.Rule != "KD401" || strings.Contains(f.Cause, "mounted at") {
+		t.Errorf("ConfigMap volume: %s %s", f.Rule, f.Cause)
+	}
 	c.VolumeMounts, s.Pods[0].Spec.Volumes = nil, nil
 
 	// ES modules, Ruby, Java, and the dynamic loader.

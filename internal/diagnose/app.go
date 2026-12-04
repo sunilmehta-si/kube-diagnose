@@ -144,7 +144,9 @@ func moduleMissing(p kube.Pod, cs kube.ContainerStatus, lines []string, ev []Evi
 	}
 	key := "module|" + name
 	if from != "" {
-		if m, ok := p.MountAt(cs.Name, from); ok {
+		// Only a volume that can stand for the app's directory (a claim, a host path, an emptyDir filled by an init
+		// container) is named: a ConfigMap or Secret of code never held packages to hide.
+		if m, ok := p.MountAt(cs.Name, from); ok && m.Volume.ConfigMap == nil && m.Volume.Secret == nil && m.Volume.Projected == nil {
 			cause += fmt.Sprintf("; the code that imports it, %s, is on volume %s (%s) mounted at %s, which replaces what the image has there, the packages it installed beside the code (node_modules, a virtualenv) among them", from, m.Name, m.Volume.Source(), m.MountPath)
 			fix = fmt.Sprintf("Mount volume %s where the image keeps no files, or keep the image's packages visible (a separate volume or subPath for the code only, or packages installed outside %s).", m.Name, m.MountPath)
 			ev = append(ev, mountEvidence(p, cs.Name, m))
