@@ -5,6 +5,7 @@ import (
 	"path"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/sunilmehta-si/kube-diagnose/internal/kube"
@@ -396,4 +397,52 @@ func namespaceKeyHolder(ix *index, ns, key string) string {
 		}
 	}
 	return ""
+}
+
+// reBindDenied is a server refused the port it binds: Go's bind: permission denied, Node's listen EACCES, nginx's
+// bind() failed (13: Permission denied), uvicorn's and Python's error while attempting to bind, busybox httpd's.
+var reBindDenied = regexp.MustCompile(`listen tcp4? [^:\s]*:(\d+): bind: permission denied` +
+	`|listen EACCES: permission denied [^\s:]*:(\d+)` +
+	`|bind\(\) to [^\s]*:(\d+) failed \(13: Permission denied\)` +
+	`|error while attempting to bind on address \('[^']*', (\d+)\): \[?(?:Errno 13\]? )?[Pp]ermission denied`)
+
+// privilegedPort is KD405: a server that runs as a user other than root cannot bind a port below 1024, because the
+// pod's network namespace keeps net.ipv4.ip_unprivileged_port_start at 1024 (runtimes before containerd 2.0 and
+// Docker 20.10 leave it there, as does a pod that sets it). Adding NET_BIND_SERVICE does not help a user other than
+// root, which gets no capabilities from the container's set.
+func privilegedPort(p kube.Pod, cs kube.ContainerStatus, lines []string, ev []Evidence) *problem {
+	line, m := lastMatch(lines, reBindDenied)
+	if m == nil {
+		return nil
+	}
+	port, _ := strconv.Atoi(m[1] + m[2] + m[3] + m[4])
+	if port == 0 || port >= 1024 {
+		return nil
+	}
+	uid, known := p.RunAsUser(cs.Name)
+	if known && uid == 0 {
+		return nil // root may bind it: something else refuses
+	}
+	user := "a user other than root (the image's USER)"
+	if known {
+		user = fmt.Sprintf("user %d", uid)
+	}
+	cause := fmt.Sprintf("container %s exits because its server, running as %s, may not bind port %d: ports below 1024 are for root unless the pod's net.ipv4.ip_unprivileged_port_start is lowered, and on this node it is not", cs.Name, user, port)
+	if sc := p.Spec.SecurityContext; sc != nil {
+		for _, x := range sc.Sysctls {
+			if x.Name == "net.ipv4.ip_unprivileged_port_start" {
+				if v, err := strconv.Atoi(x.Value); err == nil && v > port {
+					cause = fmt.Sprintf("container %s exits because its server, running as %s, may not bind port %d: the pod sets net.ipv4.ip_unprivileged_port_start to %d, so ports below that are for root", cs.Name, user, port, v)
+				}
+			}
+		}
+	}
+	if c, ok := containerSpec(p, cs.Name); ok && c.SecurityContext != nil && c.SecurityContext.Capabilities != nil && slices.Contains(c.SecurityContext.Capabilities.Add, "NET_BIND_SERVICE") {
+		cause += "; the container adds NET_BIND_SERVICE, which a process of a user other than root does not get (Kubernetes sets no ambient capabilities)"
+	}
+	fix := fmt.Sprintf("Have the server listen on a port of 1024 or above (8080) and keep %d as the Service's port, with targetPort the new one; or set net.ipv4.ip_unprivileged_port_start to 0 in the pod's securityContext.sysctls (a safe sysctl, allowed by default).", port)
+	return newProblem(p, cs.Name, "KD405", "Server running as a user other than root cannot bind a port below 1024", Critical,
+		fmt.Sprintf("%s%s; its log says: %q", cause, initNote(p, cs.Name), clip(line, 200)), fmt.Sprintf("privport|%d", port), fix,
+		append(ev, Evidence{Object: p.Ref(), What: "the user the container runs as and the pod's sysctls",
+			Command: cmdGet("pod", p.Metadata.Namespace, p.Metadata.Name, `{.spec.securityContext}{"\n"}{.spec.containers[*].securityContext}`)})...)
 }

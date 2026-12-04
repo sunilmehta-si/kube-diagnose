@@ -1504,6 +1504,9 @@ func crash(ix *index, p kube.Pod, cs kube.ContainerStatus) *problem {
 	if pr := configUnparsable(p, cs, log.Lines, ev); pr != nil {
 		return pr
 	}
+	if pr := privilegedPort(p, cs, log.Lines, ev); pr != nil {
+		return pr
+	}
 	if pr := readOnlyVolume(p, cs, log.Lines, ev); pr != nil {
 		return pr
 	}

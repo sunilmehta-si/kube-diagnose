@@ -261,6 +261,13 @@ type PodSecurityContext struct {
 	FSGroup    *int64 `json:"fsGroup,omitempty"`
 	// AppArmorProfile is every container's, unless a container sets its own.
 	AppArmorProfile *AppArmorProfile `json:"appArmorProfile,omitempty"`
+	// Sysctls set kernel parameters of the pod's namespaces, net.ipv4.ip_unprivileged_port_start for one.
+	Sysctls []Sysctl `json:"sysctls,omitempty"`
+}
+
+type Sysctl struct {
+	Name  string `json:"name"`
+	Value string `json:"value"`
 }
 
 // VolumeMount places a pod volume in a container's filesystem.

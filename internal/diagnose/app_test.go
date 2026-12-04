@@ -224,3 +224,38 @@ func TestAppNeedsAVariableTheContainerDoesNotSet(t *testing.T) {
 		t.Errorf("claimed absence from keys it never read: %s", f.Cause)
 	}
 }
+
+func TestNonRootServerCannotBindALowPort(t *testing.T) {
+	for _, tc := range []struct{ line string }{
+		{"2026/12/04 10:00:00 listen tcp :80: bind: permission denied"},
+		{"Error: listen EACCES: permission denied 0.0.0.0:80"},
+		{`nginx: [emerg] bind() to 0.0.0.0:80 failed (13: Permission denied)`},
+		{"ERROR:    [Errno 13] error while attempting to bind on address ('0.0.0.0', 80): permission denied"},
+	} {
+		s := limitApp(tc.line)
+		f := only(t, Diagnose(s))
+		expect(t, f, "KD405", "Deployment shop/web", "running as a user other than root (the image's USER), may not bind port 80", "ip_unprivileged_port_start")
+		if !strings.Contains(f.Fix, "keep 80 as the Service's port") {
+			t.Errorf("fix %q", f.Fix)
+		}
+	}
+
+	// The pod sets the sysctl, the container runs as 101 and adds NET_BIND_SERVICE.
+	s := limitApp("listen tcp :443: bind: permission denied")
+	uid := int64(101)
+	s.Pods[0].Spec.SecurityContext = &kube.PodSecurityContext{RunAsUser: &uid, Sysctls: []kube.Sysctl{{Name: "net.ipv4.ip_unprivileged_port_start", Value: "1024"}}}
+	s.Pods[0].Spec.Containers[0].SecurityContext = &kube.SecurityContext{Capabilities: &kube.Capabilities{Add: []string{"NET_BIND_SERVICE"}}}
+	expect(t, only(t, Diagnose(s)), "KD405", "Deployment shop/web", "running as user 101, may not bind port 443: the pod sets net.ipv4.ip_unprivileged_port_start to 1024",
+		"adds NET_BIND_SERVICE, which a process of a user other than root does not get")
+
+	// Root, or a port of 1024 and above: not this.
+	root := int64(0)
+	s.Pods[0].Spec.SecurityContext.RunAsUser = &root
+	if f := only(t, Diagnose(s)); f.Rule == "KD405" {
+		t.Errorf("root: %s", f.Cause)
+	}
+	s = limitApp("listen tcp :8080: bind: permission denied")
+	if f := only(t, Diagnose(s)); f.Rule == "KD405" {
+		t.Errorf("port 8080: %s", f.Cause)
+	}
+}
