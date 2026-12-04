@@ -1,0 +1,65 @@
+{
+  "context": "kind-kd-faults",
+  "serverVersion": "v1.37.0",
+  "namespaces": [
+    "kd-env-name-near-miss"
+  ],
+  "collectedAt": "2026-12-04 06:24 UTC",
+  "findings": [
+    {
+      "rule": "KD404",
+      "title": "App needs a variable the container does not set",
+      "severity": "critical",
+      "object": {
+        "kind": "Deployment",
+        "namespace": "kd-env-name-near-miss",
+        "name": "api"
+      },
+      "cause": "container api exits with code 1 because DATABASE_URL is not set, and nothing sets it: no env entry of the container names it, and no ConfigMap or Secret it loads with envFrom has the key; it does set DATABASE_URI, which differs by a letter or its spelling; its log says: \"KeyError: 'DATABASE_URL'\"; Deployment api has 0 of 1 replicas ready",
+      "evidence": [
+        {
+          "object": {
+            "kind": "Pod",
+            "namespace": "kd-env-name-near-miss",
+            "name": "api-86f7958654-bpncg"
+          },
+          "what": "container api exited with code 1 (Error), restarted 6 times",
+          "command": "kubectl get pod api-86f7958654-bpncg -n kd-env-name-near-miss -o jsonpath='{.status.containerStatuses[?(@.name==\"api\")].state.terminated}'"
+        },
+        {
+          "object": {
+            "kind": "Pod",
+            "namespace": "kd-env-name-near-miss",
+            "name": "api-86f7958654-bpncg"
+          },
+          "what": "last lines of container api's log (current run)",
+          "detail": "Traceback (most recent call last):\n  File \"\u003cstring\u003e\", line 2, in \u003cmodule\u003e\n    print('connecting to', os.environ['DATABASE_URL'])\n                           ~~~~~~~~~~^^^^^^^^^^^^^^^^\n  File \"\u003cfrozen os\u003e\", line 709, in __getitem__\nKeyError: 'DATABASE_URL'",
+          "command": "kubectl logs api-86f7958654-bpncg -n kd-env-name-near-miss -c api --tail=20"
+        },
+        {
+          "object": {
+            "kind": "Pod",
+            "namespace": "kd-env-name-near-miss",
+            "name": "api-86f7958654-bpncg"
+          },
+          "what": "container api's env and envFrom",
+          "command": "kubectl get pod api-86f7958654-bpncg -n kd-env-name-near-miss -o jsonpath='{.spec.containers[?(@.name==\"api\")].env[*].name}{\" \"}{.spec.containers[?(@.name==\"api\")].envFrom}'"
+        }
+      ],
+      "fix": "Rename DATABASE_URI to DATABASE_URL in the container's env (or the key in the ConfigMap or Secret it comes from), the name the app reads.",
+      "affects": [
+        {
+          "kind": "Pod",
+          "namespace": "kd-env-name-near-miss",
+          "name": "api-86f7958654-bpncg"
+        }
+      ]
+    }
+  ],
+  "checked": {
+    "pods": 1,
+    "services": 0,
+    "persistentVolumeClaims": 0,
+    "nodes": 1
+  }
+}

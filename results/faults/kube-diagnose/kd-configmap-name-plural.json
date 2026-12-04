@@ -4,7 +4,7 @@
   "namespaces": [
     "kd-configmap-name-plural"
   ],
-  "collectedAt": "2026-12-03 05:30 UTC",
+  "collectedAt": "2026-12-04 06:22 UTC",
   "findings": [
     {
       "rule": "KD130",
@@ -21,11 +21,11 @@
           "object": {
             "kind": "Pod",
             "namespace": "kd-configmap-name-plural",
-            "name": "api-6d5d5b47b9-b88bc"
+            "name": "api-6d5d5b47b9-cdl2l"
           },
           "what": "container api is waiting: CreateContainerConfigError",
           "detail": "configmap \"api-configs\" not found",
-          "command": "kubectl get pod api-6d5d5b47b9-b88bc -n kd-configmap-name-plural -o jsonpath='{.status.containerStatuses[?(@.name==\"api\")].state.waiting}'"
+          "command": "kubectl get pod api-6d5d5b47b9-cdl2l -n kd-configmap-name-plural -o jsonpath='{.status.containerStatuses[?(@.name==\"api\")].state.waiting}'"
         },
         {
           "object": {
@@ -42,7 +42,7 @@
         {
           "kind": "Pod",
           "namespace": "kd-configmap-name-plural",
-          "name": "api-6d5d5b47b9-b88bc"
+          "name": "api-6d5d5b47b9-cdl2l"
         }
       ]
     }

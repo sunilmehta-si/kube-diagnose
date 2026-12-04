@@ -4,7 +4,7 @@
   "namespaces": [
     "kd-cronjob-suspended"
   ],
-  "collectedAt": "2026-12-03 05:31 UTC",
+  "collectedAt": "2026-12-04 06:23 UTC",
   "findings": [
     {
       "rule": "KD189",

@@ -14,11 +14,11 @@
           "Sensitive": [
             {
               "Unmasked": "kd-admission-policy-denies",
-              "Masked": "IV80SFVhcnJBYmVmT1JBTl9sZnQ1d1kzazE="
+              "Masked": "UEA3RFFZXThWR3dUK0d2eTx5VVc/KTBpSnQ="
             },
             {
               "Unmasked": "web",
-              "Masked": "SWpP"
+              "Masked": "SVZC"
             }
           ]
         }
@@ -31,7 +31,7 @@
       "name": "kd-admission-policy-denies/web-5478fd465b",
       "error": [
         {
-          "Text": "pods \"web-5478fd465b-6bggh\" is forbidden: ValidatingAdmissionPolicy 'kd-faults-require-team-label' with binding 'kd-faults-require-team-label' denied request: every pod needs a team label",
+          "Text": "pods \"web-5478fd465b-z8qtx\" is forbidden: ValidatingAdmissionPolicy 'kd-faults-require-team-label' with binding 'kd-faults-require-team-label' denied request: every pod needs a team label",
           "KubernetesDoc": "",
           "Sensitive": []
         }

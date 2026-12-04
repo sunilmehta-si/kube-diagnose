@@ -4,7 +4,7 @@
   "namespaces": [
     "kd-liveness-cpu-throttled"
   ],
-  "collectedAt": "2026-12-03 05:40 UTC",
+  "collectedAt": "2026-12-04 06:27 UTC",
   "findings": [
     {
       "rule": "KD112",
@@ -15,27 +15,27 @@
         "namespace": "kd-liveness-cpu-throttled",
         "name": "web"
       },
-      "cause": "container web's liveness probe times out: the app does not answer within the probe's 2s timeoutSeconds, so the kubelet restarts it (8 restarts); its CPU limit is 20m, so the kernel throttles it to 2 ms of CPU in each 100 ms, and a check that arrives while it is throttled waits; Deployment web has 0 of 1 replicas ready",
+      "cause": "container web's liveness probe times out: the app does not answer within the probe's 2s timeoutSeconds, so the kubelet restarts it (6 restarts); its CPU limit is 20m, so the kernel throttles it to 2 ms of CPU in each 100 ms, and a check that arrives while it is throttled waits; Deployment web has 0 of 1 replicas ready",
       "evidence": [
         {
           "object": {
             "kind": "Pod",
             "namespace": "kd-liveness-cpu-throttled",
-            "name": "web-865fcc8898-8gppj"
+            "name": "web-865fcc8898-2dhkj"
           },
-          "what": "event Unhealthy (23 times)",
+          "what": "event Unhealthy (21 times)",
           "detail": "Liveness probe failed: command timed out: \"sh -c i=0; while [ $i -lt 100000 ]; do i=$((i+1)); done\" timed out after 2s",
-          "command": "kubectl get events -n kd-liveness-cpu-throttled --field-selector involvedObject.kind=Pod,involvedObject.name=web-865fcc8898-8gppj"
+          "command": "kubectl get events -n kd-liveness-cpu-throttled --field-selector involvedObject.kind=Pod,involvedObject.name=web-865fcc8898-2dhkj"
         },
         {
           "object": {
             "kind": "Pod",
             "namespace": "kd-liveness-cpu-throttled",
-            "name": "web-865fcc8898-8gppj"
+            "name": "web-865fcc8898-2dhkj"
           },
           "what": "event Killing (6 times)",
           "detail": "Container web failed liveness probe, will be restarted",
-          "command": "kubectl get events -n kd-liveness-cpu-throttled --field-selector involvedObject.kind=Pod,involvedObject.name=web-865fcc8898-8gppj"
+          "command": "kubectl get events -n kd-liveness-cpu-throttled --field-selector involvedObject.kind=Pod,involvedObject.name=web-865fcc8898-2dhkj"
         }
       ],
       "fix": "Raise the container's CPU limit above 20m (or remove it and keep the request), then see whether the probe still times out. Raise the probe's timeoutSeconds above how long the check takes under load (it is 2s), keep the health endpoint cheap, or find why the app stops answering.",
@@ -43,7 +43,7 @@
         {
           "kind": "Pod",
           "namespace": "kd-liveness-cpu-throttled",
-          "name": "web-865fcc8898-8gppj"
+          "name": "web-865fcc8898-2dhkj"
         }
       ]
     }

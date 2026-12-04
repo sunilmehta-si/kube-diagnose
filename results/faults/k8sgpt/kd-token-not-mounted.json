@@ -14,30 +14,17 @@
           "Sensitive": [
             {
               "Unmasked": "kd-token-not-mounted",
-              "Masked": "b3E0UjlDLSQ4PU5sOykjdi5xLVs="
+              "Masked": "MjlVQkVvIkgxJSRRJiMiR0FWODE="
             },
             {
               "Unmasked": "watcher",
-              "Masked": "TktQMnNMeQ=="
+              "Masked": "SCE1PVNwWg=="
             }
           ]
         }
       ],
       "details": "",
       "parentObject": ""
-    },
-    {
-      "kind": "Pod",
-      "name": "kd-token-not-mounted/watcher-7975754ccb-7hvjf",
-      "error": [
-        {
-          "Text": "the termination reason is Error exitCode=1 container=watcher pod=watcher-7975754ccb-7hvjf",
-          "KubernetesDoc": "",
-          "Sensitive": []
-        }
-      ],
-      "details": "",
-      "parentObject": "Deployment/watcher"
     },
     {
       "kind": "ConfigMap",
@@ -51,6 +38,19 @@
       ],
       "details": "",
       "parentObject": ""
+    },
+    {
+      "kind": "Pod",
+      "name": "kd-token-not-mounted/watcher-7975754ccb-462gj",
+      "error": [
+        {
+          "Text": "the termination reason is Error exitCode=1 container=watcher pod=watcher-7975754ccb-462gj",
+          "KubernetesDoc": "",
+          "Sensitive": []
+        }
+      ],
+      "details": "",
+      "parentObject": "Deployment/watcher"
     }
   ]
 }

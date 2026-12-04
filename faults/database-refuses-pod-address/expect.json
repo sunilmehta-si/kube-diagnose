@@ -1,0 +1,14 @@
+{
+  "namespace": "kd-database-refuses-pod-address",
+  "description": "The namespace's PostgreSQL reads pg_hba.conf from ConfigMap db-hba, whose host lines allow only 127.0.0.1 and an old network, 10.20.0.0/24, so the server turns the api pod's connection away before any password.",
+  "rule": "KD413",
+  "object": "Deployment/api",
+  "keywords": [
+    [
+      "pg_hba.conf"
+    ],
+    [
+      "db-hba"
+    ]
+  ]
+}

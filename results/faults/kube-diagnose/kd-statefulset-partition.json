@@ -4,7 +4,7 @@
   "namespaces": [
     "kd-statefulset-partition"
   ],
-  "collectedAt": "2026-12-03 05:52 UTC",
+  "collectedAt": "2026-12-04 06:34 UTC",
   "findings": [
     {
       "rule": "KD296",

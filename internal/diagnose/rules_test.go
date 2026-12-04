@@ -79,8 +79,8 @@ func TestCrashLoopCaughtWhileRunning(t *testing.T) {
 	p.Status.ContainerStatuses[0].RestartCount = 4
 	p.Status.ContainerStatuses[0].LastTerminationState = kube.ContainerState{Terminated: &kube.ContainerStateTerminated{ExitCode: 1, Reason: "Error"}}
 	s.Pods = []kube.Pod{p}
-	s.Logs = []snapshot.Log{{Pod: p.Ref(), Container: "web", Previous: true, Lines: []string{"error: DATABASE_URL is not set"}}}
-	expect(t, only(t, Diagnose(s)), "KD110", "Pod shop/web", "DATABASE_URL")
+	s.Logs = []snapshot.Log{{Pod: p.Ref(), Container: "web", Previous: true, Lines: []string{"error: schema version 12 is newer than this build supports (11)"}}}
+	expect(t, only(t, Diagnose(s)), "KD110", "Pod shop/web", "schema version 12")
 
 	p.Status.ContainerStatuses[0].RestartCount = 1 // one restart while running is not yet a loop
 	s.Pods = []kube.Pod{p}
@@ -149,10 +149,10 @@ func TestCrashLoopQuotesTheErrorLine(t *testing.T) {
 	crashed(&p, 1, "Error", 6)
 	s.Pods = []kube.Pod{p}
 	s.Logs = []snapshot.Log{{Pod: p.Ref(), Container: "web", Previous: true,
-		Lines: []string{"starting web 1.4.2", "loading config", "error: DATABASE_URL is not set", "exiting"}}}
+		Lines: []string{"starting web 1.4.2", "loading config", "error: schema version 12 is newer than this build supports (11)", "exiting"}}}
 	f := only(t, Diagnose(s))
-	expect(t, f, "KD110", "Deployment shop/web", "exits with code 1", `"error: DATABASE_URL is not set"`)
-	if !strings.Contains(f.Evidence[1].Command, "--previous") || !strings.Contains(f.Evidence[1].Detail, "DATABASE_URL") {
+	expect(t, f, "KD110", "Deployment shop/web", "exits with code 1", `"error: schema version 12 is newer than this build supports (11)"`)
+	if !strings.Contains(f.Evidence[1].Command, "--previous") || !strings.Contains(f.Evidence[1].Detail, "schema version 12") {
 		t.Errorf("log evidence: %+v", f.Evidence)
 	}
 }
@@ -578,9 +578,9 @@ func TestInitContainerFails(t *testing.T) {
 		LastTerminationState: kube.ContainerState{Terminated: &kube.ContainerStateTerminated{ExitCode: 2, Reason: "Error"}}}}
 	p.Status.ContainerStatuses[0].State = kube.ContainerState{Waiting: &kube.ContainerStateWaiting{Reason: "PodInitializing"}}
 	s.Pods = []kube.Pod{p}
-	s.Logs = []snapshot.Log{{Pod: p.Ref(), Container: "migrate", Previous: true, Lines: []string{"migrating", "FATAL: password authentication failed for user \"app\""}}}
+	s.Logs = []snapshot.Log{{Pod: p.Ref(), Container: "migrate", Previous: true, Lines: []string{"migrating", "error: migration 0042_orders failed: column \"total\" contains null values"}}}
 	f := only(t, Diagnose(s))
-	expect(t, f, "KD115", "Pod shop/web", "container migrate exits with code 2", "password authentication failed")
+	expect(t, f, "KD115", "Pod shop/web", "container migrate exits with code 2", "migration 0042_orders failed")
 	if !strings.Contains(f.Evidence[0].Command, "initContainerStatuses") {
 		t.Errorf("init container evidence should read initContainerStatuses: %s", f.Evidence[0].Command)
 	}
@@ -676,9 +676,9 @@ func TestJustExitedContainers(t *testing.T) {
 	p := pod("web", "")
 	exited(&p, 1, "Error")
 	s.Pods = []kube.Pod{p}
-	s.Logs = []snapshot.Log{{Pod: p.Ref(), Container: "web", Lines: []string{"starting web", "error: DATABASE_URL is not set"}}}
+	s.Logs = []snapshot.Log{{Pod: p.Ref(), Container: "web", Lines: []string{"starting web", "error: schema version 12 is newer than this build supports (11)"}}}
 	f := only(t, Diagnose(s))
-	expect(t, f, "KD110", "Pod shop/web", "DATABASE_URL")
+	expect(t, f, "KD110", "Pod shop/web", "schema version 12")
 	if !strings.Contains(f.Evidence[0].Command, "state.terminated") || strings.Contains(f.Evidence[1].Command, "--previous") {
 		t.Errorf("a container that just exited is described by its current state and log: %+v", f.Evidence)
 	}
@@ -994,6 +994,22 @@ func TestHPACannotReadMetrics(t *testing.T) {
 
 	s.HPAs[0].Status.Conditions[0].Message = "the HPA was unable to compute the replica count: failed to get cpu utilization: missing request for cpu in container web of Pod web-6f9c-x2k4f"
 	expect(t, only(t, Diagnose(s)), "KD176", "HorizontalPodAutoscaler shop/web", "container web sets no cpu request")
+
+	// Custom and external metrics: no adapter registers the API (the message names metrics.k8s.io too, and is not
+	// metrics-server's), or the adapter has no such metric.
+	for _, tc := range []struct{ msg, has, fix string }{
+		{"the HPA was unable to compute the replica count: unable to get metric http_requests_per_second: unable to fetch metrics from custom metrics API: no custom metrics API (custom.metrics.k8s.io) registered", "a metric of the custom.metrics.k8s.io API, and no adapter serves that API", "prometheus-adapter"},
+		{"the HPA was unable to compute the replica count: unable to get metric http_requests_per_second: unable to fetch metrics from custom metrics API: the server could not find the requested resource (get pods.custom.metrics.k8s.io *)", "a metric of the custom.metrics.k8s.io API", "prometheus-adapter"},
+		{"the HPA was unable to compute the replica count: unable to get external metric shop/queue_depth/&LabelSelector{MatchLabels:map[string]string{},MatchExpressions:[]LabelSelectorRequirement{},}: unable to fetch metrics from external metrics API: the server could not find the requested resource (get queue_depth.external.metrics.k8s.io)", "a metric of the external.metrics.k8s.io API", "KEDA"},
+		{"the HPA was unable to compute the replica count: unable to get metric http_requests_per_second: unable to fetch metrics from custom metrics API: the server could not find the metric http_requests_per_second for pods", "on metric http_requests_per_second, and the adapter that serves custom metrics answers that it has no such metric", "kubectl get --raw /apis/custom.metrics.k8s.io/v1beta1"},
+	} {
+		s.HPAs[0].Status.Conditions[0] = kube.Condition{Type: "ScalingActive", Status: "False", Reason: "FailedGetPodsMetric", Message: tc.msg}
+		f := only(t, Diagnose(s))
+		expect(t, f, "KD176", "HorizontalPodAutoscaler shop/web", tc.has)
+		if strings.Contains(f.Cause, "metrics-server) is not answering") || !strings.Contains(f.Fix, tc.fix) {
+			t.Errorf("%s: cause %q fix %q", tc.has, f.Cause, f.Fix)
+		}
+	}
 
 	s.HPAs[0].Status.Conditions[0] = kube.Condition{Type: "ScalingActive", Status: "True", Reason: "ValidMetricFound"}
 	if r := Diagnose(s); len(r.Findings) != 0 {
@@ -4833,9 +4849,9 @@ func TestLivenessProbeKillsBeforeTheAppStarts(t *testing.T) {
 	p.Spec.Containers[0].LivenessProbe.TCPSocket.Port = port(8080)
 	s.Pods = []kube.Pod{p}
 
-	// The app said it was listening: it started, and the probe fails for another reason.
+	// The app said it was listening: it started, and on another port than the probe checks (KD403), not slowly.
 	s.Logs[0].Lines = append(s.Logs[0].Lines, "listening on :8081")
-	expect(t, only(t, Diagnose(s)), "KD112", "Deployment shop/web")
+	expect(t, only(t, Diagnose(s)), "KD403", "Deployment shop/web", "listens on port 8081")
 
 	// An error in the log: the app failed, it was not slow.
 	s.Logs[0].Lines = []string{"error: cannot open /data/model.bin"}

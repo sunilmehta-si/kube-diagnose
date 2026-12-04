@@ -5,44 +5,8 @@
   "problems": 3,
   "results": [
     {
-      "kind": "Deployment",
-      "name": "kd-pod-affinity-no-match/web",
-      "error": [
-        {
-          "Text": "Deployment kd-pod-affinity-no-match/web has 1 replicas but 0 are available with status running",
-          "KubernetesDoc": "",
-          "Sensitive": [
-            {
-              "Unmasked": "kd-pod-affinity-no-match",
-              "Masked": "OTRPPC8jZ1gjWz5KRUE1aSQ8dn1McnlU"
-            },
-            {
-              "Unmasked": "web",
-              "Masked": "eVJJ"
-            }
-          ]
-        },
-        {
-          "Text": "Deployment kd-pod-affinity-no-match/web has condition Progressing=False, reason ProgressDeadlineExceeded: ReplicaSet \"web-9ff68f68b\" has timed out progressing.",
-          "KubernetesDoc": "",
-          "Sensitive": [
-            {
-              "Unmasked": "kd-pod-affinity-no-match",
-              "Masked": "RE9yeU9pSExWQWooSlA9Zj1WJ0BpaDdJ"
-            },
-            {
-              "Unmasked": "web",
-              "Masked": "Ilk2"
-            }
-          ]
-        }
-      ],
-      "details": "",
-      "parentObject": ""
-    },
-    {
       "kind": "Pod",
-      "name": "kd-pod-affinity-no-match/web-9ff68f68b-rs94s",
+      "name": "kd-pod-affinity-no-match/web-9ff68f68b-tkqfh",
       "error": [
         {
           "Text": "0/1 nodes are available: 1 node(s) didn't match pod affinity rules. preemption: 0/1 nodes are available: 1 Preemption is not helpful for scheduling.",
@@ -52,6 +16,42 @@
       ],
       "details": "",
       "parentObject": "Deployment/web"
+    },
+    {
+      "kind": "Deployment",
+      "name": "kd-pod-affinity-no-match/web",
+      "error": [
+        {
+          "Text": "Deployment kd-pod-affinity-no-match/web has 1 replicas but 0 are available with status running",
+          "KubernetesDoc": "",
+          "Sensitive": [
+            {
+              "Unmasked": "kd-pod-affinity-no-match",
+              "Masked": "J3hzSUt1WiV1Jy5xOHJrKSRFQzI4KVFk"
+            },
+            {
+              "Unmasked": "web",
+              "Masked": "Inc1"
+            }
+          ]
+        },
+        {
+          "Text": "Deployment kd-pod-affinity-no-match/web has condition Progressing=False, reason ProgressDeadlineExceeded: ReplicaSet \"web-9ff68f68b\" has timed out progressing.",
+          "KubernetesDoc": "",
+          "Sensitive": [
+            {
+              "Unmasked": "kd-pod-affinity-no-match",
+              "Masked": "YVFhQStrSE45I0VpSlg5PillI3MzJVMp"
+            },
+            {
+              "Unmasked": "web",
+              "Masked": "X2pj"
+            }
+          ]
+        }
+      ],
+      "details": "",
+      "parentObject": ""
     }
   ]
 }

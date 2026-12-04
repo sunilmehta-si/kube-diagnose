@@ -14,11 +14,11 @@
           "Sensitive": [
             {
               "Unmasked": "kd-rbac-clusterrole-rolebinding",
-              "Masked": "SEFWMkhlcmkhIigyT113PjY2KFE8M2ojeFI0eS9mIw=="
+              "Masked": "KC9nTTxnPWdeYiEjSjZDd1p7ZTEiSWh4IUMwJXBTTQ=="
             },
             {
               "Unmasked": "node-inventory",
-              "Masked": "SVtpK0FeUnJpQ2lhLVE="
+              "Masked": "dmF4I0hCWUJBJUB6JnI="
             }
           ]
         }
@@ -28,10 +28,10 @@
     },
     {
       "kind": "Pod",
-      "name": "kd-rbac-clusterrole-rolebinding/node-inventory-8797b59d-wdlks",
+      "name": "kd-rbac-clusterrole-rolebinding/node-inventory-8797b59d-t2x7d",
       "error": [
         {
-          "Text": "the termination reason is Error exitCode=1 container=inventory pod=node-inventory-8797b59d-wdlks",
+          "Text": "the last termination reason is Error container=inventory pod=node-inventory-8797b59d-t2x7d",
           "KubernetesDoc": "",
           "Sensitive": []
         }

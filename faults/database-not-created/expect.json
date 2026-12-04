@@ -1,0 +1,14 @@
+{
+  "namespace": "kd-database-not-created",
+  "description": "The namespace's PostgreSQL creates database shopdb (POSTGRES_DB), and the api Deployment connects to database shop, which the server does not have, so the app exits.",
+  "rule": "KD411",
+  "object": "Deployment/api",
+  "keywords": [
+    [
+      "shopdb"
+    ],
+    [
+      "database"
+    ]
+  ]
+}

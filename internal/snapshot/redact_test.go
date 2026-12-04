@@ -308,6 +308,38 @@ func TestRedactRenamesTheGatewayAPIsObjects(t *testing.T) {
 	}
 }
 
+func TestRedactRenamesCertificatesAndExternalSecrets(t *testing.T) {
+	var c kube.Certificate
+	c.Metadata = kube.ObjectMeta{Name: "acme-cert", Namespace: "shop"}
+	c.Spec.SecretName, c.Spec.DNSNames = "acme-tls", []string{"pay.acme.example"}
+	c.Spec.IssuerRef.Name, c.Spec.IssuerRef.Kind = "acme-letsencrpyt", "ClusterIssuer"
+	c.Status.Conditions = []kube.Condition{{Type: "Ready", Status: "False", Reason: "Pending",
+		Message: `Referenced "ClusterIssuer" not found: clusterissuer.cert-manager.io "acme-letsencrpyt" not found`}}
+	var issuer kube.Provider
+	issuer.Metadata.Name = "acme-letsencrypt"
+	var es kube.ExternalSecret
+	es.Metadata = kube.ObjectMeta{Name: "acme-db", Namespace: "shop"}
+	es.Spec.SecretStoreRef.Name, es.Spec.Target.Name = "acme-vault", "acme-db-credentials"
+	s := &Snapshot{SchemaVersion: SchemaVersion, Namespaces: []string{"shop"}, Certificates: []kube.Certificate{c},
+		ClusterIssuers: []kube.Provider{issuer}, ExternalSecrets: []kube.ExternalSecret{es}}
+	red, err := redactWithKey(s, []byte("k"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, _ := json.Marshal(red)
+	if strings.Contains(string(b), "acme") {
+		t.Errorf("redacted snapshot still names acme: %s", b)
+	}
+	// The message names the issuer the Certificate names, by the same pseudonym.
+	rc := red.Certificates[0]
+	if !strings.Contains(rc.Status.Conditions[0].Message, `"`+rc.Spec.IssuerRef.Name+`" not found`) || rc.Spec.IssuerRef.Name == red.ClusterIssuers[0].Metadata.Name {
+		t.Errorf("certificate %+v, issuer %q", rc, red.ClusterIssuers[0].Metadata.Name)
+	}
+	if red.ExternalSecrets[0].TargetName() == red.ExternalSecrets[0].Metadata.Name {
+		t.Errorf("external secret %+v", red.ExternalSecrets[0])
+	}
+}
+
 func TestRedactRenamesDynamicResourceAllocationsObjects(t *testing.T) {
 	var p kube.Pod
 	p.Metadata = kube.ObjectMeta{Name: "trainer-0", Namespace: "ml"}

@@ -4,7 +4,7 @@
   "namespaces": [
     "kd-dra-claim-quota"
   ],
-  "collectedAt": "2026-12-03 05:32 UTC",
+  "collectedAt": "2026-12-04 06:23 UTC",
   "findings": [
     {
       "rule": "KD330",
@@ -21,11 +21,11 @@
           "object": {
             "kind": "Pod",
             "namespace": "kd-dra-claim-quota",
-            "name": "trainer-7845ff4f5b-x4md5"
+            "name": "trainer-7845ff4f5b-8zsdn"
           },
           "what": "event FailedResourceClaimCreation (8 times)",
-          "detail": "(combined from similar events): PodResourceClaim gpu: create ResourceClaim : resourceclaims.resource.k8s.io \"trainer-7845ff4f5b-x4md5-gpu-l7ljh\" is forbidden: exceeded quota: dra-claims, requested: count/resourceclaims.resource.k8s.io=1, used: count/resourceclaims.resource.k8s.io=0, limited: count/resourceclaims.resource.k8s.io=0",
-          "command": "kubectl get events -n kd-dra-claim-quota --field-selector involvedObject.kind=Pod,involvedObject.name=trainer-7845ff4f5b-x4md5"
+          "detail": "(combined from similar events): PodResourceClaim gpu: create ResourceClaim : resourceclaims.resource.k8s.io \"trainer-7845ff4f5b-8zsdn-gpu-z679l\" is forbidden: exceeded quota: dra-claims, requested: count/resourceclaims.resource.k8s.io=1, used: count/resourceclaims.resource.k8s.io=0, limited: count/resourceclaims.resource.k8s.io=0",
+          "command": "kubectl get events -n kd-dra-claim-quota --field-selector involvedObject.kind=Pod,involvedObject.name=trainer-7845ff4f5b-8zsdn"
         },
         {
           "object": {
@@ -42,7 +42,7 @@
         {
           "kind": "Pod",
           "namespace": "kd-dra-claim-quota",
-          "name": "trainer-7845ff4f5b-x4md5"
+          "name": "trainer-7845ff4f5b-8zsdn"
         }
       ]
     }

@@ -4,7 +4,7 @@
   "namespaces": [
     "kd-gateway-parent-name-swapped"
   ],
-  "collectedAt": "2026-12-03 05:35 UTC",
+  "collectedAt": "2026-12-04 06:25 UTC",
   "findings": [
     {
       "rule": "KD364",

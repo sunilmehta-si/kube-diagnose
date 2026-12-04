@@ -14,11 +14,11 @@
           "Sensitive": [
             {
               "Unmasked": "kd-command-shell-var-no-shell",
-              "Masked": "UDlfdU8nRDdQZ1BCanJWRFJeeF1lXyk1RkckJHs="
+              "Masked": "SUVRWiEoTVpjd3s1Rnk0RF9CQ3UyeDF0NVk9N2M="
             },
             {
               "Unmasked": "worker",
-              "Masked": "amlkK0tR"
+              "Masked": "MnlRVlAz"
             }
           ]
         }
@@ -28,10 +28,10 @@
     },
     {
       "kind": "Pod",
-      "name": "kd-command-shell-var-no-shell/worker-64998f8757-rmlhz",
+      "name": "kd-command-shell-var-no-shell/worker-64998f8757-t7q8f",
       "error": [
         {
-          "Text": "the termination reason is Error exitCode=1 container=worker pod=worker-64998f8757-rmlhz",
+          "Text": "the last termination reason is Error container=worker pod=worker-64998f8757-t7q8f",
           "KubernetesDoc": "",
           "Sensitive": []
         }

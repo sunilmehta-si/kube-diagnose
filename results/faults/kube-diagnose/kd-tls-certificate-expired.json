@@ -4,7 +4,7 @@
   "namespaces": [
     "kd-tls-certificate-expired"
   ],
-  "collectedAt": "2026-12-03 05:53 UTC",
+  "collectedAt": "2026-12-04 06:35 UTC",
   "findings": [
     {
       "rule": "KD333",
@@ -21,20 +21,20 @@
           "object": {
             "kind": "Pod",
             "namespace": "kd-tls-certificate-expired",
-            "name": "web-5bf4b7445c-7bnj9"
+            "name": "web-5bf4b7445c-jmbpp"
           },
-          "what": "container web exited with code 1 (Error), restarted 10 times",
-          "command": "kubectl get pod web-5bf4b7445c-7bnj9 -n kd-tls-certificate-expired -o jsonpath='{.status.containerStatuses[?(@.name==\"web\")].state.terminated}'"
+          "what": "container web exited with code 1 (Error), restarted 7 times",
+          "command": "kubectl get pod web-5bf4b7445c-jmbpp -n kd-tls-certificate-expired -o jsonpath='{.status.containerStatuses[?(@.name==\"web\")].lastState.terminated}'"
         },
         {
           "object": {
             "kind": "Pod",
             "namespace": "kd-tls-certificate-expired",
-            "name": "web-5bf4b7445c-7bnj9"
+            "name": "web-5bf4b7445c-jmbpp"
           },
-          "what": "last lines of container web's log (current run)",
+          "what": "last lines of container web's log (run that exited)",
           "detail": "GET https://api:8443/ failed: \u003curlopen error [SSL: CERTIFICATE_VERIFY_FAILED] certificate verify failed: certificate has expired (_ssl.c:1082)\u003e",
-          "command": "kubectl logs web-5bf4b7445c-7bnj9 -n kd-tls-certificate-expired -c web --tail=20"
+          "command": "kubectl logs web-5bf4b7445c-jmbpp -n kd-tls-certificate-expired -c web --tail=20 --previous"
         },
         {
           "object": {
@@ -51,7 +51,7 @@
         {
           "kind": "Pod",
           "namespace": "kd-tls-certificate-expired",
-          "name": "web-5bf4b7445c-7bnj9"
+          "name": "web-5bf4b7445c-jmbpp"
         }
       ]
     }

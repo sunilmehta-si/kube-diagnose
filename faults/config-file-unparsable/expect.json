@@ -1,0 +1,17 @@
+{
+  "namespace": "kd-config-file-unparsable",
+  "description": "The api Deployment reads /etc/api/config.json from ConfigMap api-config, whose JSON has a trailing comma after its last member, so the app exits saying it cannot parse the file.",
+  "rule": "KD402",
+  "object": "Deployment/api",
+  "keywords": [
+    [
+      "config.json"
+    ],
+    [
+      "api-config"
+    ],
+    [
+      "parse"
+    ]
+  ]
+}

@@ -4,37 +4,37 @@
   "namespaces": [
     "kd-networkpolicy-service-port"
   ],
-  "collectedAt": "2026-12-03 05:42 UTC",
+  "collectedAt": "2026-12-04 06:28 UTC",
   "findings": [
     {
       "rule": "KD127",
       "title": "NetworkPolicy blocks the connection to a Service",
-      "severity": "warning",
+      "severity": "critical",
       "object": {
         "kind": "Deployment",
         "namespace": "kd-networkpolicy-service-port",
         "name": "client"
       },
-      "cause": "container client exits because its connection to Service web times out: NetworkPolicy client-egress allows egress between them on port 80, the Service's port, but a policy is checked after the Service has forwarded the connection, against the pods' own port 8080 (the targetPort), which no rule allows; a blocked connection is dropped, not refused; its log says: \"wget: download timed out\"; Deployment client has 1 of 1 replicas ready",
+      "cause": "container client exits because its connection to Service web times out: NetworkPolicy client-egress allows egress between them on port 80, the Service's port, but a policy is checked after the Service has forwarded the connection, against the pods' own port 8080 (the targetPort), which no rule allows; a blocked connection is dropped, not refused; its log says: \"wget: download timed out\"; Deployment client has 0 of 1 replicas ready",
       "evidence": [
         {
           "object": {
             "kind": "Pod",
             "namespace": "kd-networkpolicy-service-port",
-            "name": "client-5858c98f74-7klqw"
+            "name": "client-5858c98f74-7h8cm"
           },
-          "what": "container client exited with code 1 (Error), restarted 8 times",
-          "command": "kubectl get pod client-5858c98f74-7klqw -n kd-networkpolicy-service-port -o jsonpath='{.status.containerStatuses[?(@.name==\"client\")].lastState.terminated}'"
+          "what": "container client exited with code 1 (Error), restarted 6 times",
+          "command": "kubectl get pod client-5858c98f74-7h8cm -n kd-networkpolicy-service-port -o jsonpath='{.status.containerStatuses[?(@.name==\"client\")].lastState.terminated}'"
         },
         {
           "object": {
             "kind": "Pod",
             "namespace": "kd-networkpolicy-service-port",
-            "name": "client-5858c98f74-7klqw"
+            "name": "client-5858c98f74-7h8cm"
           },
-          "what": "last lines of container client's log (current run)",
-          "detail": "Connecting to web (10.96.37.19:80)\nwget: download timed out",
-          "command": "kubectl logs client-5858c98f74-7klqw -n kd-networkpolicy-service-port -c client --tail=20"
+          "what": "last lines of container client's log (run that exited)",
+          "detail": "Connecting to web (10.96.238.242:80)\nwget: download timed out",
+          "command": "kubectl logs client-5858c98f74-7h8cm -n kd-networkpolicy-service-port -c client --tail=20 --previous"
         },
         {
           "object": {
@@ -60,7 +60,7 @@
         {
           "kind": "Pod",
           "namespace": "kd-networkpolicy-service-port",
-          "name": "client-5858c98f74-7klqw"
+          "name": "client-5858c98f74-7h8cm"
         }
       ]
     }

@@ -331,6 +331,31 @@ func (r *redactor) collect(s *Snapshot) {
 			}
 		}
 	}
+	// cert-manager's and External Secrets Operator's objects, the Secrets they write, and the issuers and stores
+	// they name, which may not exist.
+	for _, x := range s.Certificates {
+		r.addName("cert", x.Metadata.Name)
+		r.addName("secret", x.Spec.SecretName)
+		r.addName("issuer", x.Spec.IssuerRef.Name)
+		for _, h := range x.Spec.DNSNames {
+			r.addHost(h)
+		}
+	}
+	for _, xs := range [][]kube.Provider{s.Issuers, s.ClusterIssuers} {
+		for _, x := range xs {
+			r.addName("issuer", x.Metadata.Name)
+		}
+	}
+	for _, x := range s.ExternalSecrets {
+		r.addName("es", x.Metadata.Name)
+		r.addName("secret", x.TargetName())
+		r.addName("store", x.Spec.SecretStoreRef.Name)
+	}
+	for _, xs := range [][]kube.Provider{s.SecretStores, s.ClusterSecretStores} {
+		for _, x := range xs {
+			r.addName("store", x.Metadata.Name)
+		}
+	}
 	for _, x := range s.LocalQueues {
 		r.addName("lq", x.Metadata.Name)
 		r.addName("cq", x.Spec.ClusterQueue)

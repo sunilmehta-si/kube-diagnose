@@ -1,0 +1,43 @@
+{
+  "provider": "",
+  "errors": null,
+  "status": "ProblemDetected",
+  "problems": 2,
+  "results": [
+    {
+      "kind": "Deployment",
+      "name": "kd-script-not-found/web",
+      "error": [
+        {
+          "Text": "Deployment kd-script-not-found/web has 1 replicas but 0 are available with status running",
+          "KubernetesDoc": "",
+          "Sensitive": [
+            {
+              "Unmasked": "kd-script-not-found",
+              "Masked": "OC99VkZtQiR6UlB6WFh1ZEE3MQ=="
+            },
+            {
+              "Unmasked": "web",
+              "Masked": "Qyl9"
+            }
+          ]
+        }
+      ],
+      "details": "",
+      "parentObject": ""
+    },
+    {
+      "kind": "Pod",
+      "name": "kd-script-not-found/web-5954db987d-zkh75",
+      "error": [
+        {
+          "Text": "the last termination reason is Error container=web pod=web-5954db987d-zkh75",
+          "KubernetesDoc": "",
+          "Sensitive": []
+        }
+      ],
+      "details": "",
+      "parentObject": "Deployment/web"
+    }
+  ]
+}

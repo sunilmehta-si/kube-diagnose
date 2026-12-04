@@ -1,0 +1,65 @@
+{
+  "context": "kind-kd-faults",
+  "serverVersion": "v1.37.0",
+  "namespaces": [
+    "kd-netpol-blocks-outside-address"
+  ],
+  "collectedAt": "2026-12-04 06:28 UTC",
+  "findings": [
+    {
+      "rule": "KD384",
+      "title": "NetworkPolicy blocks the pod's connection to an address outside the cluster",
+      "severity": "critical",
+      "object": {
+        "kind": "Deployment",
+        "namespace": "kd-netpol-blocks-outside-address",
+        "name": "notifier"
+      },
+      "cause": "container notifier exits because its connection to 1.1.1.1 port 80, outside the cluster, times out: the egress NetworkPolicies that select its pod (dns-only) allow no ipBlock that holds the address, and their pod and namespace selectors match pods only, never an outside address, so the traffic is dropped; its log says: \"wget: download timed out\"; Deployment notifier has 0 of 1 replicas ready",
+      "evidence": [
+        {
+          "object": {
+            "kind": "Pod",
+            "namespace": "kd-netpol-blocks-outside-address",
+            "name": "notifier-9f64f45b-bn9pd"
+          },
+          "what": "container notifier exited with code 1 (Error), restarted 6 times",
+          "command": "kubectl get pod notifier-9f64f45b-bn9pd -n kd-netpol-blocks-outside-address -o jsonpath='{.status.containerStatuses[?(@.name==\"notifier\")].lastState.terminated}'"
+        },
+        {
+          "object": {
+            "kind": "Pod",
+            "namespace": "kd-netpol-blocks-outside-address",
+            "name": "notifier-9f64f45b-bn9pd"
+          },
+          "what": "last lines of container notifier's log (run that exited)",
+          "detail": "Connecting to 1.1.1.1 (1.1.1.1:80)\nwget: download timed out\nerror: notify failed",
+          "command": "kubectl logs notifier-9f64f45b-bn9pd -n kd-netpol-blocks-outside-address -c notifier --tail=20 --previous"
+        },
+        {
+          "object": {
+            "kind": "NetworkPolicy",
+            "namespace": "kd-netpol-blocks-outside-address",
+            "name": "dns-only"
+          },
+          "what": "the egress rules of dns-only, which select the pod",
+          "command": "kubectl get networkpolicies -n kd-netpol-blocks-outside-address -o yaml"
+        }
+      ],
+      "fix": "Add an egress rule to dns-only with an ipBlock for 1.1.1.1/32 on port 80. A NetworkPolicy cannot name a host: for a name whose addresses change, use the CNI's own policy with domain names (Cilium's toFQDNs, Calico's domains) or an egress gateway.",
+      "affects": [
+        {
+          "kind": "Pod",
+          "namespace": "kd-netpol-blocks-outside-address",
+          "name": "notifier-9f64f45b-bn9pd"
+        }
+      ]
+    }
+  ],
+  "checked": {
+    "pods": 1,
+    "services": 0,
+    "persistentVolumeClaims": 0,
+    "nodes": 1
+  }
+}

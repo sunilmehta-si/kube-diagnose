@@ -5,19 +5,6 @@
   "problems": 2,
   "results": [
     {
-      "kind": "ConfigMap",
-      "name": "kd-deployment-paused/kube-root-ca.crt",
-      "error": [
-        {
-          "Text": "ConfigMap kube-root-ca.crt is not used by any pods in the namespace",
-          "KubernetesDoc": "",
-          "Sensitive": []
-        }
-      ],
-      "details": "",
-      "parentObject": ""
-    },
-    {
       "kind": "Deployment",
       "name": "kd-deployment-paused/web",
       "error": [
@@ -27,13 +14,26 @@
           "Sensitive": [
             {
               "Unmasked": "kd-deployment-paused",
-              "Masked": "MVQ2UTBtdjZGdmgtRH0mdjZRNyg="
+              "Masked": "V0gmV1cleTRiTCNfZHFWdypMeCk="
             },
             {
               "Unmasked": "web",
-              "Masked": "TDJx"
+              "Masked": "Izdw"
             }
           ]
+        }
+      ],
+      "details": "",
+      "parentObject": ""
+    },
+    {
+      "kind": "ConfigMap",
+      "name": "kd-deployment-paused/kube-root-ca.crt",
+      "error": [
+        {
+          "Text": "ConfigMap kube-root-ca.crt is not used by any pods in the namespace",
+          "KubernetesDoc": "",
+          "Sensitive": []
         }
       ],
       "details": "",

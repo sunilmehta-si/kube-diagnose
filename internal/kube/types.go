@@ -261,6 +261,13 @@ type PodSecurityContext struct {
 	FSGroup    *int64 `json:"fsGroup,omitempty"`
 	// AppArmorProfile is every container's, unless a container sets its own.
 	AppArmorProfile *AppArmorProfile `json:"appArmorProfile,omitempty"`
+	// Sysctls set kernel parameters of the pod's namespaces, net.ipv4.ip_unprivileged_port_start for one.
+	Sysctls []Sysctl `json:"sysctls,omitempty"`
+}
+
+type Sysctl struct {
+	Name  string `json:"name"`
+	Value string `json:"value"`
 }
 
 // VolumeMount places a pod volume in a container's filesystem.
@@ -1401,6 +1408,92 @@ type BackendTLSPolicy struct {
 
 func (b BackendTLSPolicy) Ref() Ref {
 	return Ref{Kind: "BackendTLSPolicy", Namespace: b.Metadata.Namespace, Name: b.Metadata.Name}
+}
+
+// Certificate is cert-manager's request for a certificate: its issuer signs one and cert-manager writes it, with its
+// key, to the Secret spec.secretName. Until it is issued, that Secret does not exist.
+type Certificate struct {
+	Metadata ObjectMeta `json:"metadata"`
+	Spec     struct {
+		SecretName string   `json:"secretName"`
+		DNSNames   []string `json:"dnsNames,omitempty"`
+		IssuerRef  struct {
+			Name  string `json:"name"`
+			Kind  string `json:"kind,omitempty"`
+			Group string `json:"group,omitempty"`
+		} `json:"issuerRef"`
+	} `json:"spec"`
+	Status struct {
+		Conditions []Condition `json:"conditions,omitempty"`
+		// NotAfter is when the certificate in the Secret expires, RenewalTime when cert-manager means to renew it.
+		NotAfter               *time.Time `json:"notAfter,omitempty"`
+		RenewalTime            *time.Time `json:"renewalTime,omitempty"`
+		LastFailureTime        *time.Time `json:"lastFailureTime,omitempty"`
+		FailedIssuanceAttempts int        `json:"failedIssuanceAttempts,omitempty"`
+	} `json:"status"`
+}
+
+func (c Certificate) Ref() Ref {
+	return Ref{Kind: "Certificate", Namespace: c.Metadata.Namespace, Name: c.Metadata.Name}
+}
+
+// IssuerKind is the kind of the issuer a Certificate names: Issuer when it says none.
+func (c Certificate) IssuerKind() string {
+	if c.Spec.IssuerRef.Kind == "" {
+		return "Issuer"
+	}
+	return c.Spec.IssuerRef.Kind
+}
+
+// ExternalSecret is External Secrets Operator's copy of a secret held outside the cluster (a vault, a cloud secret
+// manager): the operator reads it through a SecretStore and writes it to the Secret spec.target.name, or to a Secret
+// of the ExternalSecret's own name when the target names none.
+type ExternalSecret struct {
+	Metadata ObjectMeta `json:"metadata"`
+	Spec     struct {
+		SecretStoreRef struct {
+			Name string `json:"name"`
+			Kind string `json:"kind,omitempty"`
+		} `json:"secretStoreRef"`
+		Target struct {
+			Name string `json:"name,omitempty"`
+		} `json:"target"`
+		RefreshInterval string `json:"refreshInterval,omitempty"`
+	} `json:"spec"`
+	Status struct {
+		Conditions []Condition `json:"conditions,omitempty"`
+		// RefreshTime is when the operator last wrote the Secret.
+		RefreshTime *time.Time `json:"refreshTime,omitempty"`
+	} `json:"status"`
+}
+
+func (e ExternalSecret) Ref() Ref {
+	return Ref{Kind: "ExternalSecret", Namespace: e.Metadata.Namespace, Name: e.Metadata.Name}
+}
+
+// TargetName is the Secret the ExternalSecret writes.
+func (e ExternalSecret) TargetName() string {
+	if e.Spec.Target.Name != "" {
+		return e.Spec.Target.Name
+	}
+	return e.Metadata.Name
+}
+
+// StoreKind is the kind of the store an ExternalSecret reads through: SecretStore when it says none.
+func (e ExternalSecret) StoreKind() string {
+	if e.Spec.SecretStoreRef.Kind == "" {
+		return "SecretStore"
+	}
+	return e.Spec.SecretStoreRef.Kind
+}
+
+// Provider is what a Certificate or ExternalSecret names to do its work: a cert-manager Issuer or ClusterIssuer, or
+// an External Secrets SecretStore or ClusterSecretStore. Only its name and whether it is ready are kept.
+type Provider struct {
+	Metadata ObjectMeta `json:"metadata"`
+	Status   struct {
+		Conditions []Condition `json:"conditions,omitempty"`
+	} `json:"status"`
 }
 
 // Dynamic resource allocation (resource.k8s.io): a pod asks for devices, a GPU for one, through a ResourceClaim;

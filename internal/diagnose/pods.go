@@ -835,13 +835,18 @@ func missingObject(ix *index, p kube.Pod, container, kind, name string, ev []Evi
 		rule, title = "KD131", "Secret does not exist"
 	}
 	ns := p.Metadata.Namespace
-	if _, exists, known := ix.keySet(strings.ToLower(k), ns, name); known && !exists {
+	_, exists, known := ix.keySet(strings.ToLower(k), ns, name)
+	if known && !exists {
 		ev = append(ev, Evidence{Object: kube.Ref{Kind: k, Namespace: ns, Name: name},
 			What: fmt.Sprintf("there is no %s %s in namespace %s", k, name, ns), Command: cmdGet(k, ns, name, "")})
 	}
 	who := "container " + container
 	if container == "" {
 		who = "a volume of the pod" // a mount fails before any container is created
+	}
+	if u := secretUnwritten(ix, ns, name); k == "Secret" && known && !exists && u != nil {
+		return newProblem(p, container, u.rule, u.title, Critical, fmt.Sprintf("%s needs Secret %s, which does not exist in namespace %s: %s", who, name, ns, u.why),
+			"Secret|"+name, u.fix, append(ev, u.ev...)...)
 	}
 	cause := fmt.Sprintf("%s needs %s %s, which does not exist in namespace %s", who, k, name, ns)
 	fix := fmt.Sprintf("Create %s %s in namespace %s, or correct the name the pod refers to.", k, name, ns)
@@ -1460,6 +1465,24 @@ func crash(ix *index, p kube.Pod, cs kube.ContainerStatus) *problem {
 	if pr := optionalEnvMissing(ix, p, cs, log.Lines, ev); pr != nil {
 		return pr
 	}
+	if pr := varNeverSet(ix, p, cs, log.Lines, ev); pr != nil {
+		return pr
+	}
+	if pr := dbAuthRefused(ix, p, cs, log.Lines, ev); pr != nil {
+		return pr
+	}
+	if pr := dbMissing(ix, p, cs, log.Lines, ev); pr != nil {
+		return pr
+	}
+	if pr := dbFull(ix, p, cs, log.Lines, ev); pr != nil {
+		return pr
+	}
+	if pr := dbRefusesHost(ix, p, cs, log.Lines, ev); pr != nil {
+		return pr
+	}
+	if pr := dbReplicaWrite(ix, p, cs, log.Lines, ev); pr != nil {
+		return pr
+	}
 	if pr := mountedAsDirectory(ix, p, cs, log.Lines, ev); pr != nil {
 		return pr
 	}
@@ -1473,6 +1496,18 @@ func crash(ix *index, p kube.Pod, cs kube.ContainerStatus) *problem {
 		return pr
 	}
 	if pr := volumeHidesProgram(p, cs, log.Lines, ev); pr != nil {
+		return pr
+	}
+	if pr := scriptNotFound(p, cs, log.Lines, ev); pr != nil {
+		return pr
+	}
+	if pr := moduleMissing(p, cs, log.Lines, ev); pr != nil {
+		return pr
+	}
+	if pr := configUnparsable(p, cs, log.Lines, ev); pr != nil {
+		return pr
+	}
+	if pr := privilegedPort(p, cs, log.Lines, ev); pr != nil {
 		return pr
 	}
 	if pr := readOnlyVolume(p, cs, log.Lines, ev); pr != nil {
@@ -1532,6 +1567,9 @@ func crash(ix *index, p kube.Pod, cs kube.ContainerStatus) *problem {
 	if pr := sidecarNotYetStarted(p, cs, log.Lines, ev); pr != nil {
 		return pr
 	}
+	if pr := meshInitBlocked(p, cs, log.Lines, ev); pr != nil {
+		return pr
+	}
 	if pr := localhostForService(ix, p, cs, log.Lines, ev); pr != nil {
 		return pr
 	}
@@ -1548,6 +1586,9 @@ func crash(ix *index, p kube.Pod, cs kube.ContainerStatus) *problem {
 		return pr
 	}
 	if pr := apiServerBlocked(ix, p, cs, log.Lines, ev); pr != nil {
+		return pr
+	}
+	if pr := egressBlocksOutside(ix, p, cs, log.Lines, ev); pr != nil {
 		return pr
 	}
 	if pr := localTrafficDropped(ix, p, cs, log.Lines, ev); pr != nil {
@@ -2082,6 +2123,9 @@ func livenessKilled(ix *index, p kube.Pod, cs kube.ContainerStatus) *problem {
 		if pr := probeLoopback(ix, p, cs, k); pr != nil {
 			return pr
 		}
+		if pr := probeOtherPort(ix, p, cs, k); pr != nil {
+			return pr
+		}
 	}
 	var ev []Evidence
 	for _, e := range ix.eventsFor(p.Ref(), "Unhealthy", "Killing") {
@@ -2211,6 +2255,9 @@ func probeProblem(ix *index, p kube.Pod, cs kube.ContainerStatus) *problem {
 	if cs.Ready || cs.State.Running == nil {
 		return nil
 	}
+	if pr := meshProxyNoConfig(ix, p, cs); pr != nil {
+		return pr
+	}
 	if pr := probeScheme(ix, p, cs, "readiness"); pr != nil {
 		return pr
 	}
@@ -2224,6 +2271,9 @@ func probeProblem(ix *index, p kube.Pod, cs kube.ContainerStatus) *problem {
 		return pr
 	}
 	if pr := probeLoopback(ix, p, cs, "readiness"); pr != nil {
+		return pr
+	}
+	if pr := probeOtherPort(ix, p, cs, "readiness"); pr != nil {
 		return pr
 	}
 	for _, e := range ix.eventsFor(p.Ref(), "Unhealthy") {

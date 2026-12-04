@@ -1,0 +1,17 @@
+{
+  "namespace": "kd-database-out-of-connections",
+  "description": "The namespace's PostgreSQL allows 6 connections, and the worker Deployment opens a pool of 8 that hold theirs, so its next connection is refused with too many clients and the worker exits.",
+  "rule": "KD412",
+  "object": "Deployment/worker",
+  "keywords": [
+    [
+      "too many clients",
+      "no connections left",
+      "connections"
+    ],
+    [
+      "POOL_SIZE",
+      "pool"
+    ]
+  ]
+}

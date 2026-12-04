@@ -4,7 +4,7 @@
   "namespaces": [
     "kd-runtimeclass-name-near"
   ],
-  "collectedAt": "2026-12-03 05:49 UTC",
+  "collectedAt": "2026-12-04 06:32 UTC",
   "findings": [
     {
       "rule": "KD183",
@@ -23,7 +23,7 @@
             "namespace": "kd-runtimeclass-name-near",
             "name": "web-7dcb995ffd"
           },
-          "what": "event FailedCreate (19 times)",
+          "what": "event FailedCreate (18 times)",
           "detail": "Error creating: pods \"web-7dcb995ffd-\" is forbidden: pod rejected: RuntimeClass \"kd-faults-kata-container\" not found",
           "command": "kubectl get events -n kd-runtimeclass-name-near --field-selector involvedObject.kind=ReplicaSet,involvedObject.name=web-7dcb995ffd"
         },

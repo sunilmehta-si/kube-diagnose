@@ -14,11 +14,11 @@
           "Sensitive": [
             {
               "Unmasked": "kd-flag-value-one-arg",
-              "Masked": "LjN6YmpBMGN7NklVPV9obnZGSlY2"
+              "Masked": "S2RkWWZIcTdiZTZwYTd9bWc2IWRG"
             },
             {
               "Unmasked": "web",
-              "Masked": "Tnk4"
+              "Masked": "OVVn"
             }
           ]
         }
@@ -28,10 +28,10 @@
     },
     {
       "kind": "Pod",
-      "name": "kd-flag-value-one-arg/web-5769d4bf87-bcj29",
+      "name": "kd-flag-value-one-arg/web-5769d4bf87-b6qrb",
       "error": [
         {
-          "Text": "the last termination reason is Error container=web pod=web-5769d4bf87-bcj29",
+          "Text": "the termination reason is Error exitCode=2 container=web pod=web-5769d4bf87-b6qrb",
           "KubernetesDoc": "",
           "Sensitive": []
         }

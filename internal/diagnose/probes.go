@@ -145,14 +145,12 @@ func loopbackOnly(c kube.Container, lines []string, port int32) (string, bool) {
 	return "", false
 }
 
-// probeLoopback finds a probe that is refused because the app listens on 127.0.0.1 only. Inside a pod the loopback
-// address is reachable from the pod's own containers and from nothing else: not the kubelet's probes, not Services,
-// not other pods.
-func probeLoopback(ix *index, p kube.Pod, cs kube.ContainerStatus, kind string) *problem {
-	c, _ := containerSpec(p, cs.Name)
+// probePort is the port number an HTTP or TCP probe of the pod's own address connects to, a named port looked up
+// in the container's ports; 0 when the probe is of another type, sets a host, or names a port the container lacks.
+func probePort(c kube.Container, kind string) int32 {
 	pr := probeOf(c, kind)
 	if pr == nil {
-		return nil
+		return 0
 	}
 	var port kube.IntOrString
 	switch {
@@ -161,16 +159,25 @@ func probeLoopback(ix *index, p kube.Pod, cs kube.ContainerStatus, kind string) 
 	case pr.TCPSocket != nil && pr.TCPSocket.Host == "":
 		port = pr.TCPSocket.Port
 	default:
-		return nil
+		return 0
 	}
-	n := port.Int
-	if port.IsName {
-		for _, cp := range c.Ports {
-			if cp.Name == port.Str {
-				n = cp.ContainerPort
-			}
+	if !port.IsName {
+		return port.Int
+	}
+	for _, cp := range c.Ports {
+		if cp.Name == port.Str {
+			return cp.ContainerPort
 		}
 	}
+	return 0
+}
+
+// probeLoopback finds a probe that is refused because the app listens on 127.0.0.1 only. Inside a pod the loopback
+// address is reachable from the pod's own containers and from nothing else: not the kubelet's probes, not Services,
+// not other pods.
+func probeLoopback(ix *index, p kube.Pod, cs kube.ContainerStatus, kind string) *problem {
+	c, _ := containerSpec(p, cs.Name)
+	n := probePort(c, kind)
 	if n == 0 {
 		return nil
 	}

@@ -1,0 +1,65 @@
+{
+  "context": "kind-kd-faults",
+  "serverVersion": "v1.37.0",
+  "namespaces": [
+    "kd-script-not-found"
+  ],
+  "collectedAt": "2026-12-04 06:33 UTC",
+  "findings": [
+    {
+      "rule": "KD400",
+      "title": "Program cannot find the script it was told to run",
+      "severity": "critical",
+      "object": {
+        "kind": "Deployment",
+        "namespace": "kd-script-not-found",
+        "name": "web"
+      },
+      "cause": "container web exits because its program found no file at manage.py, the script it was told to run; manage.py is a relative path, read from the working directory, which is /: workingDir is unset, so it is the image's WORKDIR; its log says: \"python3: can't open file '//manage.py': [Errno 2] No such file or directory\"; Deployment web has 0 of 1 replicas ready",
+      "evidence": [
+        {
+          "object": {
+            "kind": "Pod",
+            "namespace": "kd-script-not-found",
+            "name": "web-5954db987d-zkh75"
+          },
+          "what": "container web exited with code 2 (Error), restarted 7 times",
+          "command": "kubectl get pod web-5954db987d-zkh75 -n kd-script-not-found -o jsonpath='{.status.containerStatuses[?(@.name==\"web\")].lastState.terminated}'"
+        },
+        {
+          "object": {
+            "kind": "Pod",
+            "namespace": "kd-script-not-found",
+            "name": "web-5954db987d-zkh75"
+          },
+          "what": "last lines of container web's log (run that exited)",
+          "detail": "python3: can't open file '//manage.py': [Errno 2] No such file or directory",
+          "command": "kubectl logs web-5954db987d-zkh75 -n kd-script-not-found -c web --tail=20 --previous"
+        },
+        {
+          "object": {
+            "kind": "Pod",
+            "namespace": "kd-script-not-found",
+            "name": "web-5954db987d-zkh75"
+          },
+          "what": "container web runs python3 manage.py runserver 0.0.0.0:8000",
+          "command": "kubectl get pod web-5954db987d-zkh75 -n kd-script-not-found -o jsonpath='{.spec.containers[?(@.name==\"web\")].command}{\" \"}{.spec.containers[?(@.name==\"web\")].args}{\" \"}{.spec.containers[?(@.name==\"web\")].workingDir}'"
+        }
+      ],
+      "fix": "Point the command or args at the path where the image has the file (list it with docker run --rm --entrypoint ls IMAGE DIR), or set workingDir to the directory a relative path is meant from.",
+      "affects": [
+        {
+          "kind": "Pod",
+          "namespace": "kd-script-not-found",
+          "name": "web-5954db987d-zkh75"
+        }
+      ]
+    }
+  ],
+  "checked": {
+    "pods": 1,
+    "services": 0,
+    "persistentVolumeClaims": 0,
+    "nodes": 1
+  }
+}

@@ -1,0 +1,56 @@
+{
+  "context": "kind-kd-faults",
+  "serverVersion": "v1.37.0",
+  "namespaces": [
+    "kd-module-not-in-image"
+  ],
+  "collectedAt": "2026-12-04 06:28 UTC",
+  "findings": [
+    {
+      "rule": "KD401",
+      "title": "App's module or library is not in the image",
+      "severity": "critical",
+      "object": {
+        "kind": "Deployment",
+        "namespace": "kd-module-not-in-image",
+        "name": "worker"
+      },
+      "cause": "container worker exits because the app needs Python module requests, which the image does not have; its log says: \"ModuleNotFoundError: No module named 'requests'\"; Deployment worker has 0 of 1 replicas ready",
+      "evidence": [
+        {
+          "object": {
+            "kind": "Pod",
+            "namespace": "kd-module-not-in-image",
+            "name": "worker-df6b9fd56-r4trm"
+          },
+          "what": "container worker exited with code 1 (Error), restarted 6 times",
+          "command": "kubectl get pod worker-df6b9fd56-r4trm -n kd-module-not-in-image -o jsonpath='{.status.containerStatuses[?(@.name==\"worker\")].lastState.terminated}'"
+        },
+        {
+          "object": {
+            "kind": "Pod",
+            "namespace": "kd-module-not-in-image",
+            "name": "worker-df6b9fd56-r4trm"
+          },
+          "what": "last lines of container worker's log (run that exited)",
+          "detail": "Traceback (most recent call last):\n  File \"\u003cstring\u003e\", line 1, in \u003cmodule\u003e\n    import requests\nModuleNotFoundError: No module named 'requests'",
+          "command": "kubectl logs worker-df6b9fd56-r4trm -n kd-module-not-in-image -c worker --tail=20 --previous"
+        }
+      ],
+      "fix": "Install requests in the image (add it to the app's dependencies, requirements.txt, package.json, Gemfile or the build's classpath, and rebuild), then roll out the new image; a running pod cannot be given it.",
+      "affects": [
+        {
+          "kind": "Pod",
+          "namespace": "kd-module-not-in-image",
+          "name": "worker-df6b9fd56-r4trm"
+        }
+      ]
+    }
+  ],
+  "checked": {
+    "pods": 1,
+    "services": 0,
+    "persistentVolumeClaims": 0,
+    "nodes": 1
+  }
+}

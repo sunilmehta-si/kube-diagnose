@@ -14,11 +14,11 @@
           "Sensitive": [
             {
               "Unmasked": "kd-script-not-executable",
-              "Masked": "dl4vdjV0Vnc+M1owUm47NzNMeUgpL2oq"
+              "Masked": "QFVtbFRAUy1hVUY6IW8pIlc3VVleV2d6"
             },
             {
               "Unmasked": "web",
-              "Masked": "SWxH"
+              "Masked": "QiFv"
             }
           ]
         },
@@ -28,11 +28,11 @@
           "Sensitive": [
             {
               "Unmasked": "kd-script-not-executable",
-              "Masked": "SVpAeklseShVSERKaC9iKj0oS05oNy9B"
+              "Masked": "KHU2MkRmPnh8OCtVZkBwKSlyVG5ZIUMh"
             },
             {
               "Unmasked": "web",
-              "Masked": "X1JK"
+              "Masked": "b2wy"
             }
           ]
         }
@@ -42,10 +42,10 @@
     },
     {
       "kind": "Pod",
-      "name": "kd-script-not-executable/web-fd58cb87d-v5tcp",
+      "name": "kd-script-not-executable/web-fd58cb87d-77bpk",
       "error": [
         {
-          "Text": "the last termination reason is StartError container=web pod=web-fd58cb87d-v5tcp",
+          "Text": "the last termination reason is StartError container=web pod=web-fd58cb87d-77bpk",
           "KubernetesDoc": "",
           "Sensitive": []
         }

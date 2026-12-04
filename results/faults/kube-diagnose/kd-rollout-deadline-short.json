@@ -4,7 +4,7 @@
   "namespaces": [
     "kd-rollout-deadline-short"
   ],
-  "collectedAt": "2026-12-03 05:48 UTC",
+  "collectedAt": "2026-12-04 06:32 UTC",
   "findings": [
     {
       "rule": "KD295",

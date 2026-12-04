@@ -1,0 +1,35 @@
+# The web Deployment's server listens on port 8000, as its log says, while its containerPort and readiness probe still say 8080, so the probe is refused and the pod never becomes ready.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: kd-probe-port-differs-from-app
+
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: web
+  namespace: kd-probe-port-differs-from-app
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: web
+  template:
+    metadata:
+      labels:
+        app: web
+    spec:
+      containers:
+        - name: web
+          image: docker.io/library/python:3.14.9-slim@sha256:35caba83af2fe6da9a5d922f9b0156f21d1246a48278c58a08bd253303ba42e8
+          # The server's port moved to 8000; the port and its probe still say 8080. -u so the log line is written at once.
+          command: ["python3", "-u", "-m", "http.server", "8000"]
+          ports:
+            - name: http
+              containerPort: 8080
+          readinessProbe:
+            httpGet:
+              path: /
+              port: http
+            periodSeconds: 5

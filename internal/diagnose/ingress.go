@@ -205,12 +205,21 @@ func ingressTLSSecret(ix *index, ing kube.Ingress) *Finding {
 			Command: cmdGet("ingress", ns, ing.Metadata.Name, "{.spec.tls}")}}
 		sec, ok := ix.secrets[nsName{ns, t.SecretName}]
 		var cause, fix string
-		switch {
+		switch u := secretUnwritten(ix, ns, t.SecretName); {
+		case !ok && u != nil:
+			return &Finding{Rule: u.rule, Title: u.title, Severity: Critical, Object: ing.Ref(),
+				Cause: fmt.Sprintf("Ingress %s serves TLS for %s from Secret %s, which does not exist in namespace %s: %s; until it does, the controller serves its default certificate and clients reject it",
+					ing.Metadata.Name, hosts, t.SecretName, ns, u.why),
+				Evidence: append(ev, u.ev...), Fix: u.fix}
 		case !ok:
 			ev = append(ev, Evidence{Object: ref, What: fmt.Sprintf("there is no Secret %s in namespace %s", t.SecretName, ns), Command: cmdGet("secret", ns, t.SecretName, "")})
 			cause = fmt.Sprintf("Ingress %s serves TLS for %s from Secret %s, which does not exist in namespace %s, so the controller serves its default certificate and clients reject it",
 				ing.Metadata.Name, hosts, t.SecretName, ns)
 			fix = fmt.Sprintf("Create the TLS Secret %s in namespace %s (kubectl create secret tls, or a cert-manager Certificate), or correct secretName.", t.SecretName, ns)
+			if clause, shimFix := shimAsked(ix, "Ingress", ing.Metadata.Annotations, ns, t.SecretName); clause != "" {
+				cause += clause
+				fix = shimFix
+			}
 		case !sec.Has("tls.crt") || !sec.Has("tls.key"):
 			ev = append(ev, Evidence{Object: ref, What: fmt.Sprintf("Secret %s has type %s and keys %s", t.SecretName, sec.Type, strings.Join(sec.Keys, ", ")),
 				Command: cmdGet("secret", ns, t.SecretName, "{.type}")})

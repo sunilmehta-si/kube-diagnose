@@ -2,11 +2,11 @@
   "provider": "",
   "errors": null,
   "status": "ProblemDetected",
-  "problems": 18,
+  "problems": 12,
   "results": [
     {
       "kind": "Pod",
-      "name": "kd-emptydir-size-limit/web-5bd8db9957-4p64j",
+      "name": "kd-emptydir-size-limit/web-5bd8db9957-s4ks7",
       "error": [
         {
           "Text": "Usage of EmptyDir volume \"cache\" exceeds the limit \"10Mi\". ",
@@ -14,7 +14,7 @@
           "Sensitive": []
         },
         {
-          "Text": "the termination reason is Error exitCode=137 container=web pod=web-5bd8db9957-4p64j",
+          "Text": "the termination reason is Error exitCode=137 container=web pod=web-5bd8db9957-s4ks7",
           "KubernetesDoc": "",
           "Sensitive": []
         }
@@ -24,7 +24,7 @@
     },
     {
       "kind": "Pod",
-      "name": "kd-emptydir-size-limit/web-5bd8db9957-mqwxz",
+      "name": "kd-emptydir-size-limit/web-5bd8db9957-2tm5j",
       "error": [
         {
           "Text": "Usage of EmptyDir volume \"cache\" exceeds the limit \"10Mi\". ",
@@ -32,7 +32,7 @@
           "Sensitive": []
         },
         {
-          "Text": "the termination reason is Error exitCode=137 container=web pod=web-5bd8db9957-mqwxz",
+          "Text": "the termination reason is Error exitCode=137 container=web pod=web-5bd8db9957-2tm5j",
           "KubernetesDoc": "",
           "Sensitive": []
         }
@@ -42,7 +42,7 @@
     },
     {
       "kind": "Pod",
-      "name": "kd-emptydir-size-limit/web-5bd8db9957-v4xfk",
+      "name": "kd-emptydir-size-limit/web-5bd8db9957-c4sbl",
       "error": [
         {
           "Text": "Usage of EmptyDir volume \"cache\" exceeds the limit \"10Mi\". ",
@@ -50,7 +50,7 @@
           "Sensitive": []
         },
         {
-          "Text": "the termination reason is Error exitCode=137 container=web pod=web-5bd8db9957-v4xfk",
+          "Text": "the termination reason is Error exitCode=137 container=web pod=web-5bd8db9957-c4sbl",
           "KubernetesDoc": "",
           "Sensitive": []
         }
@@ -60,7 +60,7 @@
     },
     {
       "kind": "Pod",
-      "name": "kd-emptydir-size-limit/web-5bd8db9957-vbtjd",
+      "name": "kd-emptydir-size-limit/web-5bd8db9957-cj5jw",
       "error": [
         {
           "Text": "Usage of EmptyDir volume \"cache\" exceeds the limit \"10Mi\". ",
@@ -68,7 +68,7 @@
           "Sensitive": []
         },
         {
-          "Text": "the termination reason is ContainerStatusUnknown exitCode=137 container=web pod=web-5bd8db9957-vbtjd",
+          "Text": "the termination reason is Error exitCode=137 container=web pod=web-5bd8db9957-cj5jw",
           "KubernetesDoc": "",
           "Sensitive": []
         }
@@ -78,7 +78,7 @@
     },
     {
       "kind": "Pod",
-      "name": "kd-emptydir-size-limit/web-5bd8db9957-vd99k",
+      "name": "kd-emptydir-size-limit/web-5bd8db9957-fkmth",
       "error": [
         {
           "Text": "Usage of EmptyDir volume \"cache\" exceeds the limit \"10Mi\". ",
@@ -86,7 +86,7 @@
           "Sensitive": []
         },
         {
-          "Text": "the termination reason is Error exitCode=137 container=web pod=web-5bd8db9957-vd99k",
+          "Text": "the termination reason is Error exitCode=137 container=web pod=web-5bd8db9957-fkmth",
           "KubernetesDoc": "",
           "Sensitive": []
         }
@@ -96,7 +96,7 @@
     },
     {
       "kind": "Pod",
-      "name": "kd-emptydir-size-limit/web-5bd8db9957-z5rpl",
+      "name": "kd-emptydir-size-limit/web-5bd8db9957-gmb5r",
       "error": [
         {
           "Text": "Usage of EmptyDir volume \"cache\" exceeds the limit \"10Mi\". ",
@@ -104,61 +104,7 @@
           "Sensitive": []
         },
         {
-          "Text": "the termination reason is Error exitCode=137 container=web pod=web-5bd8db9957-z5rpl",
-          "KubernetesDoc": "",
-          "Sensitive": []
-        }
-      ],
-      "details": "",
-      "parentObject": "Deployment/web"
-    },
-    {
-      "kind": "Pod",
-      "name": "kd-emptydir-size-limit/web-5bd8db9957-82t87",
-      "error": [
-        {
-          "Text": "Usage of EmptyDir volume \"cache\" exceeds the limit \"10Mi\". ",
-          "KubernetesDoc": "",
-          "Sensitive": []
-        },
-        {
-          "Text": "the termination reason is Error exitCode=137 container=web pod=web-5bd8db9957-82t87",
-          "KubernetesDoc": "",
-          "Sensitive": []
-        }
-      ],
-      "details": "",
-      "parentObject": "Deployment/web"
-    },
-    {
-      "kind": "Pod",
-      "name": "kd-emptydir-size-limit/web-5bd8db9957-nqx55",
-      "error": [
-        {
-          "Text": "Usage of EmptyDir volume \"cache\" exceeds the limit \"10Mi\". ",
-          "KubernetesDoc": "",
-          "Sensitive": []
-        },
-        {
-          "Text": "the termination reason is ContainerStatusUnknown exitCode=137 container=web pod=web-5bd8db9957-nqx55",
-          "KubernetesDoc": "",
-          "Sensitive": []
-        }
-      ],
-      "details": "",
-      "parentObject": "Deployment/web"
-    },
-    {
-      "kind": "Pod",
-      "name": "kd-emptydir-size-limit/web-5bd8db9957-rrtbk",
-      "error": [
-        {
-          "Text": "Usage of EmptyDir volume \"cache\" exceeds the limit \"10Mi\". ",
-          "KubernetesDoc": "",
-          "Sensitive": []
-        },
-        {
-          "Text": "the termination reason is Error exitCode=137 container=web pod=web-5bd8db9957-rrtbk",
+          "Text": "the termination reason is Error exitCode=137 container=web pod=web-5bd8db9957-gmb5r",
           "KubernetesDoc": "",
           "Sensitive": []
         }

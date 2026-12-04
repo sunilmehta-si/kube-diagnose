@@ -14,11 +14,11 @@
           "Sensitive": [
             {
               "Unmasked": "kd-emptydir-memory-oom",
-              "Masked": "eXZPMztbQGgtR29yLm5oaUtaSUV1MA=="
+              "Masked": "KERnXzU5ZzhBZ3pwazVtTykkfTgtPA=="
             },
             {
               "Unmasked": "cache",
-              "Masked": "Wj9tWmk="
+              "Masked": "cV8zNSc="
             }
           ]
         }
@@ -28,10 +28,10 @@
     },
     {
       "kind": "Pod",
-      "name": "kd-emptydir-memory-oom/cache-888b88f6f-5ndws",
+      "name": "kd-emptydir-memory-oom/cache-888b88f6f-5xlfm",
       "error": [
         {
-          "Text": "the last termination reason is OOMKilled container=warm pod=cache-888b88f6f-5ndws",
+          "Text": "the termination reason is OOMKilled exitCode=137 container=warm pod=cache-888b88f6f-5xlfm",
           "KubernetesDoc": "",
           "Sensitive": []
         }

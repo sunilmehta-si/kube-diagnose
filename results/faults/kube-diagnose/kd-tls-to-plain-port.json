@@ -4,7 +4,7 @@
   "namespaces": [
     "kd-tls-to-plain-port"
   ],
-  "collectedAt": "2026-12-03 05:53 UTC",
+  "collectedAt": "2026-12-04 06:35 UTC",
   "findings": [
     {
       "rule": "KD334",
@@ -21,20 +21,20 @@
           "object": {
             "kind": "Pod",
             "namespace": "kd-tls-to-plain-port",
-            "name": "web-85bc99fcbb-ph8ds"
+            "name": "web-85bc99fcbb-qt2bc"
           },
-          "what": "container web exited with code 1 (Error), restarted 10 times",
-          "command": "kubectl get pod web-85bc99fcbb-ph8ds -n kd-tls-to-plain-port -o jsonpath='{.status.containerStatuses[?(@.name==\"web\")].state.terminated}'"
+          "what": "container web exited with code 1 (Error), restarted 7 times",
+          "command": "kubectl get pod web-85bc99fcbb-qt2bc -n kd-tls-to-plain-port -o jsonpath='{.status.containerStatuses[?(@.name==\"web\")].lastState.terminated}'"
         },
         {
           "object": {
             "kind": "Pod",
             "namespace": "kd-tls-to-plain-port",
-            "name": "web-85bc99fcbb-ph8ds"
+            "name": "web-85bc99fcbb-qt2bc"
           },
-          "what": "last lines of container web's log (current run)",
+          "what": "last lines of container web's log (run that exited)",
           "detail": "GET https://api:8080/ failed: \u003curlopen error [SSL: WRONG_VERSION_NUMBER] wrong version number (_ssl.c:1082)\u003e",
-          "command": "kubectl logs web-85bc99fcbb-ph8ds -n kd-tls-to-plain-port -c web --tail=20"
+          "command": "kubectl logs web-85bc99fcbb-qt2bc -n kd-tls-to-plain-port -c web --tail=20 --previous"
         },
         {
           "object": {
@@ -51,7 +51,7 @@
         {
           "kind": "Pod",
           "namespace": "kd-tls-to-plain-port",
-          "name": "web-85bc99fcbb-ph8ds"
+          "name": "web-85bc99fcbb-qt2bc"
         }
       ]
     }

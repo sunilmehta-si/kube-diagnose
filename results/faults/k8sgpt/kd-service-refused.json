@@ -14,11 +14,11 @@
           "Sensitive": [
             {
               "Unmasked": "kd-service-refused",
-              "Masked": "dCwmRVB9U3M5SUwwSVNzQSxz"
+              "Masked": "OntLYm5wVFRDL1RlZjtJdjUl"
             },
             {
               "Unmasked": "web",
-              "Masked": "RSs2"
+              "Masked": "SGgy"
             }
           ]
         }
@@ -36,11 +36,11 @@
           "Sensitive": [
             {
               "Unmasked": "app",
-              "Masked": "SUd7"
+              "Masked": "T3Rh"
             },
             {
               "Unmasked": "db",
-              "Masked": "bSg="
+              "Masked": "MHA="
             }
           ]
         }
@@ -50,10 +50,10 @@
     },
     {
       "kind": "Pod",
-      "name": "kd-service-refused/web-bc988964d-fgnb5",
+      "name": "kd-service-refused/web-bc988964d-4h4m9",
       "error": [
         {
-          "Text": "the last termination reason is Error container=web pod=web-bc988964d-fgnb5",
+          "Text": "the last termination reason is Error container=web pod=web-bc988964d-4h4m9",
           "KubernetesDoc": "",
           "Sensitive": []
         }

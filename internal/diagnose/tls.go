@@ -55,10 +55,27 @@ func tlsFailed(lines []string) (tlsFailure, bool) {
 	return tlsFailure{}, false
 }
 
+var (
+	rePool             = regexp.MustCompile(`(HTTPS?)ConnectionPool\(host='([^']+)', port=(\d+)\)`)
+	reBusyboxHTTPError = regexp.MustCompile(`^wget: error getting response`)
+)
+
 // peerNear finds the URL or host a client was calling when line i was printed: on that line, else on one of the
 // eight before it (a traceback puts the error last).
 func peerNear(lines []string, i int) (scheme, host string, port int32) {
 	for j := i; j >= 0 && j >= i-8; j-- {
+		// Python's requests names its pool, not a URL: HTTPConnectionPool(host='api', port=80).
+		if m := rePool.FindStringSubmatch(lines[j]); m != nil {
+			n, _ := strconv.Atoi(m[3])
+			return map[string]string{"HTTP": "http", "HTTPS": "https"}[m[1]], m[2], int32(n)
+		}
+		// busybox wget names the host on its Connecting line, and says "error getting response" only for HTTP.
+		if j < i && reBusyboxHTTPError.MatchString(lines[i]) {
+			if m := reConnecting.FindStringSubmatch(lines[j]); m != nil {
+				n, _ := strconv.Atoi(m[3])
+				return "http", m[1], int32(n)
+			}
+		}
 		if m := reURL.FindStringSubmatch(lines[j]); m != nil {
 			n, _ := strconv.Atoi(m[3])
 			if n == 0 {

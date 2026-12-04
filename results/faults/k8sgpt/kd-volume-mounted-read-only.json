@@ -14,11 +14,11 @@
           "Sensitive": [
             {
               "Unmasked": "kd-volume-mounted-read-only",
-              "Masked": "aHFjLSc0XkNMJEEpJT5nNkBFeWhhMGMxbFJZ"
+              "Masked": "TnMkTE5IRUpyN3FWWFVCR1MlVm9fWidJcndv"
             },
             {
               "Unmasked": "web",
-              "Masked": "MGxS"
+              "Masked": "b0si"
             }
           ]
         }
@@ -28,10 +28,10 @@
     },
     {
       "kind": "Pod",
-      "name": "kd-volume-mounted-read-only/web-645896979d-f4zjb",
+      "name": "kd-volume-mounted-read-only/web-645896979d-p8gbv",
       "error": [
         {
-          "Text": "the last termination reason is Error container=web pod=web-645896979d-f4zjb",
+          "Text": "the termination reason is Error exitCode=1 container=web pod=web-645896979d-p8gbv",
           "KubernetesDoc": "",
           "Sensitive": []
         }

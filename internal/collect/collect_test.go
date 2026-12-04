@@ -6,6 +6,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -165,6 +166,7 @@ func TestCollect(t *testing.T) {
 		}
 		if c[0] == "get" && c[1] != "nodes" && c[1] != "storageclasses.storage.k8s.io" && c[1] != "persistentvolumes" && c[1] != "ingressclasses.networking.k8s.io" && c[1] != "namespaces" && c[1] != "clusterroles.rbac.authorization.k8s.io" && c[1] != "gatewayclasses.gateway.networking.k8s.io" &&
 			c[1] != "deviceclasses.resource.k8s.io" && c[1] != "resourceslices.resource.k8s.io" && c[1] != "runtimeclasses.node.k8s.io" && c[1] != "priorityclasses.scheduling.k8s.io" &&
+			c[1] != "clusterissuers.cert-manager.io" && c[1] != "clustersecretstores.external-secrets.io" &&
 			!(c[len(c)-2] == "-n" && c[len(c)-1] == "shop") {
 			t.Errorf("namespaced read not scoped to the namespace: %v", c)
 		}
@@ -194,6 +196,32 @@ func TestCollectCapsLogReads(t *testing.T) {
 	for _, c := range f.calls {
 		if c[0] == "logs" && c[6] != "--tail=5" {
 			t.Errorf("tail flag %v", c)
+		}
+	}
+}
+
+func TestCollectReadsTheLogOfARunningContainerThatIsNotReady(t *testing.T) {
+	// The ok container runs and fails its readiness probe: its current log is read, not a previous one.
+	unready := strings.Replace(pods, `"name":"ok","ready":true,"restartCount":0`, `"name":"ok","ready":false,"restartCount":0`, 1)
+	f := &fake{answers: map[string]string{"get pods": unready}}
+	if _, err := Collect(context.Background(), f, Options{AllNamespaces: true}); err != nil {
+		t.Fatal(err)
+	}
+	var read []string
+	for _, c := range f.calls {
+		if c[0] == "logs" {
+			read = append(read, strings.Join(c, " "))
+		}
+	}
+	if !slices.ContainsFunc(read, func(c string) bool { return strings.Contains(c, "-c ok ") && !strings.Contains(c, "--previous") }) {
+		t.Errorf("log reads %q", read)
+	}
+	// A ready container's log is not read.
+	f = &fake{answers: map[string]string{"get pods": pods}}
+	Collect(context.Background(), f, Options{AllNamespaces: true})
+	for _, c := range f.calls {
+		if c[0] == "logs" && slices.Contains(c, "ok") {
+			t.Errorf("read a ready container's log: %v", c)
 		}
 	}
 }
@@ -346,6 +374,51 @@ func TestCollectReadsSeveralAtOnce(t *testing.T) {
 		if len(s.Gaps) != 2 || s.Gaps[0].Resource != "jobs.batch" || s.Gaps[1].Resource != "secrets" {
 			t.Fatalf("gaps %+v", s.Gaps)
 		}
+	}
+}
+
+func TestCollectReadsCertManagerAndExternalSecretsWhenServed(t *testing.T) {
+	f := &fake{answers: map[string]string{
+		"get certificates.cert-manager.io":            `{"items":[{"metadata":{"name":"shop-tls","namespace":"shop"},"spec":{"secretName":"shop-tls","dnsNames":["shop.example.com"],"issuerRef":{"name":"letsencrypt","kind":"ClusterIssuer"}},"status":{"conditions":[{"type":"Ready","status":"False","reason":"DoesNotExist","message":"Issuing certificate as Secret does not exist"}]}}]}`,
+		"get issuers.cert-manager.io":                 `{"items":[{"metadata":{"name":"selfsigned","namespace":"shop"},"spec":{"selfSigned":{}},"status":{"conditions":[{"type":"Ready","status":"True"}]}}]}`,
+		"get clusterissuers.cert-manager.io":          `{"items":[{"metadata":{"name":"letsencrypt"},"spec":{"acme":{"server":"https://acme-v02.api.letsencrypt.org/directory"}}}]}`,
+		"get externalsecrets.external-secrets.io":     `{"items":[{"metadata":{"name":"db","namespace":"shop"},"spec":{"secretStoreRef":{"name":"vault","kind":"SecretStore"},"target":{"name":"db-credentials"},"refreshInterval":"1h"}}]}`,
+		"get secretstores.external-secrets.io":        `{"items":[{"metadata":{"name":"vault","namespace":"shop"},"spec":{"provider":{"vault":{"server":"https://vault.example.com"}}}}]}`,
+		"get clustersecretstores.external-secrets.io": `{"items":[]}`,
+	}}
+	s, err := Collect(context.Background(), f, Options{Namespace: "shop"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if c := s.Certificates; len(c) != 1 || c[0].Spec.SecretName != "shop-tls" || c[0].IssuerKind() != "ClusterIssuer" || c[0].Status.Conditions[0].Reason != "DoesNotExist" {
+		t.Errorf("certificates %+v", c)
+	}
+	if len(s.Issuers) != 1 || len(s.ClusterIssuers) != 1 || s.ClusterIssuers[0].Metadata.Name != "letsencrypt" {
+		t.Errorf("issuers %+v %+v", s.Issuers, s.ClusterIssuers)
+	}
+	if e := s.ExternalSecrets; len(e) != 1 || e[0].TargetName() != "db-credentials" || e[0].StoreKind() != "SecretStore" || len(s.SecretStores) != 1 {
+		t.Errorf("external secrets %+v stores %+v", e, s.SecretStores)
+	}
+	// The issuers' and stores' specs are not kept: an ACME account, a vault address.
+	b, _ := json.Marshal(s)
+	if strings.Contains(string(b), "acme") || strings.Contains(string(b), "vault.example.com") {
+		t.Errorf("provider spec kept: %s", b)
+	}
+
+	// A cluster without either operator: nothing read, and no gap reported.
+	notServed := errors.New(`error: the server doesn't have a resource type "certificates"`)
+	f = &fake{errs: map[string]error{}}
+	for _, r := range []string{"certificates.cert-manager.io", "issuers.cert-manager.io", "clusterissuers.cert-manager.io",
+		"externalsecrets.external-secrets.io", "secretstores.external-secrets.io", "clustersecretstores.external-secrets.io"} {
+		f.errs["get "+r] = notServed
+	}
+	if s, _ = Collect(context.Background(), f, Options{Namespace: "shop"}); len(s.Gaps) != 0 {
+		t.Errorf("gaps %+v", s.Gaps)
+	}
+	// Served, but forbidden: a gap.
+	f = &fake{errs: map[string]error{"get externalsecrets.external-secrets.io": errors.New(`Error from server (Forbidden): externalsecrets.external-secrets.io is forbidden`)}}
+	if s, _ = Collect(context.Background(), f, Options{Namespace: "shop"}); len(s.Gaps) != 1 || s.Gaps[0].Resource != "externalsecrets.external-secrets.io" {
+		t.Errorf("gaps %+v", s.Gaps)
 	}
 }
 

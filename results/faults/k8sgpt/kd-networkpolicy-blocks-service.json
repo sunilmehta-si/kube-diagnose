@@ -14,11 +14,11 @@
           "Sensitive": [
             {
               "Unmasked": "kd-networkpolicy-blocks-service",
-              "Masked": "SExEKHpOUXpxOlQ5J1FGO1NbPDQ+aVg0b1JrLjdAKg=="
+              "Masked": "TiFZaUMyVWYnTW8pOmFZSGFoZ19zS3lwM1VLcTExXg=="
             },
             {
               "Unmasked": "web",
-              "Masked": "NjUh"
+              "Masked": "JVBB"
             }
           ]
         }
@@ -28,10 +28,10 @@
     },
     {
       "kind": "Pod",
-      "name": "kd-networkpolicy-blocks-service/web-6b85fb4bb8-g6464",
+      "name": "kd-networkpolicy-blocks-service/web-6b85fb4bb8-46dn8",
       "error": [
         {
-          "Text": "the termination reason is Error exitCode=1 container=web pod=web-6b85fb4bb8-g6464",
+          "Text": "the last termination reason is Error container=web pod=web-6b85fb4bb8-46dn8",
           "KubernetesDoc": "",
           "Sensitive": []
         }

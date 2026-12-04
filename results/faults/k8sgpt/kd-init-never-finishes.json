@@ -2,7 +2,7 @@
   "provider": "",
   "errors": null,
   "status": "ProblemDetected",
-  "problems": 2,
+  "problems": 1,
   "results": [
     {
       "kind": "Deployment",
@@ -14,25 +14,11 @@
           "Sensitive": [
             {
               "Unmasked": "kd-init-never-finishes",
-              "Masked": "Xz4pTSRIXSpOWDMnTW1YJmdrek40Jg=="
+              "Masked": "R3IlLTVpfChfQGxSMlZNdicld09OZw=="
             },
             {
               "Unmasked": "web",
-              "Masked": "LUcv"
-            }
-          ]
-        },
-        {
-          "Text": "Deployment kd-init-never-finishes/web has condition Progressing=False, reason ProgressDeadlineExceeded: ReplicaSet \"web-658bdbddd\" has timed out progressing.",
-          "KubernetesDoc": "",
-          "Sensitive": [
-            {
-              "Unmasked": "kd-init-never-finishes",
-              "Masked": "dUt1WTV6cVB9WjsvI3JoW29SanhDOA=="
-            },
-            {
-              "Unmasked": "web",
-              "Masked": "UWV5"
+              "Masked": "bUEt"
             }
           ]
         }

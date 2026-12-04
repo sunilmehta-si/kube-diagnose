@@ -14,11 +14,11 @@
           "Sensitive": [
             {
               "Unmasked": "kd-subpath-onto-file",
-              "Masked": "OGI8PlVUTTlBRGM3ajNUeG1kQDU="
+              "Masked": "anckLExQazxvLTpNe0x6X0kwOXY="
             },
             {
               "Unmasked": "app",
-              "Masked": "cmg3"
+              "Masked": "YShm"
             }
           ]
         },
@@ -28,11 +28,11 @@
           "Sensitive": [
             {
               "Unmasked": "kd-subpath-onto-file",
-              "Masked": "JnNUQTxWRz1ZXSRHJVl9amcwbWw="
+              "Masked": "czhWVVQpL3FKXXNeMF4zSX00NWo="
             },
             {
               "Unmasked": "app",
-              "Masked": "ODpd"
+              "Masked": "YnIy"
             }
           ]
         }
@@ -42,10 +42,10 @@
     },
     {
       "kind": "Pod",
-      "name": "kd-subpath-onto-file/app-56875bc89d-pbm82",
+      "name": "kd-subpath-onto-file/app-56875bc89d-9c2j5",
       "error": [
         {
-          "Text": "failed to create containerd task: failed to create shim task: OCI runtime create failed: runc create failed: unable to start container process: error during container init: error mounting \"/var/lib/kubelet/pods/b29302a0-2c3d-4adc-8367-e6a2501829d2/volume-subpaths/config/app/0\" to rootfs at \"/etc/group\": mount src=/var/lib/kubelet/pods/b29302a0-2c3d-4adc-8367-e6a2501829d2/volume-subpaths/config/app/0, dst=/etc/group, dstFd=/proc/thread-self/fd/14, flags=MS_RDONLY|MS_BIND|MS_REC: not a directory",
+          "Text": "the last termination reason is StartError container=app pod=app-56875bc89d-9c2j5",
           "KubernetesDoc": "",
           "Sensitive": []
         }

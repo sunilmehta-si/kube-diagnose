@@ -4,7 +4,7 @@
   "namespaces": [
     "kd-tls-client-certificate-required"
   ],
-  "collectedAt": "2026-12-03 05:53 UTC",
+  "collectedAt": "2026-12-04 06:35 UTC",
   "findings": [
     {
       "rule": "KD336",
@@ -21,20 +21,20 @@
           "object": {
             "kind": "Pod",
             "namespace": "kd-tls-client-certificate-required",
-            "name": "web-5bf4b7445c-ftz4r"
+            "name": "web-5bf4b7445c-fs84v"
           },
-          "what": "container web exited with code 1 (Error), restarted 10 times",
-          "command": "kubectl get pod web-5bf4b7445c-ftz4r -n kd-tls-client-certificate-required -o jsonpath='{.status.containerStatuses[?(@.name==\"web\")].state.terminated}'"
+          "what": "container web exited with code 1 (Error), restarted 7 times",
+          "command": "kubectl get pod web-5bf4b7445c-fs84v -n kd-tls-client-certificate-required -o jsonpath='{.status.containerStatuses[?(@.name==\"web\")].lastState.terminated}'"
         },
         {
           "object": {
             "kind": "Pod",
             "namespace": "kd-tls-client-certificate-required",
-            "name": "web-5bf4b7445c-ftz4r"
+            "name": "web-5bf4b7445c-fs84v"
           },
-          "what": "last lines of container web's log (current run)",
+          "what": "last lines of container web's log (run that exited)",
           "detail": "GET https://api:8443/ failed: [SSL: TLSV13_ALERT_CERTIFICATE_REQUIRED] tlsv13 alert certificate required (_ssl.c:2714)",
-          "command": "kubectl logs web-5bf4b7445c-ftz4r -n kd-tls-client-certificate-required -c web --tail=20"
+          "command": "kubectl logs web-5bf4b7445c-fs84v -n kd-tls-client-certificate-required -c web --tail=20 --previous"
         },
         {
           "object": {
@@ -51,7 +51,7 @@
         {
           "kind": "Pod",
           "namespace": "kd-tls-client-certificate-required",
-          "name": "web-5bf4b7445c-ftz4r"
+          "name": "web-5bf4b7445c-fs84v"
         }
       ]
     }

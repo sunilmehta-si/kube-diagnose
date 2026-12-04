@@ -153,6 +153,24 @@ func Collect(ctx context.Context, r Runner, o Options) (*snapshot.Snapshot, erro
 		func(g *snapshot.Snapshot) error {
 			return list(ctx, r, g, "backendtlspolicies.gateway.networking.k8s.io", ns, scope, &s.BackendTLSPolicies)
 		},
+		func(g *snapshot.Snapshot) error {
+			return list(ctx, r, g, "certificates.cert-manager.io", ns, scope, &s.Certificates)
+		},
+		func(g *snapshot.Snapshot) error {
+			return list(ctx, r, g, "issuers.cert-manager.io", ns, scope, &s.Issuers)
+		},
+		func(g *snapshot.Snapshot) error {
+			return list(ctx, r, g, "clusterissuers.cert-manager.io", "", nil, &s.ClusterIssuers)
+		},
+		func(g *snapshot.Snapshot) error {
+			return list(ctx, r, g, "externalsecrets.external-secrets.io", ns, scope, &s.ExternalSecrets)
+		},
+		func(g *snapshot.Snapshot) error {
+			return list(ctx, r, g, "secretstores.external-secrets.io", ns, scope, &s.SecretStores)
+		},
+		func(g *snapshot.Snapshot) error {
+			return list(ctx, r, g, "clustersecretstores.external-secrets.io", "", nil, &s.ClusterSecretStores)
+		},
 		func(g *snapshot.Snapshot) error { return resourceAllocation(ctx, r, g, s, ns, scope) },
 		func(g *snapshot.Snapshot) error { return kueue(ctx, r, g, s, scope) },
 	}
@@ -218,6 +236,17 @@ func namespaces(ctx context.Context, r Runner, s *snapshot.Snapshot, out *[]kube
 	return nil
 }
 
+// optionalAPI reports whether a resource belongs to an API a cluster may not serve at all, the Gateway API's or an
+// operator's (cert-manager, External Secrets Operator), whose absence is no gap.
+func optionalAPI(resource string) bool {
+	for _, g := range []string{".gateway.networking.k8s.io", ".cert-manager.io", ".external-secrets.io"} {
+		if strings.HasSuffix(resource, g) {
+			return true
+		}
+	}
+	return false
+}
+
 // list runs `kubectl get <resource> -o json` into out. Errors become gaps unless the context is cancelled.
 func list[T any](ctx context.Context, r Runner, s *snapshot.Snapshot, resource, ns string, scope []string, out *[]T) error {
 	args := append([]string{"get", resource, "-o", "json"}, scope...)
@@ -229,8 +258,8 @@ func list[T any](ctx context.Context, r Runner, s *snapshot.Snapshot, resource, 
 		if resource == "pods" && !Forbidden(err) {
 			return fmt.Errorf("cannot read the cluster: %w", err)
 		}
-		if strings.HasSuffix(resource, ".gateway.networking.k8s.io") && notServed(err) {
-			return nil // the cluster has no Gateway API: nothing to read, and nothing missed
+		if optionalAPI(resource) && notServed(err) {
+			return nil // the cluster has no such API: nothing to read, and nothing missed
 		}
 		s.Gaps = append(s.Gaps, snapshot.Gap{Resource: resource, Namespace: ns, Error: firstLine(err.Error())})
 		return nil
@@ -368,7 +397,8 @@ var ansi = regexp.MustCompile(`\x1b\[[0-9;]*[A-Za-z]`)
 
 // logs reads the tail of the log of every container that crashed or is restarting: the previous instance's log
 // when there is one, since that is the run that failed. It also reads the current log of an init container that is
-// still running in a pending pod, since what it waits for is usually what it prints.
+// still running in a pending pod, since what it waits for is usually what it prints, and of an app container that
+// runs and is not ready.
 func logs(ctx context.Context, r Runner, s *snapshot.Snapshot, lines, max int) {
 	type want struct {
 		pod       kube.Pod
@@ -394,9 +424,16 @@ func logs(ctx context.Context, r Runner, s *snapshot.Snapshot, lines, max int) {
 				wants = append(wants, want{p, c.Name, c.LastTerminationState.Terminated != nil})
 			}
 		}
+		// An app container that runs and is not ready: its readiness probe fails, and its log often says why (the
+		// port it listens on, what it waits for).
+		for _, c := range p.Status.ContainerStatuses {
+			if c.State.Running != nil && !c.Ready && c.RestartCount == 0 && p.Metadata.DeletionTimestamp == nil {
+				wants = append(wants, want{p, c.Name, false})
+			}
+		}
 	}
 	if len(wants) > max {
-		s.Gaps = append(s.Gaps, snapshot.Gap{Resource: "logs", Error: fmt.Sprintf("read the logs of %d of the %d containers that crashed or restarted; --max-logs reads more", max, len(wants))})
+		s.Gaps = append(s.Gaps, snapshot.Gap{Resource: "logs", Error: fmt.Sprintf("read the logs of %d of the %d containers that crashed, restarted or are not ready; --max-logs reads more", max, len(wants))})
 		wants = wants[:max]
 	}
 	// Read a few at once, and keep the containers' order in the snapshot.

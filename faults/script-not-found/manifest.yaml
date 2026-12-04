@@ -1,0 +1,27 @@
+# The web Deployment runs python3 manage.py runserver with no workingDir; the python image's working directory is /, where there is no manage.py, so python exits at once saying it cannot open the file.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: kd-script-not-found
+
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: web
+  namespace: kd-script-not-found
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: web
+  template:
+    metadata:
+      labels:
+        app: web
+    spec:
+      containers:
+        - name: web
+          image: docker.io/library/python:3.14.9-slim@sha256:35caba83af2fe6da9a5d922f9b0156f21d1246a48278c58a08bd253303ba42e8
+          # A Django-style start command, written as if the image's working directory held the app. It is /.
+          command: ["python3", "manage.py", "runserver", "0.0.0.0:8000"]

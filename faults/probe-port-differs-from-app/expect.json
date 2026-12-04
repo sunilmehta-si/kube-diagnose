@@ -1,0 +1,18 @@
+{
+  "namespace": "kd-probe-port-differs-from-app",
+  "description": "The web Deployment's server listens on port 8000, as its log says, while its containerPort and readiness probe still say 8080, so the probe is refused and the pod never becomes ready.",
+  "rule": "KD403",
+  "object": "Deployment/web",
+  "keywords": [
+    [
+      "8000"
+    ],
+    [
+      "8080"
+    ],
+    [
+      "listens",
+      "listen"
+    ]
+  ]
+}

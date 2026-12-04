@@ -1,0 +1,403 @@
+package diagnose
+
+import (
+	"fmt"
+	"regexp"
+	"slices"
+	"strconv"
+	"strings"
+
+	"github.com/sunilmehta-si/kube-diagnose/internal/kube"
+)
+
+// The databases an app calls (KD410 and on): what PostgreSQL, MySQL and MariaDB, Redis, MongoDB and RabbitMQ answer
+// when they refuse it, in the words their servers and client libraries print. These reach the database and are
+// refused by it, so they are not network or DNS problems, and restarting the app does not change the answer.
+
+var (
+	reDBAuth = regexp.MustCompile(`password authentication failed for user "([^"]+)"` +
+		`|Access denied for user '([^']+)'@'[^']*' \(using password: (YES|NO)\)` +
+		`|(WRONGPASS) invalid username-password pair|(NOAUTH) Authentication required` +
+		`|(AuthenticationFailed|Authentication failed\.)` +
+		`|(ACCESS_REFUSED) - Login was refused`)
+	reDBMissing = regexp.MustCompile(`database "([^"]+)" does not exist|Unknown database '([^']+)'`)
+	reDBFull    = regexp.MustCompile(`(?i)sorry, too many clients already|remaining connection slots are reserved|too many connections for (?:role|database) "[^"]+"|\bToo many connections\b|max number of clients reached`)
+)
+
+// dbKind names the database a refusal comes from, by its words.
+func dbKind(line string) string {
+	switch {
+	case strings.Contains(line, "WRONGPASS") || strings.Contains(line, "NOAUTH") || strings.Contains(line, "max number of clients"):
+		return "Redis"
+	case strings.Contains(line, "Access denied for user") || strings.Contains(line, "Unknown database") || strings.Contains(line, "Too many connections"):
+		return "MySQL"
+	case strings.Contains(line, "Authentication failed") || strings.Contains(line, "AuthenticationFailed"):
+		return "MongoDB"
+	case strings.Contains(line, "ACCESS_REFUSED"):
+		return "RabbitMQ"
+	}
+	return "PostgreSQL"
+}
+
+// dbImages are the image names of the servers these rules know, by the name of their kind.
+var dbImages = map[string][]string{"PostgreSQL": {"postgres", "postgresql"}, "MySQL": {"mysql", "mariadb", "percona"},
+	"Redis": {"redis", "valkey"}, "MongoDB": {"mongo", "mongodb"}, "RabbitMQ": {"rabbitmq"}}
+
+// dbPod finds the pod of the namespace that runs the database the app calls, by its image, and the container that
+// does. The app has to name a Service that selects that pod, in its env or the log line, so that a database the app
+// does not use is never blamed.
+func dbPod(ix *index, app kube.Pod, line, kind string) (kube.Pod, kube.Container, bool) {
+	ns := app.Metadata.Namespace
+	said := []string{line}
+	for _, ac := range app.Spec.Containers {
+		for _, e := range ac.Env {
+			said = append(said, e.Value)
+		}
+	}
+	named := func(p kube.Pod) bool {
+		for _, svc := range ix.s.Services {
+			if svc.Metadata.Namespace != ns || len(svc.Spec.Selector) == 0 || !kube.MatchesMap(svc.Spec.Selector, p.Metadata.Labels) {
+				continue
+			}
+			for _, t := range said {
+				if wordIn(t, svc.Metadata.Name) {
+					return true
+				}
+			}
+		}
+		return false
+	}
+	for _, p := range ix.s.Pods {
+		if p.Metadata.Namespace != ns || !named(p) {
+			continue
+		}
+		for _, c := range p.Spec.Containers {
+			repo := c.Image
+			if i := strings.IndexAny(repo, "@"); i >= 0 {
+				repo = repo[:i]
+			}
+			if i := strings.LastIndex(repo, ":"); i > strings.LastIndex(repo, "/") {
+				repo = repo[:i]
+			}
+			base := repo[strings.LastIndex(repo, "/")+1:]
+			for _, name := range dbImages[kind] {
+				if base == name {
+					return p, c, true
+				}
+			}
+		}
+	}
+	return kube.Pod{}, kube.Container{}, false
+}
+
+// dbInitOnly is what the official images do with their settings: they create the user, password and database only
+// when they initialise an empty data directory. A database pod whose data lives on a claim kept the first ones.
+func dbInitOnly(ix *index, app kube.Pod, line, kind string) string {
+	p, c, ok := dbPod(ix, app, line, kind)
+	if !ok || kind != "PostgreSQL" && kind != "MySQL" {
+		return ""
+	}
+	for _, m := range c.VolumeMounts {
+		for _, v := range p.Spec.Volumes {
+			if v.Name == m.Name && v.PersistentVolumeClaim != nil {
+				return fmt.Sprintf("; the database runs in pod %s (image %s) with its data on claim %s, and that image sets its user, password and database only when it initialises an empty data directory: changing its variables or the Secret later changes nothing in the database",
+					p.Metadata.Name, c.Image, v.PersistentVolumeClaim.ClaimName)
+			}
+		}
+	}
+	return ""
+}
+
+// credentialVars names the container's variables that carry a password or a connection URL, and where each comes
+// from: "DB_PASSWORD (Secret db key password)".
+func credentialVars(c kube.Container) []string {
+	var out []string
+	for _, e := range c.Env {
+		u := strings.ToUpper(e.Name)
+		if !strings.Contains(u, "PASS") && !strings.Contains(u, "PWD") && !strings.HasSuffix(u, "_URL") && !strings.HasSuffix(u, "_URI") && !strings.HasSuffix(u, "_DSN") {
+			continue
+		}
+		switch {
+		case e.ValueFrom != nil && e.ValueFrom.SecretKeyRef != nil:
+			out = append(out, fmt.Sprintf("%s (Secret %s key %s)", e.Name, e.ValueFrom.SecretKeyRef.Name, e.ValueFrom.SecretKeyRef.Key))
+		case e.ValueFrom != nil && e.ValueFrom.ConfigMapKeyRef != nil:
+			out = append(out, fmt.Sprintf("%s (ConfigMap %s key %s)", e.Name, e.ValueFrom.ConfigMapKeyRef.Name, e.ValueFrom.ConfigMapKeyRef.Key))
+		case e.Value != "":
+			out = append(out, e.Name+" (a literal value in the pod spec)")
+		}
+	}
+	return out
+}
+
+// dbAuthRefused is KD410: the database answers, and refuses the app's user and password.
+func dbAuthRefused(ix *index, p kube.Pod, cs kube.ContainerStatus, lines []string, ev []Evidence) *problem {
+	line, m := lastMatch(lines, reDBAuth)
+	if m == nil {
+		return nil
+	}
+	kind := dbKind(line)
+	c, _ := containerSpec(p, cs.Name)
+	user := m[1] + m[2]
+	who := "the app's credentials"
+	if user != "" {
+		who = "user " + user + "'s password"
+	}
+	cause := fmt.Sprintf("container %s exits because %s refuses %s: the app reaches the database, and the database says no, so this is not the network", cs.Name, kind, who)
+	if m[3] == "NO" || m[5] == "NOAUTH" {
+		cause = fmt.Sprintf("container %s exits because %s requires a password and the app sent none: the variable or file it takes the password from is empty or unset", cs.Name, kind)
+	}
+	if vars := credentialVars(c); len(vars) > 0 {
+		cause += "; the container takes its credentials from " + strings.Join(vars, ", ")
+	}
+	cause += dbInitOnly(ix, p, line, kind)
+	fix := "Compare the password the app sends with the database's: read the Secret's value (a value saved with a trailing newline, as echo without -n makes, is another password), and set the database user's password to match, or the Secret to the database's. Pods read env only when they start: restart them after changing the Secret."
+	if es, cond, ok := staleCredentials(ix, p.Metadata.Namespace, c); ok {
+		cause += fmt.Sprintf("; Secret %s is written by ExternalSecret %s, which no longer syncs (%s): a password rotated in the provider does not reach the Secret, which keeps the old one", es.TargetName(), es.Metadata.Name, cond.Reason)
+		fix = fmt.Sprintf("Fix ExternalSecret %s's sync (kubectl describe externalsecret %s -n %s gives the provider's error), so the Secret gets the current password; then restart the app's pods.", es.Metadata.Name, es.Metadata.Name, p.Metadata.Namespace)
+	}
+	if strings.Contains(cause, "initialises an empty data directory") {
+		fix = "Set the password inside the database (ALTER USER ... PASSWORD, or ALTER USER ... IDENTIFIED BY for MySQL) to the one in the Secret, or the Secret back to the password the database was first created with; then restart the app's pods."
+	}
+	return newProblem(p, cs.Name, "KD410", "Database refuses the app's credentials", Critical, fmt.Sprintf("%s%s; its log says: %q", cause, initNote(p, cs.Name), clip(line, 200)), "dbauth|"+kind+"|"+user, fix,
+		append(ev, envEvidence(p, cs.Name))...)
+}
+
+// dbMissing is KD411: the database server answers, and has no database of the name the app asks for.
+func dbMissing(ix *index, p kube.Pod, cs kube.ContainerStatus, lines []string, ev []Evidence) *problem {
+	line, m := lastMatch(lines, reDBMissing)
+	if m == nil {
+		return nil
+	}
+	name, kind := m[1]+m[2], dbKind(line)
+	cause := fmt.Sprintf("container %s exits because %s has no database %s: the server answers and accepts the login, and the database the app names was never created there", cs.Name, kind, name)
+	fix := fmt.Sprintf("Create database %s on the server (CREATE DATABASE), or point the app at the database that exists.", name)
+	if dp, dc, ok := dbPod(ix, p, line, kind); ok {
+		for _, e := range dc.Env {
+			if (e.Name == "POSTGRES_DB" || e.Name == "MYSQL_DATABASE" || e.Name == "MARIADB_DATABASE") && e.Value != "" && e.Value != name {
+				cause += fmt.Sprintf("; the database pod %s creates database %s (%s=%s)", dp.Metadata.Name, e.Value, e.Name, e.Value)
+				fix = fmt.Sprintf("Point the app at database %s, the one %s creates, or create %s on the server; %s creates its database only when it initialises an empty data directory, so changing it later creates nothing.", e.Value, e.Name, name, e.Name)
+			}
+		}
+	}
+	return newProblem(p, cs.Name, "KD411", "Database the app names does not exist", Critical, fmt.Sprintf("%s%s; its log says: %q", cause, initNote(p, cs.Name), clip(line, 200)), "dbmissing|"+name, fix,
+		append(ev, envEvidence(p, cs.Name))...)
+}
+
+// rePoolVar is a variable that sets how many connections the app keeps open.
+var rePoolVar = regexp.MustCompile(`(?i)(?:POOL_?SIZE|MAX_?(?:DB_?)?CONN(?:ECTION)?S|DB_?POOL|CONN(?:ECTION)?_?LIMIT|MAX_OPEN_CONNS)$`)
+
+// dbFull is KD412: the database refuses new connections because all of its are taken. Every replica of every
+// client keeps its own pool, so scaling the app out multiplies the connections it holds.
+func dbFull(ix *index, p kube.Pod, cs kube.ContainerStatus, lines []string, ev []Evidence) *problem {
+	line, m := lastMatch(lines, reDBFull)
+	if m == nil {
+		return nil
+	}
+	kind := dbKind(line)
+	if strings.Contains(line, "too many clients") || strings.Contains(line, "connection slots") || strings.Contains(line, "for role") {
+		kind = "PostgreSQL"
+	}
+	limit := map[string]string{"PostgreSQL": "max_connections, 100 by default", "MySQL": "max_connections, 151 by default", "Redis": "maxclients"}[kind]
+	cause := fmt.Sprintf("container %s exits because %s has no connections left (%s): every one is taken, by this app's pools and the database's other clients", cs.Name, kind, limit)
+	owner := ix.owner(p)
+	replicas := int32(0)
+	if w, ok := ix.workloads[owner]; ok && w.Spec.Replicas != nil {
+		replicas = *w.Spec.Replicas
+	}
+	c, _ := containerSpec(p, cs.Name)
+	for _, e := range c.Env {
+		if !rePoolVar.MatchString(e.Name) {
+			continue
+		}
+		if n, err := strconv.Atoi(e.Value); err == nil && replicas > 0 {
+			cause += fmt.Sprintf("; %s runs %s and each opens up to %d (%s=%s), %d connections in all", owner, plural(int(replicas), "replica"), n, e.Name, e.Value, int(replicas)*n)
+			for _, h := range ix.s.HPAs {
+				if h.Metadata.Namespace == owner.Namespace && h.Spec.ScaleTargetRef.Kind == owner.Kind && h.Spec.ScaleTargetRef.Name == owner.Name {
+					cause += fmt.Sprintf(", and HPA %s may scale it to %d replicas, %d connections", h.Metadata.Name, h.Spec.MaxReplicas, int(h.Spec.MaxReplicas)*n)
+				}
+			}
+		}
+		break
+	}
+	fix := "Make the connections the clients may open, replicas times pool size for each, fit under the database's limit: smaller pools, a connection pooler in front (PgBouncer, ProxySQL), or a higher limit on the database, which costs memory per connection."
+	return newProblem(p, cs.Name, "KD412", "Database has no connections left", Critical, fmt.Sprintf("%s%s; its log says: %q", cause, initNote(p, cs.Name), clip(line, 200)), "dbfull|"+kind, fix,
+		append(ev, envEvidence(p, cs.Name))...)
+}
+
+// reDBHost is a database that turns the connection away before any password: PostgreSQL's pg_hba.conf has no line
+// for the client's address, user, database and encryption; MySQL knows the user at no host pattern the address
+// matches, or has blocked the address; libpq wants TLS from a server that has none.
+var reDBHost = regexp.MustCompile(`no pg_hba\.conf entry for host "([^"]+)", user "([^"]+)", database "([^"]+)"(?:, (SSL off|SSL on|no encryption|SSL encryption|GSS encryption))?` +
+	`|Host '([^']+)' is not allowed to connect to this (?:MySQL|MariaDB) server` +
+	`|Host '([^']+)' is (blocked) because of many connection errors` +
+	`|(server does not support SSL, but SSL was required)`)
+
+// dbRefusesHost is KD413: a container exits because the database refuses connections from its address, or of its
+// kind (unencrypted, or encrypted where the server has no TLS), before it looks at a password.
+func dbRefusesHost(ix *index, p kube.Pod, cs kube.ContainerStatus, lines []string, ev []Evidence) *problem {
+	line, m := lastMatch(lines, reDBHost)
+	if m == nil {
+		return nil
+	}
+	ns := p.Metadata.Namespace
+	addr := func(a string) string {
+		if a == p.Status.PodIP && a != "" {
+			return a + ", the pod's own address, which changes with every new pod"
+		}
+		return a
+	}
+	var cause, fix, key string
+	switch {
+	case m[1] != "":
+		key = "pghba"
+		cause = fmt.Sprintf("container %s exits because PostgreSQL's pg_hba.conf has no line that lets user %s connect to database %s from %s", cs.Name, m[2], m[3], addr(m[1]))
+		where := "pg_hba.conf"
+		if dp, _, ok := dbPod(ix, p, line, "PostgreSQL"); ok {
+			for _, v := range dp.Spec.Volumes {
+				if v.ConfigMap == nil {
+					continue
+				}
+				if ks, ok, _ := ix.keySet("configmap", ns, v.ConfigMap.Name); ok && slices.Contains(ks.Keys, "pg_hba.conf") {
+					cause += fmt.Sprintf("; the database pod %s reads pg_hba.conf from ConfigMap %s", dp.Metadata.Name, v.ConfigMap.Name)
+					where = fmt.Sprintf("key pg_hba.conf of ConfigMap %s (a ConfigMap volume is updated in place within a minute, a subPath mount never)", v.ConfigMap.Name)
+					break
+				}
+			}
+		}
+		fix = fmt.Sprintf("Add a line to %s for the pod network's address range, not one pod's address (host %s %s <pod CIDR> scram-sha-256), and reload the server (SELECT pg_reload_conf()).", where, m[3], m[2])
+		if enc := m[4]; enc == "no encryption" || enc == "SSL off" {
+			cause += "; the connection is unencrypted, and where the lines that match are hostssl, the server takes only TLS from there"
+			fix += " If the server is meant to take TLS only, have the app ask for it: sslmode=require in its connection string, or PGSSLMODE=require."
+		}
+	case m[5] != "":
+		key = "myhost"
+		cause = fmt.Sprintf("container %s exits because MySQL has the user only at host patterns that %s does not match: MySQL accounts are user@host, and one made for localhost or another network does not let a pod in", cs.Name, addr(m[5]))
+		fix = "Create the account for the pod network (CREATE USER 'app'@'10.%' ... or '%') and grant it what the app needs; the image's MYSQL_USER is created at '%'."
+	case m[7] == "blocked":
+		key = "myblocked"
+		cause = fmt.Sprintf("container %s exits because MySQL has blocked address %s after more failed connections from it than max_connect_errors allows: an earlier client there failed again and again, so the server refuses everything from it", cs.Name, addr(m[6]))
+		fix = "Unblock it with FLUSH HOSTS (or mysqladmin flush-hosts; TRUNCATE performance_schema.host_cache in MySQL 8.0.23 and on) and fix what failed; a probe or a load balancer health check that opens a TCP connection and closes it without a handshake counts as a failure, so raise max_connect_errors or point it elsewhere."
+	default:
+		key = "pgssl"
+		cause = fmt.Sprintf("container %s exits because it asks PostgreSQL for TLS (sslmode require or stricter) and the server has no TLS: ssl is off there", cs.Name)
+		fix = "Turn TLS on in the server (ssl = on, with ssl_cert_file and ssl_key_file), or set sslmode=prefer (or disable) in the app's connection string or PGSSLMODE if the connection need not be encrypted inside the cluster."
+	}
+	return newProblem(p, cs.Name, "KD413", "Database refuses the app's address or connection type", Critical, fmt.Sprintf("%s%s; its log says: %q", cause, initNote(p, cs.Name), clip(line, 200)), key, fix,
+		append(ev, envEvidence(p, cs.Name))...)
+}
+
+// reDBReadOnly is a write refused because the server is a read-only replica (or set read-only): Redis's READONLY,
+// MongoDB's not primary, PostgreSQL's read-only transaction (a standby, or default_transaction_read_only), MySQL's
+// --read-only.
+var reDBReadOnly = regexp.MustCompile(`READONLY You can't write against a read only replica` +
+	`|\b(?:NotWritablePrimary|NotPrimaryNoSecondaryOk|NotMasterNoSlaveOk)\b|MongoServerError: not primary|not master and (?:slaveOk|secondaryOk)=false` +
+	`|cannot execute [A-Z]+(?: [A-Z]+)? in a read-only transaction` +
+	`|is running with the --(?:super-)?read-only option so it cannot execute this statement`)
+
+// rePrimaryName and reReplicaName tell a database's Services apart by the names operators and charts give them:
+// redis-master and redis-replicas (Bitnami), shop-rw and shop-ro (CloudNativePG), shop and shop-repl (Zalando).
+var (
+	rePrimaryName = regexp.MustCompile(`(?:^|-)(?:master|primary|leader|rw|writer)(?:-|$)`)
+	reReplicaName = regexp.MustCompile(`(?:^|-)(?:replicas?|slaves?|ro|r|repl|readers?|read|standby|secondary)(?:-|$)`)
+)
+
+// dbReplicaWrite is KD414: a container exits because the database refuses its write as a replica: the app reaches a
+// read-only server, through a Service that selects replicas, or the replicas with the primary.
+func dbReplicaWrite(ix *index, p kube.Pod, cs kube.ContainerStatus, lines []string, ev []Evidence) *problem {
+	line, m := lastMatch(lines, reDBReadOnly)
+	if m == nil {
+		return nil
+	}
+	kind := "MongoDB"
+	switch {
+	case strings.Contains(line, "READONLY"):
+		kind = "Redis"
+	case strings.Contains(line, "read-only option"):
+		kind = "MySQL"
+	case strings.Contains(line, "read-only transaction"):
+		kind = "PostgreSQL"
+	}
+	ns := p.Metadata.Namespace
+	said := []string{line}
+	if c, ok := containerSpec(p, cs.Name); ok {
+		for _, e := range c.Env {
+			said = append(said, e.Value)
+		}
+	}
+	var called *kube.Service
+	var primaries []string
+	for i, svc := range ix.s.Services {
+		if svc.Metadata.Namespace != ns {
+			continue
+		}
+		for _, t := range said {
+			if called == nil && wordIn(t, svc.Metadata.Name) {
+				called = &ix.s.Services[i]
+			}
+		}
+		if rePrimaryName.MatchString(svc.Metadata.Name) {
+			primaries = append(primaries, svc.Metadata.Name)
+		}
+	}
+	cause := fmt.Sprintf("container %s exits because %s refuses its write: the server it reached is a read-only replica", cs.Name, kind)
+	fix := "Point the app's writes at the primary: the Service that selects it alone, not the replicas'."
+	if kind == "PostgreSQL" {
+		cause = fmt.Sprintf("container %s exits because PostgreSQL refuses its write in a read-only transaction: the server it reached is a standby, or sets default_transaction_read_only", cs.Name)
+	}
+	if called != nil {
+		n := 0
+		for _, q := range ix.s.Pods {
+			if q.Metadata.Namespace == ns && len(called.Spec.Selector) > 0 && kube.MatchesMap(called.Spec.Selector, q.Metadata.Labels) {
+				n++
+			}
+		}
+		switch {
+		case reReplicaName.MatchString(called.Metadata.Name):
+			cause += fmt.Sprintf("; the app calls Service %s, which by its name serves the replicas", called.Metadata.Name)
+		case n > 1 && !rePrimaryName.MatchString(called.Metadata.Name):
+			cause += fmt.Sprintf("; the app calls Service %s, which selects %d pods, the primary and the replicas alike, so its connections land on a replica in turn", called.Metadata.Name, n)
+		default:
+			cause += fmt.Sprintf("; the app calls Service %s", called.Metadata.Name)
+		}
+		if len(primaries) > 0 && !slices.Contains(primaries, called.Metadata.Name) {
+			cause += fmt.Sprintf("; Service %s serves the primary", primaries[0])
+			fix = fmt.Sprintf("Point the app's writes at Service %s, the primary's, in place of %s; send reads to the replicas only from a connection of their own.", primaries[0], called.Metadata.Name)
+		}
+	}
+	if kind == "MongoDB" {
+		fix += " For MongoDB, give the driver the replica set (mongodb://host-0,host-1,host-2/?replicaSet=rs0), so it finds the primary itself, rather than one member's address."
+	}
+	return newProblem(p, cs.Name, "KD414", "App writes to a database replica that is read-only", Critical, fmt.Sprintf("%s%s; its log says: %q", cause, initNote(p, cs.Name), clip(line, 200)), "dbreadonly|"+kind, fix,
+		append(ev, envEvidence(p, cs.Name))...)
+}
+
+// staleCredentials finds an ExternalSecret that writes a Secret the container takes variables from and no longer
+// syncs it.
+func staleCredentials(ix *index, ns string, c kube.Container) (kube.ExternalSecret, kube.Condition, bool) {
+	var names []string
+	for _, e := range c.Env {
+		if e.ValueFrom != nil && e.ValueFrom.SecretKeyRef != nil {
+			names = append(names, e.ValueFrom.SecretKeyRef.Name)
+		}
+	}
+	for _, f := range c.EnvFrom {
+		if f.SecretRef != nil {
+			names = append(names, f.SecretRef.Name)
+		}
+	}
+	for _, e := range ix.s.ExternalSecrets {
+		if e.Metadata.Namespace != ns || !slices.Contains(names, e.TargetName()) {
+			continue
+		}
+		if cond, ok := kube.FindCondition(e.Status.Conditions, "Ready"); ok && cond.Status == "False" {
+			return e, cond, true
+		}
+	}
+	return kube.ExternalSecret{}, kube.Condition{}, false
+}
+
+// envEvidence cites the container's env: literal values, and the ConfigMap and Secret keys the rest come from.
+func envEvidence(p kube.Pod, container string) Evidence {
+	return Evidence{Object: p.Ref(), What: fmt.Sprintf("container %s's variables and where they come from", container),
+		Command: cmdGet("pod", p.Metadata.Namespace, p.Metadata.Name, fmt.Sprintf(`{.spec.containers[?(@.name=="%s")].env}`, container))}
+}
