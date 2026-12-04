@@ -5,55 +5,6 @@
   "problems": 4,
   "results": [
     {
-      "kind": "ConfigMap",
-      "name": "kd-priorityclass-missing/kube-root-ca.crt",
-      "error": [
-        {
-          "Text": "ConfigMap kube-root-ca.crt is not used by any pods in the namespace",
-          "KubernetesDoc": "",
-          "Sensitive": []
-        }
-      ],
-      "details": "",
-      "parentObject": ""
-    },
-    {
-      "kind": "Deployment",
-      "name": "kd-priorityclass-missing/web",
-      "error": [
-        {
-          "Text": "Deployment kd-priorityclass-missing/web has 1 replicas but 0 are available with status running",
-          "KubernetesDoc": "",
-          "Sensitive": [
-            {
-              "Unmasked": "kd-priorityclass-missing",
-              "Masked": "aUtGTDk2eEZPWE1IMWYmKGhjQXpYZnlE"
-            },
-            {
-              "Unmasked": "web",
-              "Masked": "L2dV"
-            }
-          ]
-        },
-        {
-          "Text": "Deployment kd-priorityclass-missing/web has condition Progressing=False, reason ProgressDeadlineExceeded: ReplicaSet \"web-55fb7dbd6f\" has timed out progressing.",
-          "KubernetesDoc": "",
-          "Sensitive": [
-            {
-              "Unmasked": "kd-priorityclass-missing",
-              "Masked": "cFJ8PDBbUHkmbmYyaD98ejZZJilqVzRn"
-            },
-            {
-              "Unmasked": "web",
-              "Masked": "Pl5b"
-            }
-          ]
-        }
-      ],
-      "details": "",
-      "parentObject": ""
-    },
-    {
       "kind": "ReplicaSet",
       "name": "kd-priorityclass-missing/web-55fb7dbd6f",
       "error": [
@@ -65,6 +16,55 @@
       ],
       "details": "",
       "parentObject": "Deployment/web"
+    },
+    {
+      "kind": "Deployment",
+      "name": "kd-priorityclass-missing/web",
+      "error": [
+        {
+          "Text": "Deployment kd-priorityclass-missing/web has 1 replicas but 0 are available with status running",
+          "KubernetesDoc": "",
+          "Sensitive": [
+            {
+              "Unmasked": "kd-priorityclass-missing",
+              "Masked": "O05Cd0skTWQoTWk8JEEuUFF9eSQtI29Z"
+            },
+            {
+              "Unmasked": "web",
+              "Masked": "PSlr"
+            }
+          ]
+        },
+        {
+          "Text": "Deployment kd-priorityclass-missing/web has condition Progressing=False, reason ProgressDeadlineExceeded: ReplicaSet \"web-55fb7dbd6f\" has timed out progressing.",
+          "KubernetesDoc": "",
+          "Sensitive": [
+            {
+              "Unmasked": "kd-priorityclass-missing",
+              "Masked": "Uyx6dkhUeyRxZjViVnVVemlRaDNlQ2p4"
+            },
+            {
+              "Unmasked": "web",
+              "Masked": "Zk4x"
+            }
+          ]
+        }
+      ],
+      "details": "",
+      "parentObject": ""
+    },
+    {
+      "kind": "ConfigMap",
+      "name": "kd-priorityclass-missing/kube-root-ca.crt",
+      "error": [
+        {
+          "Text": "ConfigMap kube-root-ca.crt is not used by any pods in the namespace",
+          "KubernetesDoc": "",
+          "Sensitive": []
+        }
+      ],
+      "details": "",
+      "parentObject": ""
     }
   ]
 }

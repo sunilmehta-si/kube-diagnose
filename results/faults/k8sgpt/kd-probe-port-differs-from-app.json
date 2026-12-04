@@ -1,0 +1,57 @@
+{
+  "provider": "",
+  "errors": null,
+  "status": "ProblemDetected",
+  "problems": 3,
+  "results": [
+    {
+      "kind": "Deployment",
+      "name": "kd-probe-port-differs-from-app/web",
+      "error": [
+        {
+          "Text": "Deployment kd-probe-port-differs-from-app/web has 1 replicas but 0 are available with status running",
+          "KubernetesDoc": "",
+          "Sensitive": [
+            {
+              "Unmasked": "kd-probe-port-differs-from-app",
+              "Masked": "NDVxYl1sYS9IP3ZLQXd3XT4ofVhaaHM4RzpybHBs"
+            },
+            {
+              "Unmasked": "web",
+              "Masked": "K0NV"
+            }
+          ]
+        },
+        {
+          "Text": "Deployment kd-probe-port-differs-from-app/web has condition Progressing=False, reason ProgressDeadlineExceeded: ReplicaSet \"web-56cfbc5b48\" has timed out progressing.",
+          "KubernetesDoc": "",
+          "Sensitive": [
+            {
+              "Unmasked": "kd-probe-port-differs-from-app",
+              "Masked": "U0ZRZHMxTkleWG1YZ2NFVlZ9IitUUlg0WGNNSlJL"
+            },
+            {
+              "Unmasked": "web",
+              "Masked": "TWFH"
+            }
+          ]
+        }
+      ],
+      "details": "",
+      "parentObject": ""
+    },
+    {
+      "kind": "Pod",
+      "name": "kd-probe-port-differs-from-app/web-56cfbc5b48-ntjth",
+      "error": [
+        {
+          "Text": "Readiness probe failed: Get \"http://10.244.0.185:8080/\": dial tcp 10.244.0.185:8080: connect: connection refused",
+          "KubernetesDoc": "",
+          "Sensitive": []
+        }
+      ],
+      "details": "",
+      "parentObject": "Deployment/web"
+    }
+  ]
+}

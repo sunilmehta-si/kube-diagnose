@@ -4,7 +4,7 @@
   "namespaces": [
     "kd-probe-https-on-http"
   ],
-  "collectedAt": "2026-12-03 05:45 UTC",
+  "collectedAt": "2026-12-04 06:30 UTC",
   "findings": [
     {
       "rule": "KD202",
@@ -21,20 +21,20 @@
           "object": {
             "kind": "Pod",
             "namespace": "kd-probe-https-on-http",
-            "name": "web-5d98948766-75m7c"
+            "name": "web-5d98948766-xs8tj"
           },
-          "what": "event Unhealthy (251 times)",
-          "detail": "Readiness probe failed: Get \"https://10.244.0.168:8080/\": http: server gave HTTP response to HTTPS client",
-          "command": "kubectl get events -n kd-probe-https-on-http --field-selector involvedObject.kind=Pod,involvedObject.name=web-5d98948766-75m7c"
+          "what": "event Unhealthy (125 times)",
+          "detail": "Readiness probe failed: Get \"https://10.244.0.183:8080/\": http: server gave HTTP response to HTTPS client",
+          "command": "kubectl get events -n kd-probe-https-on-http --field-selector involvedObject.kind=Pod,involvedObject.name=web-5d98948766-xs8tj"
         },
         {
           "object": {
             "kind": "Pod",
             "namespace": "kd-probe-https-on-http",
-            "name": "web-5d98948766-75m7c"
+            "name": "web-5d98948766-xs8tj"
           },
           "what": "container web's readiness probe",
-          "command": "kubectl get pod web-5d98948766-75m7c -n kd-probe-https-on-http -o jsonpath='{.spec.containers[?(@.name==\"web\")].readinessProbe}'"
+          "command": "kubectl get pod web-5d98948766-xs8tj -n kd-probe-https-on-http -o jsonpath='{.spec.containers[?(@.name==\"web\")].readinessProbe}'"
         }
       ],
       "fix": "Set the probe's httpGet.scheme to HTTP, the default, or serve TLS on that port if the probe should use HTTPS.",
@@ -42,7 +42,7 @@
         {
           "kind": "Pod",
           "namespace": "kd-probe-https-on-http",
-          "name": "web-5d98948766-75m7c"
+          "name": "web-5d98948766-xs8tj"
         }
       ]
     }

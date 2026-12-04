@@ -5,17 +5,26 @@
   "problems": 3,
   "results": [
     {
-      "kind": "Pod",
-      "name": "kd-pod-fqdn-too-long/reporting-analytics-worker-0",
+      "kind": "Service",
+      "name": "kd-pod-fqdn-too-long/reporting-analytics",
       "error": [
         {
-          "Text": "Failed to create pod sandbox: failed to construct FQDN from pod hostname and cluster domain, FQDN reporting-analytics-worker-0.reporting-analytics.kd-pod-fqdn-too-long.svc.cluster.local is too long (64 characters is the max, 87 characters requested)",
+          "Text": "Service has no endpoints, expected label app=reporting-analytics",
           "KubernetesDoc": "",
-          "Sensitive": []
+          "Sensitive": [
+            {
+              "Unmasked": "app",
+              "Masked": "bCN5"
+            },
+            {
+              "Unmasked": "reporting-analytics",
+              "Masked": "bzhaYSF4P00tVCNMRDI2Y1hxUA=="
+            }
+          ]
         }
       ],
       "details": "",
-      "parentObject": "StatefulSet/reporting-analytics-worker"
+      "parentObject": ""
     },
     {
       "kind": "StatefulSet",
@@ -27,11 +36,11 @@
           "Sensitive": [
             {
               "Unmasked": "reporting-analytics-worker-0",
-              "Masked": "RTR6bDg4ZGl0ZUtJLSJ4a1tDaHhRLWRSb0ZDOA=="
+              "Masked": "a3RZY21VMSRXcWd3VmxSSWhadXtCSiFRZGlMSw=="
             },
             {
               "Unmasked": "kd-pod-fqdn-too-long",
-              "Masked": "TC0oc3ZkVXh0Y18maDN8fVBMKm0="
+              "Masked": "OjdrPjI6RkBjNlNubFk2a0ZSOHQ="
             }
           ]
         }
@@ -40,26 +49,17 @@
       "parentObject": ""
     },
     {
-      "kind": "Service",
-      "name": "kd-pod-fqdn-too-long/reporting-analytics",
+      "kind": "Pod",
+      "name": "kd-pod-fqdn-too-long/reporting-analytics-worker-0",
       "error": [
         {
-          "Text": "Service has no endpoints, expected label app=reporting-analytics",
+          "Text": "Failed to create pod sandbox: failed to construct FQDN from pod hostname and cluster domain, FQDN reporting-analytics-worker-0.reporting-analytics.kd-pod-fqdn-too-long.svc.cluster.local is too long (64 characters is the max, 87 characters requested)",
           "KubernetesDoc": "",
-          "Sensitive": [
-            {
-              "Unmasked": "app",
-              "Masked": "Zj9T"
-            },
-            {
-              "Unmasked": "reporting-analytics",
-              "Masked": "ZV9aXn09c2R4JnZnVno9NXg0cA=="
-            }
-          ]
+          "Sensitive": []
         }
       ],
       "details": "",
-      "parentObject": ""
+      "parentObject": "StatefulSet/reporting-analytics-worker"
     }
   ]
 }

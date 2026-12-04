@@ -4,7 +4,7 @@
   "namespaces": [
     "kd-dra-claim-template-missing"
   ],
-  "collectedAt": "2026-12-03 05:32 UTC",
+  "collectedAt": "2026-12-04 06:23 UTC",
   "findings": [
     {
       "rule": "KD321",
@@ -21,20 +21,20 @@
           "object": {
             "kind": "Pod",
             "namespace": "kd-dra-claim-template-missing",
-            "name": "trainer-77c4d99c54-9bh85"
+            "name": "trainer-77c4d99c54-nrprl"
           },
           "what": "pod claims gpu through ResourceClaimTemplate single-gpu",
-          "command": "kubectl get pod trainer-77c4d99c54-9bh85 -n kd-dra-claim-template-missing -o jsonpath='{.spec.resourceClaims}{\"\\n\"}{.status.resourceClaimStatuses}'"
+          "command": "kubectl get pod trainer-77c4d99c54-nrprl -n kd-dra-claim-template-missing -o jsonpath='{.spec.resourceClaims}{\"\\n\"}{.status.resourceClaimStatuses}'"
         },
         {
           "object": {
             "kind": "Pod",
             "namespace": "kd-dra-claim-template-missing",
-            "name": "trainer-77c4d99c54-9bh85"
+            "name": "trainer-77c4d99c54-nrprl"
           },
           "what": "event FailedResourceClaimCreation (17 times)",
           "detail": "PodResourceClaim gpu: resource claim template \"single-gpu\": resourceclaimtemplate.resource.k8s.io \"single-gpu\" not found",
-          "command": "kubectl get events -n kd-dra-claim-template-missing --field-selector involvedObject.kind=Pod,involvedObject.name=trainer-77c4d99c54-9bh85"
+          "command": "kubectl get events -n kd-dra-claim-template-missing --field-selector involvedObject.kind=Pod,involvedObject.name=trainer-77c4d99c54-nrprl"
         },
         {
           "object": {
@@ -51,7 +51,7 @@
         {
           "kind": "Pod",
           "namespace": "kd-dra-claim-template-missing",
-          "name": "trainer-77c4d99c54-9bh85"
+          "name": "trainer-77c4d99c54-nrprl"
         }
       ]
     }

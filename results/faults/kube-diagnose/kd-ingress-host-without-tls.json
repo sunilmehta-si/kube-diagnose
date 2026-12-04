@@ -4,7 +4,7 @@
   "namespaces": [
     "kd-ingress-host-without-tls"
   ],
-  "collectedAt": "2026-12-03 05:37 UTC",
+  "collectedAt": "2026-12-04 06:26 UTC",
   "findings": [
     {
       "rule": "KD272",

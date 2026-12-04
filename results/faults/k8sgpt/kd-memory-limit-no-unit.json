@@ -2,7 +2,7 @@
   "provider": "",
   "errors": null,
   "status": "ProblemDetected",
-  "problems": 3,
+  "problems": 2,
   "results": [
     {
       "kind": "Deployment",
@@ -14,25 +14,11 @@
           "Sensitive": [
             {
               "Unmasked": "kd-memory-limit-no-unit",
-              "Masked": "LnVtOm44XW9GSycqcjZjR0YlP3FkQHU="
+              "Masked": "YkQqV3U/Jjk3fGIhU3Z0OGZISDg3Tkw="
             },
             {
               "Unmasked": "api",
-              "Masked": "N3Ml"
-            }
-          ]
-        },
-        {
-          "Text": "Deployment kd-memory-limit-no-unit/api has condition Progressing=False, reason ProgressDeadlineExceeded: ReplicaSet \"api-6f9bcbd468\" has timed out progressing.",
-          "KubernetesDoc": "",
-          "Sensitive": [
-            {
-              "Unmasked": "kd-memory-limit-no-unit",
-              "Masked": "bjAmLSYsOls2S01BUEJTLzI5emIyZz4="
-            },
-            {
-              "Unmasked": "api",
-              "Masked": "aiIy"
+              "Masked": "ditu"
             }
           ]
         }
@@ -42,10 +28,10 @@
     },
     {
       "kind": "Pod",
-      "name": "kd-memory-limit-no-unit/api-6f9bcbd468-zgnhb",
+      "name": "kd-memory-limit-no-unit/api-6f9bcbd468-9kgbd",
       "error": [
         {
-          "Text": "(combined from similar events): MountVolume.SetUp failed for volume \"kube-api-access-sk9v7\" : write /var/lib/kubelet/pods/8bedb0dc-95cc-46db-b308-d9641ed554b4/volumes/kubernetes.io~projected/kube-api-access-sk9v7/..2026_12_03_05_39_08.1074123631/ca.crt: no space left on device",
+          "Text": "(combined from similar events): MountVolume.SetUp failed for volume \"kube-api-access-nkdl4\" : write /var/lib/kubelet/pods/8f7530ba-135c-4fc3-a7ca-6fc1f745efcd/volumes/kubernetes.io~projected/kube-api-access-nkdl4/..2026_12_04_06_26_57.864209906/ca.crt: no space left on device",
           "KubernetesDoc": "",
           "Sensitive": []
         }

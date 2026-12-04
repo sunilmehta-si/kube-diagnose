@@ -4,7 +4,7 @@
   "namespaces": [
     "kd-workdir-is-a-file"
   ],
-  "collectedAt": "2026-12-03 05:54 UTC",
+  "collectedAt": "2026-12-04 06:35 UTC",
   "findings": [
     {
       "rule": "KD237",
@@ -21,20 +21,20 @@
           "object": {
             "kind": "Pod",
             "namespace": "kd-workdir-is-a-file",
-            "name": "report-66db69c88b-6pzbl"
+            "name": "report-66db69c88b-75ctg"
           },
           "what": "container report did not start",
           "detail": "failed to create containerd task: failed to create shim task: OCI runtime create failed: runc create failed: unable to start container process: error during container init: mkdir /bin/busybox: not a directory",
-          "command": "kubectl get pod report-66db69c88b-6pzbl -n kd-workdir-is-a-file -o jsonpath='{.status.containerStatuses[?(@.name==\"report\")].state}'"
+          "command": "kubectl get pod report-66db69c88b-75ctg -n kd-workdir-is-a-file -o jsonpath='{.status.containerStatuses[?(@.name==\"report\")].state}'"
         },
         {
           "object": {
             "kind": "Pod",
             "namespace": "kd-workdir-is-a-file",
-            "name": "report-66db69c88b-6pzbl"
+            "name": "report-66db69c88b-75ctg"
           },
           "what": "container report's workingDir and user",
-          "command": "kubectl get pod report-66db69c88b-6pzbl -n kd-workdir-is-a-file -o jsonpath='{.spec.containers[?(@.name==\"report\")].workingDir}{\" \"}{.spec.securityContext}{\" \"}{.spec.containers[?(@.name==\"report\")].securityContext}'"
+          "command": "kubectl get pod report-66db69c88b-75ctg -n kd-workdir-is-a-file -o jsonpath='{.spec.containers[?(@.name==\"report\")].workingDir}{\" \"}{.spec.securityContext}{\" \"}{.spec.containers[?(@.name==\"report\")].securityContext}'"
         }
       ],
       "fix": "Set workingDir to a directory: the one that holds the file, /bin, or another the image has.",
@@ -42,7 +42,7 @@
         {
           "kind": "Pod",
           "namespace": "kd-workdir-is-a-file",
-          "name": "report-66db69c88b-6pzbl"
+          "name": "report-66db69c88b-75ctg"
         }
       ]
     }

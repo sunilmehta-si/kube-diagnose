@@ -4,55 +4,64 @@
   "namespaces": [
     "kd-cronjob-fails"
   ],
-  "collectedAt": "2026-12-03 05:30 UTC",
+  "collectedAt": "2026-12-04 06:22 UTC",
   "findings": [
     {
-      "rule": "KD110",
-      "title": "Container fails",
+      "rule": "KD404",
+      "title": "App needs a variable the container does not set",
       "severity": "critical",
       "object": {
         "kind": "CronJob",
         "namespace": "kd-cronjob-fails",
         "name": "backup"
       },
-      "cause": "container backup exited with code 2 (misused shell builtin or bad arguments); its log says: \"ERROR: BACKUP_TARGET is not set\"",
+      "cause": "container backup exits with code 2 because BACKUP_TARGET is not set, and nothing sets it: no env entry of the container names it, and no ConfigMap or Secret it loads with envFrom has the key; its log says: \"ERROR: BACKUP_TARGET is not set\"",
       "evidence": [
         {
           "object": {
             "kind": "Pod",
             "namespace": "kd-cronjob-fails",
-            "name": "backup-29937928-nj9sr"
+            "name": "backup-29939420-dlvf8"
           },
           "what": "container backup exited with code 2 (Error)",
-          "command": "kubectl get pod backup-29937928-nj9sr -n kd-cronjob-fails -o jsonpath='{.status.containerStatuses[?(@.name==\"backup\")].state.terminated}'"
+          "command": "kubectl get pod backup-29939420-dlvf8 -n kd-cronjob-fails -o jsonpath='{.status.containerStatuses[?(@.name==\"backup\")].state.terminated}'"
         },
         {
           "object": {
             "kind": "Pod",
             "namespace": "kd-cronjob-fails",
-            "name": "backup-29937928-nj9sr"
+            "name": "backup-29939420-dlvf8"
           },
           "what": "last lines of container backup's log (current run)",
           "detail": "starting backup\nERROR: BACKUP_TARGET is not set",
-          "command": "kubectl logs backup-29937928-nj9sr -n kd-cronjob-fails -c backup --tail=20"
+          "command": "kubectl logs backup-29939420-dlvf8 -n kd-cronjob-fails -c backup --tail=20"
+        },
+        {
+          "object": {
+            "kind": "Pod",
+            "namespace": "kd-cronjob-fails",
+            "name": "backup-29939420-dlvf8"
+          },
+          "what": "container backup's env and envFrom",
+          "command": "kubectl get pod backup-29939420-dlvf8 -n kd-cronjob-fails -o jsonpath='{.spec.containers[?(@.name==\"backup\")].env[*].name}{\" \"}{.spec.containers[?(@.name==\"backup\")].envFrom}'"
         }
       ],
-      "fix": "Fix what the log reports; the process exits on its own, so the cause is in the app or its configuration.",
+      "fix": "Set BACKUP_TARGET in the container's env (a value, or valueFrom a ConfigMap or Secret key), or load a ConfigMap or Secret that has it with envFrom.",
       "affects": [
         {
           "kind": "Pod",
           "namespace": "kd-cronjob-fails",
-          "name": "backup-29937928-nj9sr"
+          "name": "backup-29939420-dlvf8"
         },
         {
           "kind": "Pod",
           "namespace": "kd-cronjob-fails",
-          "name": "backup-29937929-mxhrm"
+          "name": "backup-29939421-zntmz"
         },
         {
           "kind": "Pod",
           "namespace": "kd-cronjob-fails",
-          "name": "backup-29937930-lvjmz"
+          "name": "backup-29939422-2cd5b"
         }
       ]
     }

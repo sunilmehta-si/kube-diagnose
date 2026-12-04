@@ -1,0 +1,74 @@
+{
+  "context": "kind-kd-faults",
+  "serverVersion": "v1.37.0",
+  "namespaces": [
+    "kd-config-file-unparsable"
+  ],
+  "collectedAt": "2026-12-04 06:22 UTC",
+  "findings": [
+    {
+      "rule": "KD402",
+      "title": "App cannot parse a config file from a ConfigMap or Secret",
+      "severity": "critical",
+      "object": {
+        "kind": "Deployment",
+        "namespace": "kd-config-file-unparsable",
+        "name": "api"
+      },
+      "cause": "container api exits because it cannot parse /etc/api/config.json, which is key config.json of ConfigMap api-config mounted from volume config: the file is the key's text as stored, and the parser stops at line 3; its log says: \"error: cannot parse /etc/api/config.json: Illegal trailing comma before end of object: line 3 column 34 (char 56)\"; Deployment api has 0 of 1 replicas ready",
+      "evidence": [
+        {
+          "object": {
+            "kind": "Pod",
+            "namespace": "kd-config-file-unparsable",
+            "name": "api-6764f54fb7-xbp4r"
+          },
+          "what": "container api exited with code 1 (Error), restarted 5 times",
+          "command": "kubectl get pod api-6764f54fb7-xbp4r -n kd-config-file-unparsable -o jsonpath='{.status.containerStatuses[?(@.name==\"api\")].lastState.terminated}'"
+        },
+        {
+          "object": {
+            "kind": "Pod",
+            "namespace": "kd-config-file-unparsable",
+            "name": "api-6764f54fb7-xbp4r"
+          },
+          "what": "last lines of container api's log (run that exited)",
+          "detail": "error: cannot parse /etc/api/config.json: Illegal trailing comma before end of object: line 3 column 34 (char 56)",
+          "command": "kubectl logs api-6764f54fb7-xbp4r -n kd-config-file-unparsable -c api --tail=20 --previous"
+        },
+        {
+          "object": {
+            "kind": "Pod",
+            "namespace": "kd-config-file-unparsable",
+            "name": "api-6764f54fb7-xbp4r"
+          },
+          "what": "container api mounts volume config (ConfigMap api-config) at /etc/api",
+          "command": "kubectl get pod api-6764f54fb7-xbp4r -n kd-config-file-unparsable -o jsonpath='{.spec.volumes[?(@.name==\"config\")]}'"
+        },
+        {
+          "object": {
+            "kind": "ConfigMap",
+            "namespace": "kd-config-file-unparsable",
+            "name": "api-config"
+          },
+          "what": "the text of key config.json",
+          "command": "kubectl get configmap api-config -n kd-config-file-unparsable -o jsonpath='{.data.config\\.json}'"
+        }
+      ],
+      "fix": "Correct key config.json of ConfigMap api-config (check it with a YAML or JSON parser, such as yq or jq, before applying), then restart the pods: they do not restart when the ConfigMap changes, and an app reads its config file once.",
+      "affects": [
+        {
+          "kind": "Pod",
+          "namespace": "kd-config-file-unparsable",
+          "name": "api-6764f54fb7-xbp4r"
+        }
+      ]
+    }
+  ],
+  "checked": {
+    "pods": 1,
+    "services": 0,
+    "persistentVolumeClaims": 0,
+    "nodes": 1
+  }
+}

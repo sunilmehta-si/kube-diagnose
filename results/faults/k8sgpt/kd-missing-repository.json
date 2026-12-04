@@ -2,8 +2,21 @@
   "provider": "",
   "errors": null,
   "status": "ProblemDetected",
-  "problems": 3,
+  "problems": 2,
   "results": [
+    {
+      "kind": "Pod",
+      "name": "kd-missing-repository/web-ffc979654-xrslm",
+      "error": [
+        {
+          "Text": "Back-off pulling image \"ghcr.io/sunilmehta-si/kube-diagnose-missing:1.0.0\": ErrImagePull: failed to pull and unpack image \"ghcr.io/sunilmehta-si/kube-diagnose-missing:1.0.0\": failed to resolve reference \"ghcr.io/sunilmehta-si/kube-diagnose-missing:1.0.0\": failed to authorize: failed to fetch anonymous token: unexpected status from GET request to https://ghcr.io/token?scope=repository%3Asunilmehta-si%2Fkube-diagnose-missing%3Apull\u0026service=ghcr.io: 403 Forbidden",
+          "KubernetesDoc": "",
+          "Sensitive": []
+        }
+      ],
+      "details": "",
+      "parentObject": "Deployment/web"
+    },
     {
       "kind": "Deployment",
       "name": "kd-missing-repository/web",
@@ -14,44 +27,17 @@
           "Sensitive": [
             {
               "Unmasked": "kd-missing-repository",
-              "Masked": "USJJZk1SVnxlbFApS3JYcjlwQVh2"
+              "Masked": "bCg0UC1beGYlPGtobjwtWiEtQVI5"
             },
             {
               "Unmasked": "web",
-              "Masked": "d0tj"
-            }
-          ]
-        },
-        {
-          "Text": "Deployment kd-missing-repository/web has condition Progressing=False, reason ProgressDeadlineExceeded: ReplicaSet \"web-ffc979654\" has timed out progressing.",
-          "KubernetesDoc": "",
-          "Sensitive": [
-            {
-              "Unmasked": "kd-missing-repository",
-              "Masked": "USNRfVReRWUkeHl6UmM8USpiKk4t"
-            },
-            {
-              "Unmasked": "web",
-              "Masked": "Iz59"
+              "Masked": "NGx1"
             }
           ]
         }
       ],
       "details": "",
       "parentObject": ""
-    },
-    {
-      "kind": "Pod",
-      "name": "kd-missing-repository/web-ffc979654-gtx5f",
-      "error": [
-        {
-          "Text": "failed to pull and unpack image \"ghcr.io/sunilmehta-si/kube-diagnose-missing:1.0.0\": failed to resolve reference \"ghcr.io/sunilmehta-si/kube-diagnose-missing:1.0.0\": failed to authorize: failed to fetch anonymous token: unexpected status from GET request to https://ghcr.io/token?scope=repository%3Asunilmehta-si%2Fkube-diagnose-missing%3Apull\u0026service=ghcr.io: 403 Forbidden",
-          "KubernetesDoc": "",
-          "Sensitive": []
-        }
-      ],
-      "details": "",
-      "parentObject": "Deployment/web"
     }
   ]
 }

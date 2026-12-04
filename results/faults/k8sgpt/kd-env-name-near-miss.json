@@ -1,0 +1,43 @@
+{
+  "provider": "",
+  "errors": null,
+  "status": "ProblemDetected",
+  "problems": 2,
+  "results": [
+    {
+      "kind": "Deployment",
+      "name": "kd-env-name-near-miss/api",
+      "error": [
+        {
+          "Text": "Deployment kd-env-name-near-miss/api has 1 replicas but 0 are available with status running",
+          "KubernetesDoc": "",
+          "Sensitive": [
+            {
+              "Unmasked": "kd-env-name-near-miss",
+              "Masked": "RFk+SE03JV9EVWJtOnRNUFtpYyxH"
+            },
+            {
+              "Unmasked": "api",
+              "Masked": "ZUB1"
+            }
+          ]
+        }
+      ],
+      "details": "",
+      "parentObject": ""
+    },
+    {
+      "kind": "Pod",
+      "name": "kd-env-name-near-miss/api-86f7958654-bpncg",
+      "error": [
+        {
+          "Text": "the termination reason is Error exitCode=1 container=api pod=api-86f7958654-bpncg",
+          "KubernetesDoc": "",
+          "Sensitive": []
+        }
+      ],
+      "details": "",
+      "parentObject": "Deployment/api"
+    }
+  ]
+}

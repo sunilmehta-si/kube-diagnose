@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+## [0.22.0] - 2026-12-04
+
+- The fault suite's committed run (47280089974): kube-diagnose names the root cause in its first finding, with the
+  exact rule and object, for 303 of 303 faults and raises no false alarm; k8sgpt v0.4.41 names 37, 10 of them first.
+
 ### Added
 - 18 rules, 297 in all (`docs/rules.md`). KD400 and on are the app itself, from KD410 the databases it calls, and
   from KD420 the Secrets an operator writes:
@@ -44,6 +49,8 @@
   crash.
 
 ### Fixed
+- The collector reads the current log of an app container that runs and is not ready: a readiness probe refused on
+  the wrong port was reported without the log line that says where the app listens.
 - KD176 blamed metrics-server for a custom or external metric that no adapter serves, since such a message names
   metrics.k8s.io too; it now names the custom.metrics.k8s.io or external.metrics.k8s.io adapter, or the metric the
   adapter does not have.

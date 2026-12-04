@@ -1,0 +1,43 @@
+{
+  "provider": "",
+  "errors": null,
+  "status": "ProblemDetected",
+  "problems": 2,
+  "results": [
+    {
+      "kind": "Deployment",
+      "name": "kd-netpol-blocks-outside-address/notifier",
+      "error": [
+        {
+          "Text": "Deployment kd-netpol-blocks-outside-address/notifier has 1 replicas but 0 are available with status running",
+          "KubernetesDoc": "",
+          "Sensitive": [
+            {
+              "Unmasked": "kd-netpol-blocks-outside-address",
+              "Masked": "cD5uaTBHfEA1KVFvZVcieEltS2Z9QEc3Sy0pISpQKFY="
+            },
+            {
+              "Unmasked": "notifier",
+              "Masked": "QVIlQEsvOkM="
+            }
+          ]
+        }
+      ],
+      "details": "",
+      "parentObject": ""
+    },
+    {
+      "kind": "Pod",
+      "name": "kd-netpol-blocks-outside-address/notifier-9f64f45b-bn9pd",
+      "error": [
+        {
+          "Text": "the last termination reason is Error container=notifier pod=notifier-9f64f45b-bn9pd",
+          "KubernetesDoc": "",
+          "Sensitive": []
+        }
+      ],
+      "details": "",
+      "parentObject": "Deployment/notifier"
+    }
+  ]
+}

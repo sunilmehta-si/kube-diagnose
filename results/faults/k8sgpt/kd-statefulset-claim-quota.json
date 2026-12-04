@@ -5,19 +5,6 @@
   "problems": 3,
   "results": [
     {
-      "kind": "ConfigMap",
-      "name": "kd-statefulset-claim-quota/kube-root-ca.crt",
-      "error": [
-        {
-          "Text": "ConfigMap kube-root-ca.crt is not used by any pods in the namespace",
-          "KubernetesDoc": "",
-          "Sensitive": []
-        }
-      ],
-      "details": "",
-      "parentObject": ""
-    },
-    {
       "kind": "Service",
       "name": "kd-statefulset-claim-quota/db",
       "error": [
@@ -27,13 +14,26 @@
           "Sensitive": [
             {
               "Unmasked": "app",
-              "Masked": "RGpa"
+              "Masked": "TCU4"
             },
             {
               "Unmasked": "db",
-              "Masked": "fEY="
+              "Masked": "OXI="
             }
           ]
+        }
+      ],
+      "details": "",
+      "parentObject": ""
+    },
+    {
+      "kind": "ConfigMap",
+      "name": "kd-statefulset-claim-quota/kube-root-ca.crt",
+      "error": [
+        {
+          "Text": "ConfigMap kube-root-ca.crt is not used by any pods in the namespace",
+          "KubernetesDoc": "",
+          "Sensitive": []
         }
       ],
       "details": "",

@@ -18,6 +18,19 @@
       "parentObject": ""
     },
     {
+      "kind": "StatefulSet",
+      "name": "kd-limitrange-claim-too-small/db",
+      "error": [
+        {
+          "Text": "Create Claim data-db-0 for Pod db-0 in StatefulSet db failed error: persistentvolumeclaims \"data-db-0\" is forbidden: minimum storage usage per PersistentVolumeClaim is 1Gi, but request is 100Mi",
+          "KubernetesDoc": "",
+          "Sensitive": []
+        }
+      ],
+      "details": "",
+      "parentObject": ""
+    },
+    {
       "kind": "Service",
       "name": "kd-limitrange-claim-too-small/db",
       "error": [
@@ -27,26 +40,13 @@
           "Sensitive": [
             {
               "Unmasked": "app",
-              "Masked": "Yk53"
+              "Masked": "TS1W"
             },
             {
               "Unmasked": "db",
-              "Masked": "bCo="
+              "Masked": "dHs="
             }
           ]
-        }
-      ],
-      "details": "",
-      "parentObject": ""
-    },
-    {
-      "kind": "StatefulSet",
-      "name": "kd-limitrange-claim-too-small/db",
-      "error": [
-        {
-          "Text": "Create Claim data-db-0 for Pod db-0 in StatefulSet db failed error: persistentvolumeclaims \"data-db-0\" is forbidden: minimum storage usage per PersistentVolumeClaim is 1Gi, but request is 100Mi",
-          "KubernetesDoc": "",
-          "Sensitive": []
         }
       ],
       "details": "",

@@ -1,0 +1,43 @@
+{
+  "provider": "",
+  "errors": null,
+  "status": "ProblemDetected",
+  "problems": 2,
+  "results": [
+    {
+      "kind": "Deployment",
+      "name": "kd-database-not-created/api",
+      "error": [
+        {
+          "Text": "Deployment kd-database-not-created/api has 1 replicas but 0 are available with status running",
+          "KubernetesDoc": "",
+          "Sensitive": [
+            {
+              "Unmasked": "kd-database-not-created",
+              "Masked": "N29eZldBJFY6JHRMcU9rOXIpVSQzWEM="
+            },
+            {
+              "Unmasked": "api",
+              "Masked": "bSNJ"
+            }
+          ]
+        }
+      ],
+      "details": "",
+      "parentObject": ""
+    },
+    {
+      "kind": "Pod",
+      "name": "kd-database-not-created/api-6897dff94f-kwd79",
+      "error": [
+        {
+          "Text": "the last termination reason is Error container=api pod=api-6897dff94f-kwd79",
+          "KubernetesDoc": "",
+          "Sensitive": []
+        }
+      ],
+      "details": "",
+      "parentObject": "Deployment/api"
+    }
+  ]
+}

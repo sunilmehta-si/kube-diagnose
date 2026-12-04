@@ -2,7 +2,7 @@
   "provider": "",
   "errors": null,
   "status": "ProblemDetected",
-  "problems": 3,
+  "problems": 2,
   "results": [
     {
       "kind": "Deployment",
@@ -14,25 +14,11 @@
           "Sensitive": [
             {
               "Unmasked": "kd-flags-in-command",
-              "Masked": "Y0V0aURybnhmenc1eD8/aiF1LA=="
+              "Masked": "Q0xHdU5JOW8iaDJBd0s5REZjUA=="
             },
             {
               "Unmasked": "web",
-              "Masked": "eyEr"
-            }
-          ]
-        },
-        {
-          "Text": "Deployment kd-flags-in-command/web has condition Progressing=False, reason ProgressDeadlineExceeded: ReplicaSet \"web-5cdb6c76fc\" has timed out progressing.",
-          "KubernetesDoc": "",
-          "Sensitive": [
-            {
-              "Unmasked": "kd-flags-in-command",
-              "Masked": "JWgzP1dweDRIP0dwZXh6UUhVdA=="
-            },
-            {
-              "Unmasked": "web",
-              "Masked": "aDlS"
+              "Masked": "fU8n"
             }
           ]
         }
@@ -42,10 +28,10 @@
     },
     {
       "kind": "Pod",
-      "name": "kd-flags-in-command/web-5cdb6c76fc-92wv8",
+      "name": "kd-flags-in-command/web-5cdb6c76fc-nhhfs",
       "error": [
         {
-          "Text": "the last termination reason is StartError container=web pod=web-5cdb6c76fc-92wv8",
+          "Text": "failed to create containerd task: failed to create shim task: OCI runtime create failed: runc create failed: unable to start container process: error during container init: exec: \"--port=8080\": executable file not found in $PATH",
           "KubernetesDoc": "",
           "Sensitive": []
         }

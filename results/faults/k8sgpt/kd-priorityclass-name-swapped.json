@@ -5,42 +5,6 @@
   "problems": 4,
   "results": [
     {
-      "kind": "Deployment",
-      "name": "kd-priorityclass-name-swapped/checkout",
-      "error": [
-        {
-          "Text": "Deployment kd-priorityclass-name-swapped/checkout has 1 replicas but 0 are available with status running",
-          "KubernetesDoc": "",
-          "Sensitive": [
-            {
-              "Unmasked": "kd-priorityclass-name-swapped",
-              "Masked": "NipENXJ1LXJ1eSF7OkxTJCQ5K3ZjUmlJSEM8d0w="
-            },
-            {
-              "Unmasked": "checkout",
-              "Masked": "cE49MTtKNWY="
-            }
-          ]
-        },
-        {
-          "Text": "Deployment kd-priorityclass-name-swapped/checkout has condition Progressing=False, reason ProgressDeadlineExceeded: ReplicaSet \"checkout-7b979c9c5d\" has timed out progressing.",
-          "KubernetesDoc": "",
-          "Sensitive": [
-            {
-              "Unmasked": "kd-priorityclass-name-swapped",
-              "Masked": "NXRbS3FmdmM9WTEvZF86RzMtZjVZVzAyI1tIVyo="
-            },
-            {
-              "Unmasked": "checkout",
-              "Masked": "MSZsby84eUU="
-            }
-          ]
-        }
-      ],
-      "details": "",
-      "parentObject": ""
-    },
-    {
       "kind": "ReplicaSet",
       "name": "kd-priorityclass-name-swapped/checkout-7b979c9c5d",
       "error": [
@@ -52,6 +16,42 @@
       ],
       "details": "",
       "parentObject": "Deployment/checkout"
+    },
+    {
+      "kind": "Deployment",
+      "name": "kd-priorityclass-name-swapped/checkout",
+      "error": [
+        {
+          "Text": "Deployment kd-priorityclass-name-swapped/checkout has 1 replicas but 0 are available with status running",
+          "KubernetesDoc": "",
+          "Sensitive": [
+            {
+              "Unmasked": "kd-priorityclass-name-swapped",
+              "Masked": "NGJvOSJJOUQ0WnEzRVdpQ3FaPFUqcChOW3RdbV8="
+            },
+            {
+              "Unmasked": "checkout",
+              "Masked": "TVh8P0JJOWc="
+            }
+          ]
+        },
+        {
+          "Text": "Deployment kd-priorityclass-name-swapped/checkout has condition Progressing=False, reason ProgressDeadlineExceeded: ReplicaSet \"checkout-7b979c9c5d\" has timed out progressing.",
+          "KubernetesDoc": "",
+          "Sensitive": [
+            {
+              "Unmasked": "kd-priorityclass-name-swapped",
+              "Masked": "aktjby4haTc6NGJUUCNwTDk3cXtFM3F0JTthSzE="
+            },
+            {
+              "Unmasked": "checkout",
+              "Masked": "I2h5PnJhZjc="
+            }
+          ]
+        }
+      ],
+      "details": "",
+      "parentObject": ""
     },
     {
       "kind": "ConfigMap",

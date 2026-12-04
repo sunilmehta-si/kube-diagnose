@@ -14,11 +14,11 @@
           "Sensitive": [
             {
               "Unmasked": "kd-configmap-mounted-as-directory",
-              "Masked": "WCRRYWxAKT55W1NDd0Akbil9R0hjWV5WdSFlXy4pMFB4"
+              "Masked": "YilHTXAjYlZwPilweD5SZm0seUZzL0NfJEQqP2c0JU56"
             },
             {
               "Unmasked": "web",
-              "Masked": "bz96"
+              "Masked": "fWdr"
             }
           ]
         }
@@ -28,10 +28,10 @@
     },
     {
       "kind": "Pod",
-      "name": "kd-configmap-mounted-as-directory/web-6b84bbfc9-lhdcp",
+      "name": "kd-configmap-mounted-as-directory/web-6b84bbfc9-2m4p5",
       "error": [
         {
-          "Text": "the termination reason is Error exitCode=1 container=web pod=web-6b84bbfc9-lhdcp",
+          "Text": "the last termination reason is Error container=web pod=web-6b84bbfc9-2m4p5",
           "KubernetesDoc": "",
           "Sensitive": []
         }

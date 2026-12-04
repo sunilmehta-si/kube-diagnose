@@ -14,11 +14,11 @@
           "Sensitive": [
             {
               "Unmasked": "kd-workdir-is-a-file",
-              "Masked": "MExiMUt0TlR6SCNMVlc3VFp7Vlc="
+              "Masked": "dlZEJmh3KXRtV1FKZ0VxWFFJYXY="
             },
             {
               "Unmasked": "report",
-              "Masked": "JiJOQGVo"
+              "Masked": "IUxGSTA3"
             }
           ]
         },
@@ -28,11 +28,11 @@
           "Sensitive": [
             {
               "Unmasked": "kd-workdir-is-a-file",
-              "Masked": "KV1seDZSclpfRCs3Ly1qZSRjVzs="
+              "Masked": "NWUyWHBZP1VFJjtxUHFGcmhbR04="
             },
             {
               "Unmasked": "report",
-              "Masked": "N1tPX3V7"
+              "Masked": "TlhZa2N2"
             }
           ]
         }
@@ -42,7 +42,7 @@
     },
     {
       "kind": "Pod",
-      "name": "kd-workdir-is-a-file/report-66db69c88b-6pzbl",
+      "name": "kd-workdir-is-a-file/report-66db69c88b-75ctg",
       "error": [
         {
           "Text": "failed to create containerd task: failed to create shim task: OCI runtime create failed: runc create failed: unable to start container process: error during container init: mkdir /bin/busybox: not a directory",

@@ -4,7 +4,7 @@
   "namespaces": [
     "kd-nodename-hostport-taken"
   ],
-  "collectedAt": "2026-12-03 05:42 UTC",
+  "collectedAt": "2026-12-04 06:29 UTC",
   "findings": [
     {
       "rule": "KD243",
@@ -21,20 +21,20 @@
           "object": {
             "kind": "Pod",
             "namespace": "kd-nodename-hostport-taken",
-            "name": "agent-8cp5q"
+            "name": "agent-b869c"
           },
           "what": "pod status is Failed, reason NodePorts",
           "detail": "Pod was rejected: Predicate NodePorts failed: node(s) didn't have free ports for the requested pod ports",
-          "command": "kubectl get pod agent-8cp5q -n kd-nodename-hostport-taken -o jsonpath='{.status.reason}{\"\\n\"}{.status.message}'"
+          "command": "kubectl get pod agent-b869c -n kd-nodename-hostport-taken -o jsonpath='{.status.reason}{\"\\n\"}{.status.message}'"
         },
         {
           "object": {
             "kind": "Pod",
             "namespace": "kd-nodename-hostport-taken",
-            "name": "agent-8cp5q"
+            "name": "agent-b869c"
           },
           "what": "the pod's host ports",
-          "command": "kubectl get pod agent-8cp5q -n kd-nodename-hostport-taken -o jsonpath='{.spec.containers[*].ports[*].hostPort}'"
+          "command": "kubectl get pod agent-b869c -n kd-nodename-hostport-taken -o jsonpath='{.spec.containers[*].ports[*].hostPort}'"
         }
       ],
       "fix": "Drop hostPort if a Service can reach the pod instead, or leave spec.nodeName unset so the scheduler puts the pod on a node where the port is free (kubectl get pods -A -o wide shows what runs on the node).",
@@ -42,22 +42,22 @@
         {
           "kind": "Pod",
           "namespace": "kd-nodename-hostport-taken",
-          "name": "agent-8cp5q"
+          "name": "agent-b869c"
         },
         {
           "kind": "Pod",
           "namespace": "kd-nodename-hostport-taken",
-          "name": "agent-hx8r7"
+          "name": "agent-ct2g4"
         },
         {
           "kind": "Pod",
           "namespace": "kd-nodename-hostport-taken",
-          "name": "agent-kcvcp"
+          "name": "agent-j5zmh"
         },
         {
           "kind": "Pod",
           "namespace": "kd-nodename-hostport-taken",
-          "name": "agent-msbsd"
+          "name": "agent-svptw"
         }
       ]
     }

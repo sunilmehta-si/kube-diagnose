@@ -1,0 +1,43 @@
+{
+  "provider": "",
+  "errors": null,
+  "status": "ProblemDetected",
+  "problems": 2,
+  "results": [
+    {
+      "kind": "Deployment",
+      "name": "kd-config-file-unparsable/api",
+      "error": [
+        {
+          "Text": "Deployment kd-config-file-unparsable/api has 1 replicas but 0 are available with status running",
+          "KubernetesDoc": "",
+          "Sensitive": [
+            {
+              "Unmasked": "kd-config-file-unparsable",
+              "Masked": "eXhVVkFtWkYma3ghIi44TnI6elp8djx0Rw=="
+            },
+            {
+              "Unmasked": "api",
+              "Masked": "cE8/"
+            }
+          ]
+        }
+      ],
+      "details": "",
+      "parentObject": ""
+    },
+    {
+      "kind": "Pod",
+      "name": "kd-config-file-unparsable/api-6764f54fb7-xbp4r",
+      "error": [
+        {
+          "Text": "the last termination reason is Error container=api pod=api-6764f54fb7-xbp4r",
+          "KubernetesDoc": "",
+          "Sensitive": []
+        }
+      ],
+      "details": "",
+      "parentObject": "Deployment/api"
+    }
+  ]
+}

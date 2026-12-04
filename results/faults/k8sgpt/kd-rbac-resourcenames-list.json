@@ -5,28 +5,6 @@
   "problems": 3,
   "results": [
     {
-      "kind": "Deployment",
-      "name": "kd-rbac-resourcenames-list/config-watcher",
-      "error": [
-        {
-          "Text": "Deployment kd-rbac-resourcenames-list/config-watcher has 1 replicas but 0 are available with status running",
-          "KubernetesDoc": "",
-          "Sensitive": [
-            {
-              "Unmasked": "kd-rbac-resourcenames-list",
-              "Masked": "T1Y7KVVXOjIqVzE0andKTDc0R3pxYjJ8cFY="
-            },
-            {
-              "Unmasked": "config-watcher",
-              "Masked": "QT4kaTloSXp4ITFwWiU="
-            }
-          ]
-        }
-      ],
-      "details": "",
-      "parentObject": ""
-    },
-    {
       "kind": "ConfigMap",
       "name": "kd-rbac-resourcenames-list/settings",
       "error": [
@@ -40,11 +18,33 @@
       "parentObject": ""
     },
     {
-      "kind": "Pod",
-      "name": "kd-rbac-resourcenames-list/config-watcher-64cf7557b8-wvnvl",
+      "kind": "Deployment",
+      "name": "kd-rbac-resourcenames-list/config-watcher",
       "error": [
         {
-          "Text": "the termination reason is Error exitCode=1 container=watcher pod=config-watcher-64cf7557b8-wvnvl",
+          "Text": "Deployment kd-rbac-resourcenames-list/config-watcher has 1 replicas but 0 are available with status running",
+          "KubernetesDoc": "",
+          "Sensitive": [
+            {
+              "Unmasked": "kd-rbac-resourcenames-list",
+              "Masked": "J0I6KD9keipjW2U9WihZeihZQnlDe3RBQ1k="
+            },
+            {
+              "Unmasked": "config-watcher",
+              "Masked": "ZklZUUt5KSMiZ19ueUE="
+            }
+          ]
+        }
+      ],
+      "details": "",
+      "parentObject": ""
+    },
+    {
+      "kind": "Pod",
+      "name": "kd-rbac-resourcenames-list/config-watcher-64cf7557b8-dmtbp",
+      "error": [
+        {
+          "Text": "the last termination reason is Error container=watcher pod=config-watcher-64cf7557b8-dmtbp",
           "KubernetesDoc": "",
           "Sensitive": []
         }
