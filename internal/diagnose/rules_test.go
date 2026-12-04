@@ -4833,9 +4833,9 @@ func TestLivenessProbeKillsBeforeTheAppStarts(t *testing.T) {
 	p.Spec.Containers[0].LivenessProbe.TCPSocket.Port = port(8080)
 	s.Pods = []kube.Pod{p}
 
-	// The app said it was listening: it started, and the probe fails for another reason.
+	// The app said it was listening: it started, and on another port than the probe checks (KD403), not slowly.
 	s.Logs[0].Lines = append(s.Logs[0].Lines, "listening on :8081")
-	expect(t, only(t, Diagnose(s)), "KD112", "Deployment shop/web")
+	expect(t, only(t, Diagnose(s)), "KD403", "Deployment shop/web", "listens on port 8081")
 
 	// An error in the log: the app failed, it was not slow.
 	s.Logs[0].Lines = []string{"error: cannot open /data/model.bin"}

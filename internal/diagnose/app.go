@@ -242,3 +242,53 @@ var reCertWords = regexp.MustCompile(`(?i)certificate|x509|\bPEM\b|private key|\
 
 // reLineNo is the line a parser names: "line 4", "line 4 column 1".
 var reLineNo = regexp.MustCompile(`(?i)\bline (\d+)`)
+
+// reListenPort is a server's line saying where it listens, with the port: "Listening on :8000", "Uvicorn running on
+// http://0.0.0.0:8000", "Serving HTTP on 0.0.0.0 port 8000", "server started on port 3000".
+var reListenPort = regexp.MustCompile(`(?i)\b(?:listen(?:s|ing)?|running|serving|started|bound|available|accepting connections)\b[^\n]*?(?:(?:0\.0\.0\.0|\[::\]|::|\*|[\w.-]*)?:(\d{2,5})\b|\bport[ =:]+(\d{2,5})\b)`)
+
+// probeOtherPort is KD403: a probe is refused because the app listens on another port than the one the probe
+// checks, as the app's own log says. Usually one side was changed (the image's default port, a PORT variable) and
+// the other was not.
+func probeOtherPort(ix *index, p kube.Pod, cs kube.ContainerStatus, kind string) *problem {
+	c, _ := containerSpec(p, cs.Name)
+	n := probePort(c, kind)
+	if n == 0 {
+		return nil
+	}
+	e, ok := probeEvent(ix, p, cs.Name, kind, reProbeRefused)
+	if !ok {
+		return nil
+	}
+	lines := ix.logs[logKey{p.Metadata.Namespace, p.Metadata.Name, cs.Name}].Lines
+	line, at := "", ""
+	for i := len(lines) - 1; i >= 0; i-- {
+		m := reListenPort.FindStringSubmatch(lines[i])
+		if m == nil || reLoopbackLog.MatchString(lines[i]) {
+			continue
+		}
+		q := m[1] + m[2]
+		if q == fmt.Sprint(n) {
+			return nil // it does say it listens on the probe's port: refused for another reason
+		}
+		if line == "" {
+			line, at = lines[i], q
+		}
+	}
+	if line == "" {
+		return nil
+	}
+	cause := fmt.Sprintf("container %s's %s probe is refused on port %d because the app listens on port %s, as its log says: %q; nothing listens on %d, %s",
+		cs.Name, kind, n, at, clip(line, 160), n, probeEffect(kind, cs.RestartCount))
+	for _, ev := range c.Env {
+		if ev.Name == "PORT" || strings.HasSuffix(ev.Name, "_PORT") && !strings.Contains(ev.Name, "_SERVICE_") {
+			if ev.Value == at {
+				cause += fmt.Sprintf("; the container sets %s=%s, which the app follows", ev.Name, ev.Value)
+			}
+		}
+	}
+	return newProblem(p, cs.Name, "KD403", "App listens on another port than its probe checks", Critical, cause, "otherport|"+at,
+		fmt.Sprintf("Point the probe at port %s (and the containerPort and any Service targetPort with it), or have the app listen on %d: its port flag or variable.", at, n),
+		eventEvidence(p.Ref(), e), probeSpecEvidence(p, cs.Name, kind),
+		Evidence{Object: p.Ref(), What: fmt.Sprintf("container %s's log says where it listens", cs.Name), Detail: line, Command: cmdLogs(p, cs.Name, false)})
+}

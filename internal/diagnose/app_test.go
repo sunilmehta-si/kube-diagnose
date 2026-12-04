@@ -3,8 +3,10 @@ package diagnose
 import (
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/sunilmehta-si/kube-diagnose/internal/kube"
+	"github.com/sunilmehta-si/kube-diagnose/internal/snapshot"
 )
 
 func TestProgramCannotFindTheScriptItWasToldToRun(t *testing.T) {
@@ -144,5 +146,42 @@ func TestAppCannotParseAConfigFileFromAConfigMap(t *testing.T) {
 	s.Logs[0].Lines = []string{"failed to parse certificate /etc/tls/tls.crt: x509: malformed certificate"}
 	if f := only(t, Diagnose(s)); f.Rule == "KD402" {
 		t.Errorf("took a certificate for a config file: %s", f.Cause)
+	}
+}
+
+func TestAppListensOnAnotherPortThanItsProbeChecks(t *testing.T) {
+	s := snap()
+	p := pod("web-5c7d9-qwert", "web")
+	notReady(&p)
+	c := &p.Spec.Containers[0]
+	c.Command = []string{"python3", "-u", "-m", "http.server", "8000"}
+	c.ReadinessProbe = &kube.Probe{HTTPGet: &kube.HTTPGetAction{Path: "/", Port: named("http")}}
+	s.Pods = []kube.Pod{p}
+	s.Events = []kube.Event{event("Pod", p.Metadata.Name, "Unhealthy", `Readiness probe failed: Get "http://10.244.0.9:8080/": dial tcp 10.244.0.9:8080: connect: connection refused`, time.Minute)}
+	s.Logs = []snapshot.Log{{Pod: p.Ref(), Container: "web", Lines: []string{"Serving HTTP on 0.0.0.0 port 8000 (http://0.0.0.0:8000/) ..."}}}
+	f := only(t, Diagnose(s))
+	expect(t, f, "KD403", "ReplicaSet shop/web-rs", "refused on port 8080 because the app listens on port 8000", "never becomes ready")
+	if !strings.Contains(f.Fix, "Point the probe at port 8000") {
+		t.Errorf("fix %q", f.Fix)
+	}
+
+	// A PORT variable that set the app's port is named; a liveness probe restarts the container.
+	c.Command, c.Env = []string{"node", "server.js"}, []kube.EnvVar{{Name: "PORT", Value: "3000"}}
+	c.ReadinessProbe, c.LivenessProbe = nil, &kube.Probe{TCPSocket: &kube.TCPSocketAction{Port: port(8080)}}
+	crashed(&p, 137, "Error", 4)
+	s.Pods = []kube.Pod{p}
+	s.Events = []kube.Event{event("Pod", p.Metadata.Name, "Unhealthy", `Liveness probe failed: dial tcp 10.244.0.9:8080: connect: connection refused`, time.Minute),
+		event("Pod", p.Metadata.Name, "Killing", "Container web failed liveness probe, will be restarted", time.Minute)}
+	s.Logs[0].Lines = []string{"server listening at http://0.0.0.0:3000"}
+	expect(t, only(t, Diagnose(s)), "KD403", "ReplicaSet shop/web-rs", "listens on port 3000", "sets PORT=3000")
+
+	// A log that also names the probe's port, or names only a loopback address, is not this rule.
+	s.Logs[0].Lines = []string{"metrics listening on :9090", "http server listening on :8080"}
+	if f := only(t, Diagnose(s)); f.Rule == "KD403" {
+		t.Errorf("blamed the port while the app listens on the probe's: %s", f.Cause)
+	}
+	s.Logs[0].Lines = []string{"Server listening on http://127.0.0.1:3000"}
+	if f := only(t, Diagnose(s)); f.Rule == "KD403" {
+		t.Errorf("took a loopback address for another port: %s", f.Cause)
 	}
 }
