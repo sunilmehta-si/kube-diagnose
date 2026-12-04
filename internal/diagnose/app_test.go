@@ -59,3 +59,45 @@ func TestProgramCannotFindTheScriptItWasToldToRun(t *testing.T) {
 		t.Errorf("blamed the command for a module its script loads: %s", f.Cause)
 	}
 }
+
+func TestAppsModuleOrLibraryIsNotInTheImage(t *testing.T) {
+	s := limitApp(
+		"Traceback (most recent call last):",
+		`  File "/app/main.py", line 3, in <module>`,
+		"    import requests",
+		"ModuleNotFoundError: No module named 'requests'")
+	f := only(t, Diagnose(s))
+	expect(t, f, "KD401", "Deployment shop/web", "needs Python module requests, which the image does not have")
+	if !strings.Contains(f.Fix, "requirements.txt") || !strings.Contains(f.Fix, "a running pod cannot be given it") {
+		t.Errorf("fix %q", f.Fix)
+	}
+
+	// Node's main file on a volume mounted over /app: the image's node_modules is hidden.
+	c := &s.Pods[0].Spec.Containers[0]
+	c.VolumeMounts = []kube.VolumeMount{{Name: "src", MountPath: "/app"}}
+	s.Pods[0].Spec.Volumes = []kube.Volume{{Name: "src", PersistentVolumeClaim: &kube.PVCVolumeSource{ClaimName: "src"}}}
+	s.Logs[0].Lines = []string{"node:internal/modules/cjs/loader:1228", "Error: Cannot find module 'express'", "Require stack:", "- /app/server.js"}
+	f = only(t, Diagnose(s))
+	expect(t, f, "KD401", "Deployment shop/web", "Node package express", "/app/server.js, is on volume src (PersistentVolumeClaim src) mounted at /app", "node_modules")
+	if !strings.Contains(f.Fix, "Mount volume src where the image keeps no files") {
+		t.Errorf("fix %q", f.Fix)
+	}
+	c.VolumeMounts, s.Pods[0].Spec.Volumes = nil, nil
+
+	// ES modules, Ruby, Java, and the dynamic loader.
+	for _, tc := range []struct{ line, has string }{
+		{"Error [ERR_MODULE_NOT_FOUND]: Cannot find package 'pg' imported from /app/db.js", "Node package pg"},
+		{"/usr/local/lib/ruby/3.4.0/bundled_gems.rb:82:in 'require': cannot load such file -- pg (LoadError)", "Ruby library pg"},
+		{"Exception in thread \"main\" java.lang.NoClassDefFoundError: org/slf4j/LoggerFactory", "Java class org.slf4j.LoggerFactory"},
+		{"/usr/local/bin/server: error while loading shared libraries: libssl.so.3: cannot open shared object file: No such file or directory", "dynamic loader finds no libssl.so.3"},
+		{"ImportError: libGL.so.1: cannot open shared object file: No such file or directory", "shared library libGL.so.1"},
+	} {
+		s.Logs[0].Lines = []string{tc.line}
+		expect(t, only(t, Diagnose(s)), "KD401", "Deployment shop/web", tc.has)
+	}
+
+	// PYTHONPATH changes where Python looks, so it is named.
+	c.Env = []kube.EnvVar{{Name: "PYTHONPATH", Value: "/srv/lib"}}
+	s.Logs[0].Lines = []string{"ModuleNotFoundError: No module named 'shop.settings'"}
+	expect(t, only(t, Diagnose(s)), "KD401", "Deployment shop/web", "shop.settings", "sets PYTHONPATH=/srv/lib")
+}
