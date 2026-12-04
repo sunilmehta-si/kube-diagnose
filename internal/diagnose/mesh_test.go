@@ -75,6 +75,37 @@ func TestMeshRedirectsAnInitContainersTraffic(t *testing.T) {
 	}
 }
 
+func TestMeshMutualTLSDropsACallerOutsideIt(t *testing.T) {
+	s := limitApp(`Get "http://payments/charge": read tcp 10.244.1.7:48812->10.96.8.20:80: read: connection reset by peer`)
+	svc := service("payments", map[string]string{"app": "payments"}, port(8080))
+	svc.Spec.ClusterIP = "10.96.8.20"
+	backend := pod("payments-1", "")
+	backend.Metadata.Labels = map[string]string{"app": "payments"}
+	meshed(&backend)
+	s.Pods = append(s.Pods, backend)
+	s.Services = []kube.Service{svc}
+	s.EndpointSlices = []kube.EndpointSlice{slice("payments", 1)}
+	f := only(t, Diagnose(s))
+	expect(t, f, "KD335", "Deployment shop/web", "Service payments", "istio-proxy", "mutual TLS")
+
+	// busybox names the host on its Connecting line; requests in its own message.
+	s.Logs[0].Lines = []string{"Connecting to payments (10.96.8.20:80)", "wget: error getting response: Connection reset by peer"}
+	expect(t, only(t, Diagnose(s)), "KD335", "Deployment shop/web", "Service payments")
+	s.Logs[0].Lines = []string{"requests.exceptions.ConnectionError: HTTPConnectionPool(host='payments', port=80): Max retries exceeded with url: /charge (Caused by ProtocolError('Connection aborted.', ConnectionResetError(104, 'Connection reset by peer')))"}
+	expect(t, only(t, Diagnose(s)), "KD335", "Deployment shop/web", "Service payments")
+
+	// A caller in the mesh, or a backend outside it, is not this rule.
+	meshed(&s.Pods[0])
+	if f := only(t, Diagnose(s)); f.Rule == "KD335" {
+		t.Errorf("blamed mTLS for a caller with a proxy: %s", f.Cause)
+	}
+	s.Pods[0].Spec.InitContainers, s.Pods[0].Spec.Containers = nil, s.Pods[0].Spec.Containers[:1]
+	s.Pods[1].Spec.Containers = s.Pods[1].Spec.Containers[:1]
+	if f := only(t, Diagnose(s)); f.Rule == "KD335" {
+		t.Errorf("blamed mTLS for a backend outside the mesh: %s", f.Cause)
+	}
+}
+
 func TestMeshProxyGetsNoConfigurationFromItsControlPlane(t *testing.T) {
 	s := snap()
 	p := pod("web-1", "web")
