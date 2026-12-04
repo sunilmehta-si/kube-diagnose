@@ -1,0 +1,14 @@
+{
+  "namespace": "kd-env-name-near-miss",
+  "description": "The api Deployment sets DATABASE_URI, and the app reads DATABASE_URL, so os.environ raises KeyError and the app exits.",
+  "rule": "KD404",
+  "object": "Deployment/api",
+  "keywords": [
+    [
+      "DATABASE_URL"
+    ],
+    [
+      "DATABASE_URI"
+    ]
+  ]
+}

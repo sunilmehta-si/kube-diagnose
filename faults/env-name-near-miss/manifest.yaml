@@ -1,0 +1,30 @@
+# The api Deployment sets DATABASE_URI, and the app reads DATABASE_URL, so os.environ raises KeyError and the app exits.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: kd-env-name-near-miss
+
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: api
+  namespace: kd-env-name-near-miss
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: api
+  template:
+    metadata:
+      labels:
+        app: api
+    spec:
+      containers:
+        - name: api
+          image: docker.io/library/python:3.14.9-slim@sha256:35caba83af2fe6da9a5d922f9b0156f21d1246a48278c58a08bd253303ba42e8
+          command: ["python3", "-c", "import os\nprint('connecting to', os.environ['DATABASE_URL'])"]
+          env:
+            # The app reads DATABASE_URL; the manifest spells it URI.
+            - name: DATABASE_URI
+              value: postgres://db:5432/shop
