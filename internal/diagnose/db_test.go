@@ -46,6 +46,24 @@ func TestDatabaseRefusesTheAppsCredentials(t *testing.T) {
 	}
 	s.Pods, s.Services, s.EndpointSlices = s.Pods[:1], nil, nil
 
+	// The Secret comes from an ExternalSecret that no longer syncs: the password was rotated in the provider. KD423
+	// reports the ExternalSecret too.
+	var es kube.ExternalSecret
+	es.Metadata = kube.ObjectMeta{Name: "db", Namespace: "shop"}
+	es.Spec.SecretStoreRef.Name = "vault"
+	es.Status.Conditions = []kube.Condition{{Type: "Ready", Status: "False", Reason: "SecretSyncedError", Message: "permission denied"}}
+	s.ExternalSecrets = []kube.ExternalSecret{es}
+	s.Secrets = []kube.KeySet{keys("shop", "db", "password")}
+	r := Diagnose(s)
+	if len(r.Findings) != 2 {
+		t.Fatalf("findings %+v", r.Findings)
+	}
+	expect(t, r.Findings[0], "KD410", "Deployment shop/web", "Secret db is written by ExternalSecret db, which no longer syncs (SecretSyncedError)")
+	if !strings.Contains(r.Findings[0].Fix, "Fix ExternalSecret db's sync") || r.Findings[1].Rule != "KD423" {
+		t.Errorf("fix %q, then %s", r.Findings[0].Fix, r.Findings[1].Rule)
+	}
+	s.ExternalSecrets, s.Secrets = nil, nil
+
 	// MySQL with no password sent, Redis, MongoDB and RabbitMQ.
 	s.Logs[0].Lines = []string{"ERROR 1045 (28000): Access denied for user 'shop'@'10.244.1.7' (using password: NO)"}
 	expect(t, only(t, Diagnose(s)), "KD410", "Deployment shop/web", "MySQL requires a password and the app sent none")

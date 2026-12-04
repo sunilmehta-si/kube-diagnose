@@ -151,6 +151,10 @@ func dbAuthRefused(ix *index, p kube.Pod, cs kube.ContainerStatus, lines []strin
 	}
 	cause += dbInitOnly(ix, p, line, kind)
 	fix := "Compare the password the app sends with the database's: read the Secret's value (a value saved with a trailing newline, as echo without -n makes, is another password), and set the database user's password to match, or the Secret to the database's. Pods read env only when they start: restart them after changing the Secret."
+	if es, cond, ok := staleCredentials(ix, p.Metadata.Namespace, c); ok {
+		cause += fmt.Sprintf("; Secret %s is written by ExternalSecret %s, which no longer syncs (%s): a password rotated in the provider does not reach the Secret, which keeps the old one", es.TargetName(), es.Metadata.Name, cond.Reason)
+		fix = fmt.Sprintf("Fix ExternalSecret %s's sync (kubectl describe externalsecret %s -n %s gives the provider's error), so the Secret gets the current password; then restart the app's pods.", es.Metadata.Name, es.Metadata.Name, p.Metadata.Namespace)
+	}
 	if strings.Contains(cause, "initialises an empty data directory") {
 		fix = "Set the password inside the database (ALTER USER ... PASSWORD, or ALTER USER ... IDENTIFIED BY for MySQL) to the one in the Secret, or the Secret back to the password the database was first created with; then restart the app's pods."
 	}
@@ -280,6 +284,31 @@ func dbRefusesHost(ix *index, p kube.Pod, cs kube.ContainerStatus, lines []strin
 	}
 	return newProblem(p, cs.Name, "KD413", "Database refuses the app's address or connection type", Critical, fmt.Sprintf("%s%s; its log says: %q", cause, initNote(p, cs.Name), clip(line, 200)), key, fix,
 		append(ev, envEvidence(p, cs.Name))...)
+}
+
+// staleCredentials finds an ExternalSecret that writes a Secret the container takes variables from and no longer
+// syncs it.
+func staleCredentials(ix *index, ns string, c kube.Container) (kube.ExternalSecret, kube.Condition, bool) {
+	var names []string
+	for _, e := range c.Env {
+		if e.ValueFrom != nil && e.ValueFrom.SecretKeyRef != nil {
+			names = append(names, e.ValueFrom.SecretKeyRef.Name)
+		}
+	}
+	for _, f := range c.EnvFrom {
+		if f.SecretRef != nil {
+			names = append(names, f.SecretRef.Name)
+		}
+	}
+	for _, e := range ix.s.ExternalSecrets {
+		if e.Metadata.Namespace != ns || !slices.Contains(names, e.TargetName()) {
+			continue
+		}
+		if cond, ok := kube.FindCondition(e.Status.Conditions, "Ready"); ok && cond.Status == "False" {
+			return e, cond, true
+		}
+	}
+	return kube.ExternalSecret{}, kube.Condition{}, false
 }
 
 // envEvidence cites the container's env: literal values, and the ConfigMap and Secret keys the rest come from.
