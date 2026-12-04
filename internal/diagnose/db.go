@@ -3,6 +3,7 @@ package diagnose
 import (
 	"fmt"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -216,6 +217,68 @@ func dbFull(ix *index, p kube.Pod, cs kube.ContainerStatus, lines []string, ev [
 	}
 	fix := "Make the connections the clients may open, replicas times pool size for each, fit under the database's limit: smaller pools, a connection pooler in front (PgBouncer, ProxySQL), or a higher limit on the database, which costs memory per connection."
 	return newProblem(p, cs.Name, "KD412", "Database has no connections left", Critical, fmt.Sprintf("%s%s; its log says: %q", cause, initNote(p, cs.Name), clip(line, 200)), "dbfull|"+kind, fix,
+		append(ev, envEvidence(p, cs.Name))...)
+}
+
+// reDBHost is a database that turns the connection away before any password: PostgreSQL's pg_hba.conf has no line
+// for the client's address, user, database and encryption; MySQL knows the user at no host pattern the address
+// matches, or has blocked the address; libpq wants TLS from a server that has none.
+var reDBHost = regexp.MustCompile(`no pg_hba\.conf entry for host "([^"]+)", user "([^"]+)", database "([^"]+)"(?:, (SSL off|SSL on|no encryption|SSL encryption|GSS encryption))?` +
+	`|Host '([^']+)' is not allowed to connect to this (?:MySQL|MariaDB) server` +
+	`|Host '([^']+)' is (blocked) because of many connection errors` +
+	`|(server does not support SSL, but SSL was required)`)
+
+// dbRefusesHost is KD413: a container exits because the database refuses connections from its address, or of its
+// kind (unencrypted, or encrypted where the server has no TLS), before it looks at a password.
+func dbRefusesHost(ix *index, p kube.Pod, cs kube.ContainerStatus, lines []string, ev []Evidence) *problem {
+	line, m := lastMatch(lines, reDBHost)
+	if m == nil {
+		return nil
+	}
+	ns := p.Metadata.Namespace
+	addr := func(a string) string {
+		if a == p.Status.PodIP && a != "" {
+			return a + ", the pod's own address, which changes with every new pod"
+		}
+		return a
+	}
+	var cause, fix, key string
+	switch {
+	case m[1] != "":
+		key = "pghba"
+		cause = fmt.Sprintf("container %s exits because PostgreSQL's pg_hba.conf has no line that lets user %s connect to database %s from %s", cs.Name, m[2], m[3], addr(m[1]))
+		where := "pg_hba.conf"
+		if dp, _, ok := dbPod(ix, p, line, "PostgreSQL"); ok {
+			for _, v := range dp.Spec.Volumes {
+				if v.ConfigMap == nil {
+					continue
+				}
+				if ks, ok, _ := ix.keySet("configmap", ns, v.ConfigMap.Name); ok && slices.Contains(ks.Keys, "pg_hba.conf") {
+					cause += fmt.Sprintf("; the database pod %s reads pg_hba.conf from ConfigMap %s", dp.Metadata.Name, v.ConfigMap.Name)
+					where = fmt.Sprintf("key pg_hba.conf of ConfigMap %s (a ConfigMap volume is updated in place within a minute, a subPath mount never)", v.ConfigMap.Name)
+					break
+				}
+			}
+		}
+		fix = fmt.Sprintf("Add a line to %s for the pod network's address range, not one pod's address (host %s %s <pod CIDR> scram-sha-256), and reload the server (SELECT pg_reload_conf()).", where, m[3], m[2])
+		if enc := m[4]; enc == "no encryption" || enc == "SSL off" {
+			cause += "; the connection is unencrypted, and where the lines that match are hostssl, the server takes only TLS from there"
+			fix += " If the server is meant to take TLS only, have the app ask for it: sslmode=require in its connection string, or PGSSLMODE=require."
+		}
+	case m[5] != "":
+		key = "myhost"
+		cause = fmt.Sprintf("container %s exits because MySQL has the user only at host patterns that %s does not match: MySQL accounts are user@host, and one made for localhost or another network does not let a pod in", cs.Name, addr(m[5]))
+		fix = "Create the account for the pod network (CREATE USER 'app'@'10.%' ... or '%') and grant it what the app needs; the image's MYSQL_USER is created at '%'."
+	case m[7] == "blocked":
+		key = "myblocked"
+		cause = fmt.Sprintf("container %s exits because MySQL has blocked address %s after more failed connections from it than max_connect_errors allows: an earlier client there failed again and again, so the server refuses everything from it", cs.Name, addr(m[6]))
+		fix = "Unblock it with FLUSH HOSTS (or mysqladmin flush-hosts; TRUNCATE performance_schema.host_cache in MySQL 8.0.23 and on) and fix what failed; a probe or a load balancer health check that opens a TCP connection and closes it without a handshake counts as a failure, so raise max_connect_errors or point it elsewhere."
+	default:
+		key = "pgssl"
+		cause = fmt.Sprintf("container %s exits because it asks PostgreSQL for TLS (sslmode require or stricter) and the server has no TLS: ssl is off there", cs.Name)
+		fix = "Turn TLS on in the server (ssl = on, with ssl_cert_file and ssl_key_file), or set sslmode=prefer (or disable) in the app's connection string or PGSSLMODE if the connection need not be encrypted inside the cluster."
+	}
+	return newProblem(p, cs.Name, "KD413", "Database refuses the app's address or connection type", Critical, fmt.Sprintf("%s%s; its log says: %q", cause, initNote(p, cs.Name), clip(line, 200)), key, fix,
 		append(ev, envEvidence(p, cs.Name))...)
 }
 

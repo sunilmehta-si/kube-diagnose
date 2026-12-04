@@ -114,3 +114,42 @@ func TestDatabaseRefusalInAnInitContainer(t *testing.T) {
 	expect(t, only(t, Diagnose(s)), "KD410", "Pod shop/web", "container migrate exits because PostgreSQL refuses user app's password",
 		"it is an init container, so the pod's app containers do not start until it succeeds")
 }
+
+func TestDatabaseRefusesTheAppsAddress(t *testing.T) {
+	s := limitApp(`psql: error: connection to server at "db" (10.96.12.4), port 5432 failed: FATAL:  no pg_hba.conf entry for host "10.244.1.7", user "shop", database "shop", no encryption`)
+	s.Pods[0].Status.PodIP = "10.244.1.7"
+	s.Pods[0].Spec.Containers[0].Env = []kube.EnvVar{{Name: "PGHOST", Value: "db"}}
+	f := only(t, Diagnose(s))
+	expect(t, f, "KD413", "Deployment shop/web", "pg_hba.conf has no line that lets user shop connect to database shop from 10.244.1.7, the pod's own address, which changes with every new pod",
+		"the connection is unencrypted")
+	if !strings.Contains(f.Fix, "host shop shop <pod CIDR> scram-sha-256") || !strings.Contains(f.Fix, "sslmode=require") {
+		t.Errorf("fix %q", f.Fix)
+	}
+
+	// The database pod behind Service db reads pg_hba.conf from a ConfigMap.
+	db := postgresPod()
+	db.Spec.Volumes = append(db.Spec.Volumes, kube.Volume{Name: "hba", ConfigMap: &kube.ConfigMapVolumeSource{Name: "db-config"}})
+	s.Pods = append(s.Pods, db)
+	s.Services = []kube.Service{service("db", map[string]string{"app": "db"}, port(5432))}
+	s.EndpointSlices = []kube.EndpointSlice{slice("db", 1)}
+	s.ConfigMaps = []kube.KeySet{keys("shop", "db-config", "pg_hba.conf", "postgresql.conf")}
+	f = only(t, Diagnose(s))
+	expect(t, f, "KD413", "Deployment shop/web", "the database pod db-0 reads pg_hba.conf from ConfigMap db-config")
+	if !strings.Contains(f.Fix, "key pg_hba.conf of ConfigMap db-config") {
+		t.Errorf("fix %q", f.Fix)
+	}
+	s.Pods, s.Services, s.EndpointSlices, s.ConfigMaps = s.Pods[:1], nil, nil, nil
+
+	for _, tc := range []struct{ line, has, fix string }{
+		{"ERROR 1130 (HY000): Host '10.244.1.7' is not allowed to connect to this MySQL server", "MySQL has the user only at host patterns that 10.244.1.7, the pod's own address", "'%'"},
+		{"ERROR 1129 (HY000): Host '10.244.3.2' is blocked because of many connection errors; unblock with 'mysqladmin flush-hosts'", "MySQL has blocked address 10.244.3.2", "FLUSH HOSTS"},
+		{`psql: error: connection to server at "db" (10.96.12.4), port 5432 failed: server does not support SSL, but SSL was required`, "asks PostgreSQL for TLS", "sslmode=prefer"},
+	} {
+		s.Logs[0].Lines = []string{tc.line}
+		f := only(t, Diagnose(s))
+		expect(t, f, "KD413", "Deployment shop/web", tc.has)
+		if !strings.Contains(f.Fix, tc.fix) {
+			t.Errorf("%s: fix %q", tc.has, f.Fix)
+		}
+	}
+}
