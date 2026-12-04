@@ -1553,6 +1553,9 @@ func crash(ix *index, p kube.Pod, cs kube.ContainerStatus) *problem {
 	if pr := sidecarNotYetStarted(p, cs, log.Lines, ev); pr != nil {
 		return pr
 	}
+	if pr := meshInitBlocked(p, cs, log.Lines, ev); pr != nil {
+		return pr
+	}
 	if pr := localhostForService(ix, p, cs, log.Lines, ev); pr != nil {
 		return pr
 	}
@@ -2237,6 +2240,9 @@ func declaresPort(c kube.Container, port kube.IntOrString) bool {
 func probeProblem(ix *index, p kube.Pod, cs kube.ContainerStatus) *problem {
 	if cs.Ready || cs.State.Running == nil {
 		return nil
+	}
+	if pr := meshProxyNoConfig(ix, p, cs); pr != nil {
+		return pr
 	}
 	if pr := probeScheme(ix, p, cs, "readiness"); pr != nil {
 		return pr
