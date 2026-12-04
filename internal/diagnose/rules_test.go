@@ -995,6 +995,22 @@ func TestHPACannotReadMetrics(t *testing.T) {
 	s.HPAs[0].Status.Conditions[0].Message = "the HPA was unable to compute the replica count: failed to get cpu utilization: missing request for cpu in container web of Pod web-6f9c-x2k4f"
 	expect(t, only(t, Diagnose(s)), "KD176", "HorizontalPodAutoscaler shop/web", "container web sets no cpu request")
 
+	// Custom and external metrics: no adapter registers the API (the message names metrics.k8s.io too, and is not
+	// metrics-server's), or the adapter has no such metric.
+	for _, tc := range []struct{ msg, has, fix string }{
+		{"the HPA was unable to compute the replica count: unable to get metric http_requests_per_second: unable to fetch metrics from custom metrics API: no custom metrics API (custom.metrics.k8s.io) registered", "a metric of the custom.metrics.k8s.io API, and no adapter serves that API", "prometheus-adapter"},
+		{"the HPA was unable to compute the replica count: unable to get metric http_requests_per_second: unable to fetch metrics from custom metrics API: the server could not find the requested resource (get pods.custom.metrics.k8s.io *)", "a metric of the custom.metrics.k8s.io API", "prometheus-adapter"},
+		{"the HPA was unable to compute the replica count: unable to get external metric shop/queue_depth/&LabelSelector{MatchLabels:map[string]string{},MatchExpressions:[]LabelSelectorRequirement{},}: unable to fetch metrics from external metrics API: the server could not find the requested resource (get queue_depth.external.metrics.k8s.io)", "a metric of the external.metrics.k8s.io API", "KEDA"},
+		{"the HPA was unable to compute the replica count: unable to get metric http_requests_per_second: unable to fetch metrics from custom metrics API: the server could not find the metric http_requests_per_second for pods", "on metric http_requests_per_second, and the adapter that serves custom metrics answers that it has no such metric", "kubectl get --raw /apis/custom.metrics.k8s.io/v1beta1"},
+	} {
+		s.HPAs[0].Status.Conditions[0] = kube.Condition{Type: "ScalingActive", Status: "False", Reason: "FailedGetPodsMetric", Message: tc.msg}
+		f := only(t, Diagnose(s))
+		expect(t, f, "KD176", "HorizontalPodAutoscaler shop/web", tc.has)
+		if strings.Contains(f.Cause, "metrics-server) is not answering") || !strings.Contains(f.Fix, tc.fix) {
+			t.Errorf("%s: cause %q fix %q", tc.has, f.Cause, f.Fix)
+		}
+	}
+
 	s.HPAs[0].Status.Conditions[0] = kube.Condition{Type: "ScalingActive", Status: "True", Reason: "ValidMetricFound"}
 	if r := Diagnose(s); len(r.Findings) != 0 {
 		t.Errorf("working HPA: %+v", r.Findings)

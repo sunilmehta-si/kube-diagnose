@@ -59,6 +59,19 @@ func hpaMetrics(h kube.HorizontalPodAutoscaler) *Finding {
 		f.Cause = fmt.Sprintf("HPA %s scales %s on %s utilization, but container %s sets no %s request, so utilization cannot be computed and the HPA does not scale",
 			h.Metadata.Name, target, m[1], m[2], m[1])
 		f.Fix = fmt.Sprintf("Set a %s request on container %s (utilization is usage divided by the request), or scale on an absolute target (AverageValue).", m[1], m[2])
+	case adapterMissing(c.Message) != "":
+		api := adapterMissing(c.Message)
+		f.Cause = fmt.Sprintf("HPA %s scales %s on a metric of the %s API, and no adapter serves that API in this cluster, so the HPA does not scale: %s", h.Metadata.Name, target, api, clip(c.Message, 220))
+		f.Evidence = append(f.Evidence, Evidence{Object: kube.Ref{Kind: "APIService", Name: "v1beta1." + api},
+			What: "the APIService an adapter registers for " + api, Command: "kubectl get apiservices v1beta1." + api})
+		f.Fix = "Install an adapter that serves " + api + " and the metric: prometheus-adapter (or the monitoring vendor's) for custom.metrics.k8s.io, KEDA for external.metrics.k8s.io; or scale on cpu or memory, which metrics-server serves."
+		if api == "external.metrics.k8s.io" {
+			f.Fix = "Install an adapter that serves external.metrics.k8s.io and the metric (KEDA, with a ScaledObject in place of this HPA, makes one), or scale on cpu or memory, which metrics-server serves."
+		}
+	case reNoSuchMetric.MatchString(c.Message):
+		m := reNoSuchMetric.FindStringSubmatch(c.Message)
+		f.Cause = fmt.Sprintf("HPA %s scales %s on metric %s, and the adapter that serves custom metrics answers that it has no such metric, so the HPA does not scale: the app does not export it, the name differs, or the adapter has no rule that turns the series into it", h.Metadata.Name, target, m[1])
+		f.Fix = fmt.Sprintf("List the metrics the adapter serves (kubectl get --raw /apis/custom.metrics.k8s.io/v1beta1) and compare with %s; for prometheus-adapter, check its rules (seriesQuery, name) and that the series carries namespace and pod labels.", m[1])
 	case strings.Contains(c.Message, "metrics.k8s.io") && (strings.Contains(c.Message, "could not find the requested resource") ||
 		strings.Contains(c.Message, "no metrics returned") || strings.Contains(c.Message, "unable to fetch metrics")):
 		f.Cause = fmt.Sprintf("HPA %s cannot read resource metrics for %s, because the metrics API (metrics-server) is not answering, so the HPA does not scale", h.Metadata.Name, target)
@@ -70,6 +83,21 @@ func hpaMetrics(h kube.HorizontalPodAutoscaler) *Finding {
 		f.Fix = "Check that the metric the HPA names exists and that its adapter (metrics-server, prometheus-adapter, KEDA) serves it."
 	}
 	return f
+}
+
+// reNoSuchMetric is a custom metrics adapter that answers but does not have the metric.
+var reNoSuchMetric = regexp.MustCompile(`the server could not find the metric (\S+) for`)
+
+// adapterMissing names the metrics API an HPA's message says no one serves: custom.metrics.k8s.io or
+// external.metrics.k8s.io, when nothing registers it; "" otherwise.
+func adapterMissing(msg string) string {
+	for _, api := range []string{"custom.metrics.k8s.io", "external.metrics.k8s.io"} {
+		if strings.Contains(msg, "no "+strings.TrimSuffix(api, ".metrics.k8s.io")+" metrics API ("+api+") registered") ||
+			strings.Contains(msg, api) && strings.Contains(msg, "could not find the requested resource") {
+			return api
+		}
+	}
+	return ""
 }
 
 // hpaAtMax finds an HPA that computes more replicas than maxReplicas allows, so the workload runs short.
