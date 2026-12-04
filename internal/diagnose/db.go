@@ -286,6 +286,91 @@ func dbRefusesHost(ix *index, p kube.Pod, cs kube.ContainerStatus, lines []strin
 		append(ev, envEvidence(p, cs.Name))...)
 }
 
+// reDBReadOnly is a write refused because the server is a read-only replica (or set read-only): Redis's READONLY,
+// MongoDB's not primary, PostgreSQL's read-only transaction (a standby, or default_transaction_read_only), MySQL's
+// --read-only.
+var reDBReadOnly = regexp.MustCompile(`READONLY You can't write against a read only replica` +
+	`|\b(?:NotWritablePrimary|NotPrimaryNoSecondaryOk|NotMasterNoSlaveOk)\b|MongoServerError: not primary|not master and (?:slaveOk|secondaryOk)=false` +
+	`|cannot execute [A-Z]+(?: [A-Z]+)? in a read-only transaction` +
+	`|is running with the --(?:super-)?read-only option so it cannot execute this statement`)
+
+// rePrimaryName and reReplicaName tell a database's Services apart by the names operators and charts give them:
+// redis-master and redis-replicas (Bitnami), shop-rw and shop-ro (CloudNativePG), shop and shop-repl (Zalando).
+var (
+	rePrimaryName = regexp.MustCompile(`(?:^|-)(?:master|primary|leader|rw|writer)(?:-|$)`)
+	reReplicaName = regexp.MustCompile(`(?:^|-)(?:replicas?|slaves?|ro|r|repl|readers?|read|standby|secondary)(?:-|$)`)
+)
+
+// dbReplicaWrite is KD414: a container exits because the database refuses its write as a replica: the app reaches a
+// read-only server, through a Service that selects replicas, or the replicas with the primary.
+func dbReplicaWrite(ix *index, p kube.Pod, cs kube.ContainerStatus, lines []string, ev []Evidence) *problem {
+	line, m := lastMatch(lines, reDBReadOnly)
+	if m == nil {
+		return nil
+	}
+	kind := "MongoDB"
+	switch {
+	case strings.Contains(line, "READONLY"):
+		kind = "Redis"
+	case strings.Contains(line, "read-only option"):
+		kind = "MySQL"
+	case strings.Contains(line, "read-only transaction"):
+		kind = "PostgreSQL"
+	}
+	ns := p.Metadata.Namespace
+	said := []string{line}
+	if c, ok := containerSpec(p, cs.Name); ok {
+		for _, e := range c.Env {
+			said = append(said, e.Value)
+		}
+	}
+	var called *kube.Service
+	var primaries []string
+	for i, svc := range ix.s.Services {
+		if svc.Metadata.Namespace != ns {
+			continue
+		}
+		for _, t := range said {
+			if called == nil && wordIn(t, svc.Metadata.Name) {
+				called = &ix.s.Services[i]
+			}
+		}
+		if rePrimaryName.MatchString(svc.Metadata.Name) {
+			primaries = append(primaries, svc.Metadata.Name)
+		}
+	}
+	cause := fmt.Sprintf("container %s exits because %s refuses its write: the server it reached is a read-only replica", cs.Name, kind)
+	fix := "Point the app's writes at the primary: the Service that selects it alone, not the replicas'."
+	if kind == "PostgreSQL" {
+		cause = fmt.Sprintf("container %s exits because PostgreSQL refuses its write in a read-only transaction: the server it reached is a standby, or sets default_transaction_read_only", cs.Name)
+	}
+	if called != nil {
+		n := 0
+		for _, q := range ix.s.Pods {
+			if q.Metadata.Namespace == ns && len(called.Spec.Selector) > 0 && kube.MatchesMap(called.Spec.Selector, q.Metadata.Labels) {
+				n++
+			}
+		}
+		switch {
+		case reReplicaName.MatchString(called.Metadata.Name):
+			cause += fmt.Sprintf("; the app calls Service %s, which by its name serves the replicas", called.Metadata.Name)
+		case n > 1 && !rePrimaryName.MatchString(called.Metadata.Name):
+			cause += fmt.Sprintf("; the app calls Service %s, which selects %d pods, the primary and the replicas alike, so its connections land on a replica in turn", called.Metadata.Name, n)
+		default:
+			cause += fmt.Sprintf("; the app calls Service %s", called.Metadata.Name)
+		}
+		if len(primaries) > 0 && !slices.Contains(primaries, called.Metadata.Name) {
+			cause += fmt.Sprintf("; Service %s serves the primary", primaries[0])
+			fix = fmt.Sprintf("Point the app's writes at Service %s, the primary's, in place of %s; send reads to the replicas only from a connection of their own.", primaries[0], called.Metadata.Name)
+		}
+	}
+	if kind == "MongoDB" {
+		fix += " For MongoDB, give the driver the replica set (mongodb://host-0,host-1,host-2/?replicaSet=rs0), so it finds the primary itself, rather than one member's address."
+	}
+	return newProblem(p, cs.Name, "KD414", "App writes to a database replica that is read-only", Critical, fmt.Sprintf("%s%s; its log says: %q", cause, initNote(p, cs.Name), clip(line, 200)), "dbreadonly|"+kind, fix,
+		append(ev, envEvidence(p, cs.Name))...)
+}
+
 // staleCredentials finds an ExternalSecret that writes a Secret the container takes variables from and no longer
 // syncs it.
 func staleCredentials(ix *index, ns string, c kube.Container) (kube.ExternalSecret, kube.Condition, bool) {

@@ -1,6 +1,7 @@
 package diagnose
 
 import (
+	"fmt"
 	"strings"
 	"testing"
 
@@ -166,6 +167,44 @@ func TestDatabaseRefusesTheAppsAddress(t *testing.T) {
 		s.Logs[0].Lines = []string{tc.line}
 		f := only(t, Diagnose(s))
 		expect(t, f, "KD413", "Deployment shop/web", tc.has)
+		if !strings.Contains(f.Fix, tc.fix) {
+			t.Errorf("%s: fix %q", tc.has, f.Fix)
+		}
+	}
+}
+
+func TestAppWritesToAReadOnlyReplica(t *testing.T) {
+	s := limitApp("redis.exceptions.ReadOnlyError: READONLY You can't write against a read only replica.")
+	s.Pods[0].Spec.Containers[0].Env = []kube.EnvVar{{Name: "REDIS_HOST", Value: "redis-replicas"}}
+	s.Services = []kube.Service{service("redis-replicas", map[string]string{"app": "redis", "role": "replica"}, named("http")),
+		service("redis-master", map[string]string{"app": "redis", "role": "master"}, named("http"))}
+	for i, role := range []string{"master", "replica", "replica"} {
+		r := pod(fmt.Sprintf("redis-%d", i), "")
+		r.Metadata.Labels = map[string]string{"app": "redis", "role": role}
+		s.Pods = append(s.Pods, r)
+	}
+	s.EndpointSlices = []kube.EndpointSlice{slice("redis-replicas", 2), slice("redis-master", 1)}
+	f := only(t, Diagnose(s))
+	expect(t, f, "KD414", "Deployment shop/web", "Redis refuses its write: the server it reached is a read-only replica", "the app calls Service redis-replicas, which by its name serves the replicas", "Service redis-master serves the primary")
+	if !strings.Contains(f.Fix, "Point the app's writes at Service redis-master, the primary's, in place of redis-replicas") {
+		t.Errorf("fix %q", f.Fix)
+	}
+
+	// One Service over the primary and the replicas alike.
+	s.Pods[0].Spec.Containers[0].Env[0].Value = "redis"
+	s.Services = []kube.Service{service("redis", map[string]string{"app": "redis"}, named("http"))}
+	s.EndpointSlices = []kube.EndpointSlice{slice("redis", 3)}
+	expect(t, only(t, Diagnose(s)), "KD414", "Deployment shop/web", "Service redis, which selects 3 pods, the primary and the replicas alike")
+	s.Pods, s.Services, s.EndpointSlices = s.Pods[:1], nil, nil
+
+	for _, tc := range []struct{ line, has, fix string }{
+		{"pymongo.errors.NotPrimaryError: not primary, full error: {'errmsg': 'not primary', 'code': 10107, 'codeName': 'NotWritablePrimary'}", "MongoDB refuses its write", "replicaSet=rs0"},
+		{`psycopg.errors.ReadOnlySqlTransaction: cannot execute INSERT in a read-only transaction`, "a standby, or sets default_transaction_read_only", "Point the app's writes at the primary"},
+		{"ERROR 1290 (HY000): The MySQL server is running with the --super-read-only option so it cannot execute this statement", "MySQL refuses its write", "the primary"},
+	} {
+		s.Logs[0].Lines = []string{tc.line}
+		f := only(t, Diagnose(s))
+		expect(t, f, "KD414", "Deployment shop/web", tc.has)
 		if !strings.Contains(f.Fix, tc.fix) {
 			t.Errorf("%s: fix %q", tc.has, f.Fix)
 		}
