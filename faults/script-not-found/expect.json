@@ -1,0 +1,16 @@
+{
+  "namespace": "kd-script-not-found",
+  "description": "The web Deployment runs python3 manage.py runserver with no workingDir; the python image's working directory is /, where there is no manage.py, so python exits at once saying it cannot open the file.",
+  "rule": "KD400",
+  "object": "Deployment/web",
+  "keywords": [
+    [
+      "manage.py"
+    ],
+    [
+      "working directory",
+      "workingDir",
+      "WORKDIR"
+    ]
+  ]
+}
