@@ -659,6 +659,10 @@ func listenerCertificate(ix *index, gw kube.Gateway) *Finding {
 						l.Name, gw.Metadata.Name, l.Port, l.Protocol, c.Name, ns, u.why),
 					Evidence: append([]Evidence{gatewayEvidence(gw)}, u.ev...), Fix: u.fix}
 			}
+			if clause, shimFix := shimAsked(ix, "Gateway", gw.Metadata.Annotations, ns, c.Name); !exists && clause != "" {
+				why += clause
+				fix = shimFix
+			}
 			if exists {
 				cert := slices.Contains(ks.Keys, "tls.crt") && slices.Contains(ks.Keys, "tls.key")
 				if cert && (ns == gw.Metadata.Namespace || refGranted(ix, "Gateway", gw.Metadata.Namespace, ns, "Secret", c.Name)) {

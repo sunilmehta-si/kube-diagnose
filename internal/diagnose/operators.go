@@ -283,3 +283,32 @@ func externalSecretStale(ix *index) []Finding {
 	}
 	return out
 }
+
+// shimAsked is what an Ingress's or Gateway's cert-manager annotation asks for, when no Certificate writes the Secret
+// it names: the clause to add to the cause, and the fix; "" when the object asks cert-manager for nothing, a
+// Certificate writes the Secret, or Certificates were not read. cert-manager's ingress-shim makes a Certificate for
+// each annotated Ingress's tls entry; its gateway-shim does so only when cert-manager runs with the Gateway API
+// enabled, which it does not by default.
+func shimAsked(ix *index, kind string, annotations map[string]string, ns, secret string) (string, string) {
+	key := "cert-manager.io/cluster-issuer"
+	issuer := annotations[key]
+	if issuer == "" {
+		key = "cert-manager.io/issuer"
+		issuer = annotations[key]
+	}
+	if issuer == "" || !ix.read("certificates.cert-manager.io") || !ix.nsRead(ns) {
+		return "", ""
+	}
+	for _, c := range ix.s.Certificates {
+		if c.Metadata.Namespace == ns && c.Spec.SecretName == secret {
+			return "", ""
+		}
+	}
+	clause := fmt.Sprintf("; the %s asks cert-manager for it (annotation %s: %s), and no Certificate writes it: cert-manager is not installed or does not watch this namespace", kind, key, issuer)
+	fix := "Install cert-manager, or check that it runs and watches this namespace (kubectl get pods -n cert-manager); its ingress-shim then makes the Certificate."
+	if kind == "Gateway" {
+		clause += ", or runs without the Gateway API enabled, which its gateway-shim needs and which is off by default"
+		fix = "Enable the Gateway API in cert-manager (the controller's --enable-gateway-api flag, or enableGatewayAPI: true in its configuration file) and restart it, so its gateway-shim makes the Certificate; or create the Certificate yourself, with secretName " + secret + "."
+	}
+	return clause, fix
+}

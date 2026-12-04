@@ -270,3 +270,52 @@ func TestExternalSecretNoLongerSyncs(t *testing.T) {
 		t.Errorf("no Secret: %+v", r.Findings)
 	}
 }
+
+func TestTLSSecretAskedOfCertManagerByAnnotation(t *testing.T) {
+	s := snap()
+	defaultIngressClass(s)
+	deployment(s, "web", 1, 1)
+	s.Pods = []kube.Pod{pod("web-rs-a", "web")}
+	s.Services = []kube.Service{service("web", map[string]string{"app": "web"}, named("http"))}
+	s.EndpointSlices = []kube.EndpointSlice{slice("web", 1)}
+	ing := ingress("shop", "web", 80, "")
+	ing.Metadata.Annotations = map[string]string{"cert-manager.io/cluster-issuer": "letsencrypt"}
+	ing.Spec.TLS = []kube.IngressTLS{{Hosts: []string{"shop.example.com"}, SecretName: "shop-tls"}}
+	s.Ingresses = []kube.Ingress{ing}
+	f := only(t, Diagnose(s))
+	expect(t, f, "KD169", "Ingress shop/shop", "the Ingress asks cert-manager for it (annotation cert-manager.io/cluster-issuer: letsencrypt), and no Certificate writes it")
+	if !strings.Contains(f.Fix, "ingress-shim then makes the Certificate") {
+		t.Errorf("fix %q", f.Fix)
+	}
+	// Certificates not read: nothing claimed of cert-manager.
+	s.Gaps = []snapshot.Gap{{Resource: "certificates.cert-manager.io"}}
+	if f := only(t, Diagnose(s)); strings.Contains(f.Cause, "asks cert-manager") {
+		t.Errorf("certificates not read: %s", f.Cause)
+	}
+
+	// A Gateway's annotation: cert-manager's gateway-shim is off unless the Gateway API is enabled.
+	g := gatewaySnapshot()
+	l := kube.Listener{Name: "https", Port: 443, Protocol: "HTTPS"}
+	l.TLS = &struct {
+		Mode            string `json:"mode,omitempty"`
+		CertificateRefs []struct {
+			Group     string `json:"group,omitempty"`
+			Kind      string `json:"kind,omitempty"`
+			Name      string `json:"name"`
+			Namespace string `json:"namespace,omitempty"`
+		} `json:"certificateRefs,omitempty"`
+	}{}
+	l.TLS.CertificateRefs = append(l.TLS.CertificateRefs, struct {
+		Group     string `json:"group,omitempty"`
+		Kind      string `json:"kind,omitempty"`
+		Name      string `json:"name"`
+		Namespace string `json:"namespace,omitempty"`
+	}{Name: "shop-tls"})
+	g.Gateways[0].Spec.Listeners = append(g.Gateways[0].Spec.Listeners, l)
+	g.Gateways[0].Metadata.Annotations = map[string]string{"cert-manager.io/issuer": "ca"}
+	f = only(t, Diagnose(g))
+	expect(t, f, "KD370", "Gateway shop/public", "annotation cert-manager.io/issuer: ca", "runs without the Gateway API enabled")
+	if !strings.Contains(f.Fix, "enableGatewayAPI") {
+		t.Errorf("fix %q", f.Fix)
+	}
+}

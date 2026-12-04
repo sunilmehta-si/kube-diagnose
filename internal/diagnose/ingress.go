@@ -216,6 +216,10 @@ func ingressTLSSecret(ix *index, ing kube.Ingress) *Finding {
 			cause = fmt.Sprintf("Ingress %s serves TLS for %s from Secret %s, which does not exist in namespace %s, so the controller serves its default certificate and clients reject it",
 				ing.Metadata.Name, hosts, t.SecretName, ns)
 			fix = fmt.Sprintf("Create the TLS Secret %s in namespace %s (kubectl create secret tls, or a cert-manager Certificate), or correct secretName.", t.SecretName, ns)
+			if clause, shimFix := shimAsked(ix, "Ingress", ing.Metadata.Annotations, ns, t.SecretName); clause != "" {
+				cause += clause
+				fix = shimFix
+			}
 		case !sec.Has("tls.crt") || !sec.Has("tls.key"):
 			ev = append(ev, Evidence{Object: ref, What: fmt.Sprintf("Secret %s has type %s and keys %s", t.SecretName, sec.Type, strings.Join(sec.Keys, ", ")),
 				Command: cmdGet("secret", ns, t.SecretName, "{.type}")})
