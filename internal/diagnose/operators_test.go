@@ -173,9 +173,10 @@ func TestSecretMissingBecauseExternalSecretDoesNotSync(t *testing.T) {
 		t.Errorf("fix %q", f.Fix)
 	}
 	// A ClusterSecretStore that does not exist, with a near one.
-	s.ExternalSecrets[0].Spec.SecretStoreRef.Kind, s.ExternalSecrets[0].Spec.SecretStoreRef.Name = "ClusterSecretStore", "aws-secret-manager"
-	s.ClusterSecretStores = []kube.Provider{provider("", "aws-secrets-manager", kube.Condition{Type: "Ready", Status: "True"})}
-	expect(t, only(t, Diagnose(s)), "KD421", "Deployment shop/api", "ClusterSecretStore aws-secret-manager does not exist; there is a ClusterSecretStore aws-secrets-manager")
+	store := &s.ExternalSecrets[0].Spec.SecretStoreRef
+	store.Kind, store.Name = "ClusterSecretStore", "aws-param-store"
+	s.ClusterSecretStores = []kube.Provider{provider("", "aws-params-store", kube.Condition{Type: "Ready", Status: "True"})}
+	expect(t, only(t, Diagnose(s)), "KD421", "Deployment shop/api", "ClusterSecretStore aws-param-store does not exist; there is a ClusterSecretStore aws-params-store")
 
 	// No target name: the Secret is the ExternalSecret's own name.
 	s.ExternalSecrets[0].Spec.Target.Name, s.ExternalSecrets[0].Metadata.Name = "", "db-credentials"
