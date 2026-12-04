@@ -6,6 +6,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -195,6 +196,32 @@ func TestCollectCapsLogReads(t *testing.T) {
 	for _, c := range f.calls {
 		if c[0] == "logs" && c[6] != "--tail=5" {
 			t.Errorf("tail flag %v", c)
+		}
+	}
+}
+
+func TestCollectReadsTheLogOfARunningContainerThatIsNotReady(t *testing.T) {
+	// The ok container runs and fails its readiness probe: its current log is read, not a previous one.
+	unready := strings.Replace(pods, `"name":"ok","ready":true,"restartCount":0`, `"name":"ok","ready":false,"restartCount":0`, 1)
+	f := &fake{answers: map[string]string{"get pods": unready}}
+	if _, err := Collect(context.Background(), f, Options{AllNamespaces: true}); err != nil {
+		t.Fatal(err)
+	}
+	var read []string
+	for _, c := range f.calls {
+		if c[0] == "logs" {
+			read = append(read, strings.Join(c, " "))
+		}
+	}
+	if !slices.ContainsFunc(read, func(c string) bool { return strings.Contains(c, "-c ok ") && !strings.Contains(c, "--previous") }) {
+		t.Errorf("log reads %q", read)
+	}
+	// A ready container's log is not read.
+	f = &fake{answers: map[string]string{"get pods": pods}}
+	Collect(context.Background(), f, Options{AllNamespaces: true})
+	for _, c := range f.calls {
+		if c[0] == "logs" && slices.Contains(c, "ok") {
+			t.Errorf("read a ready container's log: %v", c)
 		}
 	}
 }

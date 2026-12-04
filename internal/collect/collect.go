@@ -397,7 +397,8 @@ var ansi = regexp.MustCompile(`\x1b\[[0-9;]*[A-Za-z]`)
 
 // logs reads the tail of the log of every container that crashed or is restarting: the previous instance's log
 // when there is one, since that is the run that failed. It also reads the current log of an init container that is
-// still running in a pending pod, since what it waits for is usually what it prints.
+// still running in a pending pod, since what it waits for is usually what it prints, and of an app container that
+// runs and is not ready.
 func logs(ctx context.Context, r Runner, s *snapshot.Snapshot, lines, max int) {
 	type want struct {
 		pod       kube.Pod
@@ -423,9 +424,16 @@ func logs(ctx context.Context, r Runner, s *snapshot.Snapshot, lines, max int) {
 				wants = append(wants, want{p, c.Name, c.LastTerminationState.Terminated != nil})
 			}
 		}
+		// An app container that runs and is not ready: its readiness probe fails, and its log often says why (the
+		// port it listens on, what it waits for).
+		for _, c := range p.Status.ContainerStatuses {
+			if c.State.Running != nil && !c.Ready && c.RestartCount == 0 && p.Metadata.DeletionTimestamp == nil {
+				wants = append(wants, want{p, c.Name, false})
+			}
+		}
 	}
 	if len(wants) > max {
-		s.Gaps = append(s.Gaps, snapshot.Gap{Resource: "logs", Error: fmt.Sprintf("read the logs of %d of the %d containers that crashed or restarted; --max-logs reads more", max, len(wants))})
+		s.Gaps = append(s.Gaps, snapshot.Gap{Resource: "logs", Error: fmt.Sprintf("read the logs of %d of the %d containers that crashed, restarted or are not ready; --max-logs reads more", max, len(wants))})
 		wants = wants[:max]
 	}
 	// Read a few at once, and keep the containers' order in the snapshot.
