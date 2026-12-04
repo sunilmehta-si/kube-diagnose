@@ -1,0 +1,48 @@
+# The notifier Deployment calls http://1.1.1.1, outside the cluster, and NetworkPolicy dns-only allows its pods name lookups and nothing else, so the connection times out and the app exits.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: kd-netpol-blocks-outside-address
+
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: dns-only
+  namespace: kd-netpol-blocks-outside-address
+spec:
+  # The namespace's first egress policy: name lookups and nothing else.
+  podSelector: {}
+  policyTypes: ["Egress"]
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+      ports:
+        - protocol: UDP
+          port: 53
+        - protocol: TCP
+          port: 53
+
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: notifier
+  namespace: kd-netpol-blocks-outside-address
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: notifier
+  template:
+    metadata:
+      labels:
+        app: notifier
+    spec:
+      containers:
+        - name: notifier
+          image: docker.io/library/busybox:1.37.0@sha256:a7dbc319b1438115a207e11930dc4bb3e643dcb3ec0bdd694bb36cd8fad289ec
+          # Calls an address on the internet, as a webhook sender does, and exits when it cannot.
+          command: ["sh", "-c", "while wget -T 5 -O /dev/null http://1.1.1.1/; do sleep 10; done; echo 'error: notify failed'; exit 1"]

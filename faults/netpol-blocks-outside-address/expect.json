@@ -1,0 +1,18 @@
+{
+  "namespace": "kd-netpol-blocks-outside-address",
+  "description": "The notifier Deployment calls http://1.1.1.1, outside the cluster, and NetworkPolicy dns-only allows its pods name lookups and nothing else, so the connection times out and the app exits.",
+  "rule": "KD384",
+  "object": "Deployment/notifier",
+  "keywords": [
+    [
+      "1.1.1.1"
+    ],
+    [
+      "dns-only"
+    ],
+    [
+      "ipBlock",
+      "outside the cluster"
+    ]
+  ]
+}
