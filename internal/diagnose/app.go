@@ -175,7 +175,9 @@ func moduleMissing(p kube.Pod, cs kube.ContainerStatus, lines []string, ev []Evi
 var reParseError = regexp.MustCompile(`(?i)yaml: (?:line \d+|unmarshal errors|did not find expected|mapping values are not allowed|found character that cannot start)` +
 	`|json: cannot unmarshal|invalid character '.' (?:looking for|after|in)|unexpected end of JSON input|JSONDecodeError|Expecting (?:value|property name|',' delimiter|':' delimiter)` +
 	`|Unexpected token .{1,20} in JSON|SyntaxError: .*JSON|toml: (?:line \d+|expected)|ScannerError|ParserError|while (?:parsing|scanning) a` +
-	`|(?:parse|parsing|syntax) error|cannot parse|could not parse|failed to parse|invalid config`)
+	`|(?:parse|parsing|syntax) error|cannot parse|could not parse|failed to parse|invalid config` +
+	`|\[emerg\] (?:\d+#\d+: )?(?:unexpected|unknown directive|directive "[^"]+" is not terminated|invalid (?:number of arguments|parameter)|"[^"]+" directive is not allowed here)` +
+	`|\[ALERT\].*parsing \[|MissingSectionHeaderError|Source contains parsing errors|ElementTree\.ParseError|XMLSyntaxError|SAXParseException`)
 
 // fileKey names the ConfigMap or Secret key behind a file of a ConfigMap or Secret volume: the item that projects
 // it, else the key of the file's name. A subPath mount is the key its subPath names.
@@ -217,9 +219,9 @@ func configUnparsable(p kube.Pod, cs kube.ContainerStatus, lines []string, ev []
 		if !reParseError.MatchString(lines[i]) || reCertWords.MatchString(lines[i]) {
 			continue
 		}
-		// The path is on the error's line, or on one of the few before it (a traceback's open() call, a
-		// "loading config from" line).
-		for j := i; j >= 0 && j >= i-8; j-- {
+		// The path is on the error's line, on one of the few before it (a traceback's open() call, a "loading
+		// config from" line), or on the one after it (configparser's "file: '...', line: 1").
+		for j := min(i+1, len(lines)-1); j >= 0 && j >= i-8; j-- {
 			for _, pm := range rePath.FindAllStringSubmatch(lines[j], -1) {
 				m, ok := p.MountAt(cs.Name, pm[1])
 				if !ok {
@@ -230,12 +232,25 @@ func configUnparsable(p kube.Pod, cs kube.ContainerStatus, lines []string, ev []
 					continue
 				}
 				where := ""
-				if lm := reLineNo.FindStringSubmatch(lines[i]); lm != nil {
-					where = fmt.Sprintf(" at line %s", lm[1])
+				for _, l := range []string{lines[i], lines[j]} {
+					if lm := reLineNo.FindStringSubmatch(l); lm != nil && where == "" && (l == lines[i] || j > i) {
+						where = fmt.Sprintf(" at line %s", lm[1]+lm[2]+lm[3])
+					}
 				}
 				cause := fmt.Sprintf("container %s exits because it cannot parse %s, which is key %s of %s %s mounted from volume %s: the file is the key's text as stored, and the parser stops%s%s; its log says: %q",
 					cs.Name, pm[1], key, kind, name, m.Name, where, initNote(p, cs.Name), clip(lines[i], 200))
-				fix := fmt.Sprintf("Correct key %s of %s %s (check it with a YAML or JSON parser, such as yq or jq, before applying), then restart the pods: they do not restart when the %s changes, and an app reads its config file once.", key, kind, name, kind)
+				check := "a YAML or JSON parser, such as yq or jq"
+				switch {
+				case strings.Contains(lines[i], "[emerg]"):
+					check = "nginx -t, in the same image"
+				case strings.Contains(lines[i], "[ALERT]"):
+					check = "haproxy -c -f, in the same image"
+				case strings.Contains(lines[i], "SectionHeader") || strings.Contains(lines[i], "Source contains parsing errors"):
+					check = "Python's configparser: an INI file needs a [section] line before its keys"
+				case strings.Contains(lines[i], "XML") || strings.Contains(lines[i], "ElementTree") || strings.Contains(lines[i], "SAX"):
+					check = "an XML parser, such as xmllint --noout"
+				}
+				fix := fmt.Sprintf("Correct key %s of %s %s (check it with %s, before applying), then restart the pods: they do not restart when the %s changes, and an app reads its config file once.", key, kind, name, check, kind)
 				obj := strings.ToLower(kind)
 				return newProblem(p, cs.Name, "KD402", "App cannot parse a config file from a ConfigMap or Secret", Critical, cause, "config|"+name+"|"+key, fix,
 					append(ev, mountEvidence(p, cs.Name, m),
@@ -251,7 +266,7 @@ func configUnparsable(p kube.Pod, cs kube.ContainerStatus, lines []string, ev []
 var reCertWords = regexp.MustCompile(`(?i)certificate|x509|\bPEM\b|private key|\btls\b|\.crt\b|\.pem\b|\.key\b`)
 
 // reLineNo is the line a parser names: "line 4", "line 4 column 1".
-var reLineNo = regexp.MustCompile(`(?i)\bline (\d+)`)
+var reLineNo = regexp.MustCompile(`(?i)\bline:? +(\d+)|lineNumber: (\d+)|\.(?:conf|cfg):(\d+)\b`)
 
 // reListenPort is a server's line saying where it listens, with the port: "Listening on :8000", "Uvicorn running on
 // http://0.0.0.0:8000", "Serving HTTP on 0.0.0.0 port 8000", "server started on port 3000".

@@ -137,6 +137,25 @@ func TestAppCannotParseAConfigFileFromAConfigMap(t *testing.T) {
 	s.Logs[0].Lines = []string{"SyntaxError: /app/config.json: Unexpected token } in JSON at position 120"}
 	expect(t, only(t, Diagnose(s)), "KD402", "Deployment shop/web", "key config.json of ConfigMap web")
 
+	// nginx, HAProxy, INI and XML, each with its own way to check the file.
+	c.VolumeMounts = []kube.VolumeMount{{Name: "config", MountPath: "/etc/nginx/conf.d"}}
+	for _, tc := range []struct {
+		lines      []string
+		has, check string
+	}{
+		{[]string{`2026/12/04 08:00:01 [emerg] 1#1: directive "proxy_pass" is not terminated by ";" in /etc/nginx/conf.d/default.conf:12`}, "key default.conf of ConfigMap web mounted from volume config: the file is the key's text as stored, and the parser stops at line 12", "nginx -t"},
+		{[]string{`[ALERT]    (1) : config : parsing [/etc/nginx/conf.d/haproxy.cfg:7] : unknown keyword 'bakend' out of section.`}, "key haproxy.cfg of ConfigMap web", "haproxy -c -f"},
+		{[]string{"configparser.MissingSectionHeaderError: File contains no section headers.", "file: '/etc/nginx/conf.d/app.ini', line: 1"}, "at line 1", "[section]"},
+		{[]string{`  File "/app/main.py", line 3, in <module>`, `    tree = ET.parse("/etc/nginx/conf.d/rules.xml")`, "xml.etree.ElementTree.ParseError: mismatched tag: line 5, column 2"}, "key rules.xml of ConfigMap web", "xmllint"},
+	} {
+		s.Logs[0].Lines = tc.lines
+		f := only(t, Diagnose(s))
+		expect(t, f, "KD402", "Deployment shop/web", tc.has)
+		if !strings.Contains(f.Fix, tc.check) {
+			t.Errorf("%s: fix %q", tc.has, f.Fix)
+		}
+	}
+
 	// A file that is not on a ConfigMap or Secret volume, or a certificate that does not parse, is not this rule.
 	s.Logs[0].Lines = []string{"failed to parse /etc/app/config.yaml: yaml: line 2: mapping values are not allowed in this context"}
 	if f := only(t, Diagnose(s)); f.Rule == "KD402" {
