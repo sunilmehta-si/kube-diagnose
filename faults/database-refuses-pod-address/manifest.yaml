@@ -1,0 +1,116 @@
+# The namespace's PostgreSQL reads pg_hba.conf from ConfigMap db-hba, whose host lines allow only 127.0.0.1 and an old network, 10.20.0.0/24, so the server turns the api pod's connection away before any password.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: kd-database-refuses-pod-address
+
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: db-hba
+  namespace: kd-database-refuses-pod-address
+data:
+  # The lines written for the old network, 10.20.0.0/24; the cluster's pods have other addresses.
+  pg_hba.conf: |
+    local all all trust
+    host all all 127.0.0.1/32 scram-sha-256
+    host all all 10.20.0.0/24 scram-sha-256
+
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: db-admin
+  namespace: kd-database-refuses-pod-address
+stringData:
+  password: kd-admin-1
+
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: db
+  namespace: kd-database-refuses-pod-address
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: db
+  template:
+    metadata:
+      labels:
+        app: db
+    spec:
+      containers:
+        - name: postgres
+          image: docker.io/library/postgres:18.6-alpine@sha256:9ba53c7d41ea093baf5c1ba635ba5434c4f979880527d49bb7d9237d3193085b
+          args: ["-c", "hba_file=/etc/postgresql/pg_hba.conf"]
+          env:
+            - name: POSTGRES_USER
+              value: shop
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: db-admin
+                  key: password
+          ports:
+            - containerPort: 5432
+          readinessProbe:
+            exec:
+              command: ["pg_isready", "-U", "shop"]
+            periodSeconds: 5
+          volumeMounts:
+            - name: hba
+              mountPath: /etc/postgresql
+      volumes:
+        - name: hba
+          configMap:
+            name: db-hba
+
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: db
+  namespace: kd-database-refuses-pod-address
+spec:
+  selector:
+    app: db
+  ports:
+    - port: 5432
+      targetPort: 5432
+
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: api
+  namespace: kd-database-refuses-pod-address
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: api
+  template:
+    metadata:
+      labels:
+        app: api
+    spec:
+      containers:
+        - name: api
+          image: docker.io/library/postgres:18.6-alpine@sha256:9ba53c7d41ea093baf5c1ba635ba5434c4f979880527d49bb7d9237d3193085b
+          # psql as the app: it waits for the server, then calls it once and exits with psql's error.
+          command: ["sh", "-c", "until pg_isready -q; do sleep 1; done; exec psql -c 'select 1'"]
+          env:
+            - name: PGHOST
+              value: db
+            - name: PGUSER
+              value: shop
+            - name: PGDATABASE
+              value: shop
+            - name: PGPASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: db-admin
+                  key: password
