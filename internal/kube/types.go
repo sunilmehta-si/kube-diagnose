@@ -1462,6 +1462,8 @@ type ExternalSecret struct {
 	} `json:"spec"`
 	Status struct {
 		Conditions []Condition `json:"conditions,omitempty"`
+		// RefreshTime is when the operator last wrote the Secret.
+		RefreshTime *time.Time `json:"refreshTime,omitempty"`
 	} `json:"status"`
 }
 

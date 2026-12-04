@@ -100,6 +100,7 @@ func Diagnose(s *snapshot.Snapshot) Report {
 	r.Findings = append(r.Findings, ingressFindings(ix)...)
 	r.Findings = append(r.Findings, gatewayFindings(ix)...)
 	r.Findings = append(r.Findings, certificateNotRenewed(ix)...)
+	r.Findings = append(r.Findings, externalSecretStale(ix)...)
 	for _, svc := range sortedRefs(blocked) {
 		attached := false
 		for _, pod := range blocked[svc] {

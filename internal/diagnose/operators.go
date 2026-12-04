@@ -245,3 +245,41 @@ func inDays(d time.Duration) string {
 	}
 	return fmt.Sprintf("%d hours", int(d.Hours()))
 }
+
+// externalSecretStale is KD423: an ExternalSecret that no longer syncs while its Secret exists. The Secret keeps the
+// last copy the operator wrote, so a password or key rotated in the provider does not reach the cluster, and the
+// apps that read it fail when the old one stops working.
+func externalSecretStale(ix *index) []Finding {
+	var out []Finding
+	for _, e := range ix.s.ExternalSecrets {
+		ns, name := e.Metadata.Namespace, e.TargetName()
+		if _, exists, known := ix.keySet("secret", ns, name); !known || !exists {
+			continue // a missing Secret is KD421's, from what needs it
+		}
+		cond, ok := kube.FindCondition(e.Status.Conditions, "Ready")
+		if !ok || cond.Status != "False" {
+			continue
+		}
+		since := "it last wrote the Secret at a time it does not say"
+		if t := e.Status.RefreshTime; t != nil {
+			since = fmt.Sprintf("it last wrote the Secret at %s, %s before this diagnosis", t.UTC().Format(time.RFC3339), inDays(ix.s.CollectedAt.Sub(*t)))
+		}
+		cause := fmt.Sprintf("ExternalSecret %s no longer syncs Secret %s from %s %s (%s): %q; %s, so a value changed in the provider since, a rotated password for one, has not reached the cluster",
+			e.Metadata.Name, name, e.StoreKind(), e.Spec.SecretStoreRef.Name, cond.Reason, clipStart(cond.Message, 200), since)
+		kind, store := e.StoreKind(), e.Spec.SecretStoreRef.Name
+		var bad string
+		if kind == "ClusterSecretStore" {
+			bad = providerState(ix.read("clustersecretstores.external-secrets.io"), ix.s.ClusterSecretStores, kind, store)
+		} else {
+			bad = providerState(ix.read("secretstores.external-secrets.io") && ix.nsRead(ns), issuersIn(ix.s.SecretStores, ns), kind, store)
+		}
+		if bad != "" {
+			cause += "; the store it reads through is the cause: " + bad
+		}
+		out = append(out, Finding{Rule: "KD423", Title: "ExternalSecret no longer syncs its Secret", Severity: Warning, Object: e.Ref(), Cause: cause,
+			Evidence: []Evidence{{Object: e.Ref(), What: fmt.Sprintf("ExternalSecret %s's Ready condition and last refresh", e.Metadata.Name),
+				Command: cmdGet("externalsecret", ns, e.Metadata.Name, `{.status.refreshTime}{"\n"}{range .status.conditions[*]}{.type}={.status} {.reason}: {.message}{"\n"}{end}`)}},
+			Fix: fmt.Sprintf("kubectl describe externalsecret %s -n %s shows the provider's error; fix the store's credentials or the key the ExternalSecret reads, and the operator writes the Secret again at its next refresh, or at once after kubectl annotate externalsecret %s -n %s force-sync=$(date +%%s) --overwrite. Pods read env only when they start: restart those that take it as env.", e.Metadata.Name, ns, e.Metadata.Name, ns)})
+	}
+	return out
+}

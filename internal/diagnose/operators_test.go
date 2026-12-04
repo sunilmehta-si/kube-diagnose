@@ -239,3 +239,33 @@ func TestCertificateIsNotRenewed(t *testing.T) {
 		t.Errorf("no failure: %+v", r.Findings)
 	}
 }
+
+func TestExternalSecretNoLongerSyncs(t *testing.T) {
+	s := snap()
+	var es kube.ExternalSecret
+	es.Metadata = kube.ObjectMeta{Name: "db", Namespace: "shop"}
+	es.Spec.SecretStoreRef.Name, es.Spec.Target.Name = "vault", "db-credentials"
+	es.Status.Conditions = []kube.Condition{{Type: "Ready", Status: "False", Reason: "SecretSyncedError", Message: "error retrieving secret at .data[0], key: shop/db, err: permission denied"}}
+	refreshed := s.CollectedAt.Add(-6 * 24 * time.Hour)
+	es.Status.RefreshTime = &refreshed
+	s.ExternalSecrets = []kube.ExternalSecret{es}
+	s.Secrets = []kube.KeySet{keys("shop", "db-credentials", "password")}
+	f := only(t, Diagnose(s))
+	expect(t, f, "KD423", "ExternalSecret shop/db", "no longer syncs Secret db-credentials from SecretStore vault (SecretSyncedError)", "permission denied", "6 days before this diagnosis", "a rotated password")
+	if !strings.Contains(f.Fix, "kubectl annotate externalsecret db -n shop force-sync") || f.Severity != Warning {
+		t.Errorf("severity %s fix %q", f.Severity, f.Fix)
+	}
+	// The store it names does not exist.
+	s.SecretStores = []kube.Provider{provider("shop", "vault-prod", kube.Condition{Type: "Ready", Status: "True"})}
+	expect(t, only(t, Diagnose(s)), "KD423", "ExternalSecret shop/db", "the store it reads through is the cause: SecretStore vault does not exist")
+	// Ready, or the Secret missing (KD421's, from what needs it), or Secrets not read: nothing here.
+	s.ExternalSecrets[0].Status.Conditions[0].Status = "True"
+	if r := Diagnose(s); len(r.Findings) != 0 {
+		t.Errorf("ready: %+v", r.Findings)
+	}
+	s.ExternalSecrets[0].Status.Conditions[0].Status = "False"
+	s.Secrets = nil
+	if r := Diagnose(s); len(r.Findings) != 0 {
+		t.Errorf("no Secret: %+v", r.Findings)
+	}
+}
