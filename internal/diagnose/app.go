@@ -159,3 +159,86 @@ func moduleMissing(p kube.Pod, cs kube.ContainerStatus, lines []string, ev []Evi
 	}
 	return newProblem(p, cs.Name, "KD401", "App's module or library is not in the image", Critical, fmt.Sprintf("%s; its log says: %q", cause, clip(line, 200)), key, fix, ev...)
 }
+
+// reParseError is a parser's complaint about a config file's text: YAML (Go and PyYAML), JSON (Go, Python, Node),
+// TOML and INI, and the generic words servers wrap them in.
+var reParseError = regexp.MustCompile(`(?i)yaml: (?:line \d+|unmarshal errors|did not find expected|mapping values are not allowed|found character that cannot start)` +
+	`|json: cannot unmarshal|invalid character '.' (?:looking for|after|in)|unexpected end of JSON input|JSONDecodeError|Expecting (?:value|property name|',' delimiter|':' delimiter)` +
+	`|Unexpected token .{1,20} in JSON|SyntaxError: .*JSON|toml: (?:line \d+|expected)|ScannerError|ParserError|while (?:parsing|scanning) a` +
+	`|(?:parse|parsing|syntax) error|cannot parse|could not parse|failed to parse|invalid config`)
+
+// fileKey names the ConfigMap or Secret key behind a file of a ConfigMap or Secret volume: the item that projects
+// it, else the key of the file's name. A subPath mount is the key its subPath names.
+func fileKey(m kube.Mount) (kind, name, key string, ok bool) {
+	var items []kube.KeyToPath
+	switch v := m.Volume; {
+	case v.ConfigMap != nil:
+		kind, name, items = "ConfigMap", v.ConfigMap.Name, v.ConfigMap.Items
+	case v.Secret != nil:
+		kind, name, items = "Secret", v.Secret.SecretName, v.Secret.Items
+	default:
+		return "", "", "", false
+	}
+	rel := m.Rel
+	if m.SubPath != "" {
+		rel = strings.TrimSuffix(m.SubPath+"/"+rel, "/")
+	}
+	first := strings.SplitN(rel, "/", 2)[0]
+	if first == "" {
+		return "", "", "", false
+	}
+	if len(items) == 0 {
+		return kind, name, first, true
+	}
+	for _, it := range items {
+		if it.Path == rel || it.Path == first {
+			return kind, name, it.Key, true
+		}
+	}
+	return "", "", "", false
+}
+
+// configUnparsable is KD402: the app exits because it cannot parse a config file it reads from a ConfigMap or
+// Secret volume. The file is the key's text as stored, so the mistake is in the object: a stray tab in YAML, a
+// trailing comma in JSON, a block scalar that changed the indentation.
+func configUnparsable(p kube.Pod, cs kube.ContainerStatus, lines []string, ev []Evidence) *problem {
+	for i := len(lines) - 1; i >= 0; i-- {
+		// A certificate or key that does not parse is the TLS rules' (KD337), whatever words it comes in.
+		if !reParseError.MatchString(lines[i]) || reCertWords.MatchString(lines[i]) {
+			continue
+		}
+		// The path is on the error's line, or on one of the few before it (a traceback's open() call, a
+		// "loading config from" line).
+		for j := i; j >= 0 && j >= i-8; j-- {
+			for _, pm := range rePath.FindAllStringSubmatch(lines[j], -1) {
+				m, ok := p.MountAt(cs.Name, pm[1])
+				if !ok {
+					continue
+				}
+				kind, name, key, ok := fileKey(m)
+				if !ok {
+					continue
+				}
+				where := ""
+				if lm := reLineNo.FindStringSubmatch(lines[i]); lm != nil {
+					where = fmt.Sprintf(" at line %s", lm[1])
+				}
+				cause := fmt.Sprintf("container %s exits because it cannot parse %s, which is key %s of %s %s mounted from volume %s: the file is the key's text as stored, and the parser stops%s; its log says: %q",
+					cs.Name, pm[1], key, kind, name, m.Name, where, clip(lines[i], 200))
+				fix := fmt.Sprintf("Correct key %s of %s %s (check it with a YAML or JSON parser, such as yq or jq, before applying), then restart the pods: they do not restart when the %s changes, and an app reads its config file once.", key, kind, name, kind)
+				obj := strings.ToLower(kind)
+				return newProblem(p, cs.Name, "KD402", "App cannot parse a config file from a ConfigMap or Secret", Critical, cause, "config|"+name+"|"+key, fix,
+					append(ev, mountEvidence(p, cs.Name, m),
+						Evidence{Object: kube.Ref{Kind: kind, Namespace: p.Metadata.Namespace, Name: name}, What: fmt.Sprintf("the text of key %s", key),
+							Command: cmdGet(obj, p.Metadata.Namespace, name, fmt.Sprintf(`{.data.%s}`, strings.ReplaceAll(key, ".", `\.`)))})...)
+			}
+		}
+	}
+	return nil
+}
+
+// reCertWords marks a parse error about a certificate or key rather than a config file.
+var reCertWords = regexp.MustCompile(`(?i)certificate|x509|\bPEM\b|private key|\btls\b|\.crt\b|\.pem\b|\.key\b`)
+
+// reLineNo is the line a parser names: "line 4", "line 4 column 1".
+var reLineNo = regexp.MustCompile(`(?i)\bline (\d+)`)

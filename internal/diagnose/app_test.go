@@ -106,3 +106,43 @@ func TestAppsModuleOrLibraryIsNotInTheImage(t *testing.T) {
 	s.Logs[0].Lines = []string{"ModuleNotFoundError: No module named 'shop.settings'"}
 	expect(t, only(t, Diagnose(s)), "KD401", "Deployment shop/web", "shop.settings", "sets PYTHONPATH=/srv/lib")
 }
+
+func TestAppCannotParseAConfigFileFromAConfigMap(t *testing.T) {
+	s := limitApp(`time=2026-12-04T08:00:01Z level=ERROR msg="load config" path=/etc/shop/config.yaml err="yaml: line 7: found character that cannot start any token"`)
+	c := &s.Pods[0].Spec.Containers[0]
+	c.VolumeMounts = []kube.VolumeMount{{Name: "config", MountPath: "/etc/shop"}}
+	s.Pods[0].Spec.Volumes = []kube.Volume{{Name: "config", ConfigMap: &kube.ConfigMapVolumeSource{Name: "shop-config"}}}
+	f := only(t, Diagnose(s))
+	expect(t, f, "KD402", "Deployment shop/web", "cannot parse /etc/shop/config.yaml, which is key config.yaml of ConfigMap shop-config mounted from volume config", "at line 7")
+	if !strings.Contains(f.Fix, "restart the pods") || !strings.Contains(f.Evidence[len(f.Evidence)-1].Command, `{.data.config\.yaml}`) {
+		t.Errorf("fix %q, evidence %+v", f.Fix, f.Evidence[len(f.Evidence)-1])
+	}
+
+	// A Python traceback names the path in the open() call, a few lines above the error; items map path to key.
+	s.Pods[0].Spec.Volumes = []kube.Volume{{Name: "config", Secret: &kube.SecretVolumeSource{SecretName: "shop-settings",
+		Items: []kube.KeyToPath{{Key: "settings", Path: "settings.json"}}}}}
+	s.Logs[0].Lines = []string{
+		"Traceback (most recent call last):",
+		`  File "/app/main.py", line 9, in <module>`,
+		`    cfg = json.load(open("/etc/shop/settings.json"))`,
+		"json.decoder.JSONDecodeError: Expecting property name enclosed in double quotes: line 4 column 1 (char 61)",
+	}
+	expect(t, only(t, Diagnose(s)), "KD402", "Deployment shop/web", "key settings of Secret shop-settings", "at line 4")
+
+	// A subPath mount is the key the subPath names.
+	c.VolumeMounts = []kube.VolumeMount{{Name: "config", MountPath: "/app/config.json", SubPath: "config.json"}}
+	s.Pods[0].Spec.Volumes = []kube.Volume{{Name: "config", ConfigMap: &kube.ConfigMapVolumeSource{Name: "web"}}}
+	s.Logs[0].Lines = []string{"SyntaxError: /app/config.json: Unexpected token } in JSON at position 120"}
+	expect(t, only(t, Diagnose(s)), "KD402", "Deployment shop/web", "key config.json of ConfigMap web")
+
+	// A file that is not on a ConfigMap or Secret volume, or a certificate that does not parse, is not this rule.
+	s.Logs[0].Lines = []string{"failed to parse /etc/app/config.yaml: yaml: line 2: mapping values are not allowed in this context"}
+	if f := only(t, Diagnose(s)); f.Rule == "KD402" {
+		t.Errorf("blamed a file the image has: %s", f.Cause)
+	}
+	c.VolumeMounts = []kube.VolumeMount{{Name: "config", MountPath: "/etc/tls"}}
+	s.Logs[0].Lines = []string{"failed to parse certificate /etc/tls/tls.crt: x509: malformed certificate"}
+	if f := only(t, Diagnose(s)); f.Rule == "KD402" {
+		t.Errorf("took a certificate for a config file: %s", f.Cause)
+	}
+}
