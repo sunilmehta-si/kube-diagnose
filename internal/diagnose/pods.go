@@ -1463,6 +1463,15 @@ func crash(ix *index, p kube.Pod, cs kube.ContainerStatus) *problem {
 	if pr := varNeverSet(ix, p, cs, log.Lines, ev); pr != nil {
 		return pr
 	}
+	if pr := dbAuthRefused(ix, p, cs, log.Lines, ev); pr != nil {
+		return pr
+	}
+	if pr := dbMissing(ix, p, cs, log.Lines, ev); pr != nil {
+		return pr
+	}
+	if pr := dbFull(ix, p, cs, log.Lines, ev); pr != nil {
+		return pr
+	}
 	if pr := mountedAsDirectory(ix, p, cs, log.Lines, ev); pr != nil {
 		return pr
 	}

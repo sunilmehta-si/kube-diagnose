@@ -578,9 +578,9 @@ func TestInitContainerFails(t *testing.T) {
 		LastTerminationState: kube.ContainerState{Terminated: &kube.ContainerStateTerminated{ExitCode: 2, Reason: "Error"}}}}
 	p.Status.ContainerStatuses[0].State = kube.ContainerState{Waiting: &kube.ContainerStateWaiting{Reason: "PodInitializing"}}
 	s.Pods = []kube.Pod{p}
-	s.Logs = []snapshot.Log{{Pod: p.Ref(), Container: "migrate", Previous: true, Lines: []string{"migrating", "FATAL: password authentication failed for user \"app\""}}}
+	s.Logs = []snapshot.Log{{Pod: p.Ref(), Container: "migrate", Previous: true, Lines: []string{"migrating", "error: migration 0042_orders failed: column \"total\" contains null values"}}}
 	f := only(t, Diagnose(s))
-	expect(t, f, "KD115", "Pod shop/web", "container migrate exits with code 2", "password authentication failed")
+	expect(t, f, "KD115", "Pod shop/web", "container migrate exits with code 2", "migration 0042_orders failed")
 	if !strings.Contains(f.Evidence[0].Command, "initContainerStatuses") {
 		t.Errorf("init container evidence should read initContainerStatuses: %s", f.Evidence[0].Command)
 	}

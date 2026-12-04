@@ -13,6 +13,14 @@ import (
 // What an app finds missing or wrong in its own image and files as it starts (KD400 and on). The runtime started
 // the container's program; what fails is the interpreter or the app, and only its log says why.
 
+// initNote is what a failing init container holds up: a cause of the rules below ends with it.
+func initNote(p kube.Pod, container string) string {
+	if isInit(p, container) && !p.IsSidecar(container) {
+		return "; it is an init container, so the pod's app containers do not start until it succeeds"
+	}
+	return ""
+}
+
 // reScriptMissing is an interpreter that started and found no script at the path it was given, as python, node,
 // java, ruby, php and the shells say it. The first group that matched is the path.
 var reScriptMissing = regexp.MustCompile(`(?:python[0-9.]*: can't open file '([^']+)': \[Errno 2\] No such file or directory` +
@@ -76,7 +84,7 @@ func scriptNotFound(p kube.Pod, cs kube.ContainerStatus, lines []string, ev []Ev
 	if m, ok := p.MountAt(cs.Name, abs); ok && path.IsAbs(abs) {
 		where += fmt.Sprintf("; volume %s (%s) is mounted at %s and replaces what the image has there", m.Name, m.Volume.Source(), m.MountPath)
 	}
-	cause := fmt.Sprintf("container %s exits because its program found no file at %s, the script it was told to run%s; its log says: %q", cs.Name, given, where, clip(line, 200))
+	cause := fmt.Sprintf("container %s exits because its program found no file at %s, the script it was told to run%s%s; its log says: %q", cs.Name, given, where, initNote(p, cs.Name), clip(line, 200))
 	fix := "Point the command or args at the path where the image has the file (list it with docker run --rm --entrypoint ls IMAGE DIR), or set workingDir to the directory a relative path is meant from."
 	if strings.Contains(where, "is mounted at") {
 		fix = "Mount the volume where the image keeps no files, or use subPath for only what the app writes, so the image's script stays visible; or point the command at where the file is."
@@ -158,7 +166,7 @@ func moduleMissing(p kube.Pod, cs kube.ContainerStatus, lines []string, ev []Evi
 			cause += fmt.Sprintf("; the container sets %s=%s, which changes where it is looked for", e.Name, shown(e.Value))
 		}
 	}
-	return newProblem(p, cs.Name, "KD401", "App's module or library is not in the image", Critical, fmt.Sprintf("%s; its log says: %q", cause, clip(line, 200)), key, fix, ev...)
+	return newProblem(p, cs.Name, "KD401", "App's module or library is not in the image", Critical, fmt.Sprintf("%s%s; its log says: %q", cause, initNote(p, cs.Name), clip(line, 200)), key, fix, ev...)
 }
 
 // reParseError is a parser's complaint about a config file's text: YAML (Go and PyYAML), JSON (Go, Python, Node),
@@ -224,8 +232,8 @@ func configUnparsable(p kube.Pod, cs kube.ContainerStatus, lines []string, ev []
 				if lm := reLineNo.FindStringSubmatch(lines[i]); lm != nil {
 					where = fmt.Sprintf(" at line %s", lm[1])
 				}
-				cause := fmt.Sprintf("container %s exits because it cannot parse %s, which is key %s of %s %s mounted from volume %s: the file is the key's text as stored, and the parser stops%s; its log says: %q",
-					cs.Name, pm[1], key, kind, name, m.Name, where, clip(lines[i], 200))
+				cause := fmt.Sprintf("container %s exits because it cannot parse %s, which is key %s of %s %s mounted from volume %s: the file is the key's text as stored, and the parser stops%s%s; its log says: %q",
+					cs.Name, pm[1], key, kind, name, m.Name, where, initNote(p, cs.Name), clip(lines[i], 200))
 				fix := fmt.Sprintf("Correct key %s of %s %s (check it with a YAML or JSON parser, such as yq or jq, before applying), then restart the pods: they do not restart when the %s changes, and an app reads its config file once.", key, kind, name, kind)
 				obj := strings.ToLower(kind)
 				return newProblem(p, cs.Name, "KD402", "App cannot parse a config file from a ConfigMap or Secret", Critical, cause, "config|"+name+"|"+key, fix,
@@ -360,7 +368,7 @@ func varNeverSet(ix *index, p kube.Pod, cs kube.ContainerStatus, lines []string,
 		cause += fmt.Sprintf("; %s of the namespace has key %s, and the container does not load it", src, name)
 		fix = fmt.Sprintf("Load %s in container %s: envFrom, or an env entry with valueFrom for key %s.", src, cs.Name, name)
 	}
-	return newProblem(p, cs.Name, "KD404", "App needs a variable the container does not set", Critical, fmt.Sprintf("%s; its log says: %q", cause, clip(line, 200)), key, fix,
+	return newProblem(p, cs.Name, "KD404", "App needs a variable the container does not set", Critical, fmt.Sprintf("%s%s; its log says: %q", cause, initNote(p, cs.Name), clip(line, 200)), key, fix,
 		append(ev, Evidence{Object: p.Ref(), What: fmt.Sprintf("container %s's env and envFrom", cs.Name),
 			Command: cmdGet("pod", ns, p.Metadata.Name, fmt.Sprintf(`{.spec.containers[?(@.name=="%s")].env[*].name}{" "}{.spec.containers[?(@.name=="%s")].envFrom}`, cs.Name, cs.Name))})...)
 }
