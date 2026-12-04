@@ -835,13 +835,18 @@ func missingObject(ix *index, p kube.Pod, container, kind, name string, ev []Evi
 		rule, title = "KD131", "Secret does not exist"
 	}
 	ns := p.Metadata.Namespace
-	if _, exists, known := ix.keySet(strings.ToLower(k), ns, name); known && !exists {
+	_, exists, known := ix.keySet(strings.ToLower(k), ns, name)
+	if known && !exists {
 		ev = append(ev, Evidence{Object: kube.Ref{Kind: k, Namespace: ns, Name: name},
 			What: fmt.Sprintf("there is no %s %s in namespace %s", k, name, ns), Command: cmdGet(k, ns, name, "")})
 	}
 	who := "container " + container
 	if container == "" {
 		who = "a volume of the pod" // a mount fails before any container is created
+	}
+	if u := secretUnwritten(ix, ns, name); k == "Secret" && known && !exists && u != nil {
+		return newProblem(p, container, u.rule, u.title, Critical, fmt.Sprintf("%s needs Secret %s, which does not exist in namespace %s: %s", who, name, ns, u.why),
+			"Secret|"+name, u.fix, append(ev, u.ev...)...)
 	}
 	cause := fmt.Sprintf("%s needs %s %s, which does not exist in namespace %s", who, k, name, ns)
 	fix := fmt.Sprintf("Create %s %s in namespace %s, or correct the name the pod refers to.", k, name, ns)

@@ -653,6 +653,12 @@ func listenerCertificate(ix *index, gw kube.Gateway) *Finding {
 			}
 			why := fmt.Sprintf("there is no Secret %s in namespace %s", c.Name, ns)
 			fix := fmt.Sprintf("Create Secret %s in namespace %s of type kubernetes.io/tls (kubectl create secret tls %s --cert=... --key=... -n %s), or have cert-manager issue it; or point the listener's certificateRefs at the Secret that holds the certificate.", c.Name, ns, c.Name, ns)
+			if u := secretUnwritten(ix, ns, c.Name); !exists && u != nil {
+				return &Finding{Rule: u.rule, Title: u.title, Severity: Critical, Object: gw.Ref(),
+					Cause: fmt.Sprintf("listener %s of Gateway %s (port %d, %s) terminates TLS with Secret %s, which does not exist in namespace %s: %s; until it does, the controller cannot serve the listener",
+						l.Name, gw.Metadata.Name, l.Port, l.Protocol, c.Name, ns, u.why),
+					Evidence: append([]Evidence{gatewayEvidence(gw)}, u.ev...), Fix: u.fix}
+			}
 			if exists {
 				cert := slices.Contains(ks.Keys, "tls.crt") && slices.Contains(ks.Keys, "tls.key")
 				if cert && (ns == gw.Metadata.Namespace || refGranted(ix, "Gateway", gw.Metadata.Namespace, ns, "Secret", c.Name)) {
