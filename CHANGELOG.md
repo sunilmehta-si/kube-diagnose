@@ -10,31 +10,29 @@
   - a column a table lacks, a schema one migration behind the image that runs (KD419);
   - a statement the database refuses the app's user: PostgreSQL 15's schema public, a table or sequence, MySQL's
     grants, MongoDB's roles, Redis's ACL (KD416);
-  - a database server whose data is from another version than its image: PostgreSQL's incompatible data files,
-    the postgres 18 image finding a volume at the old path /var/lib/postgresql/data, MySQL's refused downgrade
-    (KD417);
+  - a database server whose data is from another version than its image: PostgreSQL's incompatible data files, the
+    postgres 18 image finding a volume at the old path /var/lib/postgresql/data, MySQL's refused downgrade (KD417);
   - Redis refusing writes: full under maxmemory with noeviction, or after a failed snapshot, with the Redis pod's
     settings (KD418);
   - an object storage bucket that does not exist or is in another region (KD430);
   - a Kafka broker that advertises an address the app cannot reach, and a topic that does not exist (KD431, KD432);
-  - an Elasticsearch or OpenSearch index made read-only at the flood-stage disk watermark (KD433), and one that
-    does not exist (KD439);
+  - an Elasticsearch or OpenSearch index made read-only at the flood-stage disk watermark (KD433), and one that does
+    not exist (KD439);
   - a MongoDB replica set whose configuration lists members the app cannot reach, as localhost (KD438);
   - a RabbitMQ queue, exchange or vhost that does not exist, or that the app's user is refused (KD434, KD435);
-  - a language-model API that refuses the app's key or has no quota left, with the key cut from the quoted line,
-    and a model server asked for a model it does not serve, with vLLM's served names (KD436, KD437);
-  - a database client in the image that cannot talk to the server: MySQL 8's caching_sha2_password to an old
-    client, Node's mysql package, PyMySQL without cryptography or Connector/J without public key retrieval, PostgreSQL's SCRAM to libpq before 10 or lib/pq
-    before 1.1, a MongoDB driver and server with no wire version in common (KD440);
-  - a Redis client and server in different modes: a plain client redirected by a cluster (MOVED, ASK), keys of
-    one command in different slots (CROSSSLOT), a cluster client against a standalone server, a cluster never
-    created (CLUSTERDOWN) (KD441);
-  - an app that exits on its database's answer that it is still starting (PostgreSQL's starting up or in
-    recovery, Redis's LOADING), with the database pod's restarts when those are the cause (KD442);
+  - a language-model API that refuses the app's key or has no quota left, with the key cut from the quoted line, and a
+    model server asked for a model it does not serve, with vLLM's served names (KD436, KD437);
+  - a database client in the image that cannot talk to the server: MySQL 8's caching_sha2_password to an old client,
+    Node's mysql package, PyMySQL without cryptography or Connector/J without public key retrieval, PostgreSQL's SCRAM
+    to libpq before 10 or lib/pq before 1.1, a MongoDB driver and server with no wire version in common (KD440);
+  - a Redis client and server in different modes: a plain client redirected by a cluster (MOVED, ASK), keys of one
+    command in different slots (CROSSSLOT), a cluster client against a standalone server, a cluster never created
+    (CLUSTERDOWN) (KD441);
+  - an app that exits on its database's answer that it is still starting (PostgreSQL's starting up or in recovery,
+    Redis's LOADING), with the database pod's restarts when those are the cause (KD442);
   - an app that needs a MongoDB replica set for transactions (Prisma's writes among them) or change streams and
     reaches a standalone server (KD443);
-  - an app that declares a RabbitMQ queue or exchange that exists with another durable, type or x-queue-type
-    (KD444);
+  - an app that declares a RabbitMQ queue or exchange that exists with another durable, type or x-queue-type (KD444);
   - PostgreSQL with no role by the name a client logs in as: an init script that assumes role postgres when
     POSTGRES_USER names another, or an app's user never created (KD445).
 
@@ -43,9 +41,11 @@
   Violation as refused credentials.
 
 ### Fault suite
-- Redis 8.10.3, MongoDB 8.3.13 and Apache Kafka 4.4.0 pinned by digest. New scenarios: database-table-not-migrated, database-column-not-migrated,
-  database-user-lacks-grant, postgres-init-script-default-role, postgres-18-old-data-path, postgres-data-from-older-major, redis-out-of-memory, redis-cluster-never-created,
-  redis-snapshot-fails, mongo-replica-set-unreachable-members, mongo-transaction-on-standalone, kafka-advertises-localhost, kafka-topic-missing.
+- Redis 8.10.3, MongoDB 8.3.13 and Apache Kafka 4.4.0 pinned by digest. 13 new scenarios: database-table-not-migrated,
+  database-column-not-migrated, database-user-lacks-grant, postgres-init-script-default-role,
+  postgres-18-old-data-path, postgres-data-from-older-major, redis-out-of-memory, redis-snapshot-fails,
+  redis-cluster-never-created, mongo-replica-set-unreachable-members, mongo-transaction-on-standalone,
+  kafka-advertises-localhost, kafka-topic-missing.
 
 ## [0.22.0] - 2026-12-04
 
