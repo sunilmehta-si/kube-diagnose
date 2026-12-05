@@ -4,7 +4,7 @@
   "namespaces": [
     "kd-tls-certificate-other-name"
   ],
-  "collectedAt": "2026-12-04 06:35 UTC",
+  "collectedAt": "2026-12-05 06:43 UTC",
   "findings": [
     {
       "rule": "KD332",
@@ -21,20 +21,20 @@
           "object": {
             "kind": "Pod",
             "namespace": "kd-tls-certificate-other-name",
-            "name": "web-5bf4b7445c-bzndg"
+            "name": "web-5bf4b7445c-qk5pz"
           },
-          "what": "container web exited with code 1 (Error), restarted 7 times",
-          "command": "kubectl get pod web-5bf4b7445c-bzndg -n kd-tls-certificate-other-name -o jsonpath='{.status.containerStatuses[?(@.name==\"web\")].lastState.terminated}'"
+          "what": "container web exited with code 1 (Error), restarted 10 times",
+          "command": "kubectl get pod web-5bf4b7445c-qk5pz -n kd-tls-certificate-other-name -o jsonpath='{.status.containerStatuses[?(@.name==\"web\")].lastState.terminated}'"
         },
         {
           "object": {
             "kind": "Pod",
             "namespace": "kd-tls-certificate-other-name",
-            "name": "web-5bf4b7445c-bzndg"
+            "name": "web-5bf4b7445c-qk5pz"
           },
           "what": "last lines of container web's log (run that exited)",
           "detail": "GET https://api:8443/ failed: \u003curlopen error [SSL: CERTIFICATE_VERIFY_FAILED] certificate verify failed: Hostname mismatch, certificate is not valid for 'api'. (_ssl.c:1082)\u003e",
-          "command": "kubectl logs web-5bf4b7445c-bzndg -n kd-tls-certificate-other-name -c web --tail=20 --previous"
+          "command": "kubectl logs web-5bf4b7445c-qk5pz -n kd-tls-certificate-other-name -c web --tail=20 --previous"
         },
         {
           "object": {
@@ -51,7 +51,7 @@
         {
           "kind": "Pod",
           "namespace": "kd-tls-certificate-other-name",
-          "name": "web-5bf4b7445c-bzndg"
+          "name": "web-5bf4b7445c-qk5pz"
         }
       ]
     }

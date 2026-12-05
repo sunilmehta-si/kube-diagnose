@@ -43,6 +43,8 @@ func TestRedactRemovesIdentifiersAndKeepsShape(t *testing.T) {
 		// Label keys are kept by design, and the well-known ones (batch.kubernetes.io/controller-uid) hold words a
 		// name may also be: a pod called batch.
 		unkeyed := reWellKnownKey.ReplaceAllString(text, `"$1":`)
+		// UIDs are random, carry no name, and may hold a short name by chance: 869032db-1349-... holds db-1.
+		unkeyed = reUUID.ReplaceAllString(unkeyed, "<uid>")
 		for _, sec := range secrets {
 			if sec != "" && strings.Contains(unkeyed, sec) {
 				t.Errorf("%s: redacted snapshot still contains %q", filepath.Base(path), sec)
@@ -396,6 +398,8 @@ func TestRedactKeepsACronJobsRunsNamedForIt(t *testing.T) {
 		t.Errorf("run %q, want %q", red.Events[0].InvolvedObject.Name, want)
 	}
 }
+
+var reUUID = regexp.MustCompile(`[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}`)
 
 var reWellKnownKey = regexp.MustCompile(`"[a-z0-9.-]*kubernetes\.io/([^"]*)":`)
 

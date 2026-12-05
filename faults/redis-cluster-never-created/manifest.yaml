@@ -1,0 +1,76 @@
+# The namespace's Redis runs with --cluster-enabled yes and was never joined into a cluster (no redis-cli --cluster create), so no node serves a hash slot; the api Deployment's first write is refused with CLUSTERDOWN and the app exits.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: kd-redis-cluster-never-created
+
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: cache
+  namespace: kd-redis-cluster-never-created
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: cache
+  template:
+    metadata:
+      labels:
+        app: cache
+    spec:
+      containers:
+        - name: redis
+          image: docker.io/library/redis:8.10.3-alpine@sha256:7958cfbb9d152f87dadfbc89f1b0b15938f0b81ff8982feb327476f4911935c3
+          command: ["redis-server", "--protected-mode", "no", "--cluster-enabled", "yes", "--save", ""]
+          ports:
+            - containerPort: 6379
+          resources:
+            limits:
+              memory: 64Mi
+
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: cache
+  namespace: kd-redis-cluster-never-created
+spec:
+  selector:
+    app: cache
+  ports:
+    - port: 6379
+      targetPort: 6379
+
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: api
+  namespace: kd-redis-cluster-never-created
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: api
+  template:
+    metadata:
+      labels:
+        app: api
+    spec:
+      containers:
+        - name: api
+          image: docker.io/library/redis:8.10.3-alpine@sha256:7958cfbb9d152f87dadfbc89f1b0b15938f0b81ff8982feb327476f4911935c3
+          # redis-cli as the app: it waits for the server, writes once, and exits with Redis's answer.
+          command: ["sh", "-c"]
+          args:
+            - |
+              until redis-cli -h "$REDIS_HOST" ping >/dev/null 2>&1; do sleep 1; done
+              out=$(redis-cli -h "$REDIS_HOST" set session:1 ok 2>&1)
+              echo "$out"
+              [ "$out" = OK ] && exec sleep infinity
+              exit 1
+          env:
+            - name: REDIS_HOST
+              value: cache

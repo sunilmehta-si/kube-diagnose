@@ -14,11 +14,11 @@
           "Sensitive": [
             {
               "Unmasked": "kd-service-link-env-collision",
-              "Masked": "c1ZySFVTPllSOTVmWn1JSDMkV0h2PW1NKXNVSCE="
+              "Masked": "UGFPKyp0UENXWHA1Mz9tXTkjdnBuUittfHU9bDk="
             },
             {
               "Unmasked": "worker",
-              "Masked": "X0l7IT52"
+              "Masked": "LSU2dURB"
             }
           ]
         }
@@ -28,10 +28,10 @@
     },
     {
       "kind": "Pod",
-      "name": "kd-service-link-env-collision/worker-65cbbfb8c5-4rmpl",
+      "name": "kd-service-link-env-collision/worker-65cbbfb8c5-24fnd",
       "error": [
         {
-          "Text": "the last termination reason is Error container=worker pod=worker-65cbbfb8c5-4rmpl",
+          "Text": "the last termination reason is Error container=worker pod=worker-65cbbfb8c5-24fnd",
           "KubernetesDoc": "",
           "Sensitive": []
         }

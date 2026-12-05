@@ -1483,6 +1483,73 @@ func crash(ix *index, p kube.Pod, cs kube.ContainerStatus) *problem {
 	if pr := dbReplicaWrite(ix, p, cs, log.Lines, ev); pr != nil {
 		return pr
 	}
+	if pr := dbDataVersion(p, cs, log.Lines, ev); pr != nil {
+		return pr
+	}
+	if pr := redisNoWrite(ix, p, cs, log.Lines, ev); pr != nil {
+		return pr
+	}
+	if pr := redisCluster(ix, p, cs, log.Lines, ev); pr != nil {
+		return pr
+	}
+	if pr := bucketMissing(p, cs, log.Lines, ev); pr != nil {
+		return pr
+	}
+	if pr := kafkaAdvertised(ix, p, cs, log.Lines, ev); pr != nil {
+		return pr
+	}
+	if pr := kafkaTopicMissing(ix, p, cs, log.Lines, ev); pr != nil {
+		return pr
+	}
+	if pr := searchIndexBlocked(ix, p, cs, log.Lines, ev); pr != nil {
+		return pr
+	}
+	if pr := llmKeyRefused(p, cs, log.Lines, ev); pr != nil {
+		return pr
+	}
+	if pr := modelNotServed(ix, p, cs, log.Lines, ev); pr != nil {
+		return pr
+	}
+	if pr := mongoStandalone(ix, p, cs, log.Lines, ev); pr != nil {
+		return pr
+	}
+	if pr := mongoMembers(p, cs, log.Lines, ev); pr != nil {
+		return pr
+	}
+	if pr := searchIndexMissing(p, cs, log.Lines, ev); pr != nil {
+		return pr
+	}
+	if pr := amqpInequivalent(p, cs, log.Lines, ev); pr != nil {
+		return pr
+	}
+	if pr := amqpMissing(p, cs, log.Lines, ev); pr != nil {
+		return pr
+	}
+	if pr := amqpDenied(p, cs, log.Lines, ev); pr != nil {
+		return pr
+	}
+	// A column's error names its relation too ("column c of relation t does not exist"), so columns come first.
+	if pr := dbNoColumn(ix, p, cs, log.Lines, ev); pr != nil {
+		return pr
+	}
+	if pr := dbNoTable(ix, p, cs, log.Lines, ev); pr != nil {
+		return pr
+	}
+	if pr := dbPrivilege(ix, p, cs, log.Lines, ev); pr != nil {
+		return pr
+	}
+	if pr := dbNoRole(ix, p, cs, log.Lines, ev); pr != nil {
+		return pr
+	}
+	if pr := kernelRefused(ix, p, cs, log.Lines, ev); pr != nil {
+		return pr
+	}
+	if pr := dbClientOld(ix, p, cs, log.Lines, ev); pr != nil {
+		return pr
+	}
+	if pr := dbStarting(ix, p, cs, log.Lines, ev); pr != nil {
+		return pr
+	}
 	if pr := mountedAsDirectory(ix, p, cs, log.Lines, ev); pr != nil {
 		return pr
 	}

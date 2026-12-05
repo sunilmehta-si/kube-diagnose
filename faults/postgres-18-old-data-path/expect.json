@@ -1,0 +1,14 @@
+{
+  "namespace": "kd-postgres-18-old-data-path",
+  "description": "The db Deployment runs PostgreSQL 18 with its volume mounted at /var/lib/postgresql/data, where images before 18 kept their data; the 18 image keeps it under /var/lib/postgresql/18/docker and refuses to start with a volume at the old path.",
+  "rule": "KD417",
+  "object": "Deployment/db",
+  "keywords": [
+    [
+      "/var/lib/postgresql"
+    ],
+    [
+      "18"
+    ]
+  ]
+}

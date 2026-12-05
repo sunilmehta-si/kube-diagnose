@@ -4,7 +4,7 @@
   "namespaces": [
     "kd-server-certificate-encoded-twice"
   ],
-  "collectedAt": "2026-12-04 06:33 UTC",
+  "collectedAt": "2026-12-05 06:40 UTC",
   "findings": [
     {
       "rule": "KD337",
@@ -21,29 +21,29 @@
           "object": {
             "kind": "Pod",
             "namespace": "kd-server-certificate-encoded-twice",
-            "name": "web-5756ccbdf5-2tlpf"
+            "name": "web-5756ccbdf5-mv2m9"
           },
-          "what": "container web exited with code 1 (Error), restarted 7 times",
-          "command": "kubectl get pod web-5756ccbdf5-2tlpf -n kd-server-certificate-encoded-twice -o jsonpath='{.status.containerStatuses[?(@.name==\"web\")].lastState.terminated}'"
+          "what": "container web exited with code 1 (Error), restarted 9 times",
+          "command": "kubectl get pod web-5756ccbdf5-mv2m9 -n kd-server-certificate-encoded-twice -o jsonpath='{.status.containerStatuses[?(@.name==\"web\")].lastState.terminated}'"
         },
         {
           "object": {
             "kind": "Pod",
             "namespace": "kd-server-certificate-encoded-twice",
-            "name": "web-5756ccbdf5-2tlpf"
+            "name": "web-5756ccbdf5-mv2m9"
           },
           "what": "last lines of container web's log (run that exited)",
           "detail": "cannot load /etc/tls/tls.crt: [SSL] PEM lib (_ssl.c:4167)",
-          "command": "kubectl logs web-5756ccbdf5-2tlpf -n kd-server-certificate-encoded-twice -c web --tail=20 --previous"
+          "command": "kubectl logs web-5756ccbdf5-mv2m9 -n kd-server-certificate-encoded-twice -c web --tail=20 --previous"
         },
         {
           "object": {
             "kind": "Pod",
             "namespace": "kd-server-certificate-encoded-twice",
-            "name": "web-5756ccbdf5-2tlpf"
+            "name": "web-5756ccbdf5-mv2m9"
           },
           "what": "container web mounts volume tls (Secret web-tls) at /etc/tls with readOnly: true",
-          "command": "kubectl get pod web-5756ccbdf5-2tlpf -n kd-server-certificate-encoded-twice -o jsonpath='{.spec.volumes[?(@.name==\"tls\")]}'"
+          "command": "kubectl get pod web-5756ccbdf5-mv2m9 -n kd-server-certificate-encoded-twice -o jsonpath='{.spec.volumes[?(@.name==\"tls\")]}'"
         }
       ],
       "fix": "Check what the app reads (kubectl exec into a pod of it, or decode the Secret's value once: it should start with -----BEGIN). Recreate the Secret from the files themselves, which encodes them correctly: kubectl create secret tls web-tls --cert=\u003ccertificate file\u003e --key=\u003ckey file\u003e -n kd-server-certificate-encoded-twice --dry-run=client -o yaml | kubectl apply -f -; then restart the pods.",
@@ -51,7 +51,7 @@
         {
           "kind": "Pod",
           "namespace": "kd-server-certificate-encoded-twice",
-          "name": "web-5756ccbdf5-2tlpf"
+          "name": "web-5756ccbdf5-mv2m9"
         }
       ]
     }

@@ -14,11 +14,11 @@
           "Sensitive": [
             {
               "Unmasked": "kd-oom-pod-level-limit",
-              "Masked": "d3cqcjg8cHgyI2d3aTg4IiE0QXZiWQ=="
+              "Masked": "TFtTWCNhOXVGQmJrbFg1ZWd1RTRwTg=="
             },
             {
               "Unmasked": "indexer",
-              "Masked": "VylkcF4xJA=="
+              "Masked": "VEtZXnVQVA=="
             }
           ]
         }
@@ -28,10 +28,10 @@
     },
     {
       "kind": "Pod",
-      "name": "kd-oom-pod-level-limit/indexer-695d56ddf9-7vkfn",
+      "name": "kd-oom-pod-level-limit/indexer-695d56ddf9-698gq",
       "error": [
         {
-          "Text": "the termination reason is OOMKilled exitCode=137 container=indexer pod=indexer-695d56ddf9-7vkfn",
+          "Text": "the last termination reason is OOMKilled container=indexer pod=indexer-695d56ddf9-698gq",
           "KubernetesDoc": "",
           "Sensitive": []
         }

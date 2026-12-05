@@ -4,7 +4,7 @@
   "namespaces": [
     "kd-service-selects-pod-template-hash"
   ],
-  "collectedAt": "2026-12-04 06:33 UTC",
+  "collectedAt": "2026-12-05 06:41 UTC",
   "findings": [
     {
       "rule": "KD160",

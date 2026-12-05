@@ -14,11 +14,11 @@
           "Sensitive": [
             {
               "Unmasked": "kd-service-port-not-exposed",
-              "Masked": "U0FSWTYzclFGZmg0UTdSVWxaRy1rMVU/ayFw"
+              "Masked": "QU0uUlpFS1A2KnVnTzghfWtmeDpYeH17T3Ej"
             },
             {
               "Unmasked": "client",
-              "Masked": "KEBQZmxU"
+              "Masked": "dmU3c2U6"
             }
           ]
         }
@@ -28,10 +28,10 @@
     },
     {
       "kind": "Pod",
-      "name": "kd-service-port-not-exposed/client-5d4f8f9d6-m264s",
+      "name": "kd-service-port-not-exposed/client-5d4f8f9d6-qkcqh",
       "error": [
         {
-          "Text": "the last termination reason is Error container=client pod=client-5d4f8f9d6-m264s",
+          "Text": "the last termination reason is Error container=client pod=client-5d4f8f9d6-qkcqh",
           "KubernetesDoc": "",
           "Sensitive": []
         }

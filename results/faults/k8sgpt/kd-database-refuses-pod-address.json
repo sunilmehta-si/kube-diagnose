@@ -14,11 +14,11 @@
           "Sensitive": [
             {
               "Unmasked": "kd-database-refuses-pod-address",
-              "Masked": "Sk00Jy9LYypUVkNxSyFRRCIqYWEsZzlJcj4lKWk6Tg=="
+              "Masked": "JjJaV2VsR2wwNVRtS3VmTXUiZjFELigwQEdoeixMXQ=="
             },
             {
               "Unmasked": "api",
-              "Masked": "IzFs"
+              "Masked": "bVdP"
             }
           ]
         }
@@ -28,10 +28,10 @@
     },
     {
       "kind": "Pod",
-      "name": "kd-database-refuses-pod-address/api-6897dff94f-hq78k",
+      "name": "kd-database-refuses-pod-address/api-6897dff94f-68bbh",
       "error": [
         {
-          "Text": "the last termination reason is Error container=api pod=api-6897dff94f-hq78k",
+          "Text": "the last termination reason is Error container=api pod=api-6897dff94f-68bbh",
           "KubernetesDoc": "",
           "Sensitive": []
         }

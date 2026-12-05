@@ -2,7 +2,7 @@
   "provider": "",
   "errors": null,
   "status": "ProblemDetected",
-  "problems": 2,
+  "problems": 3,
   "results": [
     {
       "kind": "Deployment",
@@ -14,11 +14,25 @@
           "Sensitive": [
             {
               "Unmasked": "kd-missing-configmap-volume",
-              "Masked": "LDwpRzlKSCNYXiZNUGRRKWsvaEdCUzh1IWla"
+              "Masked": "JGIlVztHaD4sQ3VbJEVYbk8yalc1b2FOMHNr"
             },
             {
               "Unmasked": "web",
-              "Masked": "N3Z4"
+              "Masked": "KUJm"
+            }
+          ]
+        },
+        {
+          "Text": "Deployment kd-missing-configmap-volume/web has condition Progressing=False, reason ProgressDeadlineExceeded: ReplicaSet \"web-6cfc54975f\" has timed out progressing.",
+          "KubernetesDoc": "",
+          "Sensitive": [
+            {
+              "Unmasked": "kd-missing-configmap-volume",
+              "Masked": "RUxNNCopMThmSjkhM2EydDsxdVZid1JtaT1V"
+            },
+            {
+              "Unmasked": "web",
+              "Masked": "eDlr"
             }
           ]
         }
@@ -28,7 +42,7 @@
     },
     {
       "kind": "Pod",
-      "name": "kd-missing-configmap-volume/web-6cfc54975f-xkb8k",
+      "name": "kd-missing-configmap-volume/web-6cfc54975f-mmst6",
       "error": [
         {
           "Text": "MountVolume.SetUp failed for volume \"config\" : configmap \"nginx-conf\" not found",

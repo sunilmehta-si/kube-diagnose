@@ -14,11 +14,11 @@
           "Sensitive": [
             {
               "Unmasked": "kd-docker-socket-on-containerd",
-              "Masked": "J3pLWilna2d5LXlVcUF1Oj1xTmgiJUlMOWhwOHZT"
+              "Masked": "RX0zVHh6Vl9RfSlNcE9ANFVxRSE6ZWFuVzk0OX02"
             },
             {
               "Unmasked": "image-builder",
-              "Masked": "azRMMShldkh3dTRmcQ=="
+              "Masked": "VFR1JCVqYilpIVJMdQ=="
             }
           ]
         }
@@ -28,7 +28,7 @@
     },
     {
       "kind": "Pod",
-      "name": "kd-docker-socket-on-containerd/image-builder-86979f57d7-tn7x9",
+      "name": "kd-docker-socket-on-containerd/image-builder-86979f57d7-hrg5d",
       "error": [
         {
           "Text": "MountVolume.SetUp failed for volume \"docker\" : hostPath type check failed, /var/run/docker.sock is not a socket file, unable to determine its type: path \"/var/run/docker.sock\" does not exist",

@@ -14,11 +14,11 @@
           "Sensitive": [
             {
               "Unmasked": "app",
-              "Masked": "bCN5"
+              "Masked": "TmJa"
             },
             {
               "Unmasked": "reporting-analytics",
-              "Masked": "bzhaYSF4P00tVCNMRDI2Y1hxUA=="
+              "Masked": "TDAua3EoLkQ3TE1RbiVqNDgscw=="
             }
           ]
         }
@@ -36,11 +36,11 @@
           "Sensitive": [
             {
               "Unmasked": "reporting-analytics-worker-0",
-              "Masked": "a3RZY21VMSRXcWd3VmxSSWhadXtCSiFRZGlMSw=="
+              "Masked": "JEQpR3pjJHUqTmNGKHttcjVoKC0wNSN1d00wTg=="
             },
             {
               "Unmasked": "kd-pod-fqdn-too-long",
-              "Masked": "OjdrPjI6RkBjNlNubFk2a0ZSOHQ="
+              "Masked": "LzEwTC13VzgwLXRzPWxVKD1jZmQ="
             }
           ]
         }

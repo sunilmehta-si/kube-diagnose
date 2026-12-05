@@ -14,11 +14,11 @@
           "Sensitive": [
             {
               "Unmasked": "kd-service-target-port-not-listening",
-              "Masked": "IWFyelpPRjllSjc+QUoqdVBkKC4lS01TTUltd10jbG00NC0u"
+              "Masked": "RG4pTSFoe1BMUUdBM2U2U3UtXztpeURrYXVGaiJlWW1peVRK"
             },
             {
               "Unmasked": "client",
-              "Masked": "NVIkWGs3"
+              "Masked": "PWtJMVQj"
             }
           ]
         }
@@ -28,10 +28,10 @@
     },
     {
       "kind": "Pod",
-      "name": "kd-service-target-port-not-listening/client-5fb6f4d88d-8f9n9",
+      "name": "kd-service-target-port-not-listening/client-5fb6f4d88d-2xtvm",
       "error": [
         {
-          "Text": "the last termination reason is Error container=client pod=client-5fb6f4d88d-8f9n9",
+          "Text": "the termination reason is Error exitCode=1 container=client pod=client-5fb6f4d88d-2xtvm",
           "KubernetesDoc": "",
           "Sensitive": []
         }

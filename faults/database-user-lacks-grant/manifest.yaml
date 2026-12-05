@@ -1,0 +1,127 @@
+# The namespace's PostgreSQL makes shop its owner and an init script adds user app with no grants; the api Deployment logs in as app and creates a table in schema public, which since PostgreSQL 15 only the owner may, so the server refuses it and the app exits.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: kd-database-user-lacks-grant
+
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: db-admin
+  namespace: kd-database-user-lacks-grant
+stringData:
+  password: kd-admin-1
+
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: app-db
+  namespace: kd-database-user-lacks-grant
+stringData:
+  password: kd-app-1
+
+---
+# Runs once, when the server initialises its empty data directory: a login for the app, and no grants.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: db-init
+  namespace: kd-database-user-lacks-grant
+data:
+  10-app-user.sh: |
+    psql -v ON_ERROR_STOP=1 --username "$POSTGRES_USER" --dbname "$POSTGRES_DB" -c "CREATE ROLE app LOGIN PASSWORD '$APP_PASSWORD'"
+
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: db
+  namespace: kd-database-user-lacks-grant
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: db
+  template:
+    metadata:
+      labels:
+        app: db
+    spec:
+      containers:
+        - name: postgres
+          image: docker.io/library/postgres:18.6-alpine@sha256:9ba53c7d41ea093baf5c1ba635ba5434c4f979880527d49bb7d9237d3193085b
+          env:
+            - name: POSTGRES_USER
+              value: shop
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: db-admin
+                  key: password
+            - name: APP_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: app-db
+                  key: password
+          ports:
+            - containerPort: 5432
+          readinessProbe:
+            exec:
+              command: ["pg_isready", "-U", "shop"]
+            periodSeconds: 5
+          volumeMounts:
+            - name: init
+              mountPath: /docker-entrypoint-initdb.d
+      volumes:
+        - name: init
+          configMap:
+            name: db-init
+
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: db
+  namespace: kd-database-user-lacks-grant
+spec:
+  selector:
+    app: db
+  ports:
+    - port: 5432
+      targetPort: 5432
+
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: api
+  namespace: kd-database-user-lacks-grant
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: api
+  template:
+    metadata:
+      labels:
+        app: api
+    spec:
+      containers:
+        - name: api
+          image: docker.io/library/postgres:18.6-alpine@sha256:9ba53c7d41ea093baf5c1ba635ba5434c4f979880527d49bb7d9237d3193085b
+          # psql as the app: it waits for the server, creates its table once and exits with psql's error.
+          command: ["sh", "-c", "until pg_isready -q; do sleep 1; done; exec psql -c 'create table orders (id int)'"]
+          env:
+            - name: PGHOST
+              value: db
+            - name: PGUSER
+              value: app
+            - name: PGDATABASE
+              value: shop
+            - name: PGPASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: app-db
+                  key: password

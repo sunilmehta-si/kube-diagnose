@@ -1,0 +1,14 @@
+{
+  "namespace": "kd-redis-cluster-never-created",
+  "description": "The namespace's Redis runs with --cluster-enabled yes and was never joined into a cluster (no redis-cli --cluster create), so no node serves a hash slot; the api Deployment's first write is refused with CLUSTERDOWN and the app exits.",
+  "rule": "KD441",
+  "object": "Deployment/api",
+  "keywords": [
+    [
+      "CLUSTERDOWN"
+    ],
+    [
+      "cluster-enabled"
+    ]
+  ]
+}

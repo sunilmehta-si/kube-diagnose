@@ -3,6 +3,7 @@ package diagnose
 import (
 	"fmt"
 	"regexp"
+	"strings"
 
 	"github.com/sunilmehta-si/kube-diagnose/internal/kube"
 )
@@ -67,4 +68,75 @@ func openFileLimit(p kube.Pod, cs kube.ContainerStatus, lines []string, ev []Evi
 	cause := fmt.Sprintf("container %s exits because it is at its limit of open files and sockets (EMFILE). No field of a pod sets that limit: the container has the one its node's container runtime runs with, whose soft value is often 1024", cs.Name)
 	fix := "Have the app raise its own soft limit to the hard one when it starts (most servers have a setting: worker_rlimit_nofile for nginx; ulimit -n in an entrypoint script works too), and look for a leak if the count only ever grows (connections or files never closed). A higher hard limit is the container runtime's configuration on the node (LimitNOFILE of containerd)."
 	return newProblem(p, cs.Name, "KD352", "Container is at its limit of open files", Critical, fmt.Sprintf("%s; its log says: %q", cause, clip(line, 200)), "nofile", fix, ev...)
+}
+
+// reKernelRefused is a server that checks the node's kernel at start and refuses one it knows to break it: MongoDB 8,
+// whose tcmalloc violates the rseq ABI that Linux 6.19 began to enforce.
+var reKernelRefused = regexp.MustCompile(`MongoDB cannot start: Linux kernel versions ([\d.]+) and newer has a known incompatibility with this version of MongoDB\. See (\S+?) for`)
+
+// kernelRefused is KD446: the container's server refuses to run on the node's kernel. Every pod of the image fails
+// alike on such nodes and runs on the others, so the node's kernel is named with the nodes that have another.
+func kernelRefused(ix *index, p kube.Pod, cs kube.ContainerStatus, lines []string, ev []Evidence) *problem {
+	line, m := lastMatch(lines, reKernelRefused)
+	if m == nil {
+		return nil
+	}
+	c, _ := containerSpec(p, cs.Name)
+	cause := fmt.Sprintf("container %s exits at start because MongoDB refuses to run on Linux %s or newer, which breaks its memory allocator (%s)", cs.Name, m[1], m[2])
+	var older []string
+	for _, n := range ix.s.Nodes {
+		k := n.Status.NodeInfo.KernelVersion
+		if n.Metadata.Name == p.Spec.NodeName {
+			if k != "" {
+				cause += fmt.Sprintf("; node %s runs kernel %s", n.Metadata.Name, k)
+				if n.Status.NodeInfo.OSImage != "" {
+					cause += " (" + n.Status.NodeInfo.OSImage + ")"
+				}
+			}
+			ev = append(ev, Evidence{Object: kube.Ref{Kind: "Node", Name: n.Metadata.Name}, What: "the node's kernel", Command: cmdGet("node", "", n.Metadata.Name, "{.status.nodeInfo.kernelVersion}")})
+		} else if k != "" && !kernelAtLeast(k, m[1]) {
+			older = append(older, n.Metadata.Name)
+		}
+	}
+	if len(older) > 0 {
+		cause += fmt.Sprintf("; nodes with an older kernel: %s", strings.Join(older, ", "))
+	}
+	cause += fmt.Sprintf("; the image is %s", c.Image)
+	fix := fmt.Sprintf("Run a MongoDB release that supports this kernel (the ticket %s lists the fixed versions), or keep the pod on nodes with a kernel before %s (a node label and nodeSelector) until the image is upgraded. Upgrading the node's kernel within its series may not help: the check is by version.", m[2], m[1])
+	return newProblem(p, cs.Name, "KD446", "Server refuses to run on the node's kernel", Critical,
+		fmt.Sprintf("%s%s; its log says: %q", cause, initNote(p, cs.Name), clip(line, 240)), "kernel|"+m[1], fix, ev...)
+}
+
+// kernelAtLeast reports whether kernel release k (6.19.2-generic) is at least version v (6.19).
+func kernelAtLeast(k, v string) bool {
+	num := func(s string) []int {
+		var out []int
+		for _, f := range strings.Split(s, ".") {
+			n := 0
+			i := 0
+			for i < len(f) && f[i] >= '0' && f[i] <= '9' {
+				n = n*10 + int(f[i]-'0')
+				i++
+			}
+			if i == 0 {
+				break
+			}
+			out = append(out, n)
+			if i < len(f) {
+				break
+			}
+		}
+		return out
+	}
+	a, b := num(k), num(v)
+	for i := 0; i < len(b); i++ {
+		x := 0
+		if i < len(a) {
+			x = a[i]
+		}
+		if x != b[i] {
+			return x > b[i]
+		}
+	}
+	return true
 }

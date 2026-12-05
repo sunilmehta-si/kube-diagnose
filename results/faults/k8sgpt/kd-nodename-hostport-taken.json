@@ -14,11 +14,11 @@
           "Sensitive": [
             {
               "Unmasked": "kd-nodename-hostport-taken",
-              "Masked": "PEt5SWp3JnlAN2JJVWpQNntRIjw8MFg+WXk="
+              "Masked": "aXwtTnVLSHFkcVpyb0pDZjMjKXBUSUdwMHk="
             },
             {
               "Unmasked": "agent",
-              "Masked": "czU4UDc="
+              "Masked": "LmcreXM="
             }
           ]
         }

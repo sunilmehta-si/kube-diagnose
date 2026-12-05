@@ -1,0 +1,14 @@
+{
+  "namespace": "kd-postgres-init-script-default-role",
+  "description": "The db Deployment's PostgreSQL makes shop its superuser (POSTGRES_USER), and its init script runs psql with no --username, so it logs in as psql's default role postgres, which the image never created; the script fails and the server exits before it starts.",
+  "rule": "KD445",
+  "object": "Deployment/db",
+  "keywords": [
+    [
+      "init script"
+    ],
+    [
+      "POSTGRES_USER"
+    ]
+  ]
+}

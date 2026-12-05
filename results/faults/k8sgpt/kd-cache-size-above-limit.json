@@ -5,6 +5,19 @@
   "problems": 2,
   "results": [
     {
+      "kind": "Pod",
+      "name": "kd-cache-size-above-limit/cache-7cfcf9d74d-bbhwq",
+      "error": [
+        {
+          "Text": "the last termination reason is OOMKilled container=cache pod=cache-7cfcf9d74d-bbhwq",
+          "KubernetesDoc": "",
+          "Sensitive": []
+        }
+      ],
+      "details": "",
+      "parentObject": "Deployment/cache"
+    },
+    {
       "kind": "Deployment",
       "name": "kd-cache-size-above-limit/cache",
       "error": [
@@ -14,30 +27,17 @@
           "Sensitive": [
             {
               "Unmasked": "kd-cache-size-above-limit",
-              "Masked": "eEUhcXowWzxKT0M2bj45QnldU2ZxelRCWg=="
+              "Masked": "fTBKIjB9WTIhKSJadTZqVUJPKzFhTGUlMQ=="
             },
             {
               "Unmasked": "cache",
-              "Masked": "SypPeW0="
+              "Masked": "dVhBR1I="
             }
           ]
         }
       ],
       "details": "",
       "parentObject": ""
-    },
-    {
-      "kind": "Pod",
-      "name": "kd-cache-size-above-limit/cache-7cfcf9d74d-5pqps",
-      "error": [
-        {
-          "Text": "the termination reason is OOMKilled exitCode=137 container=cache pod=cache-7cfcf9d74d-5pqps",
-          "KubernetesDoc": "",
-          "Sensitive": []
-        }
-      ],
-      "details": "",
-      "parentObject": "Deployment/cache"
     }
   ]
 }

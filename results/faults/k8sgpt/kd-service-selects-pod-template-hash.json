@@ -14,11 +14,11 @@
           "Sensitive": [
             {
               "Unmasked": "app",
-              "Masked": "TVBo"
+              "Masked": "YilC"
             },
             {
               "Unmasked": "web",
-              "Masked": "LTBV"
+              "Masked": "T2gy"
             }
           ]
         },
@@ -28,11 +28,11 @@
           "Sensitive": [
             {
               "Unmasked": "pod-template-hash",
-              "Masked": "dXhWUTFtTXFJe3BZUl94O2Q="
+              "Masked": "KEpPVkx4TjM+NDRSMzRQMnk="
             },
             {
               "Unmasked": "5d9f7c6b8d",
-              "Masked": "I09vc0A5OCliPQ=="
+              "Masked": "NUBvYl88YjVKUw=="
             }
           ]
         }

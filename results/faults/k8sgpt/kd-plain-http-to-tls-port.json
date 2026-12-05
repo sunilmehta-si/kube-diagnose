@@ -14,11 +14,11 @@
           "Sensitive": [
             {
               "Unmasked": "kd-plain-http-to-tls-port",
-              "Masked": "OmhZISJhYnZTQWkiZG4nKURhejZfbCRWVQ=="
+              "Masked": "Q2ZKdzp0cGsxOD9fZmNrXzI4YUluUSJkKA=="
             },
             {
               "Unmasked": "web",
-              "Masked": "bWpV"
+              "Masked": "MHd4"
             }
           ]
         }
@@ -28,10 +28,10 @@
     },
     {
       "kind": "Pod",
-      "name": "kd-plain-http-to-tls-port/web-b5d94648d-lwvlg",
+      "name": "kd-plain-http-to-tls-port/web-b5d94648d-kx8gj",
       "error": [
         {
-          "Text": "the termination reason is Error exitCode=1 container=web pod=web-b5d94648d-lwvlg",
+          "Text": "the last termination reason is Error container=web pod=web-b5d94648d-kx8gj",
           "KubernetesDoc": "",
           "Sensitive": []
         }

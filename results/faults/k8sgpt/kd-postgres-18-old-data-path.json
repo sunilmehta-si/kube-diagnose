@@ -1,0 +1,43 @@
+{
+  "provider": "",
+  "errors": null,
+  "status": "ProblemDetected",
+  "problems": 2,
+  "results": [
+    {
+      "kind": "Deployment",
+      "name": "kd-postgres-18-old-data-path/db",
+      "error": [
+        {
+          "Text": "Deployment kd-postgres-18-old-data-path/db has 1 replicas but 0 are available with status running",
+          "KubernetesDoc": "",
+          "Sensitive": [
+            {
+              "Unmasked": "kd-postgres-18-old-data-path",
+              "Masked": "IjF8XjUjaSNGKlZpNS80fSovYWJ2Vn1QITZOXg=="
+            },
+            {
+              "Unmasked": "db",
+              "Masked": "VEA="
+            }
+          ]
+        }
+      ],
+      "details": "",
+      "parentObject": ""
+    },
+    {
+      "kind": "Pod",
+      "name": "kd-postgres-18-old-data-path/db-5cc99c5c4c-vcvqz",
+      "error": [
+        {
+          "Text": "the last termination reason is Error container=postgres pod=db-5cc99c5c4c-vcvqz",
+          "KubernetesDoc": "",
+          "Sensitive": []
+        }
+      ],
+      "details": "",
+      "parentObject": "Deployment/db"
+    }
+  ]
+}

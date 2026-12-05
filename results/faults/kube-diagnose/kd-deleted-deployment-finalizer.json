@@ -4,7 +4,7 @@
   "namespaces": [
     "kd-deleted-deployment-finalizer"
   ],
-  "collectedAt": "2026-12-04 06:23 UTC",
+  "collectedAt": "2026-12-05 06:20 UTC",
   "findings": [
     {
       "rule": "KD198",
@@ -15,7 +15,7 @@
         "namespace": "kd-deleted-deployment-finalizer",
         "name": "web"
       },
-      "cause": "Deployment web was deleted 5m0s ago and is still there: finalizer backups.example.com/snapshot has not been removed, and an object with a finalizer is not deleted until it is; its 2 pods keep running, but nothing manages them now: a deleted Deployment is not scaled, rolled out or repaired",
+      "cause": "Deployment web was deleted 8m0s ago and is still there: finalizer backups.example.com/snapshot has not been removed, and an object with a finalizer is not deleted until it is; its 2 pods keep running, but nothing manages them now: a deleted Deployment is not scaled, rolled out or repaired",
       "evidence": [
         {
           "object": {
@@ -23,7 +23,7 @@
             "namespace": "kd-deleted-deployment-finalizer",
             "name": "web"
           },
-          "what": "Deployment web has a deletionTimestamp (2026-12-04T06:18:24Z) and finalizers backups.example.com/snapshot",
+          "what": "Deployment web has a deletionTimestamp (2026-12-05T06:12:09Z) and finalizers backups.example.com/snapshot",
           "command": "kubectl get deployment web -n kd-deleted-deployment-finalizer -o jsonpath='{.metadata.deletionTimestamp}{\" \"}{.metadata.finalizers}'"
         }
       ],

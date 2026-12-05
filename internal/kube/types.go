@@ -676,9 +676,12 @@ type Node struct {
 		Conditions  []Condition       `json:"conditions,omitempty"`
 		Allocatable map[string]string `json:"allocatable,omitempty"`
 		Capacity    map[string]string `json:"capacity,omitempty"`
-		// NodeInfo.ContainerRuntimeVersion names the runtime the kubelet uses, such as containerd://2.1.4.
+		// NodeInfo.ContainerRuntimeVersion names the runtime the kubelet uses, such as containerd://2.1.4;
+		// KernelVersion the node's Linux kernel, such as 6.19.2-generic.
 		NodeInfo struct {
 			ContainerRuntimeVersion string `json:"containerRuntimeVersion,omitempty"`
+			KernelVersion           string `json:"kernelVersion,omitempty"`
+			OSImage                 string `json:"osImage,omitempty"`
 		} `json:"nodeInfo"`
 	} `json:"status"`
 }

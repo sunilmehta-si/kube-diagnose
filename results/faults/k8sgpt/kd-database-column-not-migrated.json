@@ -1,0 +1,43 @@
+{
+  "provider": "",
+  "errors": null,
+  "status": "ProblemDetected",
+  "problems": 2,
+  "results": [
+    {
+      "kind": "Deployment",
+      "name": "kd-database-column-not-migrated/api",
+      "error": [
+        {
+          "Text": "Deployment kd-database-column-not-migrated/api has 1 replicas but 0 are available with status running",
+          "KubernetesDoc": "",
+          "Sensitive": [
+            {
+              "Unmasked": "kd-database-column-not-migrated",
+              "Masked": "T1diaE0vPFAteTl3WjRELUpoaCFnM0xGR3deKkp3cw=="
+            },
+            {
+              "Unmasked": "api",
+              "Masked": "aEhI"
+            }
+          ]
+        }
+      ],
+      "details": "",
+      "parentObject": ""
+    },
+    {
+      "kind": "Pod",
+      "name": "kd-database-column-not-migrated/api-776dd4f4-drxjh",
+      "error": [
+        {
+          "Text": "the termination reason is Error exitCode=1 container=api pod=api-776dd4f4-drxjh",
+          "KubernetesDoc": "",
+          "Sensitive": []
+        }
+      ],
+      "details": "",
+      "parentObject": "Deployment/api"
+    }
+  ]
+}

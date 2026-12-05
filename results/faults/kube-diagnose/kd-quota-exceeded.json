@@ -4,7 +4,7 @@
   "namespaces": [
     "kd-quota-exceeded"
   ],
-  "collectedAt": "2026-12-04 06:31 UTC",
+  "collectedAt": "2026-12-05 06:36 UTC",
   "findings": [
     {
       "rule": "KD170",
@@ -23,8 +23,8 @@
             "namespace": "kd-quota-exceeded",
             "name": "web-54b9bbc47f"
           },
-          "what": "event FailedCreate (10 times)",
-          "detail": "(combined from similar events): Error creating: pods \"web-54b9bbc47f-tjsl7\" is forbidden: exceeded quota: pod-limit, requested: pods=1, used: pods=1, limited: pods=1",
+          "what": "event FailedCreate",
+          "detail": "Error creating: pods \"web-54b9bbc47f-ppwl8\" is forbidden: exceeded quota: pod-limit, requested: pods=1, used: pods=1, limited: pods=1",
           "command": "kubectl get events -n kd-quota-exceeded --field-selector involvedObject.kind=ReplicaSet,involvedObject.name=web-54b9bbc47f"
         },
         {

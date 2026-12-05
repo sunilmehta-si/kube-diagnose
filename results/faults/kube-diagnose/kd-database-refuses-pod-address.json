@@ -4,7 +4,7 @@
   "namespaces": [
     "kd-database-refuses-pod-address"
   ],
-  "collectedAt": "2026-12-04 06:23 UTC",
+  "collectedAt": "2026-12-05 06:19 UTC",
   "findings": [
     {
       "rule": "KD413",
@@ -15,35 +15,35 @@
         "namespace": "kd-database-refuses-pod-address",
         "name": "api"
       },
-      "cause": "container api exits because PostgreSQL's pg_hba.conf has no line that lets user shop connect to database shop from 10.244.0.37, the pod's own address, which changes with every new pod; the database pod db-b6d4f48dd-pjpsl reads pg_hba.conf from ConfigMap db-hba; the connection is unencrypted, and where the lines that match are hostssl, the server takes only TLS from there; its log says: \"psql: error: connection to server at \\\"db\\\" (10.96.159.30), port 5432 failed: FATAL:  no pg_hba.conf entry for host \\\"10.244.0.37\\\", user \\\"shop\\\", database \\\"shop\\\", no encryption\"; Deployment api has 0 of 1 replicas ready",
+      "cause": "container api exits because PostgreSQL's pg_hba.conf has no line that lets user shop connect to database shop from 10.244.0.39, the pod's own address, which changes with every new pod; the database pod db-b6d4f48dd-8cc2q reads pg_hba.conf from ConfigMap db-hba; the connection is unencrypted, and where the lines that match are hostssl, the server takes only TLS from there; its log says: \"psql: error: connection to server at \\\"db\\\" (10.96.179.122), port 5432 failed: FATAL:  no pg_hba.conf entry for host \\\"10.244.0.39\\\", user \\\"shop\\\", database \\\"shop\\\", no encryption\"; Deployment api has 0 of 1 replicas ready",
       "evidence": [
         {
           "object": {
             "kind": "Pod",
             "namespace": "kd-database-refuses-pod-address",
-            "name": "api-6897dff94f-hq78k"
+            "name": "api-6897dff94f-68bbh"
           },
-          "what": "container api exited with code 2 (Error), restarted 5 times",
-          "command": "kubectl get pod api-6897dff94f-hq78k -n kd-database-refuses-pod-address -o jsonpath='{.status.containerStatuses[?(@.name==\"api\")].lastState.terminated}'"
+          "what": "container api exited with code 2 (Error), restarted 6 times",
+          "command": "kubectl get pod api-6897dff94f-68bbh -n kd-database-refuses-pod-address -o jsonpath='{.status.containerStatuses[?(@.name==\"api\")].lastState.terminated}'"
         },
         {
           "object": {
             "kind": "Pod",
             "namespace": "kd-database-refuses-pod-address",
-            "name": "api-6897dff94f-hq78k"
+            "name": "api-6897dff94f-68bbh"
           },
           "what": "last lines of container api's log (run that exited)",
-          "detail": "psql: error: connection to server at \"db\" (10.96.159.30), port 5432 failed: FATAL:  no pg_hba.conf entry for host \"10.244.0.37\", user \"shop\", database \"shop\", no encryption",
-          "command": "kubectl logs api-6897dff94f-hq78k -n kd-database-refuses-pod-address -c api --tail=20 --previous"
+          "detail": "psql: error: connection to server at \"db\" (10.96.179.122), port 5432 failed: FATAL:  no pg_hba.conf entry for host \"10.244.0.39\", user \"shop\", database \"shop\", no encryption",
+          "command": "kubectl logs api-6897dff94f-68bbh -n kd-database-refuses-pod-address -c api --tail=20 --previous"
         },
         {
           "object": {
             "kind": "Pod",
             "namespace": "kd-database-refuses-pod-address",
-            "name": "api-6897dff94f-hq78k"
+            "name": "api-6897dff94f-68bbh"
           },
           "what": "container api's variables and where they come from",
-          "command": "kubectl get pod api-6897dff94f-hq78k -n kd-database-refuses-pod-address -o jsonpath='{.spec.containers[?(@.name==\"api\")].env}'"
+          "command": "kubectl get pod api-6897dff94f-68bbh -n kd-database-refuses-pod-address -o jsonpath='{.spec.containers[?(@.name==\"api\")].env}'"
         }
       ],
       "fix": "Add a line to key pg_hba.conf of ConfigMap db-hba (a ConfigMap volume is updated in place within a minute, a subPath mount never) for the pod network's address range, not one pod's address (host shop shop \u003cpod CIDR\u003e scram-sha-256), and reload the server (SELECT pg_reload_conf()). If the server is meant to take TLS only, have the app ask for it: sslmode=require in its connection string, or PGSSLMODE=require.",
@@ -51,7 +51,7 @@
         {
           "kind": "Pod",
           "namespace": "kd-database-refuses-pod-address",
-          "name": "api-6897dff94f-hq78k"
+          "name": "api-6897dff94f-68bbh"
         }
       ]
     }

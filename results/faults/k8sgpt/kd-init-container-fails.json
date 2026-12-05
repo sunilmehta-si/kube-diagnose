@@ -2,7 +2,7 @@
   "provider": "",
   "errors": null,
   "status": "ProblemDetected",
-  "problems": 2,
+  "problems": 3,
   "results": [
     {
       "kind": "Deployment",
@@ -14,11 +14,25 @@
           "Sensitive": [
             {
               "Unmasked": "kd-init-container-fails",
-              "Masked": "LFA2c1BLQz54eWFZYzdfVignWDR4Vms="
+              "Masked": "X3pST2xZcHZKfChGLz5MTCtnZittJD0="
             },
             {
               "Unmasked": "web",
-              "Masked": "KFYt"
+              "Masked": "MSwl"
+            }
+          ]
+        },
+        {
+          "Text": "Deployment kd-init-container-fails/web has condition Progressing=False, reason ProgressDeadlineExceeded: ReplicaSet \"web-845dc8755d\" has timed out progressing.",
+          "KubernetesDoc": "",
+          "Sensitive": [
+            {
+              "Unmasked": "kd-init-container-fails",
+              "Masked": "MzRkNEdhX0RoLElTM30kR2VwVTdYIVk="
+            },
+            {
+              "Unmasked": "web",
+              "Masked": "dEle"
             }
           ]
         }
@@ -28,10 +42,10 @@
     },
     {
       "kind": "Pod",
-      "name": "kd-init-container-fails/web-845dc8755d-tmw5q",
+      "name": "kd-init-container-fails/web-845dc8755d-vd9v8",
       "error": [
         {
-          "Text": "the last termination reason is Error container=wait-for-db pod=web-845dc8755d-tmw5q",
+          "Text": "the last termination reason is Error container=wait-for-db pod=web-845dc8755d-vd9v8",
           "KubernetesDoc": "",
           "Sensitive": []
         }

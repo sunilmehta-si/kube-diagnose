@@ -73,6 +73,10 @@ func TestDatabaseRefusesTheAppsCredentials(t *testing.T) {
 		{"ReplyError: NOAUTH Authentication required.", "Redis requires a password and the app sent none"},
 		{"MongoServerError: Authentication failed.", "MongoDB refuses"},
 		{"amqp.exceptions.AccessRefused: ACCESS_REFUSED - Login was refused using authentication mechanism PLAIN", "RabbitMQ refuses"},
+		{`elasticsearch.AuthenticationException: AuthenticationException(401, 'security_exception', 'unable to authenticate user [app] for REST request [/orders/_doc]')`, "Elasticsearch refuses user app's password"},
+		{`{"error":{"root_cause":[{"type":"security_exception","reason":"missing authentication credentials for REST request [/_bulk]"}]},"status":401}`, "Elasticsearch requires a password and the app sent none"},
+		{"org.apache.kafka.common.errors.SaslAuthenticationException: Authentication failed during authentication due to invalid credentials with SASL mechanism SCRAM-SHA-512", "Kafka refuses"},
+		{"nats: Authorization Violation", "NATS refuses"},
 	} {
 		s.Logs[0].Lines = []string{tc.line}
 		expect(t, only(t, Diagnose(s)), "KD410", "Deployment shop/web", tc.has)
@@ -209,4 +213,283 @@ func TestAppWritesToAReadOnlyReplica(t *testing.T) {
 			t.Errorf("%s: fix %q", tc.has, f.Fix)
 		}
 	}
+}
+
+func TestAppQueriesATableTheDatabaseDoesNotHave(t *testing.T) {
+	s := limitApp(`ERROR:  relation "orders" does not exist`, `LINE 1: select count(*) from orders`)
+	f := only(t, Diagnose(s))
+	expect(t, f, "KD415", "Deployment shop/web", "PostgreSQL has no table orders", "nothing in the namespace runs migrations")
+	if !strings.Contains(f.Fix, "pre-install and pre-upgrade hook") {
+		t.Errorf("fix %q", f.Fix)
+	}
+
+	// The migration Job failed, has not finished, or succeeded against something else.
+	var j kube.Job
+	j.Metadata = kube.ObjectMeta{Name: "shop-migrate", Namespace: "shop"}
+	j.Spec.Template.Spec.Containers = []kube.Container{{Name: "migrate", Command: []string{"alembic", "upgrade", "head"}}}
+	j.Status.Failed = 6
+	s.Jobs = []kube.Job{j}
+	f = only(t, Diagnose(s))
+	expect(t, f, "KD415", "Deployment shop/web", "Job shop-migrate, which runs the migrations, failed")
+	if !strings.Contains(f.Fix, "kubectl logs job/") || !hasEvidence(f, "Job shop/shop-migrate") {
+		t.Errorf("fix %q, evidence %+v", f.Fix, f.Evidence)
+	}
+	s.Jobs[0].Status.Failed, s.Jobs[0].Status.Active = 1, 1
+	expect(t, only(t, Diagnose(s)), "KD415", "Deployment shop/web", "has not finished: the app started before its schema was made")
+	s.Jobs[0].Status.Active, s.Jobs[0].Status.Succeeded = 0, 1
+	expect(t, only(t, Diagnose(s)), "KD415", "Deployment shop/web", "succeeded, so it migrated a database or schema other than the one the app queries")
+	// A Job that runs something else is not a migration.
+	s.Jobs[0].Metadata.Name, s.Jobs[0].Spec.Template.Spec.Containers[0].Command = "report", []string{"python3", "report.py"}
+	expect(t, only(t, Diagnose(s)), "KD415", "Deployment shop/web", "nothing in the namespace runs migrations")
+	s.Jobs = nil
+
+	for _, tc := range []struct{ line, has string }{
+		{"pymysql.err.ProgrammingError: (1146, \"Table 'shop.orders' doesn't exist\")", "MySQL has no table orders"},
+		{"sqlite3.OperationalError: no such table: orders", "SQLite has no table orders"},
+		{`django.db.utils.ProgrammingError: relation "shop_order" does not exist`, "PostgreSQL has no table shop_order"},
+	} {
+		s.Logs[0].Lines = []string{tc.line}
+		expect(t, only(t, Diagnose(s)), "KD415", "Deployment shop/web", tc.has)
+	}
+}
+
+func TestAppQueriesAColumnTheDatabaseDoesNotHave(t *testing.T) {
+	s := limitApp(`psycopg.errors.UndefinedColumn: column "discount" of relation "orders" does not exist`, `LINE 1: select id, discount from orders`)
+	f := only(t, Diagnose(s))
+	expect(t, f, "KD419", "Deployment shop/web", "PostgreSQL's table orders has no column discount", "is behind the code the image runs", "nothing in the namespace runs migrations")
+	if !strings.Contains(f.Fix, "roll the image back") {
+		t.Errorf("fix %q", f.Fix)
+	}
+
+	// An init container ran the migrations: they reached another database, or an older revision.
+	s.Pods[0].Spec.InitContainers = []kube.Container{{Name: "migrate", Command: []string{"flyway", "migrate"}}}
+	expect(t, only(t, Diagnose(s)), "KD419", "Deployment shop/web", "init container migrate runs the migrations", "a revision without this column")
+	s.Pods[0].Spec.InitContainers = nil
+
+	for _, tc := range []struct{ line, has string }{
+		{`pymysql.err.OperationalError: (1054, "Unknown column 'discount' in 'field list'")`, "the table it queries in MySQL has no column discount"},
+		{"sqlite3.OperationalError: no such column: discount", "the table it queries in SQLite has no column discount"},
+		{"sqlite3.OperationalError: table orders has no column named discount", "SQLite's table orders has no column discount"},
+		{`ERROR:  column "discount" does not exist`, "the table it queries in PostgreSQL has no column discount"},
+	} {
+		s.Logs[0].Lines = []string{tc.line}
+		expect(t, only(t, Diagnose(s)), "KD419", "Deployment shop/web", tc.has)
+	}
+}
+
+func hasEvidence(f Finding, object string) bool {
+	for _, e := range f.Evidence {
+		if e.Object.String() == object {
+			return true
+		}
+	}
+	return false
+}
+
+func TestDatabaseRefusesTheAppsUserAStatement(t *testing.T) {
+	s := limitApp(`ERROR:  permission denied for schema public`, `LINE 1: create table orders (id int)`)
+	c := &s.Pods[0].Spec.Containers[0]
+	c.Env = []kube.EnvVar{{Name: "PGHOST", Value: "db"}, {Name: "PGUSER", Value: "app"}}
+	f := only(t, Diagnose(s))
+	expect(t, f, "KD416", "Deployment shop/web", "PostgreSQL refuses user app (PGUSER) a statement on schema public", "since PostgreSQL 15 only the database's owner may create in schema public")
+	if !strings.Contains(f.Fix, "ALTER DATABASE ... OWNER TO app") {
+		t.Errorf("fix %q", f.Fix)
+	}
+	// The namespace's postgres made another user the owner.
+	s.Pods = append(s.Pods, postgresPod(kube.EnvVar{Name: "POSTGRES_USER", Value: "shop"}))
+	s.Services = []kube.Service{service("db", map[string]string{"app": "db"}, port(5432))}
+	s.EndpointSlices = []kube.EndpointSlice{slice("db", 1)}
+	expect(t, only(t, Diagnose(s)), "KD416", "Deployment shop/web", "the database pod db-0's image made shop (POSTGRES_USER) the owner")
+	s.Pods, s.Services, s.EndpointSlices = s.Pods[:1], nil, nil
+
+	for _, tc := range []struct{ line, has string }{
+		{`psycopg.errors.InsufficientPrivilege: permission denied for table orders`, "a statement on table orders"},
+		{`ERROR:  must be owner of table orders`, "on table orders, which only its owner may change"},
+		{"ERROR 1142 (42000): INSERT command denied to user 'app'@'10.244.1.7' for table 'orders'", "MySQL refuses user app the INSERT statement on table orders"},
+		{"ERROR 1044 (42000): Access denied for user 'app'@'%' to database 'shop'", "MySQL lets user app log in and refuses it database shop"},
+		{"MongoServerError: not authorized on shop to execute command { insert: \"orders\", documents: [ { _id: 1 } ] }", "MongoDB refuses it the insert command on database shop"},
+		{"redis.exceptions.NoPermissionError: NOPERM User app has no permissions to run the 'flushdb' command", "Redis refuses ACL user app the flushdb command"},
+		{"ReplyError: NOPERM this user has no permissions to access one of the keys used as arguments", "Redis refuses its ACL user a command"},
+	} {
+		s.Logs[0].Lines = []string{tc.line}
+		expect(t, only(t, Diagnose(s)), "KD416", "Deployment shop/web", tc.has)
+	}
+	// MySQL's wrong password stays KD410.
+	s.Logs[0].Lines = []string{"ERROR 1045 (28000): Access denied for user 'app'@'10.244.1.7' (using password: YES)"}
+	expect(t, only(t, Diagnose(s)), "KD410", "Deployment shop/web")
+}
+
+func TestDatabaseDataFromAnotherVersion(t *testing.T) {
+	s := limitApp(`2026-12-05 09:12:44.101 UTC [1] FATAL:  database files are incompatible with server`,
+		`2026-12-05 09:12:44.101 UTC [1] DETAIL:  The data directory was initialized by PostgreSQL version 17, which is not compatible with this version 18.6.`)
+	db := &s.Pods[0]
+	db.Spec.Containers[0].Image = "docker.io/library/postgres:18.6-alpine@sha256:0123"
+	db.Spec.Containers[0].VolumeMounts = []kube.VolumeMount{{Name: "data", MountPath: "/var/lib/postgresql"}}
+	db.Spec.Volumes = []kube.Volume{{Name: "data", PersistentVolumeClaim: &kube.PVCVolumeSource{ClaimName: "data-db-0"}}}
+	f := only(t, Diagnose(s))
+	expect(t, f, "KD417", "Deployment shop/web", "made by PostgreSQL 17 and the image runs 18.6", "claim data-db-0 (volume data)", "the image is docker.io/library/postgres:18.6-alpine")
+	if !strings.Contains(f.Fix, "postgres:17") || !strings.Contains(f.Fix, "pg_upgrade") {
+		t.Errorf("fix %q", f.Fix)
+	}
+
+	// PostgreSQL 18's image with the volume at the old path, empty.
+	s.Logs[0].Lines = strings.Split(`Error: in 18+, these Docker images are configured to store database data in a
+       format which is compatible with "pg_ctlcluster" (specifically, using
+       major-version-specific directory names).  This better reflects how
+       PostgreSQL itself works, and how upgrades are to be performed.
+
+       See also https://github.com/docker-library/postgres/pull/1259
+
+       Counter to that, there appears to be PostgreSQL data in:
+         /var/lib/postgresql/data (unused mount/volume)
+
+       This is usually the result of upgrading the Docker image without`, "\n")
+	db.Spec.Containers[0].VolumeMounts[0].MountPath = "/var/lib/postgresql/data"
+	f = only(t, Diagnose(s))
+	expect(t, f, "KD417", "Deployment shop/web", "keeps its data under /var/lib/postgresql/18/docker", "it found /var/lib/postgresql/data (unused mount/volume)", "mounts claim data-db-0 (volume data) at /var/lib/postgresql/data")
+	if !strings.HasPrefix(f.Fix, "Mount the volume at /var/lib/postgresql instead") {
+		t.Errorf("fix %q", f.Fix)
+	}
+	// With an older major's data there.
+	s.Logs[0].Lines[8] = "         /var/lib/postgresql/data"
+	if f := only(t, Diagnose(s)); !strings.Contains(f.Fix, "run that major's image until it is upgraded") {
+		t.Errorf("fix %q", f.Fix)
+	}
+
+	s.Logs[0].Lines = []string{"2026-12-05T09:12:44.101Z 0 [ERROR] [MY-014061] [InnoDB] Invalid MySQL server downgrade: Cannot downgrade from 90500 to 80406. Downgrade is only permitted between patch releases."}
+	f = only(t, Diagnose(s))
+	expect(t, f, "KD417", "Deployment shop/web", "written by MySQL 90500 and the image runs the older 80406")
+	if !strings.Contains(f.Fix, "floats") {
+		t.Errorf("fix %q", f.Fix)
+	}
+	// Only the notice's tail is in the log the collector keeps.
+	s.Logs[0].Lines = strings.Split(`       Counter to that, there appears to be PostgreSQL data in:
+         /var/lib/postgresql/data (unused mount/volume)
+       This is usually the result of upgrading the Docker image without
+       upgrading the underlying database using "pg_upgrade" (which requires both
+       versions).`, "\n")
+	f = only(t, Diagnose(s))
+	expect(t, f, "KD417", "Deployment shop/web", "PostgreSQL 18's image keeps its data under /var/lib/postgresql/18/docker", "it found /var/lib/postgresql/data (unused mount/volume)")
+	if !strings.Contains(f.Fix, "Mount the volume at /var/lib/postgresql instead") {
+		t.Errorf("fix %q", f.Fix)
+	}
+}
+
+func TestImageMajor(t *testing.T) {
+	for in, want := range map[string]string{"postgres:18.6-alpine@sha256:01": "18", "postgres": "", "registry:5000/postgres:9.6": "9", "mysql:latest": "", "registry:5000/pg": ""} {
+		if got := imageMajor(in); got != want {
+			t.Errorf("imageMajor(%q) = %q; want %q", in, got, want)
+		}
+	}
+}
+
+func TestDatabaseClientInTheImageCannotTalkToTheServer(t *testing.T) {
+	s := limitApp(`psycopg2.OperationalError: SCRAM authentication requires libpq version 10 or above`)
+	s.Pods[0].Spec.Containers[0].Env = []kube.EnvVar{{Name: "PGHOST", Value: "db"}}
+	s.Pods = append(s.Pods, postgresPod())
+	s.Services = []kube.Service{service("db", map[string]string{"app": "db"}, port(5432))}
+	s.EndpointSlices = []kube.EndpointSlice{slice("db", 1)}
+	f := only(t, Diagnose(s))
+	expect(t, f, "KD440", "Deployment shop/web", "the default since PostgreSQL 14", "older than 10", "the server is pod db-0, image docker.io/library/postgres:18.1")
+	if !strings.Contains(f.Fix, "Upgrade libpq in the image") || !hasEvidence(f, "Pod shop/db-0") {
+		t.Errorf("fix %q, evidence %+v", f.Fix, f.Evidence)
+	}
+	s.Pods, s.Services, s.EndpointSlices = s.Pods[:1], nil, nil
+
+	for _, tc := range []struct{ line, has, fix string }{
+		{"Error: ER_NOT_SUPPORTED_AUTH_MODE: Client does not support authentication protocol requested by server; consider upgrading MySQL client", "Node's mysql package does not support caching_sha2_password", "mysql2"},
+		{"SQLSTATE[HY000] [2054] The server requested authentication method unknown to the client [caching_sha2_password]", "cannot load the caching_sha2_password authentication plugin", "mysqlnd"},
+		{"ERROR 2059 (HY000): Authentication plugin 'caching_sha2_password' cannot be loaded: /usr/lib/mysql/plugin/caching_sha2_password.so: cannot open shared object file", "the default for users since MySQL 8.0", "MySQL 9 removes"},
+		{"RuntimeError: 'cryptography' package is required for sha256_password or caching_sha2_password auth methods", "PyMySQL needs the cryptography package", "PyMySQL[rsa]"},
+		{"pq: unknown authentication response: 10", "github.com/lib/pq is older than 1.1", "pgx"},
+		{"java.sql.SQLNonTransientConnectionException: Public Key Retrieval is not allowed", "Connector/J may not fetch that key", "allowPublicKeyRetrieval=true"},
+		{"MongoServerSelectionError: Server at db:27017 reports maximum wire version 6, but this version of the Node.js Driver requires at least 7 (MongoDB 4.0)", "Node.js Driver needs at least 7: the server is older", "Upgrade the MongoDB server"},
+		{"pymongo.errors.ConfigurationError: Server at db:27017 reports wire version 5, but this version of PyMongo requires at least 6 (MongoDB 3.6).", "PyMongo needs at least 6", "Upgrade the MongoDB server"},
+		{"MongoCompatibilityError: Server at db:27017 reports minimum wire version 21, but this version of the Node.js Driver requires at most 13 (MongoDB 5.0)", "the driver in the image is older than this server supports", "Upgrade Node.js Driver in the image"},
+	} {
+		s.Logs[0].Lines = []string{tc.line}
+		f := only(t, Diagnose(s))
+		expect(t, f, "KD440", "Deployment shop/web", tc.has)
+		if !strings.Contains(f.Fix, tc.fix) {
+			t.Errorf("%s: fix %q", tc.has, f.Fix)
+		}
+	}
+}
+
+func TestAppGivesUpOnADatabaseThatIsStillStarting(t *testing.T) {
+	s := limitApp(`psql: error: connection to server at "db" (10.96.0.40), port 5432 failed: FATAL:  the database system is starting up`)
+	s.Pods[0].Spec.Containers[0].Env = []kube.EnvVar{{Name: "PGHOST", Value: "db"}}
+	s.Pods = append(s.Pods, postgresPod())
+	s.Pods[1].Status.ContainerStatuses[0].Ready = true
+	s.Services = []kube.Service{service("db", map[string]string{"app": "db"}, port(5432))}
+	s.EndpointSlices = []kube.EndpointSlice{slice("db", 1)}
+	f := only(t, Diagnose(s))
+	expect(t, f, "KD442", "Deployment shop/web", "PostgreSQL answered that it is starting up and the app gives up", "the database pod db-0 is ready now and has not restarted")
+	if !strings.Contains(f.Fix, "init container that waits") || !hasEvidence(f, "Pod shop/db-0") {
+		t.Errorf("fix %q, evidence %+v", f.Fix, f.Evidence)
+	}
+
+	// The database keeps restarting: that is what to fix. Its own crash is reported as well.
+	st := &s.Pods[1].Status.ContainerStatuses[0]
+	st.Ready, st.RestartCount = false, 4
+	st.LastTerminationState.Terminated = &kube.ContainerStateTerminated{Reason: "OOMKilled", ExitCode: 137}
+	var got *Finding
+	for _, f := range Diagnose(s).Findings {
+		if f.Rule == "KD442" {
+			got = &f
+		}
+	}
+	if got == nil {
+		t.Fatalf("no KD442")
+	}
+	expect(t, *got, "KD442", "Deployment shop/web", "has restarted 4 times, last OOMKilled with exit code 137")
+	if !strings.Contains(got.Fix, "Find why database pod db-0 restarts") {
+		t.Errorf("fix %q", got.Fix)
+	}
+	s.Pods, s.Services, s.EndpointSlices = s.Pods[:1], nil, nil
+
+	for _, tc := range []struct{ line, has string }{
+		{"redis.exceptions.BusyLoadingError: LOADING Redis is loading the dataset in memory", "Redis answered that it is loading its dataset into memory"},
+		{`FATAL:  the database system is in recovery mode`, "PostgreSQL answered that it is in recovery mode"},
+		{`sqlalchemy.exc.OperationalError: (psycopg2.OperationalError) FATAL:  the database system is shutting down`, "it is shutting down"},
+	} {
+		s.Logs[0].Lines = []string{tc.line}
+		expect(t, only(t, Diagnose(s)), "KD442", "Deployment shop/web", tc.has)
+	}
+}
+
+func TestDatabaseHasNoRoleByTheNameAClientUses(t *testing.T) {
+	// The postgres image's init script, as the faults run caught it: psql's default role is postgres.
+	s := limitApp("server started", "CREATE DATABASE",
+		"/usr/local/bin/docker-entrypoint.sh: sourcing /docker-entrypoint-initdb.d/10-app-user.sh",
+		`2026-12-05 05:45:47.049 UTC [81] FATAL:  role "postgres" does not exist`,
+		`psql: error: connection to server on socket "/var/run/postgresql/.s.PGSQL.5432" failed: FATAL:  role "postgres" does not exist`)
+	s.Pods[0].Spec.Containers[0].Env = []kube.EnvVar{{Name: "POSTGRES_USER", Value: "shop"}}
+	f := only(t, Diagnose(s))
+	expect(t, f, "KD445", "Deployment shop/web", "init script /docker-entrypoint-initdb.d/10-app-user.sh logs in as role postgres", "the image created only shop (POSTGRES_USER)")
+	if !strings.Contains(f.Fix, `--username "$POSTGRES_USER" --dbname "$POSTGRES_DB"`) || !strings.Contains(f.Fix, "each start begins empty") {
+		t.Errorf("fix %q", f.Fix)
+	}
+	s.Pods[0].Spec.Volumes = []kube.Volume{{Name: "data", PersistentVolumeClaim: &kube.PVCVolumeSource{ClaimName: "data-db-0"}}}
+	if f := only(t, Diagnose(s)); !strings.Contains(f.Fix, "initialised data directory on claim data-db-0") {
+		t.Errorf("fix %q", f.Fix)
+	}
+
+	// An app logging in as a role the database pod did not make.
+	s = limitApp(`psycopg.OperationalError: connection failed: FATAL:  role "shop_app" does not exist`)
+	s.Pods[0].Spec.Containers[0].Env = []kube.EnvVar{{Name: "PGHOST", Value: "db"}, {Name: "PGUSER", Value: "shop_app"}}
+	f = only(t, Diagnose(s))
+	expect(t, f, "KD445", "Deployment shop/web", "PostgreSQL has no role shop_app", "(PGUSER=shop_app)")
+	s.Pods = append(s.Pods, postgresPod(kube.EnvVar{Name: "POSTGRES_USER", Value: "shop"}))
+	s.Services = []kube.Service{service("db", map[string]string{"app": "db"}, port(5432))}
+	s.EndpointSlices = []kube.EndpointSlice{slice("db", 1)}
+	f = only(t, Diagnose(s))
+	expect(t, f, "KD445", "Deployment shop/web", "the database pod db-0's image makes shop (POSTGRES_USER)")
+	if !strings.Contains(f.Fix, "Log in as shop") {
+		t.Errorf("fix %q", f.Fix)
+	}
+	// The database pod's POSTGRES_USER is the role, set after its data was made on a claim.
+	s.Pods[1] = postgresPod(kube.EnvVar{Name: "POSTGRES_USER", Value: "shop_app"})
+	f = only(t, Diagnose(s))
+	expect(t, f, "KD445", "Deployment shop/web", "with its data on claim data-db-0", "only when it initialises an empty data directory")
 }

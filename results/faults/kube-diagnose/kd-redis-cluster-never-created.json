@@ -1,0 +1,74 @@
+{
+  "context": "kind-kd-faults",
+  "serverVersion": "v1.37.0",
+  "namespaces": [
+    "kd-redis-cluster-never-created"
+  ],
+  "collectedAt": "2026-12-05 06:37 UTC",
+  "findings": [
+    {
+      "rule": "KD441",
+      "title": "Redis client and server disagree about cluster mode",
+      "severity": "critical",
+      "object": {
+        "kind": "Deployment",
+        "namespace": "kd-redis-cluster-never-created",
+        "name": "api"
+      },
+      "cause": "container api exits because Redis runs with cluster mode on and answers CLUSTERDOWN Hash slot not served: no node serves the key's hash slot, as when the nodes were started cluster-enabled and never joined into a cluster that assigns the 16384 slots; the Redis pod cache-ccb4fc766-44zw8 runs with --cluster-enabled yes; its log says: \"CLUSTERDOWN Hash slot not served\"; Deployment api has 0 of 1 replicas ready",
+      "evidence": [
+        {
+          "object": {
+            "kind": "Pod",
+            "namespace": "kd-redis-cluster-never-created",
+            "name": "api-8bb8cd687-42lb9"
+          },
+          "what": "container api exited with code 1 (Error), restarted 9 times",
+          "command": "kubectl get pod api-8bb8cd687-42lb9 -n kd-redis-cluster-never-created -o jsonpath='{.status.containerStatuses[?(@.name==\"api\")].lastState.terminated}'"
+        },
+        {
+          "object": {
+            "kind": "Pod",
+            "namespace": "kd-redis-cluster-never-created",
+            "name": "api-8bb8cd687-42lb9"
+          },
+          "what": "last lines of container api's log (run that exited)",
+          "detail": "CLUSTERDOWN Hash slot not served",
+          "command": "kubectl logs api-8bb8cd687-42lb9 -n kd-redis-cluster-never-created -c api --tail=20 --previous"
+        },
+        {
+          "object": {
+            "kind": "Pod",
+            "namespace": "kd-redis-cluster-never-created",
+            "name": "cache-ccb4fc766-44zw8"
+          },
+          "what": "the Redis pod's command and args",
+          "command": "kubectl get pod cache-ccb4fc766-44zw8 -n kd-redis-cluster-never-created -o jsonpath='{.spec.containers[*].args}'"
+        },
+        {
+          "object": {
+            "kind": "Pod",
+            "namespace": "kd-redis-cluster-never-created",
+            "name": "api-8bb8cd687-42lb9"
+          },
+          "what": "container api's variables and where they come from",
+          "command": "kubectl get pod api-8bb8cd687-42lb9 -n kd-redis-cluster-never-created -o jsonpath='{.spec.containers[?(@.name==\"api\")].env}'"
+        }
+      ],
+      "fix": "Create the cluster once all nodes run: redis-cli --cluster create \u003cnode addresses\u003e --cluster-replicas 1, from a Job or an operator; check it with redis-cli cluster info (cluster_state:ok, cluster_slots_assigned:16384). A node that has failed with no replica leaves its slots unserved: read cluster nodes.",
+      "affects": [
+        {
+          "kind": "Pod",
+          "namespace": "kd-redis-cluster-never-created",
+          "name": "api-8bb8cd687-42lb9"
+        }
+      ]
+    }
+  ],
+  "checked": {
+    "pods": 2,
+    "services": 1,
+    "persistentVolumeClaims": 0,
+    "nodes": 1
+  }
+}

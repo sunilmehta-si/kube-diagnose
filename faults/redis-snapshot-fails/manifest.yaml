@@ -1,0 +1,83 @@
+# The namespace's Redis saves a snapshot every second after a write, to /data, which it mounts read-only; the save fails, Redis stops taking writes (MISCONF), and the api Deployment exits on its next write.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: kd-redis-snapshot-fails
+
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: cache
+  namespace: kd-redis-snapshot-fails
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: cache
+  template:
+    metadata:
+      labels:
+        app: cache
+    spec:
+      containers:
+        - name: redis
+          image: docker.io/library/redis:8.10.3-alpine@sha256:7958cfbb9d152f87dadfbc89f1b0b15938f0b81ff8982feb327476f4911935c3
+          command: ["redis-server", "--protected-mode", "no", "--save", "1 1", "--dir", "/data"]
+          ports:
+            - containerPort: 6379
+          resources:
+            limits:
+              memory: 64Mi
+          volumeMounts:
+            - name: data
+              mountPath: /data
+              readOnly: true
+      volumes:
+        - name: data
+          emptyDir: {}
+
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: cache
+  namespace: kd-redis-snapshot-fails
+spec:
+  selector:
+    app: cache
+  ports:
+    - port: 6379
+      targetPort: 6379
+
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: api
+  namespace: kd-redis-snapshot-fails
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: api
+  template:
+    metadata:
+      labels:
+        app: api
+    spec:
+      containers:
+        - name: api
+          image: docker.io/library/redis:8.10.3-alpine@sha256:7958cfbb9d152f87dadfbc89f1b0b15938f0b81ff8982feb327476f4911935c3
+          # redis-cli as the app: it waits for the server, writes until Redis refuses, and exits with Redis's answer.
+          command: ["sh", "-c"]
+          args:
+            - |
+              until redis-cli -h "$REDIS_HOST" ping >/dev/null 2>&1; do sleep 1; done
+              i=0
+              while out=$(redis-cli -h "$REDIS_HOST" set "key$i" v 2>&1); [ "$out" = OK ]; do i=$((i+1)); sleep 1; done
+              echo "$out"
+              exit 1
+          env:
+            - name: REDIS_HOST
+              value: cache

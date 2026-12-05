@@ -4,7 +4,7 @@
   "namespaces": [
     "kd-claim-name-typo"
   ],
-  "collectedAt": "2026-12-04 06:22 UTC",
+  "collectedAt": "2026-12-05 06:17 UTC",
   "findings": [
     {
       "rule": "KD153",
@@ -21,11 +21,11 @@
           "object": {
             "kind": "Pod",
             "namespace": "kd-claim-name-typo",
-            "name": "db-654bc87596-mqcm7"
+            "name": "db-654bc87596-zv4f4"
           },
           "what": "pod is not scheduled: Unschedulable",
           "detail": "0/1 nodes are available: persistentvolumeclaim \"date\" not found. not found",
-          "command": "kubectl get pod db-654bc87596-mqcm7 -n kd-claim-name-typo -o jsonpath='{.status.conditions[?(@.type==\"PodScheduled\")].message}'"
+          "command": "kubectl get pod db-654bc87596-zv4f4 -n kd-claim-name-typo -o jsonpath='{.status.conditions[?(@.type==\"PodScheduled\")].message}'"
         },
         {
           "object": {
@@ -42,7 +42,7 @@
         {
           "kind": "Pod",
           "namespace": "kd-claim-name-typo",
-          "name": "db-654bc87596-mqcm7"
+          "name": "db-654bc87596-zv4f4"
         }
       ]
     }

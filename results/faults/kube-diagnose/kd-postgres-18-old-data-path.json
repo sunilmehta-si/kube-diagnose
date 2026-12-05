@@ -1,0 +1,65 @@
+{
+  "context": "kind-kd-faults",
+  "serverVersion": "v1.37.0",
+  "namespaces": [
+    "kd-postgres-18-old-data-path"
+  ],
+  "collectedAt": "2026-12-05 06:33 UTC",
+  "findings": [
+    {
+      "rule": "KD417",
+      "title": "Database's data is from another version than its image",
+      "severity": "critical",
+      "object": {
+        "kind": "Deployment",
+        "namespace": "kd-postgres-18-old-data-path",
+        "name": "db"
+      },
+      "cause": "container postgres exits at start because PostgreSQL 18's image keeps its data under /var/lib/postgresql/18/docker and refuses to start while there is data, or a volume, at the old path /var/lib/postgresql/data: it found /var/lib/postgresql/data (unused mount/volume); the container mounts volume data at /var/lib/postgresql/data; the image is docker.io/library/postgres:18.6-alpine@sha256:9ba53c7d41ea093baf5c1ba635ba5434c4f979880527d49bb7d9237d3193085b; its log says: \"Counter to that, there appears to be PostgreSQL data in:\"; Deployment db has 0 of 1 replicas ready",
+      "evidence": [
+        {
+          "object": {
+            "kind": "Pod",
+            "namespace": "kd-postgres-18-old-data-path",
+            "name": "db-5cc99c5c4c-vcvqz"
+          },
+          "what": "container postgres exited with code 1 (Error), restarted 8 times",
+          "command": "kubectl get pod db-5cc99c5c4c-vcvqz -n kd-postgres-18-old-data-path -o jsonpath='{.status.containerStatuses[?(@.name==\"postgres\")].lastState.terminated}'"
+        },
+        {
+          "object": {
+            "kind": "Pod",
+            "namespace": "kd-postgres-18-old-data-path",
+            "name": "db-5cc99c5c4c-vcvqz"
+          },
+          "what": "last lines of container postgres's log (run that exited)",
+          "detail": "       The suggested container configuration for 18+ is to place a single mount\n       at /var/lib/postgresql which will then place PostgreSQL data in a\n       subdirectory, allowing usage of \"pg_upgrade --link\" without mount point\n       boundary issues.\n       See https://github.com/docker-library/postgres/issues/37 for a (long)\n       discussion around this process, and suggestions for how to do so.",
+          "command": "kubectl logs db-5cc99c5c4c-vcvqz -n kd-postgres-18-old-data-path -c postgres --tail=20 --previous"
+        },
+        {
+          "object": {
+            "kind": "Pod",
+            "namespace": "kd-postgres-18-old-data-path",
+            "name": "db-5cc99c5c4c-vcvqz"
+          },
+          "what": "container postgres's image and where its data volume is mounted",
+          "command": "kubectl get pod db-5cc99c5c4c-vcvqz -n kd-postgres-18-old-data-path -o jsonpath='{.spec.containers[?(@.name==\"postgres\")].image}{\"\\n\"}{.spec.containers[?(@.name==\"postgres\")].volumeMounts}'"
+        }
+      ],
+      "fix": "Mount the volume at /var/lib/postgresql instead of /var/lib/postgresql/data: the volume is empty, and PostgreSQL 18's image puts its data in /var/lib/postgresql/18/docker under it. Or set PGDATA=/var/lib/postgresql/data to keep the old layout.",
+      "affects": [
+        {
+          "kind": "Pod",
+          "namespace": "kd-postgres-18-old-data-path",
+          "name": "db-5cc99c5c4c-vcvqz"
+        }
+      ]
+    }
+  ],
+  "checked": {
+    "pods": 1,
+    "services": 0,
+    "persistentVolumeClaims": 0,
+    "nodes": 1
+  }
+}

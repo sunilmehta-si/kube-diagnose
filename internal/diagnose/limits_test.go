@@ -105,3 +105,32 @@ func TestImageNameHasNoRegistry(t *testing.T) {
 		t.Errorf("%s fix %q", f.Rule, f.Fix)
 	}
 }
+
+func TestServerRefusesTheNodesKernel(t *testing.T) {
+	s := limitApp(`{"t":{"$date":"2026-12-05T06:25:39.744+00:00"},"s":"F",  "c":"CONTROL",  "id":12257600,"ctx":"main","msg":"MongoDB cannot start: Linux kernel versions 6.19 and newer has a known incompatibility with this version of MongoDB. See https://jira.mongodb.org/browse/SERVER-121912 for more information."}`)
+	s.Pods[0].Spec.Containers[0].Image = "docker.io/library/mongo:8.3.13"
+	s.Nodes[0].Status.NodeInfo.KernelVersion, s.Nodes[0].Status.NodeInfo.OSImage = "6.19.4-azure", "Ubuntu 24.04.4 LTS"
+	other := s.Nodes[0]
+	other.Metadata.Name = "node-2"
+	other.Status.NodeInfo.KernelVersion = "6.8.0-1044-azure"
+	newer := s.Nodes[0]
+	newer.Metadata.Name = "node-3"
+	newer.Status.NodeInfo.KernelVersion = "7.0.11-generic"
+	s.Nodes = append(s.Nodes, other, newer)
+	f := only(t, Diagnose(s))
+	expect(t, f, "KD446", "Deployment shop/web", "MongoDB refuses to run on Linux 6.19 or newer", "node node-1 runs kernel 6.19.4-azure (Ubuntu 24.04.4 LTS)", "nodes with an older kernel: node-2;", "the image is docker.io/library/mongo:8.3.13")
+	if !strings.Contains(f.Fix, "SERVER-121912") || !strings.Contains(f.Fix, "nodeSelector") || !hasEvidence(f, "Node node-1") {
+		t.Errorf("fix %q, evidence %+v", f.Fix, f.Evidence)
+	}
+}
+
+func TestKernelAtLeast(t *testing.T) {
+	for _, tc := range []struct {
+		k, v string
+		want bool
+	}{{"6.19.4-azure", "6.19", true}, {"6.8.0-1044-azure", "6.19", false}, {"7.0.11-generic", "6.19", true}, {"6.19", "6.19", true}, {"6.18.7", "6.19", false}} {
+		if got := kernelAtLeast(tc.k, tc.v); got != tc.want {
+			t.Errorf("kernelAtLeast(%q, %q) = %v", tc.k, tc.v, got)
+		}
+	}
+}

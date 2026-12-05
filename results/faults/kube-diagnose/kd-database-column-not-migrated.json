@@ -1,0 +1,74 @@
+{
+  "context": "kind-kd-faults",
+  "serverVersion": "v1.37.0",
+  "namespaces": [
+    "kd-database-column-not-migrated"
+  ],
+  "collectedAt": "2026-12-05 06:19 UTC",
+  "findings": [
+    {
+      "rule": "KD419",
+      "title": "App queries a column its database does not have",
+      "severity": "critical",
+      "object": {
+        "kind": "Deployment",
+        "namespace": "kd-database-column-not-migrated",
+        "name": "api"
+      },
+      "cause": "container api exits because the table it queries in PostgreSQL has no column discount: the table exists, so the schema was migrated once, and is behind the code the image runs; Job migrate ran the migrations and succeeded, so it migrated a database or schema other than the one the app queries, or a revision without this column; its log says: \"ERROR:  column \\\"discount\\\" does not exist\"; Deployment api has 0 of 1 replicas ready",
+      "evidence": [
+        {
+          "object": {
+            "kind": "Pod",
+            "namespace": "kd-database-column-not-migrated",
+            "name": "api-776dd4f4-drxjh"
+          },
+          "what": "container api exited with code 1 (Error), restarted 6 times",
+          "command": "kubectl get pod api-776dd4f4-drxjh -n kd-database-column-not-migrated -o jsonpath='{.status.containerStatuses[?(@.name==\"api\")].state.terminated}'"
+        },
+        {
+          "object": {
+            "kind": "Pod",
+            "namespace": "kd-database-column-not-migrated",
+            "name": "api-776dd4f4-drxjh"
+          },
+          "what": "last lines of container api's log (current run)",
+          "detail": "ERROR:  column \"discount\" does not exist\nLINE 1: select id, discount from orders\n                   ^",
+          "command": "kubectl logs api-776dd4f4-drxjh -n kd-database-column-not-migrated -c api --tail=20"
+        },
+        {
+          "object": {
+            "kind": "Job",
+            "namespace": "kd-database-column-not-migrated",
+            "name": "migrate"
+          },
+          "what": "Job migrate's state",
+          "command": "kubectl get job migrate -n kd-database-column-not-migrated -o jsonpath='{.status}'"
+        },
+        {
+          "object": {
+            "kind": "Pod",
+            "namespace": "kd-database-column-not-migrated",
+            "name": "api-776dd4f4-drxjh"
+          },
+          "what": "container api's variables and where they come from",
+          "command": "kubectl get pod api-776dd4f4-drxjh -n kd-database-column-not-migrated -o jsonpath='{.spec.containers[?(@.name==\"api\")].env}'"
+        }
+      ],
+      "fix": "Run the migration that adds the column before the new code starts (a Job as a Helm pre-upgrade or Argo CD PreSync hook, or an init container), or roll the image back to the version the schema matches.",
+      "affects": [
+        {
+          "kind": "Pod",
+          "namespace": "kd-database-column-not-migrated",
+          "name": "api-776dd4f4-drxjh"
+        }
+      ]
+    }
+  ],
+  "checked": {
+    "pods": 3,
+    "services": 1,
+    "persistentVolumeClaims": 0,
+    "nodes": 1
+  }
+}

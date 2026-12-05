@@ -1,0 +1,70 @@
+# The namespace's MongoDB runs mongod without --replSet, a standalone server, and the api Deployment writes inside a transaction, which MongoDB allows only on a replica set or through mongos, so the write is refused and the app exits.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: kd-mongo-transaction-on-standalone
+
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: mongo
+  namespace: kd-mongo-transaction-on-standalone
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: mongo
+  template:
+    metadata:
+      labels:
+        app: mongo
+    spec:
+      containers:
+        - name: mongod
+          image: docker.io/library/mongo:8.3.13@sha256:e16e606f792ea89d2b4907b54e5e31eb86a7a23e27231dce3a982cc8f2d73cd2
+          command: ["mongod", "--bind_ip_all", "--wiredTigerCacheSizeGB", "0.25"]
+          ports:
+            - containerPort: 27017
+
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: mongo
+  namespace: kd-mongo-transaction-on-standalone
+spec:
+  selector:
+    app: mongo
+  ports:
+    - port: 27017
+      targetPort: 27017
+
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: api
+  namespace: kd-mongo-transaction-on-standalone
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: api
+  template:
+    metadata:
+      labels:
+        app: api
+    spec:
+      containers:
+        - name: api
+          image: docker.io/library/mongo:8.3.13@sha256:e16e606f792ea89d2b4907b54e5e31eb86a7a23e27231dce3a982cc8f2d73cd2
+          # mongosh as the app: it waits for the server, writes once inside a transaction, and exits with the error.
+          command: ["sh", "-c"]
+          args:
+            - |
+              until mongosh "$MONGO_URL" --quiet --eval 'db.runCommand({ping: 1})' >/dev/null 2>&1; do sleep 1; done
+              exec mongosh "$MONGO_URL" --quiet --eval 's = db.getMongo().startSession(); s.startTransaction(); s.getDatabase("shop").orders.insertOne({n: 1}); s.commitTransaction()'
+          env:
+            - name: MONGO_URL
+              value: mongodb://mongo:27017/shop

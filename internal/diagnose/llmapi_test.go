@@ -1,0 +1,77 @@
+package diagnose
+
+import (
+	"strings"
+	"testing"
+
+	"github.com/sunilmehta-si/kube-diagnose/internal/kube"
+)
+
+func TestModelAPIRefusesTheKeyOrQuota(t *testing.T) {
+	s := limitApp(`openai.AuthenticationError: Error code: 401 - {'error': {'message': 'Incorrect API key provided: sk-proj-********************************Xy9Q. You can find your API key at https://platform.openai.com/account/api-keys.', 'type': 'invalid_request_error', 'param': None, 'code': 'invalid_api_key'}}`)
+	s.Pods[0].Spec.Containers[0].Env = []kube.EnvVar{{Name: "OPENAI_API_KEY", ValueFrom: &kube.EnvVarSource{SecretKeyRef: &kube.KeyRef{Name: "openai", Key: "key"}}}}
+	f := only(t, Diagnose(s))
+	expect(t, f, "KD436", "Deployment shop/web", "refuses its API key", "OPENAI_API_KEY (Secret openai key key)", "Incorrect API key provided: <key>.")
+	if strings.Contains(f.Cause, "Xy9Q") || !strings.Contains(f.Fix, "trailing newline") {
+		t.Errorf("cause %q, fix %q", f.Cause, f.Fix)
+	}
+	s.Logs[0].Lines = []string{`anthropic.AuthenticationError: Error code: 401 - {'type': 'error', 'error': {'type': 'authentication_error', 'message': 'invalid x-api-key'}}`}
+	expect(t, only(t, Diagnose(s)), "KD436", "Deployment shop/web", "refuses its API key")
+	s.Logs[0].Lines = []string{`openai.RateLimitError: Error code: 429 - {'error': {'message': 'You exceeded your current quota, please check your plan and billing details.', 'type': 'insufficient_quota', 'param': None, 'code': 'insufficient_quota'}}`}
+	f = only(t, Diagnose(s))
+	expect(t, f, "KD436", "Deployment shop/web", "accepts its key and refuses the request: the account has no quota or credit left")
+	if !strings.Contains(f.Fix, "retrying does not help") {
+		t.Errorf("fix %q", f.Fix)
+	}
+	// A plain rate limit is not this.
+	s.Logs[0].Lines = []string{`openai.RateLimitError: Error code: 429 - {'error': {'message': 'Rate limit reached for gpt-4o', 'type': 'requests', 'code': 'rate_limit_exceeded'}}`}
+	for _, f := range Diagnose(s).Findings {
+		if f.Rule == "KD436" {
+			t.Errorf("KD436 for a rate limit: %s", f.Cause)
+		}
+	}
+}
+
+func TestModelServerDoesNotServeTheModel(t *testing.T) {
+	s := limitApp("openai.NotFoundError: Error code: 404 - {'object': 'error', 'message': 'The model `llama-3.1-8b` does not exist.', 'type': 'NotFoundError', 'param': None, 'code': 404}")
+	f := only(t, Diagnose(s))
+	expect(t, f, "KD437", "Deployment shop/web", "has no model llama-3.1-8b")
+	if !strings.Contains(f.Fix, "GET /v1/models") {
+		t.Errorf("fix %q", f.Fix)
+	}
+	v := pod("vllm-0", "")
+	v.Metadata.Labels = map[string]string{"app": "vllm"}
+	v.Spec.Containers = []kube.Container{{Name: "vllm", Image: "docker.io/vllm/vllm-openai:v0.12.0",
+		Args: []string{"--model", "meta-llama/Llama-3.1-8B-Instruct", "--served-model-name", "llama-3.1-8b-instruct", "llama"}}}
+	v.Status.ContainerStatuses[0].Name = "vllm"
+	s.Pods = append(s.Pods, v)
+	f = only(t, Diagnose(s))
+	expect(t, f, "KD437", "Deployment shop/web", "the vLLM pod vllm-0 answers to llama-3.1-8b-instruct, llama")
+	if !strings.HasPrefix(f.Fix, "Set the app's model to llama-3.1-8b-instruct") || !hasEvidence(f, "Pod shop/vllm-0") {
+		t.Errorf("fix %q, evidence %+v", f.Fix, f.Evidence)
+	}
+	s.Logs[0].Lines = []string{`ollama._types.ResponseError: model "llama3.2" not found, try pulling it first (status code: 404)`}
+	s.Pods = s.Pods[:1]
+	f = only(t, Diagnose(s))
+	expect(t, f, "KD437", "Deployment shop/web", "Ollama has no model llama3.2")
+	if !strings.Contains(f.Fix, "ollama pull llama3.2") {
+		t.Errorf("fix %q", f.Fix)
+	}
+}
+
+func TestServedModels(t *testing.T) {
+	for _, tc := range []struct {
+		c    kube.Container
+		want string
+	}{
+		{kube.Container{Command: []string{"vllm", "serve", "Qwen/Qwen3-8B"}, Args: []string{"--port", "8000"}}, "Qwen/Qwen3-8B"},
+		{kube.Container{Args: []string{"--model=Qwen/Qwen3-8B"}}, "Qwen/Qwen3-8B"},
+		{kube.Container{Args: []string{"--model", "x", "--served-model-name=qwen"}}, "qwen"},
+		{kube.Container{Command: []string{"sh", "-c", "vllm serve Qwen/Qwen3-8B --served-model-name qwen qwen3 --port 8000"}}, "qwen,qwen3"},
+		{kube.Container{Args: []string{"--port", "8000"}}, ""},
+	} {
+		if got := strings.Join(servedModels(tc.c), ","); got != tc.want {
+			t.Errorf("servedModels(%v) = %q; want %q", append(tc.c.Command, tc.c.Args...), got, tc.want)
+		}
+	}
+}

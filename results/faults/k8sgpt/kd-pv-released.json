@@ -5,42 +5,6 @@
   "problems": 4,
   "results": [
     {
-      "kind": "Deployment",
-      "name": "kd-pv-released/db",
-      "error": [
-        {
-          "Text": "Deployment kd-pv-released/db has 1 replicas but 0 are available with status running",
-          "KubernetesDoc": "",
-          "Sensitive": [
-            {
-              "Unmasked": "kd-pv-released",
-              "Masked": "WHJtRTZVZj1vbl9xMmM="
-            },
-            {
-              "Unmasked": "db",
-              "Masked": "WFo="
-            }
-          ]
-        },
-        {
-          "Text": "Deployment kd-pv-released/db has condition Progressing=False, reason ProgressDeadlineExceeded: ReplicaSet \"db-56f8666648\" has timed out progressing.",
-          "KubernetesDoc": "",
-          "Sensitive": [
-            {
-              "Unmasked": "kd-pv-released",
-              "Masked": "Zl8tUzNLQjMhZXk1N3o="
-            },
-            {
-              "Unmasked": "db",
-              "Masked": "azk="
-            }
-          ]
-        }
-      ],
-      "details": "",
-      "parentObject": ""
-    },
-    {
       "kind": "PersistentVolumeClaim",
       "name": "kd-pv-released/data",
       "error": [
@@ -55,7 +19,7 @@
     },
     {
       "kind": "Pod",
-      "name": "kd-pv-released/db-56f8666648-fgjr8",
+      "name": "kd-pv-released/db-56f8666648-6fsmk",
       "error": [
         {
           "Text": "0/1 nodes are available: pod has unbound immediate PersistentVolumeClaims. not found",
@@ -65,6 +29,42 @@
       ],
       "details": "",
       "parentObject": "Deployment/db"
+    },
+    {
+      "kind": "Deployment",
+      "name": "kd-pv-released/db",
+      "error": [
+        {
+          "Text": "Deployment kd-pv-released/db has 1 replicas but 0 are available with status running",
+          "KubernetesDoc": "",
+          "Sensitive": [
+            {
+              "Unmasked": "kd-pv-released",
+              "Masked": "Kks6Sl1RbyN1UiZlUl0="
+            },
+            {
+              "Unmasked": "db",
+              "Masked": "P18="
+            }
+          ]
+        },
+        {
+          "Text": "Deployment kd-pv-released/db has condition Progressing=False, reason ProgressDeadlineExceeded: ReplicaSet \"db-56f8666648\" has timed out progressing.",
+          "KubernetesDoc": "",
+          "Sensitive": [
+            {
+              "Unmasked": "kd-pv-released",
+              "Masked": "ajs+OVZ9JC1XOG49W1M="
+            },
+            {
+              "Unmasked": "db",
+              "Masked": "Il8="
+            }
+          ]
+        }
+      ],
+      "details": "",
+      "parentObject": ""
     }
   ]
 }

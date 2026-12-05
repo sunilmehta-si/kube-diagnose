@@ -14,11 +14,11 @@
           "Sensitive": [
             {
               "Unmasked": "kd-workdir-is-a-file",
-              "Masked": "dlZEJmh3KXRtV1FKZ0VxWFFJYXY="
+              "Masked": "QHkiRyZGSUZpIip1cVAqbWZoLCI="
             },
             {
               "Unmasked": "report",
-              "Masked": "IUxGSTA3"
+              "Masked": "cHtya24j"
             }
           ]
         },
@@ -28,11 +28,11 @@
           "Sensitive": [
             {
               "Unmasked": "kd-workdir-is-a-file",
-              "Masked": "NWUyWHBZP1VFJjtxUHFGcmhbR04="
+              "Masked": "Y30mZ2xwbz45WDFtW2c/VCV2Tm8="
             },
             {
               "Unmasked": "report",
-              "Masked": "TlhZa2N2"
+              "Masked": "KF4palVA"
             }
           ]
         }
@@ -42,10 +42,10 @@
     },
     {
       "kind": "Pod",
-      "name": "kd-workdir-is-a-file/report-66db69c88b-75ctg",
+      "name": "kd-workdir-is-a-file/report-66db69c88b-mjrgj",
       "error": [
         {
-          "Text": "failed to create containerd task: failed to create shim task: OCI runtime create failed: runc create failed: unable to start container process: error during container init: mkdir /bin/busybox: not a directory",
+          "Text": "the last termination reason is StartError container=report pod=report-66db69c88b-mjrgj",
           "KubernetesDoc": "",
           "Sensitive": []
         }

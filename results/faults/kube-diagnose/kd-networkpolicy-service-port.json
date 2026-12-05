@@ -4,7 +4,7 @@
   "namespaces": [
     "kd-networkpolicy-service-port"
   ],
-  "collectedAt": "2026-12-04 06:28 UTC",
+  "collectedAt": "2026-12-05 06:31 UTC",
   "findings": [
     {
       "rule": "KD127",
@@ -21,20 +21,20 @@
           "object": {
             "kind": "Pod",
             "namespace": "kd-networkpolicy-service-port",
-            "name": "client-5858c98f74-7h8cm"
+            "name": "client-5858c98f74-4tjh6"
           },
-          "what": "container client exited with code 1 (Error), restarted 6 times",
-          "command": "kubectl get pod client-5858c98f74-7h8cm -n kd-networkpolicy-service-port -o jsonpath='{.status.containerStatuses[?(@.name==\"client\")].lastState.terminated}'"
+          "what": "container client exited with code 1 (Error), restarted 8 times",
+          "command": "kubectl get pod client-5858c98f74-4tjh6 -n kd-networkpolicy-service-port -o jsonpath='{.status.containerStatuses[?(@.name==\"client\")].lastState.terminated}'"
         },
         {
           "object": {
             "kind": "Pod",
             "namespace": "kd-networkpolicy-service-port",
-            "name": "client-5858c98f74-7h8cm"
+            "name": "client-5858c98f74-4tjh6"
           },
           "what": "last lines of container client's log (run that exited)",
-          "detail": "Connecting to web (10.96.238.242:80)\nwget: download timed out",
-          "command": "kubectl logs client-5858c98f74-7h8cm -n kd-networkpolicy-service-port -c client --tail=20 --previous"
+          "detail": "Connecting to web (10.96.4.50:80)\nwget: download timed out",
+          "command": "kubectl logs client-5858c98f74-4tjh6 -n kd-networkpolicy-service-port -c client --tail=20 --previous"
         },
         {
           "object": {
@@ -60,7 +60,7 @@
         {
           "kind": "Pod",
           "namespace": "kd-networkpolicy-service-port",
-          "name": "client-5858c98f74-7h8cm"
+          "name": "client-5858c98f74-4tjh6"
         }
       ]
     }

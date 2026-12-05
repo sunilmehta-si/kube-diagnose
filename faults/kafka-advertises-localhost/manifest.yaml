@@ -1,0 +1,73 @@
+# The broker runs the apache/kafka image with its defaults, which advertise PLAINTEXT://localhost:9092; the api Deployment reaches it at broker:9092, is told to send to localhost:9092, which in its own pod is nothing, and exits.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: kd-kafka-advertises-localhost
+
+---
+# Named broker, not kafka: a Service named kafka puts KAFKA_SERVICE_HOST and KAFKA_PORT in the namespace's pods, and
+# the image reads every KAFKA_ variable as broker configuration.
+apiVersion: v1
+kind: Service
+metadata:
+  name: broker
+  namespace: kd-kafka-advertises-localhost
+spec:
+  selector:
+    app: broker
+  ports:
+    - port: 9092
+      targetPort: 9092
+
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: broker
+  namespace: kd-kafka-advertises-localhost
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: broker
+  template:
+    metadata:
+      labels:
+        app: broker
+    spec:
+      containers:
+        - name: kafka
+          image: docker.io/apache/kafka:4.4.0@sha256:833b867a9585a141da455dc2b57431c65cbccb27f11c91f694444cca9f777e0f
+          ports:
+            - containerPort: 9092
+
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: api
+  namespace: kd-kafka-advertises-localhost
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: api
+  template:
+    metadata:
+      labels:
+        app: api
+    spec:
+      containers:
+        - name: api
+          image: docker.io/apache/kafka:4.4.0@sha256:833b867a9585a141da455dc2b57431c65cbccb27f11c91f694444cca9f777e0f
+          # The console producer as the app: it sends one order and exits non-zero, as an app does when an order is
+          # not delivered (the producer reports the send's failure and exits 0 itself).
+          command: ["sh", "-c"]
+          args:
+            - |
+              echo order-1 | /opt/kafka/bin/kafka-console-producer.sh --bootstrap-server "$KAFKA_BOOTSTRAP_SERVERS" --topic orders \
+                --producer-property max.block.ms=15000 --producer-property delivery.timeout.ms=20000 --producer-property request.timeout.ms=10000
+              exit 1
+          env:
+            - name: KAFKA_BOOTSTRAP_SERVERS
+              value: broker:9092

@@ -14,11 +14,11 @@
           "Sensitive": [
             {
               "Unmasked": "kd-runasnonroot-root-image",
-              "Masked": "OUdGKHN3OFctIW8ydnNVWzZCZnlzIWlJKS0="
+              "Masked": "QGp0Wy9xSXJ1NnV6QV8lVmhwc1ldIj8qN1s="
             },
             {
               "Unmasked": "web",
-              "Masked": "akJK"
+              "Masked": "Pyky"
             }
           ]
         },
@@ -28,11 +28,11 @@
           "Sensitive": [
             {
               "Unmasked": "kd-runasnonroot-root-image",
-              "Masked": "K1lRTTpDMns0KnFud21uVFgjIm0ueCY/a24="
+              "Masked": "SUthfWgkS0s3SzxCZSNwZ1BKM2szUHdSNnI="
             },
             {
               "Unmasked": "web",
-              "Masked": "KSEu"
+              "Masked": "O3VP"
             }
           ]
         }
@@ -42,10 +42,10 @@
     },
     {
       "kind": "Pod",
-      "name": "kd-runasnonroot-root-image/web-67f8d9fc9-wxv8q",
+      "name": "kd-runasnonroot-root-image/web-67f8d9fc9-6jbtg",
       "error": [
         {
-          "Text": "container has runAsNonRoot and image will run as root (pod: \"web-67f8d9fc9-wxv8q_kd-runasnonroot-root-image(2d642a50-a141-46a6-b8d4-dc6cebda56a0)\", container: web)",
+          "Text": "container has runAsNonRoot and image will run as root (pod: \"web-67f8d9fc9-6jbtg_kd-runasnonroot-root-image(faf74169-23c9-42e0-b381-0a8a05d3e146)\", container: web)",
           "KubernetesDoc": "",
           "Sensitive": []
         }

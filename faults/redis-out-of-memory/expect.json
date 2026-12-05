@@ -1,0 +1,14 @@
+{
+  "namespace": "kd-redis-out-of-memory",
+  "description": "The namespace's Redis runs with --maxmemory 2mb and the default noeviction policy; the api Deployment writes to it until it is full, Redis refuses the next write (OOM command not allowed), and the app exits.",
+  "rule": "KD418",
+  "object": "Deployment/api",
+  "keywords": [
+    [
+      "maxmemory"
+    ],
+    [
+      "noeviction"
+    ]
+  ]
+}
