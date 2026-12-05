@@ -61,3 +61,84 @@ func TestServerFlag(t *testing.T) {
 		}
 	}
 }
+
+func TestObjectStorageBucketNotWhereTheAppLooks(t *testing.T) {
+	s := limitApp("botocore.errorfactory.NoSuchBucket: An error occurred (NoSuchBucket) when calling the PutObject operation: The specified bucket does not exist")
+	s.Pods[0].Spec.Containers[0].Env = []kube.EnvVar{{Name: "UPLOAD_BUCKET", Value: "shop-uploads"}, {Name: "AWS_ENDPOINT_URL", Value: "http://minio:9000"}}
+	f := only(t, Diagnose(s))
+	expect(t, f, "KD430", "Deployment shop/web", "bucket shop-uploads (UPLOAD_BUCKET) does not exist", "calls the store at http://minio:9000 (AWS_ENDPOINT_URL)")
+	if !strings.Contains(f.Fix, "mc mb") {
+		t.Errorf("fix %q", f.Fix)
+	}
+	s.Logs[0].Lines = []string{"mc: <ERROR> Failed to copy `/tmp/a`. Bucket `uploads` does not exist."}
+	expect(t, only(t, Diagnose(s)), "KD430", "Deployment shop/web", "bucket uploads does not exist")
+
+	s.Pods[0].Spec.Containers[0].Env = []kube.EnvVar{{Name: "AWS_REGION", Value: "us-east-1"}}
+	s.Logs[0].Lines = []string{"AuthorizationHeaderMalformed: The authorization header is malformed; the region 'us-east-1' is wrong; expecting 'eu-west-1'"}
+	f = only(t, Diagnose(s))
+	expect(t, f, "KD430", "Deployment shop/web", "signs its requests for region us-east-1 and the bucket is in eu-west-1", "sets AWS_REGION=us-east-1")
+	if !strings.HasPrefix(f.Fix, "Set the app's region to eu-west-1") {
+		t.Errorf("fix %q", f.Fix)
+	}
+}
+
+// kafkaBroker is the namespace's broker pod, advertising the listeners given.
+func kafkaBroker(env ...kube.EnvVar) kube.Pod {
+	b := pod("kafka-0", "")
+	b.Metadata.Labels = map[string]string{"app": "kafka"}
+	b.Spec.Containers = []kube.Container{{Name: "kafka", Image: "docker.io/apache/kafka:4.1.1@sha256:0123", Env: env}}
+	b.Status.ContainerStatuses[0].Name = "kafka"
+	return b
+}
+
+func TestKafkaBrokerAdvertisesAnUnreachableAddress(t *testing.T) {
+	s := limitApp("[Producer clientId=producer-1] Connection to node 1 (localhost/127.0.0.1:9092) could not be established. Node may not be available.")
+	s.Pods[0].Spec.Containers[0].Env = []kube.EnvVar{{Name: "KAFKA_BOOTSTRAP_SERVERS", Value: "kafka:9092"}}
+	f := only(t, Diagnose(s))
+	expect(t, f, "KD431", "Deployment shop/web", "reaches Kafka at kafka:9092 (KAFKA_BOOTSTRAP_SERVERS) and then cannot connect to a broker at localhost:9092", "in the app's pod it is the app itself")
+	s.Pods = append(s.Pods, kafkaBroker(kube.EnvVar{Name: "KAFKA_ADVERTISED_LISTENERS", Value: "PLAINTEXT://localhost:9092"}))
+	f = only(t, Diagnose(s))
+	expect(t, f, "KD431", "Deployment shop/web", "the broker pod kafka-0 sets KAFKA_ADVERTISED_LISTENERS=PLAINTEXT://localhost:9092")
+	if !hasEvidence(f, "Pod shop/kafka-0") {
+		t.Errorf("evidence %+v", f.Evidence)
+	}
+	// librdkafka names the broker in its thread.
+	s.Logs[0].Lines = []string{"%3|1764925964.101|FAIL|rdkafka#producer-1| [thrd:kafka-0.kafka-headless.data:9092/1]: kafka-0.kafka-headless.data:9092/1: Connect to ipv4#10.244.2.9:9092 failed: Connection refused (after 0ms in state CONNECT)"}
+	expect(t, only(t, Diagnose(s)), "KD431", "Deployment shop/web", "cannot connect to a broker at kafka-0.kafka-headless.data:9092")
+	// With no bootstrap variable, or when the broker it fails is the bootstrap server itself, this is not the rule.
+	s.Pods[0].Spec.Containers[0].Env = []kube.EnvVar{{Name: "KAFKA_BOOTSTRAP_SERVERS", Value: "kafka-0.kafka-headless.data:9092"}}
+	for _, f := range Diagnose(s).Findings {
+		if f.Rule == "KD431" {
+			t.Errorf("KD431 for the bootstrap server itself: %s", f.Cause)
+		}
+	}
+}
+
+func TestKafkaTopicDoesNotExist(t *testing.T) {
+	s := limitApp("org.apache.kafka.common.errors.TimeoutException: Topic orders not present in metadata after 60000 ms.")
+	f := only(t, Diagnose(s))
+	expect(t, f, "KD432", "Deployment shop/web", "Kafka has no topic orders")
+	if !strings.Contains(f.Fix, "KafkaTopic") {
+		t.Errorf("fix %q", f.Fix)
+	}
+	s.Pods = append(s.Pods, kafkaBroker(kube.EnvVar{Name: "KAFKA_AUTO_CREATE_TOPICS_ENABLE", Value: "false"}))
+	s.Logs[0].Lines = []string{"%3|1764925964.101|ERROR|rdkafka#consumer-1| [thrd:main]: Subscribed topic not available: orders: Broker: Unknown topic or partition"}
+	expect(t, only(t, Diagnose(s)), "KD432", "Deployment shop/web", "Kafka has no topic orders", "the broker pod kafka-0 sets KAFKA_AUTO_CREATE_TOPICS_ENABLE=false")
+}
+
+func TestSearchIndexReadOnlyAtFloodStage(t *testing.T) {
+	s := limitApp(`elasticsearch.ApiError: ApiError(429, 'cluster_block_exception', 'index [orders] blocked by: [TOO_MANY_REQUESTS/12/disk usage exceeded flood-stage watermark, index has read-only-allow-delete block];')`)
+	f := only(t, Diagnose(s))
+	expect(t, f, "KD433", "Deployment shop/web", "refuses its write to index orders", "flood-stage watermark (95% by default)")
+	es := pod("search-0", "")
+	es.Metadata.Labels = map[string]string{"app": "search"}
+	es.Spec.Containers = []kube.Container{{Name: "elasticsearch", Image: "docker.elastic.co/elasticsearch/elasticsearch:9.2.1"}}
+	es.Spec.Volumes = []kube.Volume{{Name: "data", PersistentVolumeClaim: &kube.PVCVolumeSource{ClaimName: "data-search-0"}}}
+	es.Status.ContainerStatuses[0].Name = "elasticsearch"
+	s.Pods = append(s.Pods, es)
+	f = only(t, Diagnose(s))
+	expect(t, f, "KD433", "Deployment shop/web", "the search pod search-0 keeps its data on claim data-search-0")
+	// Before 7.x's wording.
+	s.Logs[0].Lines = []string{`{"type":"cluster_block_exception","reason":"blocked by: [FORBIDDEN/12/index read-only / allow delete (api)];"}`}
+	expect(t, only(t, Diagnose(s)), "KD433", "Deployment shop/web", "refuses its write to the index")
+}

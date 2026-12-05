@@ -1489,6 +1489,18 @@ func crash(ix *index, p kube.Pod, cs kube.ContainerStatus) *problem {
 	if pr := redisNoWrite(ix, p, cs, log.Lines, ev); pr != nil {
 		return pr
 	}
+	if pr := bucketMissing(p, cs, log.Lines, ev); pr != nil {
+		return pr
+	}
+	if pr := kafkaAdvertised(ix, p, cs, log.Lines, ev); pr != nil {
+		return pr
+	}
+	if pr := kafkaTopicMissing(ix, p, cs, log.Lines, ev); pr != nil {
+		return pr
+	}
+	if pr := searchIndexBlocked(ix, p, cs, log.Lines, ev); pr != nil {
+		return pr
+	}
 	if pr := dbNoTable(ix, p, cs, log.Lines, ev); pr != nil {
 		return pr
 	}

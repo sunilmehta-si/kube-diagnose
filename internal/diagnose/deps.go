@@ -91,3 +91,199 @@ func redisNoWrite(ix *index, p kube.Pod, cs kube.ContainerStatus, lines []string
 	}
 	return newProblem(p, cs.Name, "KD418", "Redis refuses the app's writes", Critical, fmt.Sprintf("%s%s; its log says: %q", cause, initNote(p, cs.Name), clip(line, 200)), key, fix, ev...)
 }
+
+// envNamed is the first of the container's literal variables whose name has one of the words, as NAME=value.
+func envNamed(c kube.Container, words ...string) (string, string) {
+	for _, e := range c.Env {
+		u := strings.ToUpper(e.Name)
+		for _, w := range words {
+			if strings.Contains(u, w) && e.Value != "" {
+				return e.Name, e.Value
+			}
+		}
+	}
+	return "", ""
+}
+
+// Object storage (KD430): S3 and the stores that speak its API (MinIO, Ceph, R2), and Google Cloud Storage.
+var (
+	reNoBucket    = regexp.MustCompile(`NoSuchBucket|The specified bucket does not exist|Bucket ` + "`" + `([^` + "`" + `]+)` + "`" + ` does not exist`)
+	reWrongRegion = regexp.MustCompile(`the region '([\w-]+)' is wrong; expecting '([\w-]+)'|(PermanentRedirect)\b|must be addressed using the specified endpoint`)
+)
+
+// bucketMissing is KD430: the object store answers that the bucket the app names does not exist, or lives in
+// another region than the one the app signs its requests for.
+func bucketMissing(p kube.Pod, cs kube.ContainerStatus, lines []string, ev []Evidence) *problem {
+	c, _ := containerSpec(p, cs.Name)
+	bucketVar, bucket := envNamed(c, "BUCKET")
+	var cause, fix, key, line string
+	if l, m := lastMatch(lines, reNoBucket); m != nil {
+		line, key = l, "nobucket"
+		if m[1] != "" {
+			bucket, bucketVar = m[1], ""
+		}
+		named := "the bucket it names"
+		if bucket != "" {
+			named = "bucket " + bucket
+			if bucketVar != "" {
+				named += fmt.Sprintf(" (%s)", bucketVar)
+			}
+		}
+		cause = fmt.Sprintf("container %s exits because the object store answers that %s does not exist: the store is reached and the credentials are accepted, and the bucket was never made there", cs.Name, named)
+		if ev, v := envNamed(c, "ENDPOINT", "S3_URL", "MINIO"); ev != "" {
+			cause += fmt.Sprintf("; the app calls the store at %s (%s)", v, ev)
+		}
+		fix = "Create the bucket where the app looks for it (aws s3 mb, mc mb, or the bucket in your infrastructure code), or point the app at the bucket that exists; a bucket name is global on S3, so a typo there can also be someone else's bucket in another account."
+	} else if l, m := lastMatch(lines, reWrongRegion); m != nil {
+		line, key = l, "s3region"
+		cause = fmt.Sprintf("container %s exits because the bucket is in another region than the one the app sends its requests to", cs.Name)
+		if m[1] != "" {
+			cause = fmt.Sprintf("container %s exits because it signs its requests for region %s and the bucket is in %s", cs.Name, m[1], m[2])
+		}
+		if rv, r := envNamed(c, "REGION"); rv != "" {
+			cause += fmt.Sprintf("; the container sets %s=%s", rv, r)
+		}
+		want := "the bucket's region"
+		if m[2] != "" {
+			want = m[2]
+		}
+		fix = fmt.Sprintf("Set the app's region to %s (AWS_REGION, or the SDK client's region), or use the bucket's regional endpoint.", want)
+	} else {
+		return nil
+	}
+	return newProblem(p, cs.Name, "KD430", "Object storage bucket is not where the app looks", Critical, fmt.Sprintf("%s%s; its log says: %q", cause, initNote(p, cs.Name), clip(line, 200)), key+"|"+bucket, fix,
+		append(ev, envEvidence(p, cs.Name))...)
+}
+
+// Kafka (KD431, KD432). A client asks a bootstrap server for the cluster's brokers, then connects to each at the
+// address the broker advertises (advertised.listeners): an address that answers from the broker's own host, and
+// from nowhere else, makes a client that reached the bootstrap server fail at once.
+var (
+	reKafkaNode = regexp.MustCompile(`Connection to node -?\d+ \(([^/\s]+)/[^:\s]*:(\d+)\) could not be established` +
+		`|\[thrd:([^:\]\s]+):(\d+)/\d+\]: [^:]+:\d+/\d+: Connect to [^ ]+ failed` +
+		`|connect attempt to ([^:\s]+):(\d+) failed`)
+	reKafkaTopic = regexp.MustCompile(`Topic ([\w.-]+) not present in metadata after \d+ ms` +
+		`|Subscribed topic not available: ([\w.-]+): Broker: Unknown topic or partition` +
+		`|UNKNOWN_TOPIC_OR_PARTITION[^\n]*?topic[=: ]+([\w.-]+)`)
+	kafkaImages = []string{"kafka", "cp-kafka", "cp-server", "redpanda"}
+)
+
+// kafkaPod finds the namespace's broker pod, by its image, and the variable it advertises its listeners in.
+func kafkaPod(ix *index, ns string) (kube.Pod, string, string, bool) {
+	for _, p := range ix.s.Pods {
+		if p.Metadata.Namespace != ns {
+			continue
+		}
+		for _, c := range p.Spec.Containers {
+			repo := c.Image
+			if i := strings.IndexAny(repo, "@"); i >= 0 {
+				repo = repo[:i]
+			}
+			if i := strings.LastIndex(repo, ":"); i > strings.LastIndex(repo, "/") {
+				repo = repo[:i]
+			}
+			base := repo[strings.LastIndex(repo, "/")+1:]
+			for _, k := range kafkaImages {
+				if base != k {
+					continue
+				}
+				for _, e := range c.Env {
+					if strings.HasSuffix(e.Name, "ADVERTISED_LISTENERS") {
+						return p, e.Name, e.Value, true
+					}
+				}
+				return p, "", "", true
+			}
+		}
+	}
+	return kube.Pod{}, "", "", false
+}
+
+// kafkaAdvertised is KD431: the client reaches the bootstrap server and then cannot connect to a broker at the
+// address the broker advertises: localhost, or a name that is not the cluster's.
+func kafkaAdvertised(ix *index, p kube.Pod, cs kube.ContainerStatus, lines []string, ev []Evidence) *problem {
+	line, m := lastMatch(lines, reKafkaNode)
+	if m == nil {
+		return nil
+	}
+	host, port := m[1]+m[3]+m[5], m[2]+m[4]+m[6]
+	c, _ := containerSpec(p, cs.Name)
+	bootVar, boot := envNamed(c, "BOOTSTRAP", "KAFKA_BROKERS", "KAFKA_SERVERS", "KAFKA_URL")
+	if boot == "" || strings.Contains(boot, host) && !loopback(host) {
+		return nil // the client never named another address: a bootstrap server that is down, which is not this rule
+	}
+	cause := fmt.Sprintf("container %s exits because it reaches Kafka at %s (%s) and then cannot connect to a broker at %s:%s, the address the broker advertises", cs.Name, boot, bootVar, host, port)
+	if loopback(host) {
+		cause += ": localhost is the broker's own host, and in the app's pod it is the app itself"
+	}
+	fix := "Set the broker's advertised.listeners to an address clients reach: for one broker, its Service's DNS name (PLAINTEXT://kafka.<namespace>.svc.cluster.local:9092); for several, each pod's own name through a headless Service (kafka-0.kafka-headless...), keeping a separate listener for clients outside the cluster."
+	if bp, v, val, ok := kafkaPod(ix, p.Metadata.Namespace); ok {
+		if v != "" {
+			cause += fmt.Sprintf("; the broker pod %s sets %s=%s", bp.Metadata.Name, v, val)
+		}
+		ev = append(ev, Evidence{Object: bp.Ref(), What: fmt.Sprintf("the broker pod %s's listener settings", bp.Metadata.Name),
+			Command: cmdGet("pod", bp.Metadata.Namespace, bp.Metadata.Name, `{.spec.containers[*].env}`)})
+	}
+	return newProblem(p, cs.Name, "KD431", "Kafka broker advertises an address the app cannot reach", Critical, fmt.Sprintf("%s%s; its log says: %q", cause, initNote(p, cs.Name), clip(line, 200)), "kafkaadv|"+host, fix,
+		append(ev, envEvidence(p, cs.Name))...)
+}
+
+// kafkaTopicMissing is KD432: the topic the app produces to or reads from does not exist, and the broker does not
+// create topics on first use.
+func kafkaTopicMissing(ix *index, p kube.Pod, cs kube.ContainerStatus, lines []string, ev []Evidence) *problem {
+	line, m := lastMatch(lines, reKafkaTopic)
+	if m == nil {
+		return nil
+	}
+	topic := m[1] + m[2] + m[3]
+	cause := fmt.Sprintf("container %s exits because Kafka has no topic %s: the client reaches the brokers, and they know no such topic", cs.Name, topic)
+	fix := fmt.Sprintf("Create topic %s with the partitions and replication it needs (kafka-topics.sh --create, or a KafkaTopic resource with Strimzi) before the app starts, or point the app at the topic's real name; turning on auto.create.topics.enable instead makes every typo a topic.", topic)
+	if bp, _, _, ok := kafkaPod(ix, p.Metadata.Namespace); ok {
+		for _, c := range bp.Spec.Containers {
+			for _, e := range c.Env {
+				if strings.HasSuffix(e.Name, "AUTO_CREATE_TOPICS_ENABLE") && e.Value == "false" {
+					cause += fmt.Sprintf("; the broker pod %s sets %s=false, so a topic is made only on purpose", bp.Metadata.Name, e.Name)
+				}
+			}
+		}
+	}
+	return newProblem(p, cs.Name, "KD432", "Kafka topic the app uses does not exist", Critical, fmt.Sprintf("%s%s; its log says: %q", cause, initNote(p, cs.Name), clip(line, 200)), "kafkatopic|"+topic, fix,
+		append(ev, envEvidence(p, cs.Name))...)
+}
+
+// reESBlock is Elasticsearch or OpenSearch refusing writes to an index with the read-only-allow-delete block, which
+// it sets on every index of a node whose disk passes the flood-stage watermark (95% by default).
+var reESBlock = regexp.MustCompile(`cluster_block_exception[^\n]*?(?:index \[([^\]]+)\] blocked by: )?\[(?:TOO_MANY_REQUESTS|FORBIDDEN)/12/(disk usage exceeded flood-stage watermark|index read-only / allow delete)`)
+
+// searchIndexBlocked is KD433: the search engine refuses the app's writes because a node's disk passed the
+// flood-stage watermark and every index on it was made read-only.
+func searchIndexBlocked(ix *index, p kube.Pod, cs kube.ContainerStatus, lines []string, ev []Evidence) *problem {
+	line, m := lastMatch(lines, reESBlock)
+	if m == nil {
+		return nil
+	}
+	index := "the index"
+	if m[1] != "" {
+		index = "index " + m[1]
+	}
+	cause := fmt.Sprintf("container %s exits because Elasticsearch refuses its write to %s: a data node's disk passed the flood-stage watermark (95%% by default), so every index with a shard there is read-only", cs.Name, index)
+	fix := "Free or add disk on the data nodes (delete old indices, add a lifecycle policy, grow the claims: a StorageClass with allowVolumeExpansion lets you raise the claim's request). Since 7.4 the block lifts by itself once usage falls below the high watermark; before that, clear it with PUT <index>/_settings {\"index.blocks.read_only_allow_delete\": null}."
+	for _, q := range ix.s.Pods {
+		if q.Metadata.Namespace != p.Metadata.Namespace {
+			continue
+		}
+		for _, c := range q.Spec.Containers {
+			if !strings.Contains(c.Image, "elasticsearch") && !strings.Contains(c.Image, "opensearch") {
+				continue
+			}
+			for _, v := range q.Spec.Volumes {
+				if v.PersistentVolumeClaim != nil {
+					cause += fmt.Sprintf("; the search pod %s keeps its data on claim %s", q.Metadata.Name, v.PersistentVolumeClaim.ClaimName)
+					ev = append(ev, Evidence{Object: kube.Ref{Kind: "PersistentVolumeClaim", Namespace: q.Metadata.Namespace, Name: v.PersistentVolumeClaim.ClaimName}, What: "the claim's size",
+						Command: cmdGet("pvc", q.Metadata.Namespace, v.PersistentVolumeClaim.ClaimName, `{.status.capacity.storage}`)})
+				}
+			}
+		}
+	}
+	return newProblem(p, cs.Name, "KD433", "Search index is read-only: its node's disk is nearly full", Critical, fmt.Sprintf("%s%s; its log says: %q", cause, initNote(p, cs.Name), clip(line, 200)), "esblock", fix, ev...)
+}
