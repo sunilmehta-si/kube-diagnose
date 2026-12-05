@@ -1,0 +1,14 @@
+{
+  "namespace": "kd-database-user-lacks-grant",
+  "description": "The namespace's PostgreSQL makes shop its owner and an init script adds user app with no grants; the api Deployment logs in as app and creates a table in schema public, which since PostgreSQL 15 only the owner may, so the server refuses it and the app exits.",
+  "rule": "KD416",
+  "object": "Deployment/api",
+  "keywords": [
+    [
+      "public"
+    ],
+    [
+      "owner"
+    ]
+  ]
+}

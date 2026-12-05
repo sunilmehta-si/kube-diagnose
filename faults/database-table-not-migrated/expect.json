@@ -1,0 +1,14 @@
+{
+  "namespace": "kd-database-table-not-migrated",
+  "description": "The api Deployment queries table orders in the namespace's PostgreSQL, and nothing made it: no Job or init container runs the app's migrations, so the query fails and the app exits.",
+  "rule": "KD415",
+  "object": "Deployment/api",
+  "keywords": [
+    [
+      "orders"
+    ],
+    [
+      "migrat"
+    ]
+  ]
+}
