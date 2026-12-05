@@ -169,3 +169,29 @@ func TestRabbitMQ(t *testing.T) {
 		}
 	}
 }
+
+func TestMongoReplicaSetMembersUnreachable(t *testing.T) {
+	s := limitApp(`pymongo.errors.ServerSelectionTimeoutError: localhost:27017: [Errno 111] Connection refused (configured timeouts: socketTimeoutMS: 20000.0ms, connectTimeoutMS: 20000.0ms), Timeout: 30s, Topology Description: <TopologyDescription id: 6751, topology_type: ReplicaSetNoPrimary, servers: [<ServerDescription ('localhost', 27017) server_type: Unknown, rtt: None, error=AutoReconnect('localhost:27017: [Errno 111] Connection refused')>]>`)
+	s.Pods[0].Spec.Containers[0].Env = []kube.EnvVar{{Name: "MONGO_URL", Value: "mongodb://mongo:27017/shop?replicaSet=rs0"}}
+	f := only(t, Diagnose(s))
+	expect(t, f, "KD438", "Deployment shop/web", "finds the MongoDB replica set through MONGO_URL and then cannot reach its member at localhost:27017", "initiated with localhost")
+	if !strings.Contains(f.Fix, "directConnection=true") {
+		t.Errorf("fix %q", f.Fix)
+	}
+	// The address the app was given itself is not this rule.
+	s.Pods[0].Spec.Containers[0].Env[0].Value = "mongodb://localhost:27017/shop"
+	for _, f := range Diagnose(s).Findings {
+		if f.Rule == "KD438" {
+			t.Errorf("KD438 for the app's own address: %s", f.Cause)
+		}
+	}
+}
+
+func TestSearchIndexDoesNotExist(t *testing.T) {
+	s := limitApp(`elasticsearch.NotFoundError: NotFoundError(404, 'index_not_found_exception', 'no such index [orders-v2]', orders-v2, index_or_alias)`)
+	f := only(t, Diagnose(s))
+	expect(t, f, "KD439", "Deployment shop/web", "has no index or alias orders-v2")
+	if !strings.Contains(f.Fix, "_cat/aliases") {
+		t.Errorf("fix %q", f.Fix)
+	}
+}

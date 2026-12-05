@@ -1507,6 +1507,12 @@ func crash(ix *index, p kube.Pod, cs kube.ContainerStatus) *problem {
 	if pr := modelNotServed(ix, p, cs, log.Lines, ev); pr != nil {
 		return pr
 	}
+	if pr := mongoMembers(p, cs, log.Lines, ev); pr != nil {
+		return pr
+	}
+	if pr := searchIndexMissing(p, cs, log.Lines, ev); pr != nil {
+		return pr
+	}
 	if pr := amqpMissing(p, cs, log.Lines, ev); pr != nil {
 		return pr
 	}

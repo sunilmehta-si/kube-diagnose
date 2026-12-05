@@ -16,7 +16,9 @@
     settings (KD418);
   - an object storage bucket that does not exist or is in another region (KD430);
   - a Kafka broker that advertises an address the app cannot reach, and a topic that does not exist (KD431, KD432);
-  - an Elasticsearch or OpenSearch index made read-only at the flood-stage disk watermark (KD433);
+  - an Elasticsearch or OpenSearch index made read-only at the flood-stage disk watermark (KD433), and one that
+    does not exist (KD439);
+  - a MongoDB replica set whose configuration lists members the app cannot reach, as localhost (KD438);
   - a RabbitMQ queue, exchange or vhost that does not exist, or that the app's user is refused (KD434, KD435);
   - a language-model API that refuses the app's key or has no quota left, with the key cut from the quoted line,
     and a model server asked for a model it does not serve, with vLLM's served names (KD436, KD437).

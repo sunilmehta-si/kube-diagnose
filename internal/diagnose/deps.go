@@ -331,3 +331,46 @@ func amqpDenied(p kube.Pod, cs kube.ContainerStatus, lines []string, ev []Eviden
 	return newProblem(p, cs.Name, "KD435", "RabbitMQ refuses the app's user a vhost or resource", Critical, fmt.Sprintf("%s%s; its log says: %q", cause, initNote(p, cs.Name), clip(line, 200)), "amqpdenied|"+vhost+"|"+m[3], fix,
 		append(ev, envEvidence(p, cs.Name))...)
 }
+
+// reMongoMembers is a MongoDB driver that found the replica set through the address it was given and cannot reach
+// the members at the addresses the set's configuration lists: pymongo's and Node's server selection errors, with
+// the member it tried.
+var reMongoMembers = regexp.MustCompile(`(?:ServerSelectionTimeoutError|MongoServerSelectionError|server selection error)[^\n]*?(?:ReplicaSetNoPrimary|replicaSet)[^\n]*?\('([^']+)', (\d+)\)` +
+	`|(?:ServerSelectionTimeoutError|MongoServerSelectionError): ([\w.-]+):(\d+): \[Errno -?\d+\]`)
+
+// mongoMembers is KD438: the app reaches MongoDB through a Service and then connects to the replica set's members
+// at the host names the set was initiated with, which only the members themselves can reach.
+func mongoMembers(p kube.Pod, cs kube.ContainerStatus, lines []string, ev []Evidence) *problem {
+	line, m := lastMatch(lines, reMongoMembers)
+	if m == nil {
+		return nil
+	}
+	host, port := m[1]+m[3], m[2]+m[4]
+	c, _ := containerSpec(p, cs.Name)
+	urlVar, url := envNamed(c, "MONGO")
+	if url == "" || strings.Contains(url, host+":") || strings.Contains(url, "@"+host) || !strings.Contains(url, "mongodb") {
+		return nil // the app was given this address itself: the server is down or unreachable, which the connection rules say
+	}
+	cause := fmt.Sprintf("container %s exits because it finds the MongoDB replica set through %s and then cannot reach its member at %s:%s, the address the set's configuration lists", cs.Name, urlVar, host, port)
+	if loopback(host) {
+		cause += ": the set was initiated with localhost, which in the app's pod is the app itself"
+	}
+	fix := "Reconfigure the replica set with addresses clients reach: each member's stable name through a headless Service (mongo-0.mongo.<namespace>.svc.cluster.local:27017) in rs.initiate or rs.reconfig. To use one member's address alone, connect with directConnection=true, which skips the set's discovery."
+	return newProblem(p, cs.Name, "KD438", "MongoDB replica set lists members the app cannot reach", Critical, fmt.Sprintf("%s%s; its log says: %q", cause, initNote(p, cs.Name), clip(line, 200)), "mongomembers|"+host, fix,
+		append(ev, envEvidence(p, cs.Name))...)
+}
+
+// reNoIndex is Elasticsearch or OpenSearch answering that the index the app reads or searches does not exist.
+var reNoIndex = regexp.MustCompile(`index_not_found_exception[^\n]*?no such index \[([^\]]+)\]`)
+
+// searchIndexMissing is KD439: the index or alias the app queries does not exist.
+func searchIndexMissing(p kube.Pod, cs kube.ContainerStatus, lines []string, ev []Evidence) *problem {
+	line, m := lastMatch(lines, reNoIndex)
+	if m == nil {
+		return nil
+	}
+	cause := fmt.Sprintf("container %s exits because Elasticsearch has no index or alias %s: the cluster answers, and nothing created it there", cs.Name, m[1])
+	fix := fmt.Sprintf("Create %s (or the alias, pointing at the current index) before the app queries it: the indexing job or the app's start-up, with an index template for its mappings; or point the app at the name that exists (GET _cat/indices and _cat/aliases list them).", m[1])
+	return newProblem(p, cs.Name, "KD439", "Search index the app queries does not exist", Critical, fmt.Sprintf("%s%s; its log says: %q", cause, initNote(p, cs.Name), clip(line, 200)), "noindex|"+m[1], fix,
+		append(ev, envEvidence(p, cs.Name))...)
+}
