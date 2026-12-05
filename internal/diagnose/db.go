@@ -828,3 +828,51 @@ func dbStarting(ix *index, p kube.Pod, cs kube.ContainerStatus, lines []string, 
 	return newProblem(p, cs.Name, "KD442", "App gives up on a database that is still starting", Warning,
 		fmt.Sprintf("%s%s; its log says: %q", cause, initNote(p, cs.Name), clip(line, 200)), key, fix, append(ev, envEvidence(p, cs.Name))...)
 }
+
+var (
+	// reDBNoRole is PostgreSQL refusing a login as a role it does not have.
+	reDBNoRole = regexp.MustCompile(`FATAL: +role "([^"]+)" does not exist`)
+	// reInitScript is the postgres image's entrypoint running a script from /docker-entrypoint-initdb.d.
+	reInitScript = regexp.MustCompile(`(?:sourcing|running) (/docker-entrypoint-initdb\.d/\S+)`)
+)
+
+// dbNoRole is KD445: PostgreSQL has no role by the name a client logs in as. In the postgres image's own init
+// scripts that is psql's default, postgres, which the image does not create when POSTGRES_USER names another; in an
+// app, a user that was never created, or was created by a variable changed after the data directory was made.
+func dbNoRole(ix *index, p kube.Pod, cs kube.ContainerStatus, lines []string, ev []Evidence) *problem {
+	line, m := lastMatch(lines, reDBNoRole)
+	if m == nil {
+		return nil
+	}
+	role := m[1]
+	c, _ := containerSpec(p, cs.Name)
+	script := ""
+	for _, l := range lines {
+		if sm := reInitScript.FindStringSubmatch(l); sm != nil {
+			script = sm[1]
+		}
+	}
+	var cause, fix string
+	if su := envValue(c, "POSTGRES_USER"); script != "" && su != "" && su != role {
+		cause = fmt.Sprintf("container %s exits while it initialises the database: init script %s logs in as role %s, psql's default, and the image created only %s (POSTGRES_USER), the superuser it makes in place of %s, so the script fails and the entrypoint stops", cs.Name, script, role, su, role)
+		fix = "Have the script log in as the superuser the image made: psql -v ON_ERROR_STOP=1 --username \"$POSTGRES_USER\" --dbname \"$POSTGRES_DB\", as the image's documentation writes it. The data directory is still empty, so the next start runs the scripts again."
+	} else {
+		cause = fmt.Sprintf("container %s exits because PostgreSQL has no role %s: the server answers, and the user the app logs in as was never created there", cs.Name, role)
+		if u, v := dbUser(c); u == role {
+			cause += fmt.Sprintf(" (%s=%s)", v, u)
+		}
+		fix = fmt.Sprintf("Create role %s on the server (CREATE ROLE %s LOGIN PASSWORD ...), from an init script or the operator that runs the database, or log in as a role that exists.", role, role)
+		if dp, dc, ok := dbPod(ix, p, line, "PostgreSQL"); ok {
+			if su := envValue(dc, "POSTGRES_USER"); su != "" && su != role {
+				cause += fmt.Sprintf("; the database pod %s's image makes %s (POSTGRES_USER)", dp.Metadata.Name, su)
+				fix = fmt.Sprintf("Log in as %s, the role the database pod's POSTGRES_USER made, or create role %s on the server.", su, role)
+			}
+			if su := envValue(dc, "POSTGRES_USER"); su == role {
+				cause += dbInitOnly(ix, p, line, "PostgreSQL")
+				fix = fmt.Sprintf("Create role %s on the server by hand (psql as the superuser that exists), or start the database on an empty volume: POSTGRES_USER takes effect only when the image initialises an empty data directory.", role)
+			}
+		}
+	}
+	return newProblem(p, cs.Name, "KD445", "Database has no role by the name a client logs in as", Critical,
+		fmt.Sprintf("%s%s; its log says: %q", cause, initNote(p, cs.Name), clip(line, 200)), "dbnorole|"+role, fix, append(ev, envEvidence(p, cs.Name))...)
+}

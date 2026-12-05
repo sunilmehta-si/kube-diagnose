@@ -457,3 +457,35 @@ func TestAppGivesUpOnADatabaseThatIsStillStarting(t *testing.T) {
 		expect(t, only(t, Diagnose(s)), "KD442", "Deployment shop/web", tc.has)
 	}
 }
+
+func TestDatabaseHasNoRoleByTheNameAClientUses(t *testing.T) {
+	// The postgres image's init script, as the faults run caught it: psql's default role is postgres.
+	s := limitApp("server started", "CREATE DATABASE",
+		"/usr/local/bin/docker-entrypoint.sh: sourcing /docker-entrypoint-initdb.d/10-app-user.sh",
+		`2026-12-05 05:45:47.049 UTC [81] FATAL:  role "postgres" does not exist`,
+		`psql: error: connection to server on socket "/var/run/postgresql/.s.PGSQL.5432" failed: FATAL:  role "postgres" does not exist`)
+	s.Pods[0].Spec.Containers[0].Env = []kube.EnvVar{{Name: "POSTGRES_USER", Value: "shop"}}
+	f := only(t, Diagnose(s))
+	expect(t, f, "KD445", "Deployment shop/web", "init script /docker-entrypoint-initdb.d/10-app-user.sh logs in as role postgres", "the image created only shop (POSTGRES_USER)")
+	if !strings.Contains(f.Fix, `--username "$POSTGRES_USER" --dbname "$POSTGRES_DB"`) {
+		t.Errorf("fix %q", f.Fix)
+	}
+
+	// An app logging in as a role the database pod did not make.
+	s = limitApp(`psycopg.OperationalError: connection failed: FATAL:  role "shop_app" does not exist`)
+	s.Pods[0].Spec.Containers[0].Env = []kube.EnvVar{{Name: "PGHOST", Value: "db"}, {Name: "PGUSER", Value: "shop_app"}}
+	f = only(t, Diagnose(s))
+	expect(t, f, "KD445", "Deployment shop/web", "PostgreSQL has no role shop_app", "(PGUSER=shop_app)")
+	s.Pods = append(s.Pods, postgresPod(kube.EnvVar{Name: "POSTGRES_USER", Value: "shop"}))
+	s.Services = []kube.Service{service("db", map[string]string{"app": "db"}, port(5432))}
+	s.EndpointSlices = []kube.EndpointSlice{slice("db", 1)}
+	f = only(t, Diagnose(s))
+	expect(t, f, "KD445", "Deployment shop/web", "the database pod db-0's image makes shop (POSTGRES_USER)")
+	if !strings.Contains(f.Fix, "Log in as shop") {
+		t.Errorf("fix %q", f.Fix)
+	}
+	// The database pod's POSTGRES_USER is the role, set after its data was made on a claim.
+	s.Pods[1] = postgresPod(kube.EnvVar{Name: "POSTGRES_USER", Value: "shop_app"})
+	f = only(t, Diagnose(s))
+	expect(t, f, "KD445", "Deployment shop/web", "with its data on claim data-db-0", "only when it initialises an empty data directory")
+}
