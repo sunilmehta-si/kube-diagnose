@@ -855,7 +855,18 @@ func dbNoRole(ix *index, p kube.Pod, cs kube.ContainerStatus, lines []string, ev
 	var cause, fix string
 	if su := envValue(c, "POSTGRES_USER"); script != "" && su != "" && su != role {
 		cause = fmt.Sprintf("container %s exits while it initialises the database: init script %s logs in as role %s, psql's default, and the image created only %s (POSTGRES_USER), the superuser it makes in place of %s, so the script fails and the entrypoint stops", cs.Name, script, role, su, role)
-		fix = "Have the script log in as the superuser the image made: psql -v ON_ERROR_STOP=1 --username \"$POSTGRES_USER\" --dbname \"$POSTGRES_DB\", as the image's documentation writes it. The data directory is still empty, so the next start runs the scripts again."
+		fix = "Have the script log in as the superuser the image made: psql -v ON_ERROR_STOP=1 --username \"$POSTGRES_USER\" --dbname \"$POSTGRES_DB\", as the image's documentation writes it."
+		claim := ""
+		for _, v := range p.Spec.Volumes {
+			if v.PersistentVolumeClaim != nil {
+				claim = v.PersistentVolumeClaim.ClaimName
+			}
+		}
+		if claim != "" {
+			fix += fmt.Sprintf(" The failed start left an initialised data directory on claim %s, and the image runs its scripts only on an empty one: start on an empty volume, or run the script by hand.", claim)
+		} else {
+			fix += " The data directory is in the container, so each start begins empty and runs the scripts again."
+		}
 	} else {
 		cause = fmt.Sprintf("container %s exits because PostgreSQL has no role %s: the server answers, and the user the app logs in as was never created there", cs.Name, role)
 		if u, v := dbUser(c); u == role {

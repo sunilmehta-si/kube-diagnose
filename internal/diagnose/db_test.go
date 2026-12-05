@@ -467,7 +467,11 @@ func TestDatabaseHasNoRoleByTheNameAClientUses(t *testing.T) {
 	s.Pods[0].Spec.Containers[0].Env = []kube.EnvVar{{Name: "POSTGRES_USER", Value: "shop"}}
 	f := only(t, Diagnose(s))
 	expect(t, f, "KD445", "Deployment shop/web", "init script /docker-entrypoint-initdb.d/10-app-user.sh logs in as role postgres", "the image created only shop (POSTGRES_USER)")
-	if !strings.Contains(f.Fix, `--username "$POSTGRES_USER" --dbname "$POSTGRES_DB"`) {
+	if !strings.Contains(f.Fix, `--username "$POSTGRES_USER" --dbname "$POSTGRES_DB"`) || !strings.Contains(f.Fix, "each start begins empty") {
+		t.Errorf("fix %q", f.Fix)
+	}
+	s.Pods[0].Spec.Volumes = []kube.Volume{{Name: "data", PersistentVolumeClaim: &kube.PVCVolumeSource{ClaimName: "data-db-0"}}}
+	if f := only(t, Diagnose(s)); !strings.Contains(f.Fix, "initialised data directory on claim data-db-0") {
 		t.Errorf("fix %q", f.Fix)
 	}
 
