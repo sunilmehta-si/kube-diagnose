@@ -287,3 +287,47 @@ func searchIndexBlocked(ix *index, p kube.Pod, cs kube.ContainerStatus, lines []
 	}
 	return newProblem(p, cs.Name, "KD433", "Search index is read-only: its node's disk is nearly full", Critical, fmt.Sprintf("%s%s; its log says: %q", cause, initNote(p, cs.Name), clip(line, 200)), "esblock", fix, ev...)
 }
+
+// RabbitMQ (KD434, KD435): the broker answers, and has no queue, exchange or virtual host the app names, or refuses
+// the app's user one.
+var (
+	reAMQPMissing = regexp.MustCompile(`NOT_FOUND - no (queue|exchange) '([^']+)' in vhost '([^']*)'|NOT_ALLOWED - vhost (\S+) not found`)
+	reAMQPDenied  = regexp.MustCompile(`(?:ACCESS_REFUSED|NOT_ALLOWED) - (?:(configure|write|read) )?access to (?:(queue|exchange) '([^']+)' in )?vhost '([^']*)' refused for user '([^']+)'`)
+)
+
+// amqpMissing is KD434: the app uses a queue, exchange or virtual host that does not exist on the broker.
+func amqpMissing(p kube.Pod, cs kube.ContainerStatus, lines []string, ev []Evidence) *problem {
+	line, m := lastMatch(lines, reAMQPMissing)
+	if m == nil {
+		return nil
+	}
+	var cause, fix, key string
+	if m[4] != "" {
+		key = "amqpvhost|" + m[4]
+		cause = fmt.Sprintf("container %s exits because RabbitMQ has no virtual host %s: the broker answers, and the vhost in the app's connection URL was never made", cs.Name, m[4])
+		fix = fmt.Sprintf("Create vhost %s and give the app's user permissions on it (rabbitmqctl add_vhost %s; set_permissions -p %s <user> \".*\" \".*\" \".*\"), or point the URL at the vhost that exists: in amqp://host/vhost the default vhost / is written %%2F.", m[4], m[4], m[4])
+	} else {
+		key = "amqp" + m[1] + "|" + m[2]
+		cause = fmt.Sprintf("container %s exits because RabbitMQ has no %s %s in vhost %s: the app uses it passively (it checks for it and does not declare it), and nothing made it", cs.Name, m[1], m[2], m[3])
+		fix = fmt.Sprintf("Have whatever owns the %s declare it before the app uses it (the consumer or the publisher declaring it at start, durable so a broker restart keeps it, or a definitions file the broker loads), or point the app at the %s's real name.", m[1], m[1])
+	}
+	return newProblem(p, cs.Name, "KD434", "RabbitMQ has no queue, exchange or vhost the app uses", Critical, fmt.Sprintf("%s%s; its log says: %q", cause, initNote(p, cs.Name), clip(line, 200)), key, fix,
+		append(ev, envEvidence(p, cs.Name))...)
+}
+
+// amqpDenied is KD435: RabbitMQ lets the app's user log in and refuses it a vhost or a resource in one.
+func amqpDenied(p kube.Pod, cs kube.ContainerStatus, lines []string, ev []Evidence) *problem {
+	line, m := lastMatch(lines, reAMQPDenied)
+	if m == nil {
+		return nil
+	}
+	vhost, user := m[4], m[5]
+	cause := fmt.Sprintf("container %s exits because RabbitMQ lets user %s log in and refuses it vhost %s: the user has no permissions there", cs.Name, user, vhost)
+	fix := fmt.Sprintf("rabbitmqctl set_permissions -p %s %s \".*\" \".*\" \".*\" (or the configure, write and read patterns the app needs); a user has permissions per vhost, and a new user has none.", vhost, user)
+	if m[3] != "" {
+		cause = fmt.Sprintf("container %s exits because RabbitMQ refuses user %s %s access to %s %s in vhost %s: the user's %s permission pattern does not match it", cs.Name, user, m[1], m[2], m[3], vhost, m[1])
+		fix = fmt.Sprintf("Widen user %s's %s pattern in vhost %s to match %s (rabbitmqctl list_permissions -p %s shows the patterns: configure, write, read); declaring a queue or exchange needs configure, publishing to an exchange write, consuming from a queue read.", user, m[1], vhost, m[3], vhost)
+	}
+	return newProblem(p, cs.Name, "KD435", "RabbitMQ refuses the app's user a vhost or resource", Critical, fmt.Sprintf("%s%s; its log says: %q", cause, initNote(p, cs.Name), clip(line, 200)), "amqpdenied|"+vhost+"|"+m[3], fix,
+		append(ev, envEvidence(p, cs.Name))...)
+}

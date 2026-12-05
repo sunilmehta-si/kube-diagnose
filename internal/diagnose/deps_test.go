@@ -142,3 +142,30 @@ func TestSearchIndexReadOnlyAtFloodStage(t *testing.T) {
 	s.Logs[0].Lines = []string{`{"type":"cluster_block_exception","reason":"blocked by: [FORBIDDEN/12/index read-only / allow delete (api)];"}`}
 	expect(t, only(t, Diagnose(s)), "KD433", "Deployment shop/web", "refuses its write to the index")
 }
+
+func TestRabbitMQ(t *testing.T) {
+	for _, tc := range []struct{ line, rule, has, fix string }{
+		{`pika.exceptions.ChannelClosedByBroker: (404, "NOT_FOUND - no queue 'orders' in vhost '/'")`, "KD434", "RabbitMQ has no queue orders in vhost /", "declare it before"},
+		{`com.rabbitmq.client.ShutdownSignalException: channel error; protocol method: #method<channel.close>(reply-code=404, reply-text=NOT_FOUND - no exchange 'events' in vhost 'shop', class-id=60, method-id=40)`, "KD434", "RabbitMQ has no exchange events in vhost shop", "exchange's real name"},
+		{`amqp.exceptions.NotAllowed: Connection.open: (530) NOT_ALLOWED - vhost shop not found`, "KD434", "RabbitMQ has no virtual host shop", "%2F"},
+		{`pika.exceptions.ProbableAccessDeniedError: ConnectionClosedByBroker: (530) "NOT_ALLOWED - access to vhost 'shop' refused for user 'app'"`, "KD435", "lets user app log in and refuses it vhost shop", "a new user has none"},
+		{`Connection.open: (530) ACCESS_REFUSED - access to vhost 'shop' refused for user 'app'`, "KD435", "lets user app log in and refuses it vhost shop", "set_permissions -p shop app"},
+		{`ACCESS_REFUSED - write access to exchange 'events' in vhost '/' refused for user 'app'`, "KD435", "refuses user app write access to exchange events in vhost /", "publishing to an exchange write"},
+	} {
+		s := limitApp(tc.line)
+		r := Diagnose(s)
+		if tc.rule == "" {
+			for _, f := range r.Findings {
+				if f.Rule == "KD434" || f.Rule == "KD435" {
+					t.Errorf("%s for %q", f.Rule, tc.line)
+				}
+			}
+			continue
+		}
+		f := only(t, r)
+		expect(t, f, tc.rule, "Deployment shop/web", tc.has)
+		if !strings.Contains(f.Fix, tc.fix) {
+			t.Errorf("fix %q lacks %q", f.Fix, tc.fix)
+		}
+	}
+}
