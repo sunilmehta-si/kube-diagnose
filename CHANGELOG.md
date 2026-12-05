@@ -2,6 +2,33 @@
 
 ## [Unreleased]
 
+### Added
+- Rules for the app's database beyond its login (KD415 to KD418) and for the other services it calls (KD430 to
+  KD437):
+  - a table the database does not have, with the Job or init container that should have migrated it: failed, not
+    finished, or done against another database (KD415);
+  - a statement the database refuses the app's user: PostgreSQL 15's schema public, a table or sequence, MySQL's
+    grants, MongoDB's roles, Redis's ACL (KD416);
+  - a database server whose data is from another version than its image: PostgreSQL's incompatible data files,
+    the postgres 18 image finding a volume at the old path /var/lib/postgresql/data, MySQL's refused downgrade
+    (KD417);
+  - Redis refusing writes: full under maxmemory with noeviction, or after a failed snapshot, with the Redis pod's
+    settings (KD418);
+  - an object storage bucket that does not exist or is in another region (KD430);
+  - a Kafka broker that advertises an address the app cannot reach, and a topic that does not exist (KD431, KD432);
+  - an Elasticsearch or OpenSearch index made read-only at the flood-stage disk watermark (KD433);
+  - a RabbitMQ queue, exchange or vhost that does not exist, or that the app's user is refused (KD434, KD435);
+  - a language-model API that refuses the app's key or has no quota left, with the key cut from the quoted line,
+    and a model server asked for a model it does not serve, with vLLM's served names (KD436, KD437).
+
+### Changed
+- KD410 knows Elasticsearch's security_exception, Kafka's SASL authentication failure and NATS's Authorization
+  Violation as refused credentials.
+
+### Fault suite
+- Redis 8.10.3 pinned by digest. New scenarios: database-table-not-migrated, database-user-lacks-grant,
+  postgres-18-old-data-path, postgres-data-from-older-major, redis-out-of-memory, redis-snapshot-fails.
+
 ## [0.22.0] - 2026-12-04
 
 - The fault suite's committed run (47280089974): kube-diagnose names the root cause in its first finding, with the
