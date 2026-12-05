@@ -1,0 +1,14 @@
+{
+  "namespace": "kd-postgres-data-from-older-major",
+  "description": "The db Deployment runs PostgreSQL 18 on a data directory that PostgreSQL 17 made (PG_VERSION 17, as an image upgrade without pg_upgrade leaves it), so the server refuses the data files and exits.",
+  "rule": "KD417",
+  "object": "Deployment/db",
+  "keywords": [
+    [
+      "17"
+    ],
+    [
+      "pg_upgrade"
+    ]
+  ]
+}

@@ -1483,6 +1483,9 @@ func crash(ix *index, p kube.Pod, cs kube.ContainerStatus) *problem {
 	if pr := dbReplicaWrite(ix, p, cs, log.Lines, ev); pr != nil {
 		return pr
 	}
+	if pr := dbDataVersion(p, cs, log.Lines, ev); pr != nil {
+		return pr
+	}
 	if pr := dbNoTable(ix, p, cs, log.Lines, ev); pr != nil {
 		return pr
 	}

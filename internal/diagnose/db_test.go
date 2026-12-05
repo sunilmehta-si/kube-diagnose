@@ -287,3 +287,56 @@ func TestDatabaseRefusesTheAppsUserAStatement(t *testing.T) {
 	s.Logs[0].Lines = []string{"ERROR 1045 (28000): Access denied for user 'app'@'10.244.1.7' (using password: YES)"}
 	expect(t, only(t, Diagnose(s)), "KD410", "Deployment shop/web")
 }
+
+func TestDatabaseDataFromAnotherVersion(t *testing.T) {
+	s := limitApp(`2026-12-05 09:12:44.101 UTC [1] FATAL:  database files are incompatible with server`,
+		`2026-12-05 09:12:44.101 UTC [1] DETAIL:  The data directory was initialized by PostgreSQL version 17, which is not compatible with this version 18.6.`)
+	db := &s.Pods[0]
+	db.Spec.Containers[0].Image = "docker.io/library/postgres:18.6-alpine@sha256:0123"
+	db.Spec.Containers[0].VolumeMounts = []kube.VolumeMount{{Name: "data", MountPath: "/var/lib/postgresql"}}
+	db.Spec.Volumes = []kube.Volume{{Name: "data", PersistentVolumeClaim: &kube.PVCVolumeSource{ClaimName: "data-db-0"}}}
+	f := only(t, Diagnose(s))
+	expect(t, f, "KD417", "Deployment shop/web", "made by PostgreSQL 17 and the image runs 18.6", "claim data-db-0 (volume data)", "the image is docker.io/library/postgres:18.6-alpine")
+	if !strings.Contains(f.Fix, "postgres:17") || !strings.Contains(f.Fix, "pg_upgrade") {
+		t.Errorf("fix %q", f.Fix)
+	}
+
+	// PostgreSQL 18's image with the volume at the old path, empty.
+	s.Logs[0].Lines = strings.Split(`Error: in 18+, these Docker images are configured to store database data in a
+       format which is compatible with "pg_ctlcluster" (specifically, using
+       major-version-specific directory names).  This better reflects how
+       PostgreSQL itself works, and how upgrades are to be performed.
+
+       See also https://github.com/docker-library/postgres/pull/1259
+
+       Counter to that, there appears to be PostgreSQL data in:
+         /var/lib/postgresql/data (unused mount/volume)
+
+       This is usually the result of upgrading the Docker image without`, "\n")
+	db.Spec.Containers[0].VolumeMounts[0].MountPath = "/var/lib/postgresql/data"
+	f = only(t, Diagnose(s))
+	expect(t, f, "KD417", "Deployment shop/web", "keeps its data under /var/lib/postgresql/18/docker", "it found /var/lib/postgresql/data (unused mount/volume)", "mounts claim data-db-0 (volume data) at /var/lib/postgresql/data")
+	if !strings.HasPrefix(f.Fix, "Mount the volume at /var/lib/postgresql instead") {
+		t.Errorf("fix %q", f.Fix)
+	}
+	// With an older major's data there.
+	s.Logs[0].Lines[8] = "         /var/lib/postgresql/data"
+	if f := only(t, Diagnose(s)); !strings.Contains(f.Fix, "run that major's image until it is upgraded") {
+		t.Errorf("fix %q", f.Fix)
+	}
+
+	s.Logs[0].Lines = []string{"2026-12-05T09:12:44.101Z 0 [ERROR] [MY-014061] [InnoDB] Invalid MySQL server downgrade: Cannot downgrade from 90500 to 80406. Downgrade is only permitted between patch releases."}
+	f = only(t, Diagnose(s))
+	expect(t, f, "KD417", "Deployment shop/web", "written by MySQL 90500 and the image runs the older 80406")
+	if !strings.Contains(f.Fix, "floats") {
+		t.Errorf("fix %q", f.Fix)
+	}
+}
+
+func TestImageMajor(t *testing.T) {
+	for in, want := range map[string]string{"postgres:18.6-alpine@sha256:01": "18", "postgres": "", "registry:5000/postgres:9.6": "9", "mysql:latest": "", "registry:5000/pg": ""} {
+		if got := imageMajor(in); got != want {
+			t.Errorf("imageMajor(%q) = %q; want %q", in, got, want)
+		}
+	}
+}

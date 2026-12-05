@@ -540,3 +540,116 @@ func dbPrivilege(ix *index, p kube.Pod, cs kube.ContainerStatus, lines []string,
 	return newProblem(p, cs.Name, "KD416", "Database refuses the app's user a statement", Critical, fmt.Sprintf("%s%s; its log says: %q", cause, initNote(p, cs.Name), clip(line, 200)), key, fix,
 		append(ev, envEvidence(p, cs.Name))...)
 }
+
+// The database server's own start (KD417): data written by another major version than the image runs.
+var (
+	rePGIncompatible = regexp.MustCompile(`initialized by PostgreSQL version (\d+), which is not compatible with this version ([\d.]+)`)
+	rePG18Layout     = regexp.MustCompile(`in 18\+, these Docker images are configured to store database data in a`)
+	reMyDowngrade    = regexp.MustCompile(`Cannot downgrade from (\d+) to (\d+)|Cannot boot server version (\d+) on data directory built by version (\d+)`)
+)
+
+// dataMount names the volume a container mounts at the path, and its claim if it has one: "claim data-db-0 (volume
+// data)" or "volume data (emptyDir)".
+func dataMount(p kube.Pod, c kube.Container, path string) (string, bool) {
+	for _, m := range c.VolumeMounts {
+		if strings.TrimSuffix(m.MountPath, "/") != path {
+			continue
+		}
+		for _, v := range p.Spec.Volumes {
+			if v.Name != m.Name {
+				continue
+			}
+			if v.PersistentVolumeClaim != nil {
+				return fmt.Sprintf("claim %s (volume %s)", v.PersistentVolumeClaim.ClaimName, v.Name), true
+			}
+			return fmt.Sprintf("volume %s", v.Name), true
+		}
+	}
+	return "", false
+}
+
+// imageMajor is the version an image's tag starts with, "18" of postgres:18.6-alpine, or "" with no tag.
+func imageMajor(image string) string {
+	if i := strings.Index(image, "@"); i >= 0 {
+		image = image[:i]
+	}
+	i := strings.LastIndex(image, ":")
+	if i < strings.LastIndex(image, "/") || i < 0 {
+		return ""
+	}
+	tag := image[i+1:]
+	n := 0
+	for n < len(tag) && tag[n] >= '0' && tag[n] <= '9' {
+		n++
+	}
+	return tag[:n]
+}
+
+// dbDataVersion is KD417: the database server exits at start because its data directory was written by another
+// major version than its image runs: an image upgraded without upgrading the data, or PostgreSQL 18's images, which
+// keep data under /var/lib/postgresql/18/docker, finding a volume at the old path /var/lib/postgresql/data.
+func dbDataVersion(p kube.Pod, cs kube.ContainerStatus, lines []string, ev []Evidence) *problem {
+	c, _ := containerSpec(p, cs.Name)
+	var cause, fix, key, said string
+	if line, m := lastMatch(lines, rePGIncompatible); m != nil {
+		said, key = line, "pgmajor|"+m[1]
+		cause = fmt.Sprintf("container %s exits at start because its data directory was made by PostgreSQL %s and the image runs %s: a major version cannot read another's data files, so the image was upgraded without upgrading the data", cs.Name, m[1], m[2])
+		if where, ok := dataMount(p, c, pgData(c)); ok {
+			cause += "; the data is on " + where
+		}
+		fix = fmt.Sprintf("Run the image of the data's version again (postgres:%s) so the database starts, then upgrade the data: pg_upgrade with both versions' binaries, or pg_dumpall from %s and a restore into a new %s volume. An operator (CloudNativePG, Zalando) can do the major upgrade.", m[1], m[1], strings.SplitN(m[2], ".", 2)[0])
+	} else if i := lineIndex(lines, rePG18Layout); i >= 0 {
+		said, key = lines[i], "pg18layout"
+		found := ""
+		for j := i + 1; j < len(lines) && j < i+12; j++ {
+			if strings.Contains(lines[j], "appears to be PostgreSQL data in:") && j+1 < len(lines) {
+				found = strings.TrimSpace(lines[j+1])
+			}
+		}
+		cause = fmt.Sprintf("container %s exits at start because PostgreSQL 18's image keeps its data under /var/lib/postgresql/18/docker and refuses to start while there is data, or a volume, at the old path /var/lib/postgresql/data", cs.Name)
+		if found != "" {
+			cause += ": it found " + found
+		}
+		if where, ok := dataMount(p, c, "/var/lib/postgresql/data"); ok {
+			cause += "; the container mounts " + where + " at /var/lib/postgresql/data"
+		}
+		fix = "Mount the data volume at /var/lib/postgresql (the image keeps each major version's data in its own directory there, which pg_upgrade --link needs). If the volume holds an older major's data, run that major's image until it is upgraded (pg_upgrade, or dump and restore); to keep 18's data at the old path, set PGDATA=/var/lib/postgresql/data."
+		if strings.Contains(found, "unused mount/volume") {
+			fix = "Mount the volume at /var/lib/postgresql instead of /var/lib/postgresql/data: the volume is empty, and PostgreSQL 18's image puts its data in /var/lib/postgresql/18/docker under it. Or set PGDATA=/var/lib/postgresql/data to keep the old layout."
+		}
+	} else if line, m := lastMatch(lines, reMyDowngrade); m != nil {
+		from, to := m[1]+m[4], m[2]+m[3]
+		said, key = line, "mydowngrade"
+		cause = fmt.Sprintf("container %s exits at start because its data directory was written by MySQL %s and the image runs the older %s: MySQL cannot go back to an earlier version on the same data", cs.Name, from, to)
+		fix = "Run the image of the data's version (or newer) again: an image tag that floats (mysql:8, mysql:latest) or a rollback moved it back. Pin the image by version and digest; to go back for real, dump with the newer version and restore into a new volume."
+	} else {
+		return nil
+	}
+	cause += fmt.Sprintf("; the image is %s", c.Image)
+	return newProblem(p, cs.Name, "KD417", "Database's data is from another version than its image", Critical, fmt.Sprintf("%s; its log says: %q", cause, clip(said, 200)), key, fix,
+		append(ev, Evidence{Object: p.Ref(), What: fmt.Sprintf("container %s's image and where its data volume is mounted", cs.Name),
+			Command: cmdGet("pod", p.Metadata.Namespace, p.Metadata.Name, fmt.Sprintf(`{.spec.containers[?(@.name=="%s")].image}{"\n"}{.spec.containers[?(@.name=="%s")].volumeMounts}`, cs.Name, cs.Name))})...)
+}
+
+// pgData is where the container keeps PostgreSQL's data: its PGDATA, or the path the images use.
+func pgData(c kube.Container) string {
+	for _, e := range c.Env {
+		if e.Name == "PGDATA" && e.Value != "" {
+			return strings.TrimSuffix(e.Value, "/")
+		}
+	}
+	if maj, err := strconv.Atoi(imageMajor(c.Image)); err == nil && maj >= 18 {
+		return "/var/lib/postgresql"
+	}
+	return "/var/lib/postgresql/data"
+}
+
+// lineIndex is the index of the last line the pattern matches, or -1.
+func lineIndex(lines []string, re *regexp.Regexp) int {
+	for i := len(lines) - 1; i >= 0; i-- {
+		if re.MatchString(lines[i]) {
+			return i
+		}
+	}
+	return -1
+}
