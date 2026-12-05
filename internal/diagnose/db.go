@@ -725,13 +725,14 @@ func lineIndex(lines []string, re *regexp.Regexp) int {
 // authenticates or the protocol it speaks: MySQL 8's caching_sha2_password to a client that cannot load it, Node's
 // mysql package (ER_NOT_SUPPORTED_AUTH_MODE), PyMySQL without cryptography; PostgreSQL's SCRAM (the default password
 // method since 14) to libpq before 10 or an old lib/pq; and a MongoDB driver whose wire versions the server's do
-// not overlap.
+// not overlap; and Connector/J refusing to fetch the server's RSA key over plain text.
 var reDBClientOld = regexp.MustCompile(`(?:Authentication plugin '|authentication method unknown to the client \[)(caching_sha2_password|sha256_password)` +
 	`|(ER_NOT_SUPPORTED_AUTH_MODE|Client does not support authentication protocol requested by server)` +
 	`|'(cryptography)' package is required for sha256_password or caching_sha2_password` +
 	`|(SCRAM) authentication requires libpq version 10` +
 	`|pq: unknown authentication response: (10)` +
-	`|reports (?:(maximum|minimum) )?wire version (\d+), but this version of (?:the )?([\w.-]+(?: Driver)?) requires at (?:least|most) (\d+)`)
+	`|reports (?:(maximum|minimum) )?wire version (\d+), but this version of (?:the )?([\w.-]+(?: Driver)?) requires at (?:least|most) (\d+)` +
+	`|(Public Key Retrieval is not allowed)`)
 
 // dbClientOld is KD440: the server is up and the credentials may be right, and the client library in the app's image
 // cannot speak to it.
@@ -759,6 +760,9 @@ func dbClientOld(ix *index, p kube.Pod, cs kube.ContainerStatus, lines []string,
 		kind = "PostgreSQL"
 		cause = "the server asks for SCRAM-SHA-256 (authentication request 10), the default since PostgreSQL 14, and the app's github.com/lib/pq is older than 1.1, which cannot do SCRAM"
 		fix = "Upgrade github.com/lib/pq to 1.1 or later (go get github.com/lib/pq@latest), or move to pgx."
+	case m[10] != "":
+		cause = "MySQL's caching_sha2_password sends the password over a plain connection only encrypted with the server's RSA key, and MySQL Connector/J may not fetch that key unless allowPublicKeyRetrieval is set"
+		fix = "Connect over TLS (sslMode=REQUIRED), or add allowPublicKeyRetrieval=true to the JDBC URL, which trusts the key the server sends; logging in once over TLS also caches the password on the server until it restarts."
 	default:
 		kind = "MongoDB"
 		if m[6] != "minimum" {

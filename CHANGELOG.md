@@ -24,7 +24,7 @@
   - a language-model API that refuses the app's key or has no quota left, with the key cut from the quoted line,
     and a model server asked for a model it does not serve, with vLLM's served names (KD436, KD437);
   - a database client in the image that cannot talk to the server: MySQL 8's caching_sha2_password to an old
-    client, Node's mysql package or PyMySQL without cryptography, PostgreSQL's SCRAM to libpq before 10 or lib/pq
+    client, Node's mysql package, PyMySQL without cryptography or Connector/J without public key retrieval, PostgreSQL's SCRAM to libpq before 10 or lib/pq
     before 1.1, a MongoDB driver and server with no wire version in common (KD440);
   - a Redis client and server in different modes: a plain client redirected by a cluster (MOVED, ASK), keys of
     one command in different slots (CROSSSLOT), a cluster client against a standalone server, a cluster never

@@ -391,6 +391,7 @@ func TestDatabaseClientInTheImageCannotTalkToTheServer(t *testing.T) {
 		{"ERROR 2059 (HY000): Authentication plugin 'caching_sha2_password' cannot be loaded: /usr/lib/mysql/plugin/caching_sha2_password.so: cannot open shared object file", "the default for users since MySQL 8.0", "MySQL 9 removes"},
 		{"RuntimeError: 'cryptography' package is required for sha256_password or caching_sha2_password auth methods", "PyMySQL needs the cryptography package", "PyMySQL[rsa]"},
 		{"pq: unknown authentication response: 10", "github.com/lib/pq is older than 1.1", "pgx"},
+		{"java.sql.SQLNonTransientConnectionException: Public Key Retrieval is not allowed", "Connector/J may not fetch that key", "allowPublicKeyRetrieval=true"},
 		{"MongoServerSelectionError: Server at db:27017 reports maximum wire version 6, but this version of the Node.js Driver requires at least 7 (MongoDB 4.0)", "Node.js Driver needs at least 7: the server is older", "Upgrade the MongoDB server"},
 		{"pymongo.errors.ConfigurationError: Server at db:27017 reports wire version 5, but this version of PyMongo requires at least 6 (MongoDB 3.6).", "PyMongo needs at least 6", "Upgrade the MongoDB server"},
 		{"MongoCompatibilityError: Server at db:27017 reports minimum wire version 21, but this version of the Node.js Driver requires at most 13 (MongoDB 5.0)", "the driver in the image is older than this server supports", "Upgrade Node.js Driver in the image"},
