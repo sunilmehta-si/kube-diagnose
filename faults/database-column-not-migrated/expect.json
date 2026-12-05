@@ -1,0 +1,14 @@
+{
+  "namespace": "kd-database-column-not-migrated",
+  "description": "The migrate Job made table orders at an earlier revision and succeeded, and the api's image queries column discount, which a later migration adds and nothing ran, so the query fails and the app exits.",
+  "rule": "KD419",
+  "object": "Deployment/api",
+  "keywords": [
+    [
+      "discount"
+    ],
+    [
+      "migrat"
+    ]
+  ]
+}
