@@ -3,10 +3,11 @@
 ## [Unreleased]
 
 ### Added
-- Rules for the app's database beyond its login (KD415 to KD418) and for the other services it calls (KD430 to
+- Rules for the app's database beyond its login (KD415 to KD419) and for the other services it calls (KD430 to
   KD437):
   - a table the database does not have, with the Job or init container that should have migrated it: failed, not
     finished, or done against another database (KD415);
+  - a column a table lacks, a schema one migration behind the image that runs (KD419);
   - a statement the database refuses the app's user: PostgreSQL 15's schema public, a table or sequence, MySQL's
     grants, MongoDB's roles, Redis's ACL (KD416);
   - a database server whose data is from another version than its image: PostgreSQL's incompatible data files,

@@ -235,7 +235,7 @@ func TestAppQueriesATableTheDatabaseDoesNotHave(t *testing.T) {
 		t.Errorf("fix %q, evidence %+v", f.Fix, f.Evidence)
 	}
 	s.Jobs[0].Status.Failed, s.Jobs[0].Status.Active = 1, 1
-	expect(t, only(t, Diagnose(s)), "KD415", "Deployment shop/web", "has not finished: the app started before its tables were made")
+	expect(t, only(t, Diagnose(s)), "KD415", "Deployment shop/web", "has not finished: the app started before its schema was made")
 	s.Jobs[0].Status.Active, s.Jobs[0].Status.Succeeded = 0, 1
 	expect(t, only(t, Diagnose(s)), "KD415", "Deployment shop/web", "succeeded, so it migrated a database or schema other than the one the app queries")
 	// A Job that runs something else is not a migration.
@@ -250,6 +250,30 @@ func TestAppQueriesATableTheDatabaseDoesNotHave(t *testing.T) {
 	} {
 		s.Logs[0].Lines = []string{tc.line}
 		expect(t, only(t, Diagnose(s)), "KD415", "Deployment shop/web", tc.has)
+	}
+}
+
+func TestAppQueriesAColumnTheDatabaseDoesNotHave(t *testing.T) {
+	s := limitApp(`psycopg.errors.UndefinedColumn: column "discount" of relation "orders" does not exist`, `LINE 1: select id, discount from orders`)
+	f := only(t, Diagnose(s))
+	expect(t, f, "KD419", "Deployment shop/web", "PostgreSQL's table orders has no column discount", "is behind the code the image runs", "nothing in the namespace runs migrations")
+	if !strings.Contains(f.Fix, "roll the image back") {
+		t.Errorf("fix %q", f.Fix)
+	}
+
+	// An init container ran the migrations: they reached another database, or an older revision.
+	s.Pods[0].Spec.InitContainers = []kube.Container{{Name: "migrate", Command: []string{"flyway", "migrate"}}}
+	expect(t, only(t, Diagnose(s)), "KD419", "Deployment shop/web", "init container migrate runs the migrations", "a revision without this column")
+	s.Pods[0].Spec.InitContainers = nil
+
+	for _, tc := range []struct{ line, has string }{
+		{`pymysql.err.OperationalError: (1054, "Unknown column 'discount' in 'field list'")`, "the table it queries in MySQL has no column discount"},
+		{"sqlite3.OperationalError: no such column: discount", "the table it queries in SQLite has no column discount"},
+		{"sqlite3.OperationalError: table orders has no column named discount", "SQLite's table orders has no column discount"},
+		{`ERROR:  column "discount" does not exist`, "the table it queries in PostgreSQL has no column discount"},
+	} {
+		s.Logs[0].Lines = []string{tc.line}
+		expect(t, only(t, Diagnose(s)), "KD419", "Deployment shop/web", tc.has)
 	}
 }
 

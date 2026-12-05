@@ -1519,6 +1519,10 @@ func crash(ix *index, p kube.Pod, cs kube.ContainerStatus) *problem {
 	if pr := amqpDenied(p, cs, log.Lines, ev); pr != nil {
 		return pr
 	}
+	// A column's error names its relation too ("column c of relation t does not exist"), so columns come first.
+	if pr := dbNoColumn(ix, p, cs, log.Lines, ev); pr != nil {
+		return pr
+	}
 	if pr := dbNoTable(ix, p, cs, log.Lines, ev); pr != nil {
 		return pr
 	}

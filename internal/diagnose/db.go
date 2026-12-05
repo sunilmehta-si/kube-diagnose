@@ -420,11 +420,11 @@ var reMigrates = regexp.MustCompile(`(?i)\bmigrat|\balembic\b|\bflyway\b|\bliqui
 
 // migrationRunner says what in the namespace runs the app's schema migrations and how it went: a Job, by its name or
 // command, or one of the pod's init containers. found is false when nothing does.
-func migrationRunner(ix *index, p kube.Pod) (said string, ev *Evidence, found bool) {
+func migrationRunner(ix *index, p kube.Pod, what string) (said string, ev *Evidence, found bool) {
 	ns := p.Metadata.Namespace
 	for _, c := range p.Spec.InitContainers {
 		if reMigrates.MatchString(c.Name + " " + strings.Join(c.Command, " ") + " " + strings.Join(c.Args, " ")) {
-			return fmt.Sprintf("init container %s runs the migrations and finished before the app started, so it migrated a database or schema other than the one the app queries, or a revision without this table", c.Name), nil, true
+			return fmt.Sprintf("init container %s runs the migrations and finished before the app started, so it migrated a database or schema other than the one the app queries, or a revision without this %s", c.Name, what), nil, true
 		}
 	}
 	for _, j := range ix.s.Jobs {
@@ -441,11 +441,11 @@ func migrationRunner(ix *index, p kube.Pod) (said string, ev *Evidence, found bo
 		e := Evidence{Object: j.Ref(), What: fmt.Sprintf("Job %s's state", j.Metadata.Name), Command: cmdGet("job", ns, j.Metadata.Name, "{.status}")}
 		switch {
 		case j.Status.Succeeded > 0:
-			return fmt.Sprintf("Job %s ran the migrations and succeeded, so it migrated a database or schema other than the one the app queries, or a revision without this table", j.Metadata.Name), &e, true
+			return fmt.Sprintf("Job %s ran the migrations and succeeded, so it migrated a database or schema other than the one the app queries, or a revision without this %s", j.Metadata.Name, what), &e, true
 		case j.Status.Failed > 0 && j.Status.Active == 0:
 			return fmt.Sprintf("Job %s, which runs the migrations, failed", j.Metadata.Name), &e, true
 		default:
-			return fmt.Sprintf("Job %s, which runs the migrations, has not finished: the app started before its tables were made", j.Metadata.Name), &e, true
+			return fmt.Sprintf("Job %s, which runs the migrations, has not finished: the app started before its schema was made", j.Metadata.Name), &e, true
 		}
 	}
 	return "", nil, false
@@ -468,7 +468,7 @@ func dbNoTable(ix *index, p kube.Pod, cs kube.ContainerStatus, lines []string, e
 	}
 	cause := fmt.Sprintf("container %s exits because %s has no table %s: the app reaches the database and logs in, and the schema it expects was never made there", cs.Name, kind, table)
 	fix := "Run the app's migrations against the database it queries before the app starts: a Job (a Helm pre-install and pre-upgrade hook, or an Argo CD PreSync hook) or an init container that runs the migration tool."
-	said, jev, found := migrationRunner(ix, p)
+	said, jev, found := migrationRunner(ix, p, "table")
 	switch {
 	case found:
 		cause += "; " + said
@@ -480,6 +480,47 @@ func dbNoTable(ix *index, p kube.Pod, cs kube.ContainerStatus, lines []string, e
 		cause += "; nothing in the namespace runs migrations: no Job and no init container whose name or command does"
 	}
 	return newProblem(p, cs.Name, "KD415", "App queries a table its database does not have", Critical, fmt.Sprintf("%s%s; its log says: %q", cause, initNote(p, cs.Name), clip(line, 200)), "dbnotable|"+table, fix,
+		append(ev, envEvidence(p, cs.Name))...)
+}
+
+// reDBNoColumn is a query for a column a table does not have: PostgreSQL's column "c" (of relation "t") does not
+// exist, MySQL's Unknown column 'c' in 'field list' (1054), SQLite's no such column and table t has no column named c.
+var reDBNoColumn = regexp.MustCompile(`column "([^"]+)"(?: of relation "([^"]+)")? does not exist` +
+	`|Unknown column '([^']+)' in '[^']+'` +
+	`|no such column: ([\w.]+)|table (\w+) has no column named (\w+)`)
+
+// dbNoColumn is KD419: the table is there and lacks a column the app's code queries: the schema is a migration behind
+// the code, or the migrations ran against another database.
+func dbNoColumn(ix *index, p kube.Pod, cs kube.ContainerStatus, lines []string, ev []Evidence) *problem {
+	line, m := lastMatch(lines, reDBNoColumn)
+	if m == nil {
+		return nil
+	}
+	column, table := m[1]+m[3]+m[4]+m[6], m[2]+m[5]
+	kind := "PostgreSQL"
+	switch {
+	case m[3] != "":
+		kind = "MySQL"
+	case m[4] != "" || m[6] != "":
+		kind = "SQLite"
+	}
+	where := "the table it queries in " + kind
+	if table != "" {
+		where = kind + "'s table " + table
+	}
+	cause := fmt.Sprintf("container %s exits because %s has no column %s: the table exists, so the schema was migrated once, and is behind the code the image runs", cs.Name, where, column)
+	fix := "Run the migration that adds the column before the new code starts (a Job as a Helm pre-upgrade or Argo CD PreSync hook, or an init container), or roll the image back to the version the schema matches."
+	said, jev, found := migrationRunner(ix, p, "column")
+	switch {
+	case found:
+		cause += "; " + said
+		if jev != nil {
+			ev = append(ev, *jev)
+		}
+	default:
+		cause += "; nothing in the namespace runs migrations, so a new image's schema changes reach the database only by hand"
+	}
+	return newProblem(p, cs.Name, "KD419", "App queries a column its database does not have", Critical, fmt.Sprintf("%s%s; its log says: %q", cause, initNote(p, cs.Name), clip(line, 200)), "dbnocolumn|"+table+"."+column, fix,
 		append(ev, envEvidence(p, cs.Name))...)
 }
 
