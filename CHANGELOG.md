@@ -1,9 +1,13 @@
 # Changelog
 
-## [Unreleased]
+## [0.23.0] - 2026-12-05
+
+- The fault suite's committed run (47487536222): kube-diagnose names the root cause in its first finding, with the
+  exact rule and object, for 314 of 316 faults and raises no false alarm; k8sgpt v0.4.41 names 36, 10 of them first.
+  The two misses are the MongoDB scenarios, whose server refused the runner's kernel (now KD446).
 
 ### Added
-- Rules for the app's database beyond its login (KD415 to KD419) and for the other services it calls (KD430 to
+- 22 rules, 319 in all (`docs/rules.md`). Rules for the app's database beyond its login (KD415 to KD419) and for the other services it calls (KD430 to
   KD446):
   - a table the database does not have, with the Job or init container that should have migrated it: failed, not
     finished, or done against another database (KD415);
