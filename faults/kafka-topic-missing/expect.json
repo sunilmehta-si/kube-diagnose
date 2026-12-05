@@ -1,0 +1,14 @@
+{
+  "namespace": "kd-kafka-topic-missing",
+  "description": "The broker does not create topics on first use (KAFKA_AUTO_CREATE_TOPICS_ENABLE=false), and nothing created topic orders, so the api Deployment's producer finds no such topic and exits.",
+  "rule": "KD432",
+  "object": "Deployment/api",
+  "keywords": [
+    [
+      "orders"
+    ],
+    [
+      "AUTO_CREATE_TOPICS"
+    ]
+  ]
+}

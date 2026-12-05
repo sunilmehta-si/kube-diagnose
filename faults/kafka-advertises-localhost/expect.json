@@ -1,0 +1,14 @@
+{
+  "namespace": "kd-kafka-advertises-localhost",
+  "description": "The broker runs the apache/kafka image with its defaults, which advertise PLAINTEXT://localhost:9092; the api Deployment reaches it at broker:9092, is told to send to localhost:9092, which in its own pod is nothing, and exits.",
+  "rule": "KD431",
+  "object": "Deployment/api",
+  "keywords": [
+    [
+      "localhost"
+    ],
+    [
+      "advertise"
+    ]
+  ]
+}

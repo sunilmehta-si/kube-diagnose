@@ -168,10 +168,11 @@ var (
 	kafkaImages = []string{"kafka", "cp-kafka", "cp-server", "redpanda"}
 )
 
-// kafkaPod finds the namespace's broker pod, by its image, and the variable it advertises its listeners in.
-func kafkaPod(ix *index, ns string) (kube.Pod, string, string, bool) {
+// kafkaPod finds the namespace's broker pod, by its image, and the variable it advertises its listeners in. The app's
+// own pod, which may run the same image for its client tools, is not the broker.
+func kafkaPod(ix *index, app kube.Pod) (kube.Pod, string, string, bool) {
 	for _, p := range ix.s.Pods {
-		if p.Metadata.Namespace != ns {
+		if p.Metadata.Namespace != app.Metadata.Namespace || p.Metadata.Name == app.Metadata.Name {
 			continue
 		}
 		for _, c := range p.Spec.Containers {
@@ -217,7 +218,7 @@ func kafkaAdvertised(ix *index, p kube.Pod, cs kube.ContainerStatus, lines []str
 		cause += ": localhost is the broker's own host, and in the app's pod it is the app itself"
 	}
 	fix := "Set the broker's advertised.listeners to an address clients reach: for one broker, its Service's DNS name (PLAINTEXT://kafka.<namespace>.svc.cluster.local:9092); for several, each pod's own name through a headless Service (kafka-0.kafka-headless...), keeping a separate listener for clients outside the cluster."
-	if bp, v, val, ok := kafkaPod(ix, p.Metadata.Namespace); ok {
+	if bp, v, val, ok := kafkaPod(ix, p); ok {
 		if v != "" {
 			cause += fmt.Sprintf("; the broker pod %s sets %s=%s", bp.Metadata.Name, v, val)
 		}
@@ -238,7 +239,7 @@ func kafkaTopicMissing(ix *index, p kube.Pod, cs kube.ContainerStatus, lines []s
 	topic := m[1] + m[2] + m[3]
 	cause := fmt.Sprintf("container %s exits because Kafka has no topic %s: the client reaches the brokers, and they know no such topic", cs.Name, topic)
 	fix := fmt.Sprintf("Create topic %s with the partitions and replication it needs (kafka-topics.sh --create, or a KafkaTopic resource with Strimzi) before the app starts, or point the app at the topic's real name; turning on auto.create.topics.enable instead makes every typo a topic.", topic)
-	if bp, _, _, ok := kafkaPod(ix, p.Metadata.Namespace); ok {
+	if bp, _, _, ok := kafkaPod(ix, p); ok {
 		for _, c := range bp.Spec.Containers {
 			for _, e := range c.Env {
 				if strings.HasSuffix(e.Name, "AUTO_CREATE_TOPICS_ENABLE") && e.Value == "false" {
