@@ -403,3 +403,45 @@ func TestDatabaseClientInTheImageCannotTalkToTheServer(t *testing.T) {
 		}
 	}
 }
+
+func TestAppGivesUpOnADatabaseThatIsStillStarting(t *testing.T) {
+	s := limitApp(`psql: error: connection to server at "db" (10.96.0.40), port 5432 failed: FATAL:  the database system is starting up`)
+	s.Pods[0].Spec.Containers[0].Env = []kube.EnvVar{{Name: "PGHOST", Value: "db"}}
+	s.Pods = append(s.Pods, postgresPod())
+	s.Pods[1].Status.ContainerStatuses[0].Ready = true
+	s.Services = []kube.Service{service("db", map[string]string{"app": "db"}, port(5432))}
+	s.EndpointSlices = []kube.EndpointSlice{slice("db", 1)}
+	f := only(t, Diagnose(s))
+	expect(t, f, "KD442", "Deployment shop/web", "PostgreSQL answered that it is starting up and the app gives up", "the database pod db-0 is ready now and has not restarted")
+	if !strings.Contains(f.Fix, "init container that waits") || !hasEvidence(f, "Pod shop/db-0") {
+		t.Errorf("fix %q, evidence %+v", f.Fix, f.Evidence)
+	}
+
+	// The database keeps restarting: that is what to fix. Its own crash is reported as well.
+	st := &s.Pods[1].Status.ContainerStatuses[0]
+	st.Ready, st.RestartCount = false, 4
+	st.LastTerminationState.Terminated = &kube.ContainerStateTerminated{Reason: "OOMKilled", ExitCode: 137}
+	var got *Finding
+	for _, f := range Diagnose(s).Findings {
+		if f.Rule == "KD442" {
+			got = &f
+		}
+	}
+	if got == nil {
+		t.Fatalf("no KD442")
+	}
+	expect(t, *got, "KD442", "Deployment shop/web", "has restarted 4 times, last OOMKilled with exit code 137")
+	if !strings.Contains(got.Fix, "Find why database pod db-0 restarts") {
+		t.Errorf("fix %q", got.Fix)
+	}
+	s.Pods, s.Services, s.EndpointSlices = s.Pods[:1], nil, nil
+
+	for _, tc := range []struct{ line, has string }{
+		{"redis.exceptions.BusyLoadingError: LOADING Redis is loading the dataset in memory", "Redis answered that it is loading its dataset into memory"},
+		{`FATAL:  the database system is in recovery mode`, "PostgreSQL answered that it is in recovery mode"},
+		{`sqlalchemy.exc.OperationalError: (psycopg2.OperationalError) FATAL:  the database system is shutting down`, "it is shutting down"},
+	} {
+		s.Logs[0].Lines = []string{tc.line}
+		expect(t, only(t, Diagnose(s)), "KD442", "Deployment shop/web", tc.has)
+	}
+}

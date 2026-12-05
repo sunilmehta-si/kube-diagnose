@@ -1535,6 +1535,9 @@ func crash(ix *index, p kube.Pod, cs kube.ContainerStatus) *problem {
 	if pr := dbClientOld(ix, p, cs, log.Lines, ev); pr != nil {
 		return pr
 	}
+	if pr := dbStarting(ix, p, cs, log.Lines, ev); pr != nil {
+		return pr
+	}
 	if pr := mountedAsDirectory(ix, p, cs, log.Lines, ev); pr != nil {
 		return pr
 	}

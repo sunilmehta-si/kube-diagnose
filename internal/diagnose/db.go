@@ -777,3 +777,49 @@ func dbClientOld(ix *index, p kube.Pod, cs kube.ContainerStatus, lines []string,
 		fmt.Sprintf("container %s exits because %s: the %s server answers, so it is not the network or, as far as it got, the credentials%s; its log says: %q", cs.Name, cause, kind, initNote(p, cs.Name), clip(line, 200)),
 		"dbclient|"+kind, fix, append(ev, envEvidence(p, cs.Name))...)
 }
+
+// reDBStarting is a database that answers and is not ready to serve: PostgreSQL starting up, in recovery or shutting
+// down (57P03); Redis loading its dataset into memory.
+var reDBStarting = regexp.MustCompile(`the database system is (starting up|in recovery mode|not yet accepting connections|shutting down)` +
+	`|(LOADING) (?:Redis|Valkey) is loading the dataset in memory`)
+
+// dbStarting is KD442: the app reached its database while the server was starting or stopping, and exits on that
+// one refusal instead of trying again; when the database pod keeps restarting, that is the cause to fix.
+func dbStarting(ix *index, p kube.Pod, cs kube.ContainerStatus, lines []string, ev []Evidence) *problem {
+	line, m := lastMatch(lines, reDBStarting)
+	if m == nil {
+		return nil
+	}
+	kind, state := "PostgreSQL", m[1]
+	if m[2] != "" {
+		kind, state = "Redis", "loading its dataset into memory"
+	}
+	cause := fmt.Sprintf("container %s exits because %s answered that it is %s and the app gives up on that one refusal instead of trying again", cs.Name, kind, state)
+	fix := "Have the app retry its first connection with backoff (most pools and ORMs have a setting for it), or hold it back with an init container that waits for the server (pg_isready -h <host>, redis-cli -h <host> ping until PONG); the database's readinessProbe does not delay other pods."
+	key := "dbstarting|" + kind
+	if dp, dc, ok := dbPod(ix, p, line, kind); ok {
+		e := Evidence{Object: dp.Ref(), What: "the database pod's restarts and readiness", Command: cmdGet("pod", dp.Metadata.Namespace, dp.Metadata.Name, "{.status.containerStatuses}")}
+		for _, ds := range dp.Status.ContainerStatuses {
+			if ds.Name != dc.Name {
+				continue
+			}
+			switch {
+			case ds.RestartCount > 0:
+				why := ""
+				if t := ds.LastTerminationState.Terminated; t != nil && t.Reason != "" {
+					why = fmt.Sprintf(", last %s with exit code %d", t.Reason, t.ExitCode)
+				}
+				cause += fmt.Sprintf("; the database pod %s has restarted %d times%s, and each restart is a window in which it turns the app away", dp.Metadata.Name, ds.RestartCount, why)
+				fix = fmt.Sprintf("Find why database pod %s restarts (its own finding, or kubectl logs --previous) and fix that first; then have the app retry its first connection with backoff.", dp.Metadata.Name)
+				key += "|restarts"
+			case !ds.Ready:
+				cause += fmt.Sprintf("; the database pod %s is not ready yet", dp.Metadata.Name)
+			default:
+				cause += fmt.Sprintf("; the database pod %s is ready now and has not restarted, so the app started before it was", dp.Metadata.Name)
+			}
+		}
+		ev = append(ev, e)
+	}
+	return newProblem(p, cs.Name, "KD442", "App gives up on a database that is still starting", Warning,
+		fmt.Sprintf("%s%s; its log says: %q", cause, initNote(p, cs.Name), clip(line, 200)), key, fix, append(ev, envEvidence(p, cs.Name))...)
+}
