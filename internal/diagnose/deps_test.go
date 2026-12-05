@@ -178,6 +178,9 @@ func TestMongoReplicaSetMembersUnreachable(t *testing.T) {
 	if !strings.Contains(f.Fix, "directConnection=true") {
 		t.Errorf("fix %q", f.Fix)
 	}
+	s.Logs[0].Lines = []string{"MongoServerSelectionError: getaddrinfo ENOTFOUND mongo-0"}
+	expect(t, only(t, Diagnose(s)), "KD438", "Deployment shop/web", "cannot reach its member at mongo-0, the address", "rs.initiate() lists when given no configuration")
+	s.Logs[0].Lines = []string{"pymongo.errors.ServerSelectionTimeoutError: localhost:27017: [Errno 111] Connection refused, Timeout: 30s"}
 	// The address the app was given itself is not this rule.
 	s.Pods[0].Spec.Containers[0].Env[0].Value = "mongodb://localhost:27017/shop"
 	for _, f := range Diagnose(s).Findings {

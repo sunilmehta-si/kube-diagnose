@@ -336,7 +336,8 @@ func amqpDenied(p kube.Pod, cs kube.ContainerStatus, lines []string, ev []Eviden
 // the members at the addresses the set's configuration lists: pymongo's and Node's server selection errors, with
 // the member it tried.
 var reMongoMembers = regexp.MustCompile(`(?:ServerSelectionTimeoutError|MongoServerSelectionError|server selection error)[^\n]*?(?:ReplicaSetNoPrimary|replicaSet)[^\n]*?\('([^']+)', (\d+)\)` +
-	`|(?:ServerSelectionTimeoutError|MongoServerSelectionError): ([\w.-]+):(\d+): \[Errno -?\d+\]`)
+	`|(?:ServerSelectionTimeoutError|MongoServerSelectionError): ([\w.-]+):(\d+): \[Errno -?\d+\]` +
+	`|MongoServerSelectionError: getaddrinfo (?:ENOTFOUND|EAI_AGAIN) ([\w.-]+)()`)
 
 // mongoMembers is KD438: the app reaches MongoDB through a Service and then connects to the replica set's members
 // at the host names the set was initiated with, which only the members themselves can reach.
@@ -345,13 +346,20 @@ func mongoMembers(p kube.Pod, cs kube.ContainerStatus, lines []string, ev []Evid
 	if m == nil {
 		return nil
 	}
-	host, port := m[1]+m[3], m[2]+m[4]
+	host, port := m[1]+m[3]+m[5], m[2]+m[4]+m[6]
 	c, _ := containerSpec(p, cs.Name)
 	urlVar, url := envNamed(c, "MONGO")
 	if url == "" || strings.Contains(url, host+":") || strings.Contains(url, "@"+host) || !strings.Contains(url, "mongodb") {
 		return nil // the app was given this address itself: the server is down or unreachable, which the connection rules say
 	}
-	cause := fmt.Sprintf("container %s exits because it finds the MongoDB replica set through %s and then cannot reach its member at %s:%s, the address the set's configuration lists", cs.Name, urlVar, host, port)
+	member := host
+	if port != "" {
+		member += ":" + port
+	}
+	cause := fmt.Sprintf("container %s exits because it finds the MongoDB replica set through %s and then cannot reach its member at %s, the address the set's configuration lists", cs.Name, urlVar, member)
+	if m[5] != "" {
+		cause += ": the name does not resolve outside the member's own pod: a pod's bare host name, which rs.initiate() lists when given no configuration, resolves only inside it"
+	}
 	if loopback(host) {
 		cause += ": the set was initiated with localhost, which in the app's pod is the app itself"
 	}

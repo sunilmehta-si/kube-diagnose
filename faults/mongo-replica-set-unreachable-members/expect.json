@@ -1,0 +1,14 @@
+{
+  "namespace": "kd-mongo-replica-set-unreachable-members",
+  "description": "StatefulSet mongo starts a one-member replica set with rs.initiate() and no configuration, so the set lists its member by the pod's bare host name, mongo-0; the api Deployment finds the set through Service mongo and cannot resolve mongo-0, so it exits.",
+  "rule": "KD438",
+  "object": "Deployment/api",
+  "keywords": [
+    [
+      "mongo-0"
+    ],
+    [
+      "replica set"
+    ]
+  ]
+}
