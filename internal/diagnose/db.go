@@ -610,9 +610,10 @@ func dbPrivilege(ix *index, p kube.Pod, cs kube.ContainerStatus, lines []string,
 
 // The database server's own start (KD417): data written by another major version than the image runs.
 var (
-	rePGIncompatible = regexp.MustCompile(`initialized by PostgreSQL version (\d+), which is not compatible with this version ([\d.]+)`)
-	rePG18Layout     = regexp.MustCompile(`in 18\+, these Docker images are configured to store database data in a`)
-	reMyDowngrade    = regexp.MustCompile(`Cannot downgrade from (\d+) to (\d+)|Cannot boot server version (\d+) on data directory built by version (\d+)`)
+	rePGIncompatible = regexp.MustCompile(`initialized by PostgreSQL version (\d+), which is not compatible with this version (\d+(?:\.\d+)*)`)
+	// The notice is longer than the log lines kept, so its line naming the old data is matched as well as its first.
+	rePG18Layout  = regexp.MustCompile(`in 18\+, these Docker images are configured to store database data in a|Counter to that, there appears to be PostgreSQL data in:`)
+	reMyDowngrade = regexp.MustCompile(`Cannot downgrade from (\d+) to (\d+)|Cannot boot server version (\d+) on data directory built by version (\d+)`)
 )
 
 // dataMount names the volume a container mounts at the path, and its claim if it has one: "claim data-db-0 (volume
@@ -668,7 +669,7 @@ func dbDataVersion(p kube.Pod, cs kube.ContainerStatus, lines []string, ev []Evi
 	} else if i := lineIndex(lines, rePG18Layout); i >= 0 {
 		said, key = lines[i], "pg18layout"
 		found := ""
-		for j := i + 1; j < len(lines) && j < i+12; j++ {
+		for j := i; j < len(lines) && j < i+12; j++ {
 			if strings.Contains(lines[j], "appears to be PostgreSQL data in:") && j+1 < len(lines) {
 				found = strings.TrimSpace(lines[j+1])
 			}

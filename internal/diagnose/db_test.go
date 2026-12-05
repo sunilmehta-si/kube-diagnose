@@ -362,6 +362,17 @@ func TestDatabaseDataFromAnotherVersion(t *testing.T) {
 	if !strings.Contains(f.Fix, "floats") {
 		t.Errorf("fix %q", f.Fix)
 	}
+	// Only the notice's tail is in the log the collector keeps.
+	s.Logs[0].Lines = strings.Split(`       Counter to that, there appears to be PostgreSQL data in:
+         /var/lib/postgresql/data (unused mount/volume)
+       This is usually the result of upgrading the Docker image without
+       upgrading the underlying database using "pg_upgrade" (which requires both
+       versions).`, "\n")
+	f = only(t, Diagnose(s))
+	expect(t, f, "KD417", "Deployment shop/web", "PostgreSQL 18's image keeps its data under /var/lib/postgresql/18/docker", "it found /var/lib/postgresql/data (unused mount/volume)")
+	if !strings.Contains(f.Fix, "Mount the volume at /var/lib/postgresql instead") {
+		t.Errorf("fix %q", f.Fix)
+	}
 }
 
 func TestImageMajor(t *testing.T) {
