@@ -720,3 +720,60 @@ func lineIndex(lines []string, re *regexp.Regexp) int {
 	}
 	return -1
 }
+
+// reDBClientOld is a database client in the image too old, or built without what it needs, for the way the server
+// authenticates or the protocol it speaks: MySQL 8's caching_sha2_password to a client that cannot load it, Node's
+// mysql package (ER_NOT_SUPPORTED_AUTH_MODE), PyMySQL without cryptography; PostgreSQL's SCRAM (the default password
+// method since 14) to libpq before 10 or an old lib/pq; and a MongoDB driver whose wire versions the server's do
+// not overlap.
+var reDBClientOld = regexp.MustCompile(`(?:Authentication plugin '|authentication method unknown to the client \[)(caching_sha2_password|sha256_password)` +
+	`|(ER_NOT_SUPPORTED_AUTH_MODE|Client does not support authentication protocol requested by server)` +
+	`|'(cryptography)' package is required for sha256_password or caching_sha2_password` +
+	`|(SCRAM) authentication requires libpq version 10` +
+	`|pq: unknown authentication response: (10)` +
+	`|reports (?:(maximum|minimum) )?wire version (\d+), but this version of (?:the )?([\w.-]+(?: Driver)?) requires at (?:least|most) (\d+)`)
+
+// dbClientOld is KD440: the server is up and the credentials may be right, and the client library in the app's image
+// cannot speak to it.
+func dbClientOld(ix *index, p kube.Pod, cs kube.ContainerStatus, lines []string, ev []Evidence) *problem {
+	line, m := lastMatch(lines, reDBClientOld)
+	if m == nil {
+		return nil
+	}
+	kind, cause, fix := "MySQL", "", ""
+	switch {
+	case m[1] != "":
+		cause = fmt.Sprintf("the MySQL client library in its image cannot load the %s authentication plugin, the default for users since MySQL 8.0", m[1])
+		fix = "Use a client library that supports caching_sha2_password (libmysqlclient 8.0 or later, PHP 7.4's mysqlnd or later, MySQL Connector/J 8); creating the user WITH mysql_native_password is a stopgap that MySQL 8.4 disables by default and MySQL 9 removes."
+	case m[2] != "":
+		cause = "Node's mysql package does not support caching_sha2_password, the default authentication plugin since MySQL 8.0"
+		fix = "Replace the mysql package with mysql2, which supports caching_sha2_password and has the same API; creating the user WITH mysql_native_password is a stopgap that MySQL 8.4 disables by default and MySQL 9 removes."
+	case m[3] != "":
+		cause = "PyMySQL needs the cryptography package for MySQL 8's caching_sha2_password when the connection is not TLS, and the image does not have it"
+		fix = "Install PyMySQL with its rsa extra (pip install 'PyMySQL[rsa]'), which brings cryptography, or connect over TLS."
+	case m[4] != "":
+		kind = "PostgreSQL"
+		cause = "the server stores the password as SCRAM-SHA-256, the default since PostgreSQL 14, and the libpq in the app's image is older than 10, which cannot do SCRAM"
+		fix = "Upgrade libpq in the image (or the driver that bundles it, such as psycopg2-binary) to 10 or later; setting the server's password_encryption to md5 and the password again is a stopgap that PostgreSQL 18 deprecates."
+	case m[5] != "":
+		kind = "PostgreSQL"
+		cause = "the server asks for SCRAM-SHA-256 (authentication request 10), the default since PostgreSQL 14, and the app's github.com/lib/pq is older than 1.1, which cannot do SCRAM"
+		fix = "Upgrade github.com/lib/pq to 1.1 or later (go get github.com/lib/pq@latest), or move to pgx."
+	default:
+		kind = "MongoDB"
+		if m[6] != "minimum" {
+			cause = fmt.Sprintf("the server's newest wire version is %s and %s needs at least %s: the server is older than this driver supports", m[7], m[8], m[9])
+			fix = fmt.Sprintf("Upgrade the MongoDB server to a version %s supports, or pin a driver release that still supports this server.", m[8])
+		} else {
+			cause = fmt.Sprintf("the server's oldest wire version is %s and %s speaks at most %s: the driver in the image is older than this server supports", m[7], m[8], m[9])
+			fix = fmt.Sprintf("Upgrade %s in the image to a release that supports this server's version (the driver's compatibility table lists them).", m[8])
+		}
+	}
+	if dp, dc, ok := dbPod(ix, p, line, kind); ok {
+		cause += fmt.Sprintf("; the server is pod %s, image %s", dp.Metadata.Name, dc.Image)
+		ev = append(ev, Evidence{Object: dp.Ref(), What: "the database's image", Command: cmdGet("pod", dp.Metadata.Namespace, dp.Metadata.Name, "{.spec.containers[*].image}")})
+	}
+	return newProblem(p, cs.Name, "KD440", "Database client in the image cannot talk to the server", Critical,
+		fmt.Sprintf("container %s exits because %s: the %s server answers, so it is not the network or, as far as it got, the credentials%s; its log says: %q", cs.Name, cause, kind, initNote(p, cs.Name), clip(line, 200)),
+		"dbclient|"+kind, fix, append(ev, envEvidence(p, cs.Name))...)
+}

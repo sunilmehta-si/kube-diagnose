@@ -371,3 +371,35 @@ func TestImageMajor(t *testing.T) {
 		}
 	}
 }
+
+func TestDatabaseClientInTheImageCannotTalkToTheServer(t *testing.T) {
+	s := limitApp(`psycopg2.OperationalError: SCRAM authentication requires libpq version 10 or above`)
+	s.Pods[0].Spec.Containers[0].Env = []kube.EnvVar{{Name: "PGHOST", Value: "db"}}
+	s.Pods = append(s.Pods, postgresPod())
+	s.Services = []kube.Service{service("db", map[string]string{"app": "db"}, port(5432))}
+	s.EndpointSlices = []kube.EndpointSlice{slice("db", 1)}
+	f := only(t, Diagnose(s))
+	expect(t, f, "KD440", "Deployment shop/web", "the default since PostgreSQL 14", "older than 10", "the server is pod db-0, image docker.io/library/postgres:18.1")
+	if !strings.Contains(f.Fix, "Upgrade libpq in the image") || !hasEvidence(f, "Pod shop/db-0") {
+		t.Errorf("fix %q, evidence %+v", f.Fix, f.Evidence)
+	}
+	s.Pods, s.Services, s.EndpointSlices = s.Pods[:1], nil, nil
+
+	for _, tc := range []struct{ line, has, fix string }{
+		{"Error: ER_NOT_SUPPORTED_AUTH_MODE: Client does not support authentication protocol requested by server; consider upgrading MySQL client", "Node's mysql package does not support caching_sha2_password", "mysql2"},
+		{"SQLSTATE[HY000] [2054] The server requested authentication method unknown to the client [caching_sha2_password]", "cannot load the caching_sha2_password authentication plugin", "mysqlnd"},
+		{"ERROR 2059 (HY000): Authentication plugin 'caching_sha2_password' cannot be loaded: /usr/lib/mysql/plugin/caching_sha2_password.so: cannot open shared object file", "the default for users since MySQL 8.0", "MySQL 9 removes"},
+		{"RuntimeError: 'cryptography' package is required for sha256_password or caching_sha2_password auth methods", "PyMySQL needs the cryptography package", "PyMySQL[rsa]"},
+		{"pq: unknown authentication response: 10", "github.com/lib/pq is older than 1.1", "pgx"},
+		{"MongoServerSelectionError: Server at db:27017 reports maximum wire version 6, but this version of the Node.js Driver requires at least 7 (MongoDB 4.0)", "Node.js Driver needs at least 7: the server is older", "Upgrade the MongoDB server"},
+		{"pymongo.errors.ConfigurationError: Server at db:27017 reports wire version 5, but this version of PyMongo requires at least 6 (MongoDB 3.6).", "PyMongo needs at least 6", "Upgrade the MongoDB server"},
+		{"MongoCompatibilityError: Server at db:27017 reports minimum wire version 21, but this version of the Node.js Driver requires at most 13 (MongoDB 5.0)", "the driver in the image is older than this server supports", "Upgrade Node.js Driver in the image"},
+	} {
+		s.Logs[0].Lines = []string{tc.line}
+		f := only(t, Diagnose(s))
+		expect(t, f, "KD440", "Deployment shop/web", tc.has)
+		if !strings.Contains(f.Fix, tc.fix) {
+			t.Errorf("%s: fix %q", tc.has, f.Fix)
+		}
+	}
+}
