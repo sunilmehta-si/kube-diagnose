@@ -198,3 +198,44 @@ func TestSearchIndexDoesNotExist(t *testing.T) {
 		t.Errorf("fix %q", f.Fix)
 	}
 }
+
+func TestRedisClientAndServerDisagreeAboutClusterMode(t *testing.T) {
+	s := limitApp("redis.exceptions.ResponseError: MOVED 12182 10.244.0.7:6379")
+	s.Pods[0].Spec.Containers[0].Env = []kube.EnvVar{{Name: "REDIS_URL", Value: "redis://cache:6379/0"}}
+	s.Pods = append(s.Pods, redisPod("--cluster-enabled", "yes"))
+	s.Services = []kube.Service{service("cache", map[string]string{"app": "cache"}, port(6379))}
+	s.EndpointSlices = []kube.EndpointSlice{slice("cache", 1)}
+	f := only(t, Diagnose(s))
+	expect(t, f, "KD441", "Deployment shop/web", "Redis runs as a cluster, and the app's client is a plain one", "slot 12182 lives on node 10.244.0.7:6379", "the Redis pod cache-0 runs with --cluster-enabled yes")
+	if !strings.Contains(f.Fix, "RedisCluster") || !hasEvidence(f, "Pod shop/cache-0") {
+		t.Errorf("fix %q, evidence %+v", f.Fix, f.Evidence)
+	}
+
+	// A cluster client against a standalone server.
+	s.Pods[1] = redisPod()
+	s.Logs[0].Lines = []string{"redis.exceptions.RedisClusterException: ERR This instance has cluster support disabled"}
+	expect(t, only(t, Diagnose(s)), "KD441", "Deployment shop/web", "the app's client runs in cluster mode", "the Redis pod cache-0 sets no --cluster-enabled")
+	s.Pods, s.Services, s.EndpointSlices = s.Pods[:1], nil, nil
+
+	for _, tc := range []struct{ line, has, fix string }{
+		{"ReplyError: CROSSSLOT Keys in request don't hash to the same slot", "whose keys hash to different slots", "hash tag"},
+		{"redis.exceptions.ClusterDownError: CLUSTERDOWN Hash slot not served", "never joined into a cluster that assigns the 16384 slots", "redis-cli --cluster create"},
+		{"ERR: ASK 3999 10.244.0.9:6379", "answered ASK 3999", "cluster client"},
+	} {
+		s.Logs[0].Lines = []string{tc.line}
+		f := only(t, Diagnose(s))
+		expect(t, f, "KD441", "Deployment shop/web", tc.has)
+		if !strings.Contains(f.Fix, tc.fix) {
+			t.Errorf("%s: fix %q", tc.has, f.Fix)
+		}
+	}
+	// A log that only mentions moving is not a redirect.
+	for _, l := range []string{"MOVED to new office", "MOVED 3 items to the archive", "ASK 2 questions"} {
+		s.Logs[0].Lines = []string{l}
+		for _, f := range Diagnose(s).Findings {
+			if f.Rule == "KD441" {
+				t.Errorf("KD441 on %q", l)
+			}
+		}
+	}
+}

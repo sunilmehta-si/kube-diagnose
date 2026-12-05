@@ -4,7 +4,7 @@
 
 ### Added
 - Rules for the app's database beyond its login (KD415 to KD419) and for the other services it calls (KD430 to
-  KD440):
+  KD441):
   - a table the database does not have, with the Job or init container that should have migrated it: failed, not
     finished, or done against another database (KD415);
   - a column a table lacks, a schema one migration behind the image that runs (KD419);
@@ -25,7 +25,10 @@
     and a model server asked for a model it does not serve, with vLLM's served names (KD436, KD437);
   - a database client in the image that cannot talk to the server: MySQL 8's caching_sha2_password to an old
     client, Node's mysql package or PyMySQL without cryptography, PostgreSQL's SCRAM to libpq before 10 or lib/pq
-    before 1.1, a MongoDB driver and server with no wire version in common (KD440).
+    before 1.1, a MongoDB driver and server with no wire version in common (KD440);
+  - a Redis client and server in different modes: a plain client redirected by a cluster (MOVED, ASK), keys of
+    one command in different slots (CROSSSLOT), a cluster client against a standalone server, a cluster never
+    created (CLUSTERDOWN) (KD441).
 
 ### Changed
 - KD410 knows Elasticsearch's security_exception, Kafka's SASL authentication failure and NATS's Authorization

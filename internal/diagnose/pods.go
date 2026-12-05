@@ -1489,6 +1489,9 @@ func crash(ix *index, p kube.Pod, cs kube.ContainerStatus) *problem {
 	if pr := redisNoWrite(ix, p, cs, log.Lines, ev); pr != nil {
 		return pr
 	}
+	if pr := redisCluster(ix, p, cs, log.Lines, ev); pr != nil {
+		return pr
+	}
 	if pr := bucketMissing(p, cs, log.Lines, ev); pr != nil {
 		return pr
 	}

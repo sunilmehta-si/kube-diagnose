@@ -383,3 +383,52 @@ func searchIndexMissing(p kube.Pod, cs kube.ContainerStatus, lines []string, ev 
 	return newProblem(p, cs.Name, "KD439", "Search index the app queries does not exist", Critical, fmt.Sprintf("%s%s; its log says: %q", cause, initNote(p, cs.Name), clip(line, 200)), "noindex|"+m[1], fix,
 		append(ev, envEvidence(p, cs.Name))...)
 }
+
+// reRedisCluster is a Redis client and server that disagree about cluster mode: a plain client redirected by a
+// cluster (MOVED, ASK) or refused a multi-key command across slots (CROSSSLOT); a cluster client told the server is
+// standalone; a cluster whose hash slots no node serves, because it was never created.
+var reRedisCluster = regexp.MustCompile(`\b(MOVED|ASK) (\d+) ([\w.\[\]:-]*:\d+)\b` +
+	`|(CROSSSLOT) Keys in request don't hash to the same slot` +
+	`|ERR (This instance has cluster support disabled)` +
+	`|(CLUSTERDOWN) (Hash slot not served|The cluster is down)`)
+
+// redisCluster is KD441: Redis answers the app, and the app's client speaks the other mode of Redis than the server
+// runs, or the cluster serves no slot.
+func redisCluster(ix *index, p kube.Pod, cs kube.ContainerStatus, lines []string, ev []Evidence) *problem {
+	line, m := lastMatch(lines, reRedisCluster)
+	if m == nil {
+		return nil
+	}
+	var cause, fix, key string
+	switch {
+	case m[1] != "":
+		key = "moved"
+		cause = fmt.Sprintf("Redis runs as a cluster, and the app's client is a plain one: the node it reached answered %s %s %s, that slot %s lives on node %s, and a client that is not cluster-aware treats the redirect as an error", m[1], m[2], m[3], m[2], m[3])
+		fix = "Use the client library's cluster client (redis-py's RedisCluster, ioredis's Cluster, go-redis's ClusterClient, Lettuce's RedisClusterClient, Jedis's JedisCluster) with the cluster's nodes as seeds; or, if one node is all the app needs, run Redis without cluster-enabled."
+	case m[4] != "":
+		key = "crossslot"
+		cause = "Redis runs as a cluster, and the app sends a command over several keys (MGET, a transaction, a Lua script) whose keys hash to different slots, which a cluster refuses"
+		fix = "Put the keys a command uses together in one slot with a hash tag: the part in braces is all that is hashed, so {user:42}:cart and {user:42}:profile share a slot; or split the command into one per key."
+	case m[5] != "":
+		key = "nocluster"
+		cause = "the app's client runs in cluster mode, and the Redis it reaches is a single server with cluster support disabled"
+		fix = "Use the client library's plain client for a standalone Redis (or a Sentinel client for a primary and replicas), or run Redis as a cluster (cluster-enabled yes and redis-cli --cluster create)."
+	default:
+		key = "clusterdown"
+		cause = fmt.Sprintf("Redis runs with cluster mode on and answers CLUSTERDOWN %s: no node serves the key's hash slot, as when the nodes were started cluster-enabled and never joined into a cluster that assigns the 16384 slots", m[7])
+		fix = "Create the cluster once all nodes run: redis-cli --cluster create <node addresses> --cluster-replicas 1, from a Job or an operator; check it with redis-cli cluster info (cluster_state:ok, cluster_slots_assigned:16384). A node that has failed with no replica leaves its slots unserved: read cluster nodes."
+	}
+	if rp, rc, found := dbPod(ix, p, line, "Redis"); found {
+		enabled := serverFlag(rc, "cluster-enabled")
+		switch {
+		case enabled != "":
+			cause += fmt.Sprintf("; the Redis pod %s runs with --cluster-enabled %s", rp.Metadata.Name, enabled)
+		case key == "nocluster":
+			cause += fmt.Sprintf("; the Redis pod %s sets no --cluster-enabled, so it runs standalone unless its config file says otherwise", rp.Metadata.Name)
+		}
+		ev = append(ev, Evidence{Object: rp.Ref(), What: "the Redis pod's command and args", Command: cmdGet("pod", rp.Metadata.Namespace, rp.Metadata.Name, "{.spec.containers[*].args}")})
+	}
+	return newProblem(p, cs.Name, "KD441", "Redis client and server disagree about cluster mode", Critical,
+		fmt.Sprintf("container %s exits because %s%s; its log says: %q", cs.Name, cause, initNote(p, cs.Name), clip(line, 200)),
+		"rediscluster|"+key, fix, append(ev, envEvidence(p, cs.Name))...)
+}
