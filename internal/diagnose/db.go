@@ -19,7 +19,10 @@ var (
 		`|Access denied for user '([^']+)'@'[^']*' \(using password: (YES|NO)\)` +
 		`|(WRONGPASS) invalid username-password pair|(NOAUTH) Authentication required` +
 		`|(AuthenticationFailed|Authentication failed\.)` +
-		`|(ACCESS_REFUSED) - Login was refused`)
+		`|(ACCESS_REFUSED) - Login was refused` +
+		`|(security_exception)[^\n]*?(?:unable to authenticate user \[([^\]]+)\]|(missing authentication credentials))` +
+		`|(SaslAuthenticationException): Authentication failed during authentication due to invalid credentials` +
+		`|(?i:nats: (authorization violation))`)
 	reDBMissing = regexp.MustCompile(`database "([^"]+)" does not exist|Unknown database '([^']+)'`)
 	reDBFull    = regexp.MustCompile(`(?i)sorry, too many clients already|remaining connection slots are reserved|too many connections for (?:role|database) "[^"]+"|\bToo many connections\b|max number of clients reached`)
 )
@@ -27,6 +30,12 @@ var (
 // dbKind names the database a refusal comes from, by its words.
 func dbKind(line string) string {
 	switch {
+	case strings.Contains(line, "security_exception"):
+		return "Elasticsearch"
+	case strings.Contains(line, "SaslAuthenticationException"):
+		return "Kafka"
+	case strings.Contains(strings.ToLower(line), "nats: authorization violation"):
+		return "NATS"
 	case strings.Contains(line, "WRONGPASS") || strings.Contains(line, "NOAUTH") || strings.Contains(line, "max number of clients"):
 		return "Redis"
 	case strings.Contains(line, "Access denied for user") || strings.Contains(line, "Unknown database") || strings.Contains(line, "Too many connections"):
@@ -137,13 +146,13 @@ func dbAuthRefused(ix *index, p kube.Pod, cs kube.ContainerStatus, lines []strin
 	}
 	kind := dbKind(line)
 	c, _ := containerSpec(p, cs.Name)
-	user := m[1] + m[2]
+	user := m[1] + m[2] + m[9]
 	who := "the app's credentials"
 	if user != "" {
 		who = "user " + user + "'s password"
 	}
 	cause := fmt.Sprintf("container %s exits because %s refuses %s: the app reaches the database, and the database says no, so this is not the network", cs.Name, kind, who)
-	if m[3] == "NO" || m[5] == "NOAUTH" {
+	if m[3] == "NO" || m[5] == "NOAUTH" || m[10] != "" {
 		cause = fmt.Sprintf("container %s exits because %s requires a password and the app sent none: the variable or file it takes the password from is empty or unset", cs.Name, kind)
 	}
 	if vars := credentialVars(c); len(vars) > 0 {

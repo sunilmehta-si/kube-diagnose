@@ -73,6 +73,10 @@ func TestDatabaseRefusesTheAppsCredentials(t *testing.T) {
 		{"ReplyError: NOAUTH Authentication required.", "Redis requires a password and the app sent none"},
 		{"MongoServerError: Authentication failed.", "MongoDB refuses"},
 		{"amqp.exceptions.AccessRefused: ACCESS_REFUSED - Login was refused using authentication mechanism PLAIN", "RabbitMQ refuses"},
+		{`elasticsearch.AuthenticationException: AuthenticationException(401, 'security_exception', 'unable to authenticate user [app] for REST request [/orders/_doc]')`, "Elasticsearch refuses user app's password"},
+		{`{"error":{"root_cause":[{"type":"security_exception","reason":"missing authentication credentials for REST request [/_bulk]"}]},"status":401}`, "Elasticsearch requires a password and the app sent none"},
+		{"org.apache.kafka.common.errors.SaslAuthenticationException: Authentication failed during authentication due to invalid credentials with SASL mechanism SCRAM-SHA-512", "Kafka refuses"},
+		{"nats: Authorization Violation", "NATS refuses"},
 	} {
 		s.Logs[0].Lines = []string{tc.line}
 		expect(t, only(t, Diagnose(s)), "KD410", "Deployment shop/web", tc.has)
