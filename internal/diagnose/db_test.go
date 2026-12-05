@@ -210,3 +210,80 @@ func TestAppWritesToAReadOnlyReplica(t *testing.T) {
 		}
 	}
 }
+
+func TestAppQueriesATableTheDatabaseDoesNotHave(t *testing.T) {
+	s := limitApp(`ERROR:  relation "orders" does not exist`, `LINE 1: select count(*) from orders`)
+	f := only(t, Diagnose(s))
+	expect(t, f, "KD415", "Deployment shop/web", "PostgreSQL has no table orders", "nothing in the namespace runs migrations")
+	if !strings.Contains(f.Fix, "pre-install and pre-upgrade hook") {
+		t.Errorf("fix %q", f.Fix)
+	}
+
+	// The migration Job failed, has not finished, or succeeded against something else.
+	var j kube.Job
+	j.Metadata = kube.ObjectMeta{Name: "shop-migrate", Namespace: "shop"}
+	j.Spec.Template.Spec.Containers = []kube.Container{{Name: "migrate", Command: []string{"alembic", "upgrade", "head"}}}
+	j.Status.Failed = 6
+	s.Jobs = []kube.Job{j}
+	f = only(t, Diagnose(s))
+	expect(t, f, "KD415", "Deployment shop/web", "Job shop-migrate, which runs the migrations, failed")
+	if !strings.Contains(f.Fix, "kubectl logs job/") || !hasEvidence(f, "Job shop/shop-migrate") {
+		t.Errorf("fix %q, evidence %+v", f.Fix, f.Evidence)
+	}
+	s.Jobs[0].Status.Failed, s.Jobs[0].Status.Active = 1, 1
+	expect(t, only(t, Diagnose(s)), "KD415", "Deployment shop/web", "has not finished: the app started before its tables were made")
+	s.Jobs[0].Status.Active, s.Jobs[0].Status.Succeeded = 0, 1
+	expect(t, only(t, Diagnose(s)), "KD415", "Deployment shop/web", "succeeded, so it migrated a database or schema other than the one the app queries")
+	// A Job that runs something else is not a migration.
+	s.Jobs[0].Metadata.Name, s.Jobs[0].Spec.Template.Spec.Containers[0].Command = "report", []string{"python3", "report.py"}
+	expect(t, only(t, Diagnose(s)), "KD415", "Deployment shop/web", "nothing in the namespace runs migrations")
+	s.Jobs = nil
+
+	for _, tc := range []struct{ line, has string }{
+		{"pymysql.err.ProgrammingError: (1146, \"Table 'shop.orders' doesn't exist\")", "MySQL has no table orders"},
+		{"sqlite3.OperationalError: no such table: orders", "SQLite has no table orders"},
+		{`django.db.utils.ProgrammingError: relation "shop_order" does not exist`, "PostgreSQL has no table shop_order"},
+	} {
+		s.Logs[0].Lines = []string{tc.line}
+		expect(t, only(t, Diagnose(s)), "KD415", "Deployment shop/web", tc.has)
+	}
+}
+
+func hasEvidence(f Finding, object string) bool {
+	for _, e := range f.Evidence {
+		if e.Object.String() == object {
+			return true
+		}
+	}
+	return false
+}
+
+func TestDatabaseRefusesTheAppsUserAStatement(t *testing.T) {
+	s := limitApp(`ERROR:  permission denied for schema public`, `LINE 1: create table orders (id int)`)
+	c := &s.Pods[0].Spec.Containers[0]
+	c.Env = []kube.EnvVar{{Name: "PGHOST", Value: "db"}, {Name: "PGUSER", Value: "app"}}
+	f := only(t, Diagnose(s))
+	expect(t, f, "KD416", "Deployment shop/web", "PostgreSQL refuses user app (PGUSER) a statement on schema public", "since PostgreSQL 15 only the database's owner may create in schema public")
+	if !strings.Contains(f.Fix, "ALTER DATABASE ... OWNER TO app") {
+		t.Errorf("fix %q", f.Fix)
+	}
+	// The namespace's postgres made another user the owner.
+	s.Pods = append(s.Pods, postgresPod(kube.EnvVar{Name: "POSTGRES_USER", Value: "shop"}))
+	s.Services = []kube.Service{service("db", map[string]string{"app": "db"}, port(5432))}
+	s.EndpointSlices = []kube.EndpointSlice{slice("db", 1)}
+	expect(t, only(t, Diagnose(s)), "KD416", "Deployment shop/web", "the database pod db-0's image made shop (POSTGRES_USER) the owner")
+	s.Pods, s.Services, s.EndpointSlices = s.Pods[:1], nil, nil
+
+	for _, tc := range []struct{ line, has string }{
+		{`psycopg.errors.InsufficientPrivilege: permission denied for table orders`, "a statement on table orders"},
+		{`ERROR:  must be owner of table orders`, "on table orders, which only its owner may change"},
+		{"ERROR 1142 (42000): INSERT command denied to user 'app'@'10.244.1.7' for table 'orders'", "MySQL refuses user app the INSERT statement on table orders"},
+		{"ERROR 1044 (42000): Access denied for user 'app'@'%' to database 'shop'", "MySQL lets user app log in and refuses it database shop"},
+	} {
+		s.Logs[0].Lines = []string{tc.line}
+		expect(t, only(t, Diagnose(s)), "KD416", "Deployment shop/web", tc.has)
+	}
+	// MySQL's wrong password stays KD410.
+	s.Logs[0].Lines = []string{"ERROR 1045 (28000): Access denied for user 'app'@'10.244.1.7' (using password: YES)"}
+	expect(t, only(t, Diagnose(s)), "KD410", "Deployment shop/web")
+}

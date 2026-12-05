@@ -401,3 +401,142 @@ func envEvidence(p kube.Pod, container string) Evidence {
 	return Evidence{Object: p.Ref(), What: fmt.Sprintf("container %s's variables and where they come from", container),
 		Command: cmdGet("pod", p.Metadata.Namespace, p.Metadata.Name, fmt.Sprintf(`{.spec.containers[?(@.name=="%s")].env}`, container))}
 }
+
+// reDBNoTable is a query for a table the database does not have: PostgreSQL's relation does not exist (psql, and
+// psycopg's UndefinedTable), MySQL's Table 'db.t' doesn't exist (1146), SQLite's no such table.
+var reDBNoTable = regexp.MustCompile(`relation "([^"]+)" does not exist|Table '[^'.]+\.([^']+)' doesn't exist|no such table: ([\w.]+)`)
+
+// reMigrates is a command that runs a schema migration tool.
+var reMigrates = regexp.MustCompile(`(?i)\bmigrat|\balembic\b|\bflyway\b|\bliquibase\b|\bgoose\b|db:migrate|\bdbmate\b|\batlas\b schema|\bsqitch\b`)
+
+// migrationRunner says what in the namespace runs the app's schema migrations and how it went: a Job, by its name or
+// command, or one of the pod's init containers. found is false when nothing does.
+func migrationRunner(ix *index, p kube.Pod) (said string, ev *Evidence, found bool) {
+	ns := p.Metadata.Namespace
+	for _, c := range p.Spec.InitContainers {
+		if reMigrates.MatchString(c.Name + " " + strings.Join(c.Command, " ") + " " + strings.Join(c.Args, " ")) {
+			return fmt.Sprintf("init container %s runs the migrations and finished before the app started, so it migrated a database or schema other than the one the app queries, or a revision without this table", c.Name), nil, true
+		}
+	}
+	for _, j := range ix.s.Jobs {
+		if j.Metadata.Namespace != ns {
+			continue
+		}
+		cmd := j.Metadata.Name
+		for _, c := range j.Spec.Template.Spec.Containers {
+			cmd += " " + strings.Join(c.Command, " ") + " " + strings.Join(c.Args, " ")
+		}
+		if !reMigrates.MatchString(cmd) {
+			continue
+		}
+		e := Evidence{Object: j.Ref(), What: fmt.Sprintf("Job %s's state", j.Metadata.Name), Command: cmdGet("job", ns, j.Metadata.Name, "{.status}")}
+		switch {
+		case j.Status.Succeeded > 0:
+			return fmt.Sprintf("Job %s ran the migrations and succeeded, so it migrated a database or schema other than the one the app queries, or a revision without this table", j.Metadata.Name), &e, true
+		case j.Status.Failed > 0 && j.Status.Active == 0:
+			return fmt.Sprintf("Job %s, which runs the migrations, failed", j.Metadata.Name), &e, true
+		default:
+			return fmt.Sprintf("Job %s, which runs the migrations, has not finished: the app started before its tables were made", j.Metadata.Name), &e, true
+		}
+	}
+	return "", nil, false
+}
+
+// dbNoTable is KD415: the app queries a table the database does not have: its schema was never migrated, or was
+// migrated somewhere else.
+func dbNoTable(ix *index, p kube.Pod, cs kube.ContainerStatus, lines []string, ev []Evidence) *problem {
+	line, m := lastMatch(lines, reDBNoTable)
+	if m == nil {
+		return nil
+	}
+	table := m[1] + m[2] + m[3]
+	kind := "PostgreSQL"
+	switch {
+	case m[2] != "":
+		kind = "MySQL"
+	case m[3] != "":
+		kind = "SQLite"
+	}
+	cause := fmt.Sprintf("container %s exits because %s has no table %s: the app reaches the database and logs in, and the schema it expects was never made there", cs.Name, kind, table)
+	fix := "Run the app's migrations against the database it queries before the app starts: a Job (a Helm pre-install and pre-upgrade hook, or an Argo CD PreSync hook) or an init container that runs the migration tool."
+	said, jev, found := migrationRunner(ix, p)
+	switch {
+	case found:
+		cause += "; " + said
+		if jev != nil {
+			ev = append(ev, *jev)
+			fix = "Read the migration Job's log (kubectl logs job/<name>), fix what it ran against or why it failed, and run it again before the app; compare the database it connects to with the app's."
+		}
+	default:
+		cause += "; nothing in the namespace runs migrations: no Job and no init container whose name or command does"
+	}
+	return newProblem(p, cs.Name, "KD415", "App queries a table its database does not have", Critical, fmt.Sprintf("%s%s; its log says: %q", cause, initNote(p, cs.Name), clip(line, 200)), "dbnotable|"+table, fix,
+		append(ev, envEvidence(p, cs.Name))...)
+}
+
+// reDBDenied is a statement the database refuses the app's user: PostgreSQL's permission denied for a schema, table,
+// sequence or database, or must be owner; MySQL's command denied (1142) and access denied to a database (1044).
+var reDBDenied = regexp.MustCompile(`permission denied for (schema|table|relation|sequence|database|function|view) "?([\w.]+)"?` +
+	`|must be owner of ((?:table|relation|schema|database) [\w.]+)` +
+	`|([A-Z]+) command denied to user '([^']+)'@'[^']*' for table '([^']+)'` +
+	`|Access denied for user '([^']+)'@'[^']*' to database '([^']+)'`)
+
+// dbUser is the user name the container's env gives the database, and the variable it is in.
+func dbUser(c kube.Container) (string, string) {
+	for _, e := range c.Env {
+		u := strings.ToUpper(e.Name)
+		if e.Value != "" && (strings.HasSuffix(u, "_USER") || strings.HasSuffix(u, "_USERNAME") || u == "PGUSER") {
+			return e.Value, e.Name
+		}
+	}
+	return "", ""
+}
+
+// dbPrivilege is KD416: the database lets the app in and refuses a statement: the user it logs in as lacks a grant.
+func dbPrivilege(ix *index, p kube.Pod, cs kube.ContainerStatus, lines []string, ev []Evidence) *problem {
+	line, m := lastMatch(lines, reDBDenied)
+	if m == nil {
+		return nil
+	}
+	c, _ := containerSpec(p, cs.Name)
+	user, userVar := dbUser(c)
+	var cause, fix, key string
+	switch {
+	case m[1] != "" || m[3] != "":
+		object := m[1] + " " + m[2]
+		if m[3] != "" {
+			object = m[3] + ", which only its owner may change"
+		}
+		who := "the user it logs in as"
+		if user != "" {
+			who = fmt.Sprintf("user %s (%s)", user, userVar)
+		}
+		key = "pgdenied|" + m[2] + m[3]
+		cause = fmt.Sprintf("container %s exits because PostgreSQL refuses %s a statement on %s: the login works and the user lacks the grant", cs.Name, who, object)
+		owner := user
+		if owner == "" {
+			owner = "<user>"
+		}
+		fix = fmt.Sprintf("Grant the user what the app does there (GRANT USAGE, CREATE ON SCHEMA ...; GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA ...; and ALTER DEFAULT PRIVILEGES for tables made later), or make it the owner (ALTER DATABASE ... OWNER TO %s).", owner)
+		if m[1] == "schema" && strings.TrimPrefix(m[2], `"`) == "public" {
+			cause += "; since PostgreSQL 15 only the database's owner may create in schema public, and a user made by an init script is not the owner"
+		}
+		if dp, dc, ok := dbPod(ix, p, line, "PostgreSQL"); ok {
+			for _, e := range dc.Env {
+				if e.Name == "POSTGRES_USER" && e.Value != "" && e.Value != user {
+					cause += fmt.Sprintf("; the database pod %s's image made %s (POSTGRES_USER) the owner", dp.Metadata.Name, e.Value)
+				}
+			}
+		}
+	case m[4] != "":
+		key = "mydenied|" + m[6]
+		cause = fmt.Sprintf("container %s exits because MySQL refuses user %s the %s statement on table %s: the login works and the account lacks the grant", cs.Name, m[5], m[4], m[6])
+		fix = fmt.Sprintf("GRANT %s ON <database>.%s TO '%s'@'%%' (or on <database>.* for the app's own database); an account is user@host, so grant it at the host pattern the app logs in from.", m[4], m[6], m[5])
+	default:
+		key = "mydbdenied|" + m[8]
+		cause = fmt.Sprintf("container %s exits because MySQL lets user %s log in and refuses it database %s: the account has no grant on it", cs.Name, m[7], m[8])
+		fix = fmt.Sprintf("GRANT ALL ON %s.* TO '%s'@'%%' (or the statements the app needs); the image's MYSQL_USER gets grants only on MYSQL_DATABASE.", m[8], m[7])
+	}
+	return newProblem(p, cs.Name, "KD416", "Database refuses the app's user a statement", Critical, fmt.Sprintf("%s%s; its log says: %q", cause, initNote(p, cs.Name), clip(line, 200)), key, fix,
+		append(ev, envEvidence(p, cs.Name))...)
+}
