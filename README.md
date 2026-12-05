@@ -148,6 +148,17 @@ server that requires a client certificate. The Service behind the host is named,
 server's pods run. A proxy variable that sends a call for a Service to a proxy outside the cluster, because NO_PROXY
 does not cover the name as the app writes it, is found the same way.
 
+When an app exits on an error from a server it depends on, the finding names that server, its pod and the setting on
+each side. For PostgreSQL and MySQL that is a password refused, a database never created, connections used up, an
+address that pg_hba.conf or a MySQL host pattern turns away, a write sent to a read-only replica, a table no migration
+has made (with the migration Job or init container and how it ended), a grant the app's user lacks (PostgreSQL 15 took
+away every user's right to create in schema public), and a data directory written by an older major version or mounted
+where PostgreSQL 18 no longer looks. Redis refusing writes when it is out of memory or cannot save a snapshot, a Kafka
+broker that advertises an address the app cannot reach and a topic it will not create, and MongoDB replica-set members
+named by addresses the app cannot resolve are found the same way, and so are the refusals of Elasticsearch, RabbitMQ,
+NATS, S3 buckets and OpenAI-compatible APIs (a key refused, a quota used up, a model the server does not serve). The
+fault suite runs PostgreSQL, Redis, MongoDB and Kafka; the rest are held by unit tests on the servers' own messages.
+
 For model servers it tells apart what their logs run together: an app that needs a GPU in a container that requests
 none, a GPU that is allocated without its driver in the container (the nvidia RuntimeClass the pod does not use is
 named), the GPU's own memory running out, which no memory limit changes, vLLM's context length that does not fit in the
