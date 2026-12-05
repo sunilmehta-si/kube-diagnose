@@ -432,3 +432,34 @@ func redisCluster(ix *index, p kube.Pod, cs kube.ContainerStatus, lines []string
 		fmt.Sprintf("container %s exits because %s%s; its log says: %q", cs.Name, cause, initNote(p, cs.Name), clip(line, 200)),
 		"rediscluster|"+key, fix, append(ev, envEvidence(p, cs.Name))...)
 }
+
+// reMongoStandalone is MongoDB refusing what only a replica set (or a sharded cluster) does: a transaction, which
+// Prisma uses for every write, and a change stream.
+var reMongoStandalone = regexp.MustCompile(`(Transaction numbers are only allowed on a replica set member or mongos)` +
+	`|(Prisma needs to perform transactions, which requires your MongoDB server to be run as a replica set)` +
+	`|(\$changeStream stage is only supported on replica sets)`)
+
+// mongoStandalone is KD443: the app needs a replica set and the MongoDB it reaches is a single server.
+func mongoStandalone(ix *index, p kube.Pod, cs kube.ContainerStatus, lines []string, ev []Evidence) *problem {
+	line, m := lastMatch(lines, reMongoStandalone)
+	if m == nil {
+		return nil
+	}
+	what := "a transaction"
+	switch {
+	case m[2] != "":
+		what = "transactions, which Prisma uses for every write"
+	case m[3] != "":
+		what = "a change stream"
+	}
+	cause := fmt.Sprintf("container %s exits because the app uses %s, which MongoDB allows only on a replica set or through mongos, and the server it reaches runs standalone", cs.Name, what)
+	fix := "Run MongoDB as a replica set: start mongod with --replSet rs0, run rs.initiate() once (a single member is enough for transactions), and add replicaSet=rs0 to the app's connection string; an operator or Helm chart in replica-set mode does all three."
+	if mp, mc, found := dbPod(ix, p, line, "MongoDB"); found {
+		if serverFlag(mc, "replSet") == "" {
+			cause += fmt.Sprintf("; the MongoDB pod %s runs mongod without --replSet", mp.Metadata.Name)
+		}
+		ev = append(ev, Evidence{Object: mp.Ref(), What: "the MongoDB pod's command and args", Command: cmdGet("pod", mp.Metadata.Namespace, mp.Metadata.Name, "{.spec.containers[*].args}")})
+	}
+	return newProblem(p, cs.Name, "KD443", "App needs a MongoDB replica set and reaches a standalone server", Critical,
+		fmt.Sprintf("%s%s; its log says: %q", cause, initNote(p, cs.Name), clip(line, 200)), "mongostandalone", fix, append(ev, envEvidence(p, cs.Name))...)
+}

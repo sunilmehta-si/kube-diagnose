@@ -4,7 +4,7 @@
 
 ### Added
 - Rules for the app's database beyond its login (KD415 to KD419) and for the other services it calls (KD430 to
-  KD442):
+  KD443):
   - a table the database does not have, with the Job or init container that should have migrated it: failed, not
     finished, or done against another database (KD415);
   - a column a table lacks, a schema one migration behind the image that runs (KD419);
@@ -30,7 +30,9 @@
     one command in different slots (CROSSSLOT), a cluster client against a standalone server, a cluster never
     created (CLUSTERDOWN) (KD441);
   - an app that exits on its database's answer that it is still starting (PostgreSQL's starting up or in
-    recovery, Redis's LOADING), with the database pod's restarts when those are the cause (KD442).
+    recovery, Redis's LOADING), with the database pod's restarts when those are the cause (KD442);
+  - an app that needs a MongoDB replica set for transactions (Prisma's writes among them) or change streams and
+    reaches a standalone server (KD443).
 
 ### Changed
 - KD410 knows Elasticsearch's security_exception, Kafka's SASL authentication failure and NATS's Authorization

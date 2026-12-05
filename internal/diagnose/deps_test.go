@@ -239,3 +239,28 @@ func TestRedisClientAndServerDisagreeAboutClusterMode(t *testing.T) {
 		}
 	}
 }
+
+func TestAppNeedsAMongoReplicaSet(t *testing.T) {
+	s := limitApp("MongoServerError: Transaction numbers are only allowed on a replica set member or mongos")
+	s.Pods[0].Spec.Containers[0].Env = []kube.EnvVar{{Name: "MONGO_URL", Value: "mongodb://mongo:27017/shop"}}
+	m := pod("mongo-0", "")
+	m.Metadata.Labels = map[string]string{"app": "mongo"}
+	m.Spec.Containers = []kube.Container{{Name: "mongo", Image: "docker.io/library/mongo:8.3.13@sha256:0123"}}
+	m.Status.ContainerStatuses[0].Name = "mongo"
+	s.Pods = append(s.Pods, m)
+	s.Services = []kube.Service{service("mongo", map[string]string{"app": "mongo"}, port(27017))}
+	s.EndpointSlices = []kube.EndpointSlice{slice("mongo", 1)}
+	f := only(t, Diagnose(s))
+	expect(t, f, "KD443", "Deployment shop/web", "the app uses a transaction, which MongoDB allows only on a replica set", "the MongoDB pod mongo-0 runs mongod without --replSet")
+	if !strings.Contains(f.Fix, "--replSet rs0, run rs.initiate()") || !hasEvidence(f, "Pod shop/mongo-0") {
+		t.Errorf("fix %q, evidence %+v", f.Fix, f.Evidence)
+	}
+	s.Pods, s.Services, s.EndpointSlices = s.Pods[:1], nil, nil
+	for _, tc := range []struct{ line, has string }{
+		{"Invalid `prisma.order.create()` invocation: Prisma needs to perform transactions, which requires your MongoDB server to be run as a replica set. https://pris.ly/d/mongodb-replica-set", "transactions, which Prisma uses for every write"},
+		{"pymongo.errors.OperationFailure: The $changeStream stage is only supported on replica sets, full error: {'ok': 0.0, 'code': 40573}", "a change stream"},
+	} {
+		s.Logs[0].Lines = []string{tc.line}
+		expect(t, only(t, Diagnose(s)), "KD443", "Deployment shop/web", tc.has)
+	}
+}
