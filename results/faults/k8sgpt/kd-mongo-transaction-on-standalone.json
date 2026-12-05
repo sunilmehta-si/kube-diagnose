@@ -1,0 +1,56 @@
+{
+  "provider": "",
+  "errors": null,
+  "status": "ProblemDetected",
+  "problems": 3,
+  "results": [
+    {
+      "kind": "Deployment",
+      "name": "kd-mongo-transaction-on-standalone/mongo",
+      "error": [
+        {
+          "Text": "Deployment kd-mongo-transaction-on-standalone/mongo has 1 replicas but 0 are available with status running",
+          "KubernetesDoc": "",
+          "Sensitive": [
+            {
+              "Unmasked": "kd-mongo-transaction-on-standalone",
+              "Masked": "fGk+NnRxN2RhQU9NU0VOX1F0RlB7PUkxazNmdVUtUipeKA=="
+            },
+            {
+              "Unmasked": "mongo",
+              "Masked": "NzsyaXo="
+            }
+          ]
+        }
+      ],
+      "details": "",
+      "parentObject": ""
+    },
+    {
+      "kind": "Service",
+      "name": "kd-mongo-transaction-on-standalone/mongo",
+      "error": [
+        {
+          "Text": "Service has not ready endpoints, pods: [Pod/mongo-8bdd76689-899kq], expected 1",
+          "KubernetesDoc": "",
+          "Sensitive": []
+        }
+      ],
+      "details": "",
+      "parentObject": ""
+    },
+    {
+      "kind": "Pod",
+      "name": "kd-mongo-transaction-on-standalone/mongo-8bdd76689-899kq",
+      "error": [
+        {
+          "Text": "the last termination reason is Error container=mongod pod=mongo-8bdd76689-899kq",
+          "KubernetesDoc": "",
+          "Sensitive": []
+        }
+      ],
+      "details": "",
+      "parentObject": "Deployment/mongo"
+    }
+  ]
+}

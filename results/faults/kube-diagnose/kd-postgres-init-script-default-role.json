@@ -1,0 +1,65 @@
+{
+  "context": "kind-kd-faults",
+  "serverVersion": "v1.37.0",
+  "namespaces": [
+    "kd-postgres-init-script-default-role"
+  ],
+  "collectedAt": "2026-12-05 06:33 UTC",
+  "findings": [
+    {
+      "rule": "KD445",
+      "title": "Database has no role by the name a client logs in as",
+      "severity": "critical",
+      "object": {
+        "kind": "Deployment",
+        "namespace": "kd-postgres-init-script-default-role",
+        "name": "db"
+      },
+      "cause": "container postgres exits while it initialises the database: init script /docker-entrypoint-initdb.d/10-app-user.sh logs in as role postgres, psql's default, and the image created only shop (POSTGRES_USER), the superuser it makes in place of postgres, so the script fails and the entrypoint stops; its log says: \"psql: error: connection to server on socket \\\"/var/run/postgresql/.s.PGSQL.5432\\\" failed: FATAL:  role \\\"postgres\\\" does not exist\"; Deployment db has 0 of 1 replicas ready",
+      "evidence": [
+        {
+          "object": {
+            "kind": "Pod",
+            "namespace": "kd-postgres-init-script-default-role",
+            "name": "db-7b987fb895-q27vk"
+          },
+          "what": "container postgres exited with code 2 (Error), restarted 8 times",
+          "command": "kubectl get pod db-7b987fb895-q27vk -n kd-postgres-init-script-default-role -o jsonpath='{.status.containerStatuses[?(@.name==\"postgres\")].lastState.terminated}'"
+        },
+        {
+          "object": {
+            "kind": "Pod",
+            "namespace": "kd-postgres-init-script-default-role",
+            "name": "db-7b987fb895-q27vk"
+          },
+          "what": "last lines of container postgres's log (run that exited)",
+          "detail": " done\nserver started\nCREATE DATABASE\n/usr/local/bin/docker-entrypoint.sh: sourcing /docker-entrypoint-initdb.d/10-app-user.sh\n2026-12-05 06:30:57.792 UTC [79] FATAL:  role \"postgres\" does not exist\npsql: error: connection to server on socket \"/var/run/postgresql/.s.PGSQL.5432\" failed: FATAL:  role \"postgres\" does not exist",
+          "command": "kubectl logs db-7b987fb895-q27vk -n kd-postgres-init-script-default-role -c postgres --tail=20 --previous"
+        },
+        {
+          "object": {
+            "kind": "Pod",
+            "namespace": "kd-postgres-init-script-default-role",
+            "name": "db-7b987fb895-q27vk"
+          },
+          "what": "container postgres's variables and where they come from",
+          "command": "kubectl get pod db-7b987fb895-q27vk -n kd-postgres-init-script-default-role -o jsonpath='{.spec.containers[?(@.name==\"postgres\")].env}'"
+        }
+      ],
+      "fix": "Have the script log in as the superuser the image made: psql -v ON_ERROR_STOP=1 --username \"$POSTGRES_USER\" --dbname \"$POSTGRES_DB\", as the image's documentation writes it. The data directory is in the container, so each start begins empty and runs the scripts again.",
+      "affects": [
+        {
+          "kind": "Pod",
+          "namespace": "kd-postgres-init-script-default-role",
+          "name": "db-7b987fb895-q27vk"
+        }
+      ]
+    }
+  ],
+  "checked": {
+    "pods": 1,
+    "services": 0,
+    "persistentVolumeClaims": 0,
+    "nodes": 1
+  }
+}

@@ -1,0 +1,61 @@
+{
+  "context": "kind-kd-faults",
+  "serverVersion": "v1.37.0",
+  "namespaces": [
+    "kd-mongo-transaction-on-standalone"
+  ],
+  "collectedAt": "2026-12-05 06:30 UTC",
+  "findings": [
+    {
+      "rule": "KD110",
+      "title": "Container keeps crashing",
+      "severity": "critical",
+      "object": {
+        "kind": "Deployment",
+        "namespace": "kd-mongo-transaction-on-standalone",
+        "name": "mongo"
+      },
+      "cause": "container mongod exits with code 1 (the app reported an error); its log says: \"{\\\"t\\\":{\\\"$date\\\":\\\"2026-12-05T06:25:39.744+00:00\\\"},\\\"s\\\":\\\"F\\\",  \\\"c\\\":\\\"CONTROL\\\",  \\\"id\\\":12257600,\\\"ctx\\\":\\\"main\\\",\\\"msg\\\":\\\"MongoDB cannot start: Linux kernel versions 6.19 and newer has a known incompatibility with t…\"; Deployment mongo has 0 of 1 replicas ready",
+      "evidence": [
+        {
+          "object": {
+            "kind": "Pod",
+            "namespace": "kd-mongo-transaction-on-standalone",
+            "name": "mongo-8bdd76689-899kq"
+          },
+          "what": "container mongod exited with code 1 (Error), restarted 7 times",
+          "command": "kubectl get pod mongo-8bdd76689-899kq -n kd-mongo-transaction-on-standalone -o jsonpath='{.status.containerStatuses[?(@.name==\"mongod\")].lastState.terminated}'"
+        },
+        {
+          "object": {
+            "kind": "Pod",
+            "namespace": "kd-mongo-transaction-on-standalone",
+            "name": "mongo-8bdd76689-899kq"
+          },
+          "what": "last lines of container mongod's log (run that exited)",
+          "detail": "{\"t\":{\"$date\":\"2026-12-05T06:25:39.744+00:00\"},\"s\":\"F\",  \"c\":\"CONTROL\",  \"id\":12257600,\"ctx\":\"main\",\"msg\":\"MongoDB cannot start: Linux kernel versions 6.19 and newer has a known incompatibility with this version of MongoDB. See https://jira.mongodb.org/browse/SERVER-121912 for more information.\"}",
+          "command": "kubectl logs mongo-8bdd76689-899kq -n kd-mongo-transaction-on-standalone -c mongod --tail=20 --previous"
+        }
+      ],
+      "fix": "Fix what the log reports; the process exits on its own, so the cause is in the app or its configuration.",
+      "affects": [
+        {
+          "kind": "Pod",
+          "namespace": "kd-mongo-transaction-on-standalone",
+          "name": "mongo-8bdd76689-899kq"
+        },
+        {
+          "kind": "Service",
+          "namespace": "kd-mongo-transaction-on-standalone",
+          "name": "mongo"
+        }
+      ]
+    }
+  ],
+  "checked": {
+    "pods": 2,
+    "services": 1,
+    "persistentVolumeClaims": 0,
+    "nodes": 1
+  }
+}

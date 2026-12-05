@@ -1,0 +1,43 @@
+{
+  "provider": "",
+  "errors": null,
+  "status": "ProblemDetected",
+  "problems": 2,
+  "results": [
+    {
+      "kind": "Deployment",
+      "name": "kd-postgres-init-script-default-role/db",
+      "error": [
+        {
+          "Text": "Deployment kd-postgres-init-script-default-role/db has 1 replicas but 0 are available with status running",
+          "KubernetesDoc": "",
+          "Sensitive": [
+            {
+              "Unmasked": "kd-postgres-init-script-default-role",
+              "Masked": "Sk1fOFkkR1U6Vy8tdVZYTn0mbXRxVD53ZWFOUitpZl4oJnhF"
+            },
+            {
+              "Unmasked": "db",
+              "Masked": "PnE="
+            }
+          ]
+        }
+      ],
+      "details": "",
+      "parentObject": ""
+    },
+    {
+      "kind": "Pod",
+      "name": "kd-postgres-init-script-default-role/db-7b987fb895-q27vk",
+      "error": [
+        {
+          "Text": "the last termination reason is Error container=postgres pod=db-7b987fb895-q27vk",
+          "KubernetesDoc": "",
+          "Sensitive": []
+        }
+      ],
+      "details": "",
+      "parentObject": "Deployment/db"
+    }
+  ]
+}

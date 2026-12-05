@@ -14,11 +14,11 @@
           "Sensitive": [
             {
               "Unmasked": "kd-dns-missing-service",
-              "Masked": "KGRTQnRWfCw5XmI0WjdFU2x2U0MmPA=="
+              "Masked": "VmdnMEh7QTBOQGUmaiQmajVLX0UyfQ=="
             },
             {
               "Unmasked": "web",
-              "Masked": "eDg8"
+              "Masked": "a1RU"
             }
           ]
         }
@@ -28,10 +28,10 @@
     },
     {
       "kind": "Pod",
-      "name": "kd-dns-missing-service/web-9969d4d5c-444rt",
+      "name": "kd-dns-missing-service/web-9969d4d5c-cks6d",
       "error": [
         {
-          "Text": "the last termination reason is Error container=web pod=web-9969d4d5c-444rt",
+          "Text": "the last termination reason is Error container=web pod=web-9969d4d5c-cks6d",
           "KubernetesDoc": "",
           "Sensitive": []
         }

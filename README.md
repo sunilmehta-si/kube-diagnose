@@ -8,24 +8,24 @@ that shows it to you. It never changes anything: every kubectl command it runs i
 
 ```text
 $ kubectl diagnose -n kd-liveness-wrong-port
-kube-diagnose · context kind-kd-faults · namespace kd-liveness-wrong-port · 2026-12-04 06:28 UTC
-1 problem: 1 warning.
+kube-diagnose · context kind-kd-faults · namespace kd-liveness-wrong-port · 2026-12-05 06:29 UTC
+1 problem: 1 critical.
 
-1. WARNING  Liveness probe kills the container  KD112
+1. CRITICAL  Liveness probe kills the container  KD112
    Deployment kd-liveness-wrong-port/web
    Cause: container web fails its liveness probe (GET / on port 9090, but the container declares
-          port 8080), so the kubelet restarts it (7 restarts); Deployment web has 1 of 1 replicas
+          port 8080), so the kubelet restarts it (9 restarts); Deployment web has 0 of 1 replicas
           ready
    Evidence:
-     [1] Pod kd-liveness-wrong-port/web-67fbcb44db-rcmxn: event Unhealthy (8 times)
-         │ Liveness probe failed: Get "http://10.244.0.122:9090/": dial tcp 10.244.0.122:9090: connect: connection refused
-         $ kubectl get events -n kd-liveness-wrong-port --field-selector involvedObject.kind=Pod,involvedObject.name=web-67fbcb44db-rcmxn
-     [2] Pod kd-liveness-wrong-port/web-67fbcb44db-rcmxn: event Killing (6 times)
+     [1] Pod kd-liveness-wrong-port/web-67fbcb44db-cjgtx: event Unhealthy (10 times)
+         │ Liveness probe failed: Get "http://10.244.0.135:9090/": dial tcp 10.244.0.135:9090: connect: connection refused
+         $ kubectl get events -n kd-liveness-wrong-port --field-selector involvedObject.kind=Pod,involvedObject.name=web-67fbcb44db-cjgtx
+     [2] Pod kd-liveness-wrong-port/web-67fbcb44db-cjgtx: event Killing (6 times)
          │ Container web failed liveness probe, will be restarted
-         $ kubectl get events -n kd-liveness-wrong-port --field-selector involvedObject.kind=Pod,involvedObject.name=web-67fbcb44db-rcmxn
+         $ kubectl get events -n kd-liveness-wrong-port --field-selector involvedObject.kind=Pod,involvedObject.name=web-67fbcb44db-cjgtx
    Fix: Point the probe at a port and path the app serves, or give it a startupProbe or longer
         initialDelaySeconds if it starts slowly.
-   Affects: Pod web-67fbcb44db-rcmxn
+   Affects: Pod web-67fbcb44db-cjgtx
 ```
 
 That is a real run: the [fault suite](#the-fault-suite)'s recording of a Deployment whose liveness probe checks the
@@ -270,13 +270,13 @@ count as false alarms. The workflow's summary shows the table for each run; `hac
 machine with Docker and Go, on its own kind cluster, and `cmd/faultsuite` refuses any kubeconfig context that is not
 kind-*.
 
-The run committed in [`results/faults`](results/faults) ([run 47280089974](https://github.com/sunilmehta-si/kube-diagnose/actions/runs/47280089974),
-4 December 2026, Kubernetes v1.37.0 on kind v0.33.0, k8sgpt v0.4.41):
+The run committed in [`results/faults`](results/faults) ([run 47487536222](https://github.com/sunilmehta-si/kube-diagnose/actions/runs/47487536222),
+5 December 2026, Kubernetes v1.37.0 on kind v0.33.0, k8sgpt v0.4.41):
 
 | Tool | Named the root cause | In its first finding | False alarms on the healthy namespace | Other findings on the faults |
 |---|---|---|---|---|
-| kube-diagnose | 303 of 303 (exact rule and object: 303) | 303 | 0 | 0 |
-| k8sgpt | 37 of 303 | 10 | 0 | 494 |
+| kube-diagnose | 314 of 316 (exact rule and object: 314) | 314 | 0 | 1 |
+| k8sgpt | 36 of 316 | 10 | 0 | 527 |
 | holmesgpt | not run | | | |
 
 | Scenario | Fault | kube-diagnose | k8sgpt | holmesgpt |
@@ -291,7 +291,7 @@ The run committed in [`results/faults`](results/faults) ([run 47280089974](https
 | capability-dropped | A container drops ALL capabilities, as the restricted Pod Security standard asks, but its start script chowns a cache directory; root without CAP_CHOWN is refused, so the container exits at every start. | ✅ | ❌ | – |
 | claim-clone-ignored | Claim orders-copy is to be a clone of claim orders-data, and the cluster's StorageClass is provisioned by rancher.io/local-path, which cannot copy volumes: it ignores the data source, binds a new, empty volume, and the report that mounts it finds no data. | ✅ | ❌ | – |
 | claim-name-typo | The db pods mount claim date; the namespace's claim is data, so the scheduler cannot place them and they stay Pending. | ✅ | ❌ | – |
-| command-not-found | The container's command is not in the image. | ✅ | ☑️ | – |
+| command-not-found | The container's command is not in the image. | ✅ | ❌ | – |
 | command-one-string | A Deployment's command is one string, "sleep 3600", so the runtime looks for an executable with that whole name and cannot start the container. | ✅ | ❌ | – |
 | command-shell-operator-no-shell | A command is written as a list, echo starting && sleep 3600, with no shell: && is one more argument to echo, which prints it and exits, so sleep never runs and the container restarts forever. | ✅ | ❌ | – |
 | command-shell-var-no-shell | A Deployment runs ["sleep", "$SLEEP_SECONDS"] with SLEEP_SECONDS in its env; there is no shell to expand $SLEEP_SECONDS, so sleep gets the literal text and exits. | ✅ | ❌ | – |
@@ -314,10 +314,13 @@ The run committed in [`results/faults`](results/faults) ([run 47280089974](https
 | cronjob-suspended | A CronJob is created with suspend: true, so it never starts a Job. | ✅ | ✅ | – |
 | csi-driver-missing | A database's volume belongs to a CSI driver that is registered in the API but runs on no node, so the volume never mounts and the pod stays in ContainerCreating. | ✅ | ☑️ | – |
 | daemonset-no-nodes | A DaemonSet's nodeSelector asks for disktype=ssd, which no node has, so it runs no pods and nothing reports an error. | ✅ | ❌ | – |
+| database-column-not-migrated | The migrate Job made table orders at an earlier revision and succeeded, and the api's image queries column discount, which a later migration adds and nothing ran, so the query fails and the app exits. | ✅ | ❌ | – |
 | database-not-created | The namespace's PostgreSQL creates database shopdb (POSTGRES_DB), and the api Deployment connects to database shop, which the server does not have, so the app exits. | ✅ | ❌ | – |
 | database-out-of-connections | The namespace's PostgreSQL allows 6 connections, and the worker Deployment opens a pool of 8 that hold theirs, so its next connection is refused with too many clients and the worker exits. | ✅ | ❌ | – |
 | database-password-refused | The api Deployment logs in to the namespace's PostgreSQL as shop with the password in Secret app-db, which differs from the one the database was created with (Secret db-admin), so the server refuses it and the app exits. | ✅ | ❌ | – |
 | database-refuses-pod-address | The namespace's PostgreSQL reads pg_hba.conf from ConfigMap db-hba, whose host lines allow only 127.0.0.1 and an old network, 10.20.0.0/24, so the server turns the api pod's connection away before any password. | ✅ | ❌ | – |
+| database-table-not-migrated | The api Deployment queries table orders in the namespace's PostgreSQL, and nothing made it: no Job or init container runs the app's migrations, so the query fails and the app exits. | ✅ | ❌ | – |
+| database-user-lacks-grant | The namespace's PostgreSQL makes shop its owner and an init script adds user app with no grants; the api Deployment logs in as app and creates a table in schema public, which since PostgreSQL 15 only the owner may, so the server refuses it and the app exits. | ✅ | ❌ | – |
 | deleted-deployment-finalizer | Deployment web was deleted and still carries the finalizer backups.example.com/snapshot, whose controller is not installed, so the Deployment stays, half deleted, and its pods run with nothing managing them. | ✅ | ❌ | – |
 | deployment-paused | A Deployment was created paused and never resumed, so it has no ReplicaSet and no pods, and nothing reports an error. | ✅ | ❌ | – |
 | device-plugin-missing | A Deployment's pods request an extended resource that no node advertises, because no device plugin provides it, so they stay Pending. | ✅ | ❌ | – |
@@ -407,7 +410,9 @@ The run committed in [`results/faults`](results/faults) ([run 47280089974](https
 | job-parallelism-zero | A Job sets parallelism 0, so it starts no pods and never completes, and nothing reports an error. | ✅ | ❌ | – |
 | job-pod-failure-policy | A migration Job allows six retries, but its podFailurePolicy fails the Job on exit code 3, which the migrator returns when its lock table is busy; the first busy lock fails the whole Job at once, without a retry. | ✅ | ❌ | – |
 | job-sidecar-keeps-running | A Job's pod runs its work next to a proxy declared as an ordinary container; the work exits 0 but the proxy keeps running, so the pod never succeeds and the Job never completes. | ✅ | ❌ | – |
-| job-suspended | A Job was created suspended and never resumed, so it runs no pods and reports no error. | ✅ | ☑️ | – |
+| job-suspended | A Job was created suspended and never resumed, so it runs no pods and reports no error. | ✅ | ✅ | – |
+| kafka-advertises-localhost | The broker runs the apache/kafka image with its defaults, which advertise PLAINTEXT://localhost:9092; the api Deployment reaches it at broker:9092, is told to send to localhost:9092, which in its own pod is nothing, and exits. | ✅ | ❌ | – |
+| kafka-topic-missing | The broker does not create topics on first use (KAFKA_AUTO_CREATE_TOPICS_ENABLE=false), and nothing created topic orders, so the api Deployment's producer finds no such topic and exits. | ✅ | ❌ | – |
 | kueue-not-installed | Job train is created suspended with label kueue.x-k8s.io/queue-name: team-a, as Kueue's docs say, on a cluster where Kueue is not installed, so nothing ever admits or unsuspends it. | ✅ | ❌ | – |
 | limitrange-claim-too-small | The namespace's LimitRange sets a 1Gi minimum per PersistentVolumeClaim, and StatefulSet db's volumeClaimTemplates ask for 100Mi, so the claim of db-0 is refused and the pod is never created. | ✅ | ❌ | – |
 | limitrange-default-below-request | A container requests 256Mi of memory and sets no limit; the namespace LimitRange gives it a default limit of 128Mi, below the request, so the API server calls every pod invalid and none is created. | ✅ | ❌ | – |
@@ -424,11 +429,13 @@ The run committed in [`results/faults`](results/faults) ([run 47280089974](https
 | min-ready-seconds | A Deployment sets minReadySeconds: 3600, meant as a timeout; its pods are ready within seconds but do not count as available for an hour, so it reports no available replicas and nothing says why. | ✅ | ❌ | – |
 | missing-configmap-env | A container's envFrom names a ConfigMap that does not exist. | ✅ | ☑️ | – |
 | missing-configmap-volume | A volume mounts a ConfigMap that does not exist, so the pod never starts. | ✅ | ☑️ | – |
-| missing-repository | A Deployment's image is in a repository that does not exist; the registry answers 403 denied. | ✅ | ✅ | – |
+| missing-repository | A Deployment's image is in a repository that does not exist; the registry answers 403 denied. | ✅ | ☑️ | – |
 | missing-scheduler | Pods name a scheduler (volcano) that is not installed, so nothing ever schedules them. | ✅ | ❌ | – |
 | missing-secret-key | A container reads a key the Secret does not have. | ✅ | ☑️ | – |
 | missing-serviceaccount | Pods run as a ServiceAccount that does not exist, so none is created. | ✅ | ☑️ | – |
 | module-not-in-image | The worker Deployment runs a Python script that imports requests in the python slim image, which does not have the requests package, so it exits with ModuleNotFoundError. | ✅ | ❌ | – |
+| mongo-replica-set-unreachable-members | StatefulSet mongo starts a one-member replica set with rs.initiate() and no configuration, so the set lists its member by the pod's bare host name, mongo-0; the api Deployment finds the set through Service mongo and cannot resolve mongo-0, so it exits. | ❌ | ❌ | – |
+| mongo-transaction-on-standalone | The namespace's MongoDB runs mongod without --replSet, a standalone server, and the api Deployment writes inside a transaction, which MongoDB allows only on a replica set or through mongos, so the write is refused and the app exits. | ❌ | ❌ | – |
 | namespace-stuck-terminating | The namespace was deleted while ConfigMap tenant-settings still carries the finalizer tenants.example.com/cleanup, whose controller is not installed, so the ConfigMap is never deleted and the namespace stays Terminating. | ✅ | ❌ | – |
 | netpol-blocks-outside-address | The notifier Deployment calls http://1.1.1.1, outside the cluster, and NetworkPolicy dns-only allows its pods name lookups and nothing else, so the connection times out and the app exits. | ✅ | ❌ | – |
 | netpol-port-name-unknown | A NetworkPolicy lets other pods reach the web servers on port "web", but the containers name their port http; a named port matches only the selected pods' own port names, so the rule allows nothing. | ✅ | ❌ | – |
@@ -466,6 +473,9 @@ The run committed in [`results/faults`](results/faults) ([run 47280089974](https
 | pod-os-mismatch | A log agent's Pod sets spec.os.name: windows and no nodeSelector; the scheduler does not compare spec.os with nodes, so it lands on the Linux node, and the kubelet rejects it with PodOSNotSupported. | ✅ | ❌ | – |
 | pod-security-restricted | The namespace enforces the restricted Pod Security level and the pods do not meet it. | ✅ | ☑️ | – |
 | port-in-use | A sidecar listens on the same port as the app in the same pod, so it exits with address in use. | ✅ | ❌ | – |
+| postgres-18-old-data-path | The db Deployment runs PostgreSQL 18 with its volume mounted at /var/lib/postgresql/data, where images before 18 kept their data; the 18 image keeps it under /var/lib/postgresql/18/docker and refuses to start with a volume at the old path. | ✅ | ❌ | – |
+| postgres-data-from-older-major | The db Deployment runs PostgreSQL 18 on a data directory that PostgreSQL 17 made (PG_VERSION 17, as an image upgrade without pg_upgrade leaves it), so the server refuses the data files and exits. | ✅ | ❌ | – |
+| postgres-init-script-default-role | The db Deployment's PostgreSQL makes shop its superuser (POSTGRES_USER), and its init script runs psql with no --username, so it logs in as psql's default role postgres, which the image never created; the script fails and the server exits before it starts. | ✅ | ❌ | – |
 | poststart-hook-fails | A postStart hook runs a script that is not in the image, so the kubelet kills the container each time it starts. | ✅ | ❌ | – |
 | preempted-by-higher-priority | The node advertises one kd.example.com/slot; Deployment web holds it, and a minute later Deployment train, of PriorityClass kd-faults-preempt-high, asks for it, so the scheduler preempts web's pod and its replacement waits for a slot. | ✅ | ❌ | – |
 | prestop-outlasts-grace | A web server's preStop hook sleeps 45 seconds to let load balancers drain, but the pod keeps the default 30-second grace period, which includes the hook; on every rollout the kubelet kills the server before it gets SIGTERM. | ✅ | ❌ | – |
@@ -510,6 +520,9 @@ The run committed in [`results/faults`](results/faults) ([run 47280089974](https
 | readiness-initial-delay | A web server is up in a second, but its readiness probe waits initialDelaySeconds: 3600 before its first check, set for a slow start; the pod stays not ready and gets no traffic for an hour after every start. | ✅ | ❌ | – |
 | readiness-probe-timeout | The readiness probe runs a health check that takes about three seconds, and it gives up after its default timeoutSeconds of 1, so the pod never becomes ready. | ✅ | ☑️ | – |
 | readonly-root-filesystem | A container with a read-only root filesystem creates a directory in it at start and exits. | ✅ | ❌ | – |
+| redis-cluster-never-created | The namespace's Redis runs with --cluster-enabled yes and was never joined into a cluster (no redis-cli --cluster create), so no node serves a hash slot; the api Deployment's first write is refused with CLUSTERDOWN and the app exits. | ✅ | ❌ | – |
+| redis-out-of-memory | The namespace's Redis runs with --maxmemory 2mb and the default noeviction policy; the api Deployment writes to it until it is full, Redis refuses the next write (OOM command not allowed), and the app exits. | ✅ | ❌ | – |
+| redis-snapshot-fails | The namespace's Redis saves a snapshot every second after a write, to /data, which it mounts read-only; the save fails, Redis stops taking writes (MISCONF), and the api Deployment exits on its next write. | ✅ | ❌ | – |
 | resize-infeasible | A Job resizes the running batch pod in place to 64 CPUs, more than its node has, and the API server refuses the resize, so the Job fails. | ✅ | ❌ | – |
 | rolebinding-role-missing | A RoleBinding grants Role config-reader to the app ServiceAccount, but the Role in the namespace is named configmap-reader, so the binding grants nothing and the API server answers the worker with 403. | ✅ | ❌ | – |
 | rolebinding-role-name-near | A RoleBinding grants Role configmaps-reader to the app ServiceAccount; the namespace's Role is configmap-reader, so the binding grants nothing and the API server answers the worker with 403. | ✅ | ❌ | – |
@@ -588,11 +601,18 @@ The run committed in [`results/faults`](results/faults) ([run 47280089974](https
 
 ✅ named the root cause in its first finding · ☑️ named it, but not first · ❌ did not name it · ⚠️ N: N false alarms · – not run
 
+The two misses in this run are the MongoDB scenarios, and the fault in both never happened: mongod 8.3.13 refused to
+start on the runner's kernel (Linux 6.19 or newer, MongoDB's SERVER-121912), so neither app reached the server it was
+meant to fail on. The run before it, on the same runner image, had a host whose kernel mongod accepted. kube-diagnose
+reported the refusal as a crash; KD446, added after the run, names it. Their recordings are left out of
+testdata/faults, as they hold no fault to diagnose; the two scenarios are held meanwhile by the unit tests of KD438 and
+KD443.
+
 k8sgpt reports what each of its analyzers sees: the symptom where kube-diagnose names the cause behind it. For the crash
 it said only that the last termination reason is Error (earlier runs added exit code 1), not that the log says
-DATABASE_URL is not set; for the liveness probe on the wrong port it reported nothing this time, having looked while
-the container was running between restarts (in other runs it said only that the last termination reason was Error, never
-that a probe kills the container; k8sgpt-ai/k8sgpt#1941 proposes reporting the probe); for
+DATABASE_URL is not set; for the liveness probe on the wrong port it said only that the last termination reason is
+Error, never that a probe kills the container (in other runs it reported nothing, having looked while the container was
+running between restarts; k8sgpt-ai/k8sgpt#1941 proposes reporting the probe); for
 the node selector it quoted the scheduler's message, not which label no node has; and for the deny-all NetworkPolicy its
 default analyzers reported nothing (its NetworkPolicy analyzer is not on by default). The first run of this suite,
 before a fix, caught kube-diagnose missing 4 of the 23: containers that had just exited, which the kubelet had not yet

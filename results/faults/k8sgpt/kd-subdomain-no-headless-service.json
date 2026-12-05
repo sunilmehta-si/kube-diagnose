@@ -6,10 +6,10 @@
   "results": [
     {
       "kind": "Pod",
-      "name": "kd-subdomain-no-headless-service/train-0-jws8h",
+      "name": "kd-subdomain-no-headless-service/train-0-hxsxs",
       "error": [
         {
-          "Text": "the termination reason is Error exitCode=1 container=worker pod=train-0-jws8h",
+          "Text": "the termination reason is Error exitCode=1 container=worker pod=train-0-hxsxs",
           "KubernetesDoc": "",
           "Sensitive": []
         }
@@ -19,10 +19,10 @@
     },
     {
       "kind": "Pod",
-      "name": "kd-subdomain-no-headless-service/train-0-lfc5n",
+      "name": "kd-subdomain-no-headless-service/train-0-n787c",
       "error": [
         {
-          "Text": "the termination reason is Error exitCode=1 container=worker pod=train-0-lfc5n",
+          "Text": "the termination reason is Error exitCode=1 container=worker pod=train-0-n787c",
           "KubernetesDoc": "",
           "Sensitive": []
         }
@@ -32,10 +32,10 @@
     },
     {
       "kind": "Pod",
-      "name": "kd-subdomain-no-headless-service/train-1-qqjn4",
+      "name": "kd-subdomain-no-headless-service/train-1-7btnp",
       "error": [
         {
-          "Text": "the termination reason is Error exitCode=1 container=worker pod=train-1-qqjn4",
+          "Text": "the termination reason is Error exitCode=1 container=worker pod=train-1-7btnp",
           "KubernetesDoc": "",
           "Sensitive": []
         }
@@ -45,10 +45,10 @@
     },
     {
       "kind": "Pod",
-      "name": "kd-subdomain-no-headless-service/train-1-zblcb",
+      "name": "kd-subdomain-no-headless-service/train-1-9jd2c",
       "error": [
         {
-          "Text": "the termination reason is Error exitCode=1 container=worker pod=train-1-zblcb",
+          "Text": "the termination reason is Error exitCode=1 container=worker pod=train-1-9jd2c",
           "KubernetesDoc": "",
           "Sensitive": []
         }
@@ -66,11 +66,11 @@
           "Sensitive": [
             {
               "Unmasked": "kd-subdomain-no-headless-service",
-              "Masked": "a3x0SnU9OnE8TWxQUXw1aEpdeXRDbTg2c2h8Wnx1U3E="
+              "Masked": "fE8xVWJmRntLOUJffTRGKyhIaEA6dnZKJTtpWDYySjc="
             },
             {
               "Unmasked": "train",
-              "Masked": "dWUleHQ="
+              "Masked": "WSE2NEE="
             }
           ]
         }

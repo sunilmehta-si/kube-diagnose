@@ -1,0 +1,65 @@
+{
+  "context": "kind-kd-faults",
+  "serverVersion": "v1.37.0",
+  "namespaces": [
+    "kd-database-table-not-migrated"
+  ],
+  "collectedAt": "2026-12-05 06:19 UTC",
+  "findings": [
+    {
+      "rule": "KD415",
+      "title": "App queries a table its database does not have",
+      "severity": "critical",
+      "object": {
+        "kind": "Deployment",
+        "namespace": "kd-database-table-not-migrated",
+        "name": "api"
+      },
+      "cause": "container api exits because PostgreSQL has no table orders: the app reaches the database and logs in, and the schema it expects was never made there; nothing in the namespace runs migrations: no Job and no init container whose name or command does; its log says: \"ERROR:  relation \\\"orders\\\" does not exist\"; Deployment api has 0 of 1 replicas ready",
+      "evidence": [
+        {
+          "object": {
+            "kind": "Pod",
+            "namespace": "kd-database-table-not-migrated",
+            "name": "api-695ffbc665-l7g9l"
+          },
+          "what": "container api exited with code 1 (Error), restarted 6 times",
+          "command": "kubectl get pod api-695ffbc665-l7g9l -n kd-database-table-not-migrated -o jsonpath='{.status.containerStatuses[?(@.name==\"api\")].lastState.terminated}'"
+        },
+        {
+          "object": {
+            "kind": "Pod",
+            "namespace": "kd-database-table-not-migrated",
+            "name": "api-695ffbc665-l7g9l"
+          },
+          "what": "last lines of container api's log (run that exited)",
+          "detail": "ERROR:  relation \"orders\" does not exist\nLINE 1: select count(*) from orders\n                             ^",
+          "command": "kubectl logs api-695ffbc665-l7g9l -n kd-database-table-not-migrated -c api --tail=20 --previous"
+        },
+        {
+          "object": {
+            "kind": "Pod",
+            "namespace": "kd-database-table-not-migrated",
+            "name": "api-695ffbc665-l7g9l"
+          },
+          "what": "container api's variables and where they come from",
+          "command": "kubectl get pod api-695ffbc665-l7g9l -n kd-database-table-not-migrated -o jsonpath='{.spec.containers[?(@.name==\"api\")].env}'"
+        }
+      ],
+      "fix": "Run the app's migrations against the database it queries before the app starts: a Job (a Helm pre-install and pre-upgrade hook, or an Argo CD PreSync hook) or an init container that runs the migration tool.",
+      "affects": [
+        {
+          "kind": "Pod",
+          "namespace": "kd-database-table-not-migrated",
+          "name": "api-695ffbc665-l7g9l"
+        }
+      ]
+    }
+  ],
+  "checked": {
+    "pods": 2,
+    "services": 1,
+    "persistentVolumeClaims": 0,
+    "nodes": 1
+  }
+}

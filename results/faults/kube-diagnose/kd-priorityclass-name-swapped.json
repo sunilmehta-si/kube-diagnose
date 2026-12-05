@@ -4,7 +4,7 @@
   "namespaces": [
     "kd-priorityclass-name-swapped"
   ],
-  "collectedAt": "2026-12-04 06:30 UTC",
+  "collectedAt": "2026-12-05 06:34 UTC",
   "findings": [
     {
       "rule": "KD175",

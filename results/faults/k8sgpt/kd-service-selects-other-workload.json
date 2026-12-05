@@ -1,21 +1,7 @@
 {
   "provider": "",
   "errors": null,
-  "status": "ProblemDetected",
-  "problems": 1,
-  "results": [
-    {
-      "kind": "Service",
-      "name": "kd-service-selects-other-workload/shop",
-      "error": [
-        {
-          "Text": "Service kd-service-selects-other-workload/shop has event Cluster IP [IPv4]: 10.96.127.67 is not allocated; repairing",
-          "KubernetesDoc": "",
-          "Sensitive": null
-        }
-      ],
-      "details": "",
-      "parentObject": ""
-    }
-  ]
+  "status": "OK",
+  "problems": 0,
+  "results": null
 }

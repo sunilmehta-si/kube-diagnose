@@ -1,0 +1,65 @@
+{
+  "context": "kind-kd-faults",
+  "serverVersion": "v1.37.0",
+  "namespaces": [
+    "kd-kafka-topic-missing"
+  ],
+  "collectedAt": "2026-12-05 06:28 UTC",
+  "findings": [
+    {
+      "rule": "KD432",
+      "title": "Kafka topic the app uses does not exist",
+      "severity": "warning",
+      "object": {
+        "kind": "Deployment",
+        "namespace": "kd-kafka-topic-missing",
+        "name": "api"
+      },
+      "cause": "container api exits because Kafka has no topic orders: the client reaches the brokers, and they know no such topic; the broker pod broker-7dd5f645dc-j8szk sets KAFKA_AUTO_CREATE_TOPICS_ENABLE=false, so a topic is made only on purpose; its log says: \"org.apache.kafka.common.errors.TimeoutException: Topic orders not present in metadata after 15000 ms.\"; Deployment api has 1 of 1 replicas ready",
+      "evidence": [
+        {
+          "object": {
+            "kind": "Pod",
+            "namespace": "kd-kafka-topic-missing",
+            "name": "api-6864d67695-5hxtt"
+          },
+          "what": "container api exited with code 1 (Error), restarted 7 times",
+          "command": "kubectl get pod api-6864d67695-5hxtt -n kd-kafka-topic-missing -o jsonpath='{.status.containerStatuses[?(@.name==\"api\")].lastState.terminated}'"
+        },
+        {
+          "object": {
+            "kind": "Pod",
+            "namespace": "kd-kafka-topic-missing",
+            "name": "api-6864d67695-5hxtt"
+          },
+          "what": "last lines of container api's log (run that exited)",
+          "detail": "[2026-12-05 06:22:40,484] WARN [Producer clientId=console-producer] The metadata response from the cluster reported a recoverable issue with correlation id 18 : {orders=UNKNOWN_TOPIC_OR_PARTITION} (org.apache.kafka.clients.NetworkClient)\n[2026-12-05 06:22:41,370] WARN [Producer clientId=console-producer] The metadata response from the cluster reported a recoverable issue with correlation id 19 : {orders=UNKNOWN_TOPIC_OR_PARTITION} (org.apache.kafka.clients.NetworkClient)\n[2026-12-05 06:22:42,420] WARN [Producer clientId=console-producer] The metadata response from the cluster reported a recoverable issue with correlation id 20 : {orders=UNKNOWN_TOPIC_OR_PARTITION} (org.apache.kafka.clients.NetworkClient)\n[2026-12-05 06:22:43,045] ERROR Error when sending message to topic orders with key: null, value: 7 bytes with error: (org.apache.kafka.clients.producer.internals.ErrorLoggingCallback)\norg.apache.kafka.common.errors.TimeoutException: Topic orders not present in metadata after 15000 ms.\nCaused by: org.apache.kafka.common.errors.UnknownTopicOrPartitionException: This server does not host this topic-partition.",
+          "command": "kubectl logs api-6864d67695-5hxtt -n kd-kafka-topic-missing -c api --tail=20 --previous"
+        },
+        {
+          "object": {
+            "kind": "Pod",
+            "namespace": "kd-kafka-topic-missing",
+            "name": "api-6864d67695-5hxtt"
+          },
+          "what": "container api's variables and where they come from",
+          "command": "kubectl get pod api-6864d67695-5hxtt -n kd-kafka-topic-missing -o jsonpath='{.spec.containers[?(@.name==\"api\")].env}'"
+        }
+      ],
+      "fix": "Create topic orders with the partitions and replication it needs (kafka-topics.sh --create, or a KafkaTopic resource with Strimzi) before the app starts, or point the app at the topic's real name; turning on auto.create.topics.enable instead makes every typo a topic.",
+      "affects": [
+        {
+          "kind": "Pod",
+          "namespace": "kd-kafka-topic-missing",
+          "name": "api-6864d67695-5hxtt"
+        }
+      ]
+    }
+  ],
+  "checked": {
+    "pods": 2,
+    "services": 1,
+    "persistentVolumeClaims": 0,
+    "nodes": 1
+  }
+}

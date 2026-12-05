@@ -1,0 +1,15 @@
+{
+  "context": "kind-kd-faults",
+  "serverVersion": "v1.37.0",
+  "namespaces": [
+    "kd-mongo-replica-set-unreachable-members"
+  ],
+  "collectedAt": "2026-12-05 06:30 UTC",
+  "findings": [],
+  "checked": {
+    "pods": 2,
+    "services": 1,
+    "persistentVolumeClaims": 0,
+    "nodes": 1
+  }
+}

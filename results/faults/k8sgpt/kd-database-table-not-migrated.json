@@ -1,0 +1,43 @@
+{
+  "provider": "",
+  "errors": null,
+  "status": "ProblemDetected",
+  "problems": 2,
+  "results": [
+    {
+      "kind": "Deployment",
+      "name": "kd-database-table-not-migrated/api",
+      "error": [
+        {
+          "Text": "Deployment kd-database-table-not-migrated/api has 1 replicas but 0 are available with status running",
+          "KubernetesDoc": "",
+          "Sensitive": [
+            {
+              "Unmasked": "kd-database-table-not-migrated",
+              "Masked": "bnldXi1XeDo2P3lzbDldb2Z1JW51RCRfLmdaV1lv"
+            },
+            {
+              "Unmasked": "api",
+              "Masked": "eHVK"
+            }
+          ]
+        }
+      ],
+      "details": "",
+      "parentObject": ""
+    },
+    {
+      "kind": "Pod",
+      "name": "kd-database-table-not-migrated/api-695ffbc665-l7g9l",
+      "error": [
+        {
+          "Text": "the last termination reason is Error container=api pod=api-695ffbc665-l7g9l",
+          "KubernetesDoc": "",
+          "Sensitive": []
+        }
+      ],
+      "details": "",
+      "parentObject": "Deployment/api"
+    }
+  ]
+}

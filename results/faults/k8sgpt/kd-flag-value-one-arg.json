@@ -2,7 +2,7 @@
   "provider": "",
   "errors": null,
   "status": "ProblemDetected",
-  "problems": 2,
+  "problems": 3,
   "results": [
     {
       "kind": "Deployment",
@@ -14,11 +14,25 @@
           "Sensitive": [
             {
               "Unmasked": "kd-flag-value-one-arg",
-              "Masked": "S2RkWWZIcTdiZTZwYTd9bWc2IWRG"
+              "Masked": "Tk98cHIhXSxmMV4jbUUrU2FdWntu"
             },
             {
               "Unmasked": "web",
-              "Masked": "OVVn"
+              "Masked": "LlMz"
+            }
+          ]
+        },
+        {
+          "Text": "Deployment kd-flag-value-one-arg/web has condition Progressing=False, reason ProgressDeadlineExceeded: ReplicaSet \"web-5769d4bf87\" has timed out progressing.",
+          "KubernetesDoc": "",
+          "Sensitive": [
+            {
+              "Unmasked": "kd-flag-value-one-arg",
+              "Masked": "Qmt4QHNEdDFOMyhrSz5IMnN3TVNF"
+            },
+            {
+              "Unmasked": "web",
+              "Masked": "SF5s"
             }
           ]
         }
@@ -28,10 +42,10 @@
     },
     {
       "kind": "Pod",
-      "name": "kd-flag-value-one-arg/web-5769d4bf87-b6qrb",
+      "name": "kd-flag-value-one-arg/web-5769d4bf87-z5cpj",
       "error": [
         {
-          "Text": "the termination reason is Error exitCode=2 container=web pod=web-5769d4bf87-b6qrb",
+          "Text": "the last termination reason is Error container=web pod=web-5769d4bf87-z5cpj",
           "KubernetesDoc": "",
           "Sensitive": []
         }

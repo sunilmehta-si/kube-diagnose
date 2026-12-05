@@ -14,11 +14,11 @@
           "Sensitive": [
             {
               "Unmasked": "kd-rollout-blocked-by-anti-affinity",
-              "Masked": "WWpialNOW3M4K187blhfcTRfLylRTmJOTFolLXBTLjQ4X0M="
+              "Masked": "PHR6SncxRlFxY156fC5aSzMjIWVwMlUibUNLLyQnUVUtJz8="
             },
             {
               "Unmasked": "web",
-              "Masked": "dHFX"
+              "Masked": "YWZn"
             }
           ]
         }
@@ -28,7 +28,7 @@
     },
     {
       "kind": "Pod",
-      "name": "kd-rollout-blocked-by-anti-affinity/web-848dcd8f85-p76b9",
+      "name": "kd-rollout-blocked-by-anti-affinity/web-848dcd8f85-5cvm4",
       "error": [
         {
           "Text": "0/1 nodes are available: 1 node(s) didn't match pod anti-affinity rules. preemption: 0/1 nodes are available: 1 No preemption victims found for incoming pod.",

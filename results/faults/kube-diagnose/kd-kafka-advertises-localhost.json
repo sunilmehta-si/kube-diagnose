@@ -1,0 +1,74 @@
+{
+  "context": "kind-kd-faults",
+  "serverVersion": "v1.37.0",
+  "namespaces": [
+    "kd-kafka-advertises-localhost"
+  ],
+  "collectedAt": "2026-12-05 06:28 UTC",
+  "findings": [
+    {
+      "rule": "KD431",
+      "title": "Kafka broker advertises an address the app cannot reach",
+      "severity": "critical",
+      "object": {
+        "kind": "Deployment",
+        "namespace": "kd-kafka-advertises-localhost",
+        "name": "api"
+      },
+      "cause": "container api exits because it reaches Kafka at broker:9092 (KAFKA_BOOTSTRAP_SERVERS) and then cannot connect to a broker at localhost:9092, the address the broker advertises: localhost is the broker's own host, and in the app's pod it is the app itself; its log says: \"[2026-12-05 06:23:18,932] WARN [Producer clientId=console-producer] Connection to node 1 (localhost/127.0.0.1:9092) could not be established. Node may not be available. (org.apache.kafka.clients.Netwo…\"; Deployment api has 0 of 1 replicas ready",
+      "evidence": [
+        {
+          "object": {
+            "kind": "Pod",
+            "namespace": "kd-kafka-advertises-localhost",
+            "name": "api-6864d67695-lc2mb"
+          },
+          "what": "container api exited with code 1 (Error), restarted 6 times",
+          "command": "kubectl get pod api-6864d67695-lc2mb -n kd-kafka-advertises-localhost -o jsonpath='{.status.containerStatuses[?(@.name==\"api\")].lastState.terminated}'"
+        },
+        {
+          "object": {
+            "kind": "Pod",
+            "namespace": "kd-kafka-advertises-localhost",
+            "name": "api-6864d67695-lc2mb"
+          },
+          "what": "last lines of container api's log (run that exited)",
+          "detail": "[2026-12-05 06:23:16,031] WARN [Producer clientId=console-producer] Connection to node 1 (localhost/127.0.0.1:9092) could not be established. Node may not be available. (org.apache.kafka.clients.NetworkClient)\n[2026-12-05 06:23:17,048] WARN [Producer clientId=console-producer] Connection to node 1 (localhost/127.0.0.1:9092) could not be established. Node may not be available. (org.apache.kafka.clients.NetworkClient)\n[2026-12-05 06:23:18,027] WARN [Producer clientId=console-producer] Connection to node 1 (localhost/127.0.0.1:9092) could not be established. Node may not be available. (org.apache.kafka.clients.NetworkClient)\n[2026-12-05 06:23:18,932] WARN [Producer clientId=console-producer] Connection to node 1 (localhost/127.0.0.1:9092) could not be established. Node may not be available. (org.apache.kafka.clients.NetworkClient)\n[2026-12-05 06:23:19,895] ERROR Error when sending message to topic orders with key: null, value: 7 bytes with error: (org.apache.kafka.clients.producer.internals.ErrorLoggingCallback)\norg.apache.kafka.common.errors.TimeoutException: Expiring 1 record(s) for orders-0:20002 ms has passed since batch creation. The request has not been sent, or no server response has been received yet.",
+          "command": "kubectl logs api-6864d67695-lc2mb -n kd-kafka-advertises-localhost -c api --tail=20 --previous"
+        },
+        {
+          "object": {
+            "kind": "Pod",
+            "namespace": "kd-kafka-advertises-localhost",
+            "name": "broker-758998c7df-vdtqz"
+          },
+          "what": "the broker pod broker-758998c7df-vdtqz's listener settings",
+          "command": "kubectl get pod broker-758998c7df-vdtqz -n kd-kafka-advertises-localhost -o jsonpath='{.spec.containers[*].env}'"
+        },
+        {
+          "object": {
+            "kind": "Pod",
+            "namespace": "kd-kafka-advertises-localhost",
+            "name": "api-6864d67695-lc2mb"
+          },
+          "what": "container api's variables and where they come from",
+          "command": "kubectl get pod api-6864d67695-lc2mb -n kd-kafka-advertises-localhost -o jsonpath='{.spec.containers[?(@.name==\"api\")].env}'"
+        }
+      ],
+      "fix": "Set the broker's advertised.listeners to an address clients reach: for one broker, its Service's DNS name (PLAINTEXT://kafka.\u003cnamespace\u003e.svc.cluster.local:9092); for several, each pod's own name through a headless Service (kafka-0.kafka-headless...), keeping a separate listener for clients outside the cluster.",
+      "affects": [
+        {
+          "kind": "Pod",
+          "namespace": "kd-kafka-advertises-localhost",
+          "name": "api-6864d67695-lc2mb"
+        }
+      ]
+    }
+  ],
+  "checked": {
+    "pods": 2,
+    "services": 1,
+    "persistentVolumeClaims": 0,
+    "nodes": 1
+  }
+}

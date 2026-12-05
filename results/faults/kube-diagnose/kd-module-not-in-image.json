@@ -4,7 +4,7 @@
   "namespaces": [
     "kd-module-not-in-image"
   ],
-  "collectedAt": "2026-12-04 06:28 UTC",
+  "collectedAt": "2026-12-05 06:30 UTC",
   "findings": [
     {
       "rule": "KD401",
@@ -21,20 +21,20 @@
           "object": {
             "kind": "Pod",
             "namespace": "kd-module-not-in-image",
-            "name": "worker-df6b9fd56-r4trm"
+            "name": "worker-df6b9fd56-rmn8l"
           },
-          "what": "container worker exited with code 1 (Error), restarted 6 times",
-          "command": "kubectl get pod worker-df6b9fd56-r4trm -n kd-module-not-in-image -o jsonpath='{.status.containerStatuses[?(@.name==\"worker\")].lastState.terminated}'"
+          "what": "container worker exited with code 1 (Error), restarted 8 times",
+          "command": "kubectl get pod worker-df6b9fd56-rmn8l -n kd-module-not-in-image -o jsonpath='{.status.containerStatuses[?(@.name==\"worker\")].lastState.terminated}'"
         },
         {
           "object": {
             "kind": "Pod",
             "namespace": "kd-module-not-in-image",
-            "name": "worker-df6b9fd56-r4trm"
+            "name": "worker-df6b9fd56-rmn8l"
           },
           "what": "last lines of container worker's log (run that exited)",
           "detail": "Traceback (most recent call last):\n  File \"\u003cstring\u003e\", line 1, in \u003cmodule\u003e\n    import requests\nModuleNotFoundError: No module named 'requests'",
-          "command": "kubectl logs worker-df6b9fd56-r4trm -n kd-module-not-in-image -c worker --tail=20 --previous"
+          "command": "kubectl logs worker-df6b9fd56-rmn8l -n kd-module-not-in-image -c worker --tail=20 --previous"
         }
       ],
       "fix": "Install requests in the image (add it to the app's dependencies, requirements.txt, package.json, Gemfile or the build's classpath, and rebuild), then roll out the new image; a running pod cannot be given it.",
@@ -42,7 +42,7 @@
         {
           "kind": "Pod",
           "namespace": "kd-module-not-in-image",
-          "name": "worker-df6b9fd56-r4trm"
+          "name": "worker-df6b9fd56-rmn8l"
         }
       ]
     }

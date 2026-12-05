@@ -4,7 +4,7 @@
   "namespaces": [
     "kd-init-waits-for-own-service"
   ],
-  "collectedAt": "2026-12-04 06:27 UTC",
+  "collectedAt": "2026-12-05 06:27 UTC",
   "findings": [
     {
       "rule": "KD220",
@@ -15,26 +15,26 @@
         "namespace": "kd-init-waits-for-own-service",
         "name": "web"
       },
-      "cause": "init container wait-for-web waits for Service web, and the only pods behind that Service are Deployment web's own: they serve only once their app containers run, and those start only after this init container exits, so each waits for the other; its log says: \"wget: can't connect to remote host (10.96.73.148): Connection refused\"; Deployment web has 0 of 1 replicas ready",
+      "cause": "init container wait-for-web waits for Service web, and the only pods behind that Service are Deployment web's own: they serve only once their app containers run, and those start only after this init container exits, so each waits for the other; its log says: \"wget: can't connect to remote host (10.96.84.172): Connection refused\"; Deployment web has 0 of 1 replicas ready",
       "evidence": [
         {
           "object": {
             "kind": "Pod",
             "namespace": "kd-init-waits-for-own-service",
-            "name": "web-df8d558d8-qbllm"
+            "name": "web-df8d558d8-vbsq9"
           },
-          "what": "init container wait-for-web has been running since 2026-12-04T06:18:41Z",
-          "command": "kubectl get pod web-df8d558d8-qbllm -n kd-init-waits-for-own-service -o jsonpath='{.status.initContainerStatuses[?(@.name==\"wait-for-web\")].state}'"
+          "what": "init container wait-for-web has been running since 2026-12-05T06:12:28Z",
+          "command": "kubectl get pod web-df8d558d8-vbsq9 -n kd-init-waits-for-own-service -o jsonpath='{.status.initContainerStatuses[?(@.name==\"wait-for-web\")].state}'"
         },
         {
           "object": {
             "kind": "Pod",
             "namespace": "kd-init-waits-for-own-service",
-            "name": "web-df8d558d8-qbllm"
+            "name": "web-df8d558d8-vbsq9"
           },
           "what": "last lines of container wait-for-web's log (current run)",
-          "detail": "waiting for web\nwget: can't connect to remote host (10.96.73.148): Connection refused\nwget: can't connect to remote host (10.96.73.148): Connection refused\nwaiting for web\nwget: can't connect to remote host (10.96.73.148): Connection refused\nwaiting for web",
-          "command": "kubectl logs web-df8d558d8-qbllm -n kd-init-waits-for-own-service -c wait-for-web --tail=20"
+          "detail": "wget: can't connect to remote host (10.96.84.172): Connection refused\nwaiting for web\nwget: can't connect to remote host (10.96.84.172): Connection refused\nwaiting for web\nwget: can't connect to remote host (10.96.84.172): Connection refused\nwaiting for web",
+          "command": "kubectl logs web-df8d558d8-vbsq9 -n kd-init-waits-for-own-service -c wait-for-web --tail=20"
         },
         {
           "object": {
@@ -51,7 +51,7 @@
         {
           "kind": "Pod",
           "namespace": "kd-init-waits-for-own-service",
-          "name": "web-df8d558d8-qbllm"
+          "name": "web-df8d558d8-vbsq9"
         },
         {
           "kind": "Service",

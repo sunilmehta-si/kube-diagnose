@@ -14,11 +14,11 @@
           "Sensitive": [
             {
               "Unmasked": "kd-command-shell-var-no-shell",
-              "Masked": "SUVRWiEoTVpjd3s1Rnk0RF9CQ3UyeDF0NVk9N2M="
+              "Masked": "Wyp2U3N3KF99SV0hIVQqTkcqbyZmQmtXcU5wUCc="
             },
             {
               "Unmasked": "worker",
-              "Masked": "MnlRVlAz"
+              "Masked": "TU5CU0RA"
             }
           ]
         }
@@ -28,10 +28,10 @@
     },
     {
       "kind": "Pod",
-      "name": "kd-command-shell-var-no-shell/worker-64998f8757-t7q8f",
+      "name": "kd-command-shell-var-no-shell/worker-64998f8757-fktqt",
       "error": [
         {
-          "Text": "the last termination reason is Error container=worker pod=worker-64998f8757-t7q8f",
+          "Text": "the last termination reason is Error container=worker pod=worker-64998f8757-fktqt",
           "KubernetesDoc": "",
           "Sensitive": []
         }

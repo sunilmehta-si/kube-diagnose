@@ -1,0 +1,43 @@
+{
+  "provider": "",
+  "errors": null,
+  "status": "ProblemDetected",
+  "problems": 2,
+  "results": [
+    {
+      "kind": "Deployment",
+      "name": "kd-database-user-lacks-grant/api",
+      "error": [
+        {
+          "Text": "Deployment kd-database-user-lacks-grant/api has 1 replicas but 0 are available with status running",
+          "KubernetesDoc": "",
+          "Sensitive": [
+            {
+              "Unmasked": "kd-database-user-lacks-grant",
+              "Masked": "Qik4bEVocEJlOydZInV7NzhlNmEpMVFxeDlENw=="
+            },
+            {
+              "Unmasked": "api",
+              "Masked": "KF15"
+            }
+          ]
+        }
+      ],
+      "details": "",
+      "parentObject": ""
+    },
+    {
+      "kind": "Pod",
+      "name": "kd-database-user-lacks-grant/api-57769db4bc-hw9q4",
+      "error": [
+        {
+          "Text": "the last termination reason is Error container=api pod=api-57769db4bc-hw9q4",
+          "KubernetesDoc": "",
+          "Sensitive": []
+        }
+      ],
+      "details": "",
+      "parentObject": "Deployment/api"
+    }
+  ]
+}

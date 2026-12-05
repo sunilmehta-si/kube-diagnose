@@ -9,7 +9,7 @@
       "name": "kd-statefulset-peer-dns/quorum",
       "error": [
         {
-          "Text": "Service has not ready endpoints, pods: [Pod/quorum-0 Pod/quorum-1 Pod/quorum-2], expected 3",
+          "Text": "Service has not ready endpoints, pods: [Pod/quorum-1 Pod/quorum-0 Pod/quorum-2], expected 3",
           "KubernetesDoc": "",
           "Sensitive": []
         }

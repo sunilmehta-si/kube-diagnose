@@ -4,7 +4,7 @@
   "namespaces": [
     "kd-dns-search-line-too-long"
   ],
-  "collectedAt": "2026-12-04 06:23 UTC",
+  "collectedAt": "2026-12-05 06:20 UTC",
   "findings": [
     {
       "rule": "KD379",
@@ -21,20 +21,20 @@
           "object": {
             "kind": "Pod",
             "namespace": "kd-dns-search-line-too-long",
-            "name": "web-7c5f899578-tt289"
+            "name": "web-7c5f899578-jhtqx"
           },
           "what": "event DNSConfigForming (2 times)",
-          "detail": "Search Line limits were exceeded, some search paths have been omitted, the applied search line is: kd-dns-search-line-too-long.svc.cluster.local svc.cluster.local cluster.local ec2.internal team1.corp.example.com team2.corp.example.com team3.corp.example.com team4.corp.example.com team5.corp.example.com team6.corp.example.com team7.corp.example.com team8.corp.example.com team9.corp.example.com team10.corp.example.com team11.corp.example.com team12.corp.example.com team13.corp.example.com team14.corp.example.com team15.corp.example.com team16.corp.example.com team17.corp.example.com team18.corp.example.com team19.corp.example.com team20.corp.example.com team21.corp.example.com team22.corp.example.com team23.corp.example.com team24.corp.example.com team25.corp.example.com team26.corp.example.com team27.corp.example.com team28.corp.example.com",
-          "command": "kubectl get events -n kd-dns-search-line-too-long --field-selector involvedObject.kind=Pod,involvedObject.name=web-7c5f899578-tt289"
+          "detail": "Search Line limits were exceeded, some search paths have been omitted, the applied search line is: kd-dns-search-line-too-long.svc.cluster.local svc.cluster.local cluster.local 23wavrq5tr1ebc0x43thbqjd1e.ftyx.internal.cloudapp.net team1.corp.example.com team2.corp.example.com team3.corp.example.com team4.corp.example.com team5.corp.example.com team6.corp.example.com team7.corp.example.com team8.corp.example.com team9.corp.example.com team10.corp.example.com team11.corp.example.com team12.corp.example.com team13.corp.example.com team14.corp.example.com team15.corp.example.com team16.corp.example.com team17.corp.example.com team18.corp.example.com team19.corp.example.com team20.corp.example.com team21.corp.example.com team22.corp.example.com team23.corp.example.com team24.corp.example.com team25.corp.example.com team26.corp.example.com team27.corp.example.com team28.corp.example.com",
+          "command": "kubectl get events -n kd-dns-search-line-too-long --field-selector involvedObject.kind=Pod,involvedObject.name=web-7c5f899578-jhtqx"
         },
         {
           "object": {
             "kind": "Pod",
             "namespace": "kd-dns-search-line-too-long",
-            "name": "web-7c5f899578-tt289"
+            "name": "web-7c5f899578-jhtqx"
           },
           "what": "the pod's dnsPolicy and dnsConfig",
-          "command": "kubectl get pod web-7c5f899578-tt289 -n kd-dns-search-line-too-long -o jsonpath='{.spec.dnsPolicy}{\" \"}{.spec.dnsConfig}'"
+          "command": "kubectl get pod web-7c5f899578-jhtqx -n kd-dns-search-line-too-long -o jsonpath='{.spec.dnsPolicy}{\" \"}{.spec.dnsConfig}'"
         }
       ],
       "fix": "Give the pod fewer search domains in dnsConfig, or trim the node's resolv.conf (the kubelet's --resolv-conf); or use fully qualified names (ending in a dot) for the hosts in the dropped domains.",
@@ -42,7 +42,7 @@
         {
           "kind": "Pod",
           "namespace": "kd-dns-search-line-too-long",
-          "name": "web-7c5f899578-tt289"
+          "name": "web-7c5f899578-jhtqx"
         }
       ]
     }

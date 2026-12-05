@@ -14,11 +14,11 @@
           "Sensitive": [
             {
               "Unmasked": "kd-tls-certificate-expired",
-              "Masked": "KzddeHo6ZFdPJHY9QyNXTnRCa0t7fTI9cEE="
+              "Masked": "YVVDV0BGdWEpJTgrI1JTJXwsJEElUidSeXk="
             },
             {
               "Unmasked": "web",
-              "Masked": "R15z"
+              "Masked": "WSxE"
             }
           ]
         }
@@ -28,10 +28,10 @@
     },
     {
       "kind": "Pod",
-      "name": "kd-tls-certificate-expired/web-5bf4b7445c-jmbpp",
+      "name": "kd-tls-certificate-expired/web-5bf4b7445c-zzdcf",
       "error": [
         {
-          "Text": "the last termination reason is Error container=web pod=web-5bf4b7445c-jmbpp",
+          "Text": "the last termination reason is Error container=web pod=web-5bf4b7445c-zzdcf",
           "KubernetesDoc": "",
           "Sensitive": []
         }

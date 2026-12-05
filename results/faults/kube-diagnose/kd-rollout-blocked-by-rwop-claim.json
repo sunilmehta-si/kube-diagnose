@@ -4,7 +4,7 @@
   "namespaces": [
     "kd-rollout-blocked-by-rwop-claim"
   ],
-  "collectedAt": "2026-12-04 06:32 UTC",
+  "collectedAt": "2026-12-05 06:38 UTC",
   "findings": [
     {
       "rule": "KD248",
@@ -15,17 +15,17 @@
         "namespace": "kd-rollout-blocked-by-rwop-claim",
         "name": "web"
       },
-      "cause": "the new pod of Deployment web's rollout cannot be placed: it needs PersistentVolumeClaim data, which one pod at a time may use (ReadWriteOncePod), and pod web-697ff9db7c-g75pg of the same Deployment's earlier revision has it on node kd-faults-control-plane. The rollout removes no old pod until a new one is ready (maxUnavailable 25% of 1 replica is 0), and the new one cannot start until the old one is gone, so neither moves; Deployment web has 1 of 1 replicas ready",
+      "cause": "the new pod of Deployment web's rollout cannot be placed: it needs PersistentVolumeClaim data, which one pod at a time may use (ReadWriteOncePod), and pod web-697ff9db7c-6cfcr of the same Deployment's earlier revision has it on node kd-faults-control-plane. The rollout removes no old pod until a new one is ready (maxUnavailable 25% of 1 replica is 0), and the new one cannot start until the old one is gone, so neither moves; Deployment web has 1 of 1 replicas ready",
       "evidence": [
         {
           "object": {
             "kind": "Pod",
             "namespace": "kd-rollout-blocked-by-rwop-claim",
-            "name": "web-689648c974-w9ltx"
+            "name": "web-689648c974-dklwf"
           },
           "what": "pod is not scheduled: Unschedulable",
           "detail": "0/1 nodes are available: 1 node(s) unavailable due to PersistentVolumeClaim with ReadWriteOncePod access mode already in-use by another pod. preemption: 0/1 nodes are available: 1 No preemption victims found for incoming pod.",
-          "command": "kubectl get pod web-689648c974-w9ltx -n kd-rollout-blocked-by-rwop-claim -o jsonpath='{.status.conditions[?(@.type==\"PodScheduled\")].message}'"
+          "command": "kubectl get pod web-689648c974-dklwf -n kd-rollout-blocked-by-rwop-claim -o jsonpath='{.status.conditions[?(@.type==\"PodScheduled\")].message}'"
         },
         {
           "object": {
@@ -40,19 +40,19 @@
           "object": {
             "kind": "Pod",
             "namespace": "kd-rollout-blocked-by-rwop-claim",
-            "name": "web-697ff9db7c-g75pg"
+            "name": "web-697ff9db7c-6cfcr"
           },
-          "what": "pod web-697ff9db7c-g75pg mounts data on node kd-faults-control-plane",
-          "command": "kubectl get pod web-697ff9db7c-g75pg -n kd-rollout-blocked-by-rwop-claim -o jsonpath='{.spec.nodeName}'"
+          "what": "pod web-697ff9db7c-6cfcr mounts data on node kd-faults-control-plane",
+          "command": "kubectl get pod web-697ff9db7c-6cfcr -n kd-rollout-blocked-by-rwop-claim -o jsonpath='{.spec.nodeName}'"
         },
         {
           "object": {
             "kind": "Pod",
             "namespace": "kd-rollout-blocked-by-rwop-claim",
-            "name": "web-697ff9db7c-g75pg"
+            "name": "web-697ff9db7c-6cfcr"
           },
-          "what": "pod web-697ff9db7c-g75pg, of ReplicaSet web-697ff9db7c, runs on node kd-faults-control-plane",
-          "command": "kubectl get pod web-697ff9db7c-g75pg -n kd-rollout-blocked-by-rwop-claim -o jsonpath='{.spec.nodeName}{\" \"}{.metadata.ownerReferences[0].name}'"
+          "what": "pod web-697ff9db7c-6cfcr, of ReplicaSet web-697ff9db7c, runs on node kd-faults-control-plane",
+          "command": "kubectl get pod web-697ff9db7c-6cfcr -n kd-rollout-blocked-by-rwop-claim -o jsonpath='{.spec.nodeName}{\" \"}{.metadata.ownerReferences[0].name}'"
         },
         {
           "object": {
@@ -64,12 +64,12 @@
           "command": "kubectl get deployment web -n kd-rollout-blocked-by-rwop-claim -o jsonpath='{.spec.strategy}'"
         }
       ],
-      "fix": "Let an old pod go first: set strategy.type: Recreate on Deployment web, or rollingUpdate with maxSurge: 0 and maxUnavailable: 1. The rollout that is stuck moves on once the old pod is deleted (kubectl delete pod web-697ff9db7c-g75pg -n kd-rollout-blocked-by-rwop-claim).",
+      "fix": "Let an old pod go first: set strategy.type: Recreate on Deployment web, or rollingUpdate with maxSurge: 0 and maxUnavailable: 1. The rollout that is stuck moves on once the old pod is deleted (kubectl delete pod web-697ff9db7c-6cfcr -n kd-rollout-blocked-by-rwop-claim).",
       "affects": [
         {
           "kind": "Pod",
           "namespace": "kd-rollout-blocked-by-rwop-claim",
-          "name": "web-689648c974-w9ltx"
+          "name": "web-689648c974-dklwf"
         }
       ]
     }

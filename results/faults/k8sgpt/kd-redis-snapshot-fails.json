@@ -1,0 +1,43 @@
+{
+  "provider": "",
+  "errors": null,
+  "status": "ProblemDetected",
+  "problems": 2,
+  "results": [
+    {
+      "kind": "Deployment",
+      "name": "kd-redis-snapshot-fails/api",
+      "error": [
+        {
+          "Text": "Deployment kd-redis-snapshot-fails/api has 1 replicas but 0 are available with status running",
+          "KubernetesDoc": "",
+          "Sensitive": [
+            {
+              "Unmasked": "kd-redis-snapshot-fails",
+              "Masked": "Xy46eHxteCxUc2UyMkVLV3BLWzdzfEM="
+            },
+            {
+              "Unmasked": "api",
+              "Masked": "eU9I"
+            }
+          ]
+        }
+      ],
+      "details": "",
+      "parentObject": ""
+    },
+    {
+      "kind": "Pod",
+      "name": "kd-redis-snapshot-fails/api-6699b876c-q5xrb",
+      "error": [
+        {
+          "Text": "the last termination reason is Error container=api pod=api-6699b876c-q5xrb",
+          "KubernetesDoc": "",
+          "Sensitive": []
+        }
+      ],
+      "details": "",
+      "parentObject": "Deployment/api"
+    }
+  ]
+}

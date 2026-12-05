@@ -4,7 +4,7 @@
   "namespaces": [
     "kd-hpa-target-name-near"
   ],
-  "collectedAt": "2026-12-04 06:26 UTC",
+  "collectedAt": "2026-12-05 06:25 UTC",
   "findings": [
     {
       "rule": "KD178",

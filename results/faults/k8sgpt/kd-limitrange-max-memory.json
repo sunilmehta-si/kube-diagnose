@@ -2,21 +2,8 @@
   "provider": "",
   "errors": null,
   "status": "ProblemDetected",
-  "problems": 3,
+  "problems": 4,
   "results": [
-    {
-      "kind": "ReplicaSet",
-      "name": "kd-limitrange-max-memory/web-6bc7c8f797",
-      "error": [
-        {
-          "Text": "pods \"web-6bc7c8f797-z6ksq\" is forbidden: maximum memory usage per Container is 64Mi, but limit is 128Mi",
-          "KubernetesDoc": "",
-          "Sensitive": []
-        }
-      ],
-      "details": "",
-      "parentObject": "Deployment/web"
-    },
     {
       "kind": "Deployment",
       "name": "kd-limitrange-max-memory/web",
@@ -27,11 +14,25 @@
           "Sensitive": [
             {
               "Unmasked": "kd-limitrange-max-memory",
-              "Masked": "PTZTMUAxLXQhZ3Uodm5nP0pTI043JmVi"
+              "Masked": "KlFNZWYwMXxEViZfJiFVPkxLdmdzIkNa"
             },
             {
               "Unmasked": "web",
-              "Masked": "Xyhz"
+              "Masked": "QT5L"
+            }
+          ]
+        },
+        {
+          "Text": "Deployment kd-limitrange-max-memory/web has condition Progressing=False, reason ProgressDeadlineExceeded: ReplicaSet \"web-6bc7c8f797\" has timed out progressing.",
+          "KubernetesDoc": "",
+          "Sensitive": [
+            {
+              "Unmasked": "kd-limitrange-max-memory",
+              "Masked": "LEdBU00+TnB3VWFeMCZ4QlVOMUk8Vm1x"
+            },
+            {
+              "Unmasked": "web",
+              "Masked": "MVgm"
             }
           ]
         }
@@ -51,6 +52,19 @@
       ],
       "details": "",
       "parentObject": ""
+    },
+    {
+      "kind": "ReplicaSet",
+      "name": "kd-limitrange-max-memory/web-6bc7c8f797",
+      "error": [
+        {
+          "Text": "pods \"web-6bc7c8f797-g49cp\" is forbidden: maximum memory usage per Container is 64Mi, but limit is 128Mi",
+          "KubernetesDoc": "",
+          "Sensitive": []
+        }
+      ],
+      "details": "",
+      "parentObject": "Deployment/web"
     }
   ]
 }

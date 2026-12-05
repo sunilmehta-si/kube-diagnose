@@ -5,6 +5,28 @@
   "problems": 3,
   "results": [
     {
+      "kind": "Deployment",
+      "name": "kd-token-wrong-audience/sync",
+      "error": [
+        {
+          "Text": "Deployment kd-token-wrong-audience/sync has 1 replicas but 0 are available with status running",
+          "KubernetesDoc": "",
+          "Sensitive": [
+            {
+              "Unmasked": "kd-token-wrong-audience",
+              "Masked": "YTpeVF5SbTgtc3VYLDIhTWplTF9jIW8="
+            },
+            {
+              "Unmasked": "sync",
+              "Masked": "KC9AJg=="
+            }
+          ]
+        }
+      ],
+      "details": "",
+      "parentObject": ""
+    },
+    {
       "kind": "ConfigMap",
       "name": "kd-token-wrong-audience/kube-root-ca.crt",
       "error": [
@@ -18,33 +40,11 @@
       "parentObject": ""
     },
     {
-      "kind": "Deployment",
-      "name": "kd-token-wrong-audience/sync",
-      "error": [
-        {
-          "Text": "Deployment kd-token-wrong-audience/sync has 1 replicas but 0 are available with status running",
-          "KubernetesDoc": "",
-          "Sensitive": [
-            {
-              "Unmasked": "kd-token-wrong-audience",
-              "Masked": "WyU0JkNJdDNMZzFvLXZlRiI1VnBKP3c="
-            },
-            {
-              "Unmasked": "sync",
-              "Masked": "JCZkeA=="
-            }
-          ]
-        }
-      ],
-      "details": "",
-      "parentObject": ""
-    },
-    {
       "kind": "Pod",
-      "name": "kd-token-wrong-audience/sync-895975bd6-5kg97",
+      "name": "kd-token-wrong-audience/sync-895975bd6-74rmp",
       "error": [
         {
-          "Text": "the last termination reason is Error container=sync pod=sync-895975bd6-5kg97",
+          "Text": "the last termination reason is Error container=sync pod=sync-895975bd6-74rmp",
           "KubernetesDoc": "",
           "Sensitive": []
         }

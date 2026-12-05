@@ -14,11 +14,11 @@
           "Sensitive": [
             {
               "Unmasked": "kd-preempted-by-higher-priority",
-              "Masked": "STA6aC9GTTdqRTtJPCFaaE1IKG02Xl11JCU5MFRQOg=="
+              "Masked": "Ujd9ZidXVXJqZXBhYmRCSWlMeC1UMnFxbC1ldFYmKA=="
             },
             {
               "Unmasked": "web",
-              "Masked": "KF84"
+              "Masked": "VlFh"
             }
           ]
         }
@@ -28,7 +28,7 @@
     },
     {
       "kind": "Pod",
-      "name": "kd-preempted-by-higher-priority/web-64db54bf94-2rbtt",
+      "name": "kd-preempted-by-higher-priority/web-64db54bf94-z87bl",
       "error": [
         {
           "Text": "0/1 nodes are available: 1 Insufficient kd.example.com/slot. preemption: 0/1 nodes are available: 1 No preemption victims found for incoming pod.",

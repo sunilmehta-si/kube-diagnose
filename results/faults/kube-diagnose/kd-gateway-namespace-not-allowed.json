@@ -4,7 +4,7 @@
   "namespaces": [
     "kd-gateway-namespace-not-allowed"
   ],
-  "collectedAt": "2026-12-04 06:25 UTC",
+  "collectedAt": "2026-12-05 06:23 UTC",
   "findings": [
     {
       "rule": "KD368",

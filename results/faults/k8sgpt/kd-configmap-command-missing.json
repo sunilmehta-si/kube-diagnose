@@ -14,11 +14,11 @@
           "Sensitive": [
             {
               "Unmasked": "kd-configmap-command-missing",
-              "Masked": "JlRUIyIiKjt9M0E2MiJxdStRbGd1KnJ2QWU1Kw=="
+              "Masked": "U3pEamxoIWtBUk9ZTSksS00mKENYY0pRbkshSA=="
             },
             {
               "Unmasked": "web",
-              "Masked": "SS5K"
+              "Masked": "UE9N"
             }
           ]
         }
@@ -28,10 +28,10 @@
     },
     {
       "kind": "Pod",
-      "name": "kd-configmap-command-missing/web-547879c54f-874sb",
+      "name": "kd-configmap-command-missing/web-547879c54f-dq9qr",
       "error": [
         {
-          "Text": "the last termination reason is StartError container=web pod=web-547879c54f-874sb",
+          "Text": "failed to create containerd task: failed to create shim task: OCI runtime create failed: runc create failed: unable to start container process: error during container init: exec: \"/scripts/start.sh\": stat /scripts/start.sh: no such file or directory",
           "KubernetesDoc": "",
           "Sensitive": []
         }

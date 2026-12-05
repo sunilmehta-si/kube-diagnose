@@ -4,7 +4,7 @@
   "namespaces": [
     "kd-kueue-not-installed"
   ],
-  "collectedAt": "2026-12-04 06:27 UTC",
+  "collectedAt": "2026-12-05 06:28 UTC",
   "findings": [
     {
       "rule": "KD187",
@@ -15,7 +15,7 @@
         "namespace": "kd-kueue-not-installed",
         "name": "train"
       },
-      "cause": "Job train has waited 9m0s, suspended, for Kueue to admit it from LocalQueue team-a, and this cluster does not serve Kueue's API (kueue.x-k8s.io): Kueue is not installed, so nothing will ever unsuspend the Job",
+      "cause": "Job train has waited 16m0s, suspended, for Kueue to admit it from LocalQueue team-a, and this cluster does not serve Kueue's API (kueue.x-k8s.io): Kueue is not installed, so nothing will ever unsuspend the Job",
       "evidence": [
         {
           "object": {
