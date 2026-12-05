@@ -463,3 +463,47 @@ func mongoStandalone(ix *index, p kube.Pod, cs kube.ContainerStatus, lines []str
 	return newProblem(p, cs.Name, "KD443", "App needs a MongoDB replica set and reaches a standalone server", Critical,
 		fmt.Sprintf("%s%s; its log says: %q", cause, initNote(p, cs.Name), clip(line, 200)), "mongostandalone", fix, append(ev, envEvidence(p, cs.Name))...)
 }
+
+// reAMQPInequivalent is RabbitMQ refusing to declare a queue or exchange that exists with other properties: durable,
+// auto_delete, type, or an x- argument such as x-queue-type (classic or quorum).
+var reAMQPInequivalent = regexp.MustCompile(`PRECONDITION_FAILED - inequivalent arg '([^']+)' for (queue|exchange) '([^']+)' in vhost '([^']*)': received (.+?) but current is (.+?)(?:"|'?\)|,|$)`)
+
+// reAMQPValue is how RabbitMQ writes an x- argument's value: the value 'classic' of type 'longstr'.
+var reAMQPValue = regexp.MustCompile(`^the value '([^']*)' of type`)
+
+// amqpValue is a value from an inequivalent-arg message, unquoted; "" when the broker says none.
+func amqpValue(v string) string {
+	v = strings.TrimSpace(v)
+	if m := reAMQPValue.FindStringSubmatch(v); m != nil {
+		return m[1]
+	}
+	if v = strings.Trim(v, `'" `); v == "none" {
+		return ""
+	}
+	return v
+}
+
+// amqpInequivalent is KD444: the app declares a queue or exchange that already exists on the broker with another
+// setting, which RabbitMQ refuses, closing the channel.
+func amqpInequivalent(p kube.Pod, cs kube.ContainerStatus, lines []string, ev []Evidence) *problem {
+	line, m := lastMatch(lines, reAMQPInequivalent)
+	if m == nil {
+		return nil
+	}
+	arg, kind, name, vhost := m[1], m[2], m[3], m[4]
+	got, cur := amqpValue(m[5]), amqpValue(m[6])
+	has := fmt.Sprintf("with %s %s", arg, cur)
+	if cur == "" {
+		has, cur = "without "+arg, "none"
+	}
+	if got == "" {
+		got = "none"
+	}
+	cause := fmt.Sprintf("container %s exits because RabbitMQ refuses its declaration of %s %s in vhost %s: the %s exists %s, the app declares it with %s %s, and a declaration must match the one that made it", cs.Name, kind, name, vhost, kind, has, arg, got)
+	fix := fmt.Sprintf("Declare %s %s with the same %s as the one on the broker (%s), in every service that declares it; or, to change it, delete the %s (its messages are lost: drain it first, or move to a new name) and let the new declaration make it. A declaration with passive set only checks that it exists.", kind, name, arg, cur, kind)
+	if arg == "x-queue-type" {
+		fix += " A queue's type cannot be changed in place: migrate classic to quorum through a new queue (or a new vhost with a default queue type) and move the consumers over."
+	}
+	return newProblem(p, cs.Name, "KD444", "App declares a RabbitMQ queue or exchange that exists with other settings", Critical,
+		fmt.Sprintf("%s%s; its log says: %q", cause, initNote(p, cs.Name), clip(line, 220)), "amqpineq|"+kind+"|"+name, fix, append(ev, envEvidence(p, cs.Name))...)
+}

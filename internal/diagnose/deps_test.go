@@ -264,3 +264,23 @@ func TestAppNeedsAMongoReplicaSet(t *testing.T) {
 		expect(t, only(t, Diagnose(s)), "KD443", "Deployment shop/web", tc.has)
 	}
 }
+
+func TestAppDeclaresARabbitMQQueueWithOtherSettings(t *testing.T) {
+	s := limitApp(`pika.exceptions.ChannelClosedByBroker: (406, "PRECONDITION_FAILED - inequivalent arg 'x-queue-type' for queue 'orders' in vhost '/': received the value 'classic' of type 'longstr' but current is none")`)
+	f := only(t, Diagnose(s))
+	expect(t, f, "KD444", "Deployment shop/web", "RabbitMQ refuses its declaration of queue orders in vhost /", "the queue exists without x-queue-type, the app declares it with x-queue-type classic")
+	if !strings.Contains(f.Fix, "cannot be changed in place") {
+		t.Errorf("fix %q", f.Fix)
+	}
+	for _, tc := range []struct{ line, has string }{
+		{`Error: Channel closed by server: 406 (PRECONDITION-FAILED) with message "PRECONDITION_FAILED - inequivalent arg 'durable' for queue 'orders' in vhost '/': received 'false' but current is 'true'"`, "the queue exists with durable true, the app declares it with durable false"},
+		{`amqp.exceptions.PreconditionFailed: Exchange.declare: (406) PRECONDITION_FAILED - inequivalent arg 'type' for exchange 'events' in vhost 'shop': received 'topic' but current is 'direct'`, "exchange events in vhost shop: the exchange exists with type direct, the app declares it with type topic"},
+	} {
+		s.Logs[0].Lines = []string{tc.line}
+		f := only(t, Diagnose(s))
+		expect(t, f, "KD444", "Deployment shop/web", tc.has)
+		if strings.Contains(f.Fix, "cannot be changed in place") {
+			t.Errorf("%s: fix %q", tc.has, f.Fix)
+		}
+	}
+}

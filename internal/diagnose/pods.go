@@ -1519,6 +1519,9 @@ func crash(ix *index, p kube.Pod, cs kube.ContainerStatus) *problem {
 	if pr := searchIndexMissing(p, cs, log.Lines, ev); pr != nil {
 		return pr
 	}
+	if pr := amqpInequivalent(p, cs, log.Lines, ev); pr != nil {
+		return pr
+	}
 	if pr := amqpMissing(p, cs, log.Lines, ev); pr != nil {
 		return pr
 	}
