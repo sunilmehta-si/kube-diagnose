@@ -279,6 +279,9 @@ func TestDatabaseRefusesTheAppsUserAStatement(t *testing.T) {
 		{`ERROR:  must be owner of table orders`, "on table orders, which only its owner may change"},
 		{"ERROR 1142 (42000): INSERT command denied to user 'app'@'10.244.1.7' for table 'orders'", "MySQL refuses user app the INSERT statement on table orders"},
 		{"ERROR 1044 (42000): Access denied for user 'app'@'%' to database 'shop'", "MySQL lets user app log in and refuses it database shop"},
+		{"MongoServerError: not authorized on shop to execute command { insert: \"orders\", documents: [ { _id: 1 } ] }", "MongoDB refuses it the insert command on database shop"},
+		{"redis.exceptions.NoPermissionError: NOPERM User app has no permissions to run the 'flushdb' command", "Redis refuses ACL user app the flushdb command"},
+		{"ReplyError: NOPERM this user has no permissions to access one of the keys used as arguments", "Redis refuses its ACL user a command"},
 	} {
 		s.Logs[0].Lines = []string{tc.line}
 		expect(t, only(t, Diagnose(s)), "KD416", "Deployment shop/web", tc.has)

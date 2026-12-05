@@ -479,7 +479,9 @@ func dbNoTable(ix *index, p kube.Pod, cs kube.ContainerStatus, lines []string, e
 var reDBDenied = regexp.MustCompile(`permission denied for (schema|table|relation|sequence|database|function|view) "?([\w.]+)"?` +
 	`|must be owner of ((?:table|relation|schema|database) [\w.]+)` +
 	`|([A-Z]+) command denied to user '([^']+)'@'[^']*' for table '([^']+)'` +
-	`|Access denied for user '([^']+)'@'[^']*' to database '([^']+)'`)
+	`|Access denied for user '([^']+)'@'[^']*' to database '([^']+)'` +
+	`|not authorized on (\w+) to execute command \{ ?(\w+)` +
+	`|NOPERM (?:User (\S+) has no permissions to run the '([^']+)' command|this user has no permissions to access one of the keys)`)
 
 // dbUser is the user name the container's env gives the database, and the variable it is in.
 func dbUser(c kube.Container) (string, string) {
@@ -532,6 +534,21 @@ func dbPrivilege(ix *index, p kube.Pod, cs kube.ContainerStatus, lines []string,
 		key = "mydenied|" + m[6]
 		cause = fmt.Sprintf("container %s exits because MySQL refuses user %s the %s statement on table %s: the login works and the account lacks the grant", cs.Name, m[5], m[4], m[6])
 		fix = fmt.Sprintf("GRANT %s ON <database>.%s TO '%s'@'%%' (or on <database>.* for the app's own database); an account is user@host, so grant it at the host pattern the app logs in from.", m[4], m[6], m[5])
+	case m[9] != "":
+		key = "mongodenied|" + m[9]
+		cause = fmt.Sprintf("container %s exits because MongoDB refuses it the %s command on database %s: the login works and the user's roles do not cover it", cs.Name, m[10], m[9])
+		fix = fmt.Sprintf("Grant the user a role on database %s that allows %s (readWrite for an app's own data: db.grantRolesToUser(\"<user>\", [{role: \"readWrite\", db: \"%s\"}])); a user made in admin has roles only where they were given, and the authSource the app logs in with must be the database the user was made in.", m[9], m[10], m[9])
+	case strings.Contains(line, "NOPERM"):
+		key = "redisnoperm|" + m[12]
+		who := "its ACL user"
+		if m[11] != "" {
+			who = "ACL user " + m[11]
+		}
+		cause = fmt.Sprintf("container %s exits because Redis refuses %s a command: the login works and the user's ACL rules do not allow it", cs.Name, who)
+		if m[12] != "" {
+			cause = fmt.Sprintf("container %s exits because Redis refuses %s the %s command: the login works and the user's ACL rules do not allow it", cs.Name, who, m[12])
+		}
+		fix = "Give the user the commands and keys it needs (ACL SETUSER <user> +@write ~<prefix>:*, or the users file the server loads; ACL LOG shows what was refused), or have the app use the keys its rules allow."
 	default:
 		key = "mydbdenied|" + m[8]
 		cause = fmt.Sprintf("container %s exits because MySQL lets user %s log in and refuses it database %s: the account has no grant on it", cs.Name, m[7], m[8])
