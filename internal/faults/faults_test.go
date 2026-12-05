@@ -65,7 +65,7 @@ func TestManifestsUseThePinnedImages(t *testing.T) {
 			pins[v] = true
 		}
 	}
-	if len(pins) != 6 {
+	if len(pins) != 7 {
 		t.Fatalf("versions.env image pins: %v", pins)
 	}
 	paths, _ := filepath.Glob("../../faults/*/manifest.yaml")

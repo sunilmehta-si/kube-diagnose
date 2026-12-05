@@ -1,0 +1,77 @@
+# The namespace's Redis runs with --maxmemory 2mb and the default noeviction policy; the api Deployment writes to it until it is full, Redis refuses the next write (OOM command not allowed), and the app exits.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: kd-redis-out-of-memory
+
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: cache
+  namespace: kd-redis-out-of-memory
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: cache
+  template:
+    metadata:
+      labels:
+        app: cache
+    spec:
+      containers:
+        - name: redis
+          image: docker.io/library/redis:8.10.3-alpine@sha256:7958cfbb9d152f87dadfbc89f1b0b15938f0b81ff8982feb327476f4911935c3
+          command: ["redis-server", "--protected-mode", "no", "--maxmemory", "2mb", "--save", ""]
+          ports:
+            - containerPort: 6379
+          resources:
+            limits:
+              memory: 64Mi
+
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: cache
+  namespace: kd-redis-out-of-memory
+spec:
+  selector:
+    app: cache
+  ports:
+    - port: 6379
+      targetPort: 6379
+
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: api
+  namespace: kd-redis-out-of-memory
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: api
+  template:
+    metadata:
+      labels:
+        app: api
+    spec:
+      containers:
+        - name: api
+          image: docker.io/library/redis:8.10.3-alpine@sha256:7958cfbb9d152f87dadfbc89f1b0b15938f0b81ff8982feb327476f4911935c3
+          # redis-cli as the app: it waits for the server, writes until Redis refuses, and exits with Redis's answer.
+          command: ["sh", "-c"]
+          args:
+            - |
+              until redis-cli -h "$REDIS_HOST" ping >/dev/null 2>&1; do sleep 1; done
+              v=$(head -c 100000 /dev/zero | tr '\0' x)
+              i=0
+              while out=$(redis-cli -h "$REDIS_HOST" set "key$i" "$v" 2>&1); [ "$out" = OK ]; do i=$((i+1)); done
+              echo "$out"
+              exit 1
+          env:
+            - name: REDIS_HOST
+              value: cache

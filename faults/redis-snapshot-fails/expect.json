@@ -1,0 +1,14 @@
+{
+  "namespace": "kd-redis-snapshot-fails",
+  "description": "The namespace's Redis saves a snapshot every second after a write, to /data, which it mounts read-only; the save fails, Redis stops taking writes (MISCONF), and the api Deployment exits on its next write.",
+  "rule": "KD418",
+  "object": "Deployment/api",
+  "keywords": [
+    [
+      "snapshot"
+    ],
+    [
+      "read-only"
+    ]
+  ]
+}
