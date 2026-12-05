@@ -4,7 +4,7 @@
 
 ### Added
 - Rules for the app's database beyond its login (KD415 to KD419) and for the other services it calls (KD430 to
-  KD445):
+  KD446):
   - a table the database does not have, with the Job or init container that should have migrated it: failed, not
     finished, or done against another database (KD415);
   - a column a table lacks, a schema one migration behind the image that runs (KD419);
@@ -34,7 +34,9 @@
     reaches a standalone server (KD443);
   - an app that declares a RabbitMQ queue or exchange that exists with another durable, type or x-queue-type (KD444);
   - PostgreSQL with no role by the name a client logs in as: an init script that assumes role postgres when
-    POSTGRES_USER names another, or an app's user never created (KD445).
+    POSTGRES_USER names another, or an app's user never created (KD445);
+  - a server that refuses to run on the node's kernel: MongoDB 8 on Linux 6.19 and newer, with the node's kernel
+    and the nodes whose kernel is older (KD446). Nodes' kernel version and OS image are now read.
 
 ### Changed
 - KD410 knows Elasticsearch's security_exception, Kafka's SASL authentication failure and NATS's Authorization

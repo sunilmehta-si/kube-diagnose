@@ -1541,6 +1541,9 @@ func crash(ix *index, p kube.Pod, cs kube.ContainerStatus) *problem {
 	if pr := dbNoRole(ix, p, cs, log.Lines, ev); pr != nil {
 		return pr
 	}
+	if pr := kernelRefused(ix, p, cs, log.Lines, ev); pr != nil {
+		return pr
+	}
 	if pr := dbClientOld(ix, p, cs, log.Lines, ev); pr != nil {
 		return pr
 	}
