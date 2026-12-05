@@ -41,7 +41,7 @@
 ### Fault suite
 - Redis 8.10.3, MongoDB 8.3.13 and Apache Kafka 4.4.0 pinned by digest. New scenarios: database-table-not-migrated, database-column-not-migrated,
   database-user-lacks-grant, postgres-18-old-data-path, postgres-data-from-older-major, redis-out-of-memory, redis-cluster-never-created,
-  redis-snapshot-fails, mongo-replica-set-unreachable-members, kafka-advertises-localhost, kafka-topic-missing.
+  redis-snapshot-fails, mongo-replica-set-unreachable-members, mongo-transaction-on-standalone, kafka-advertises-localhost, kafka-topic-missing.
 
 ## [0.22.0] - 2026-12-04
 

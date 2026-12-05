@@ -1,0 +1,14 @@
+{
+  "namespace": "kd-mongo-transaction-on-standalone",
+  "description": "The namespace's MongoDB runs mongod without --replSet, a standalone server, and the api Deployment writes inside a transaction, which MongoDB allows only on a replica set or through mongos, so the write is refused and the app exits.",
+  "rule": "KD443",
+  "object": "Deployment/api",
+  "keywords": [
+    [
+      "replica set"
+    ],
+    [
+      "replSet"
+    ]
+  ]
+}
