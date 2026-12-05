@@ -25,7 +25,7 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
-      - uses: sunilmehta-si/agentic-code-review-tool@c57d7a70e81209348c6b6870c905a585329a7d37 # v0.11.1
+      - uses: sunilmehta-si/agentic-code-review-tool@e9aae49b90bb92529f8b4a9fafb9dd1ad934c94c # v0.11.3
         with:
           fail-on: high
           ai: none
