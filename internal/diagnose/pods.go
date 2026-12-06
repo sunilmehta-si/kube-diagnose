@@ -1408,6 +1408,9 @@ func crash(ix *index, p kube.Pod, cs kube.ContainerStatus) *problem {
 	if pr := shmTooSmall(p, cs, log.Lines, ev); pr != nil {
 		return pr
 	}
+	if pr := searchBootstrap(p, cs, log.Lines, ev); pr != nil {
+		return pr
+	}
 	if pr := inotifyUsedUp(p, cs, log.Lines, ev); pr != nil {
 		return pr
 	}

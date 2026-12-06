@@ -134,3 +134,29 @@ func TestKernelAtLeast(t *testing.T) {
 		}
 	}
 }
+
+func TestSearchServersBootstrapCheckFindsALimitTooLow(t *testing.T) {
+	s := limitApp(`{"@timestamp":"2026-12-06T08:00:01.000Z", "log.level":"ERROR", "message":"node validation exception\n[1] bootstrap checks failed. You must address the points described in the following [1] lines before starting Elasticsearch.\nbootstrap check failure [1] of [1]: max virtual memory areas vm.max_map_count [65530] is too low, increase to at least [262144]"}`)
+	f := only(t, Diagnose(s))
+	expect(t, f, "KD356", "Deployment shop/web", "finds the kernel's vm.max_map_count on node node-1 at 65530, and it needs at least 262144")
+	if !strings.Contains(f.Fix, "sysctl -w vm.max_map_count=262144") || !strings.Contains(f.Fix, "node.store.allow_mmap: false") {
+		t.Errorf("fix %q", f.Fix)
+	}
+	// An init container that sets it without privilege.
+	p := &s.Pods[0]
+	p.Spec.InitContainers = []kube.Container{{Name: "sysctl", Image: "busybox:1.37.0", Command: []string{"sysctl", "-w", "vm.max_map_count=262144"}}}
+	expect(t, only(t, Diagnose(s)), "KD356", "Deployment shop/web", "init container sysctl sets it, but is not privileged")
+	yes := true
+	p.Spec.InitContainers[0].SecurityContext = &kube.SecurityContext{Privileged: &yes}
+	expect(t, only(t, Diagnose(s)), "KD356", "Deployment shop/web", "init container sysctl sets it, so look at its log")
+	p.Spec.InitContainers = nil
+	for l, want := range map[string]string{
+		"bootstrap check failure [1] of [1]: max file descriptors [4096] for elasticsearch process is too low, increase to at least [65535]":                      "limit of open files at 4096, and it needs at least 65535",
+		"bootstrap check failure [1] of [1]: max number of threads [1024] for user [elasticsearch] is too low, increase to at least [4096]":                       "limit of threads at 1024",
+		"bootstrap check failure [1] of [1]: memory locking requested for elasticsearch process but memory is not locked":                                         "bootstrap.memory_lock is set",
+		"[2026-12-06T08:00:01,000][ERROR][o.o.b.OpenSearchBootstrap] max virtual memory areas vm.max_map_count [65530] is too low, increase to at least [262144]": "vm.max_map_count",
+	} {
+		s.Logs[0].Lines = []string{l}
+		expect(t, only(t, Diagnose(s)), "KD356", "Deployment shop/web", want)
+	}
+}

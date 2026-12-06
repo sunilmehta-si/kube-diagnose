@@ -14,6 +14,9 @@
 - A migration blocked by what an earlier run left: Liquibase's changelog lock and whether its holder still runs,
   golang-migrate's dirty version, Flyway's and Prisma's failed migration, Rails' ConcurrentMigrationError; replicas
   that each migrate at start are named (KD447).
+- Elasticsearch's or OpenSearch's bootstrap check finding a limit too low: vm.max_map_count on the node (and an
+  init container that sets it without privilege), or the runtime's open files, threads or locked memory (KD356). A
+  container's securityContext.privileged is now read.
 
 ## [0.23.0] - 2026-12-05
 

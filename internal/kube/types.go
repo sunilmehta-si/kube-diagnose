@@ -232,6 +232,9 @@ type Lifecycle struct {
 }
 
 type SecurityContext struct {
+	// Privileged runs the container with the node's devices and without the kernel's confinement; an init container
+	// that writes a node-wide sysctl needs it.
+	Privileged             *bool  `json:"privileged,omitempty"`
 	ReadOnlyRootFilesystem *bool  `json:"readOnlyRootFilesystem,omitempty"`
 	RunAsNonRoot           *bool  `json:"runAsNonRoot,omitempty"`
 	RunAsUser              *int64 `json:"runAsUser,omitempty"`
