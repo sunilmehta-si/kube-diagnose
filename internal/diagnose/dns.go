@@ -17,11 +17,21 @@ var reUnresolved = []*regexp.Regexp{
 	regexp.MustCompile(`lookup ([A-Za-z0-9.-]+)(?: on [0-9a-fA-F.:\[\]]+)?: no such host`),
 	// Go when no DNS server answers, as behind a NetworkPolicy that blocks port 53.
 	regexp.MustCompile(`lookup ([A-Za-z0-9.-]+) on [0-9a-fA-F.:\[\]]+:53: .*(?:i/o timeout|connection refused|server misbehaving)`),
-	regexp.MustCompile(`(?i)failed to resolve '([A-Za-z0-9.-]+)'`),
+	regexp.MustCompile(`(?i)failed to resolve '([A-Za-z0-9.-]+)(?::\d+)?'`),
 	regexp.MustCompile(`getaddrinfo (?:ENOTFOUND|EAI_AGAIN) ([A-Za-z0-9.-]+)`),
 	regexp.MustCompile(`UnknownHostException: ([A-Za-z0-9.-]+)`),
 	regexp.MustCompile(`could not translate host name "([A-Za-z0-9.-]+)"`),
 	regexp.MustCompile(`server can't find ([A-Za-z0-9.-]+): NXDOMAIN`),
+	// nginx resolves its upstreams as it starts, and through a resolver directive as it runs.
+	regexp.MustCompile(`host not found in upstream "([A-Za-z0-9.-]+)`),
+	regexp.MustCompile(`"([A-Za-z0-9.-]+)" could not be resolved \(\d+: Host not found\)`),
+	// HAProxy resolves its servers as it starts.
+	regexp.MustCompile(`could not resolve address '([A-Za-z0-9.-]+)'`),
+	// MySQL's and MariaDB's clients, redis-py, librdkafka and Npgsql.
+	regexp.MustCompile(`Unknown (?:MySQL )?server host '([A-Za-z0-9.-]+)'`),
+	regexp.MustCompile(`Error -[23] connecting to ([A-Za-z0-9.-]+):\d+\. (?:Name or service not known|Temporary failure in name resolution)`),
+	regexp.MustCompile(`DNS resolution failed for ([A-Za-z0-9.-]+)`),
+	regexp.MustCompile(`(?:Name or service not known|No such host is known) \(([A-Za-z0-9.-]+):\d+\)`),
 }
 
 // unresolvedHost returns the host name the newest log line failed to resolve, and that line.

@@ -35,6 +35,9 @@
 ### Changed
 - A probe answered 400 or 403 because the app refuses its Host header, the pod's IP, names the framework from the
   log: Django's ALLOWED_HOSTS, Rails' host authorization, Vite's dev server (KD112, KD120).
+- A name DNS does not know is read as nginx (its upstreams and resolver), HAProxy, MySQL's and MariaDB's clients,
+  redis-py, librdkafka, the Kafka Java client and Npgsql report it, so a missing Service behind them is named (KD121
+  and the rules that follow a lookup).
 
 ### Fault suite
 - node 24.22.3 pinned by digest. New scenarios: python-module-removed (KD450), node-openssl-md4 (KD448),
