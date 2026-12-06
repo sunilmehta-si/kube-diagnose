@@ -71,3 +71,20 @@ func TestCompiledModuleBuiltForAnotherPlatform(t *testing.T) {
 		expect(t, only(t, Diagnose(s)), "KD408", "Deployment shop/web", tc.has)
 	}
 }
+
+func TestJVMCannotFindTheAppsMainClass(t *testing.T) {
+	s := limitApp("Error: Could not find or load main class com.example.shop.App", "Caused by: java.lang.ClassNotFoundException: com.example.shop.App")
+	s.Pods[0].Spec.Containers[0].Command = []string{"java", "-cp", "/app/lib/*.jar", "com.example.shop.App"}
+	f := only(t, Diagnose(s))
+	expect(t, f, "KD409", "Deployment shop/web", "finds no class com.example.shop.App on its classpath (-cp /app/lib/*.jar)", `the container runs "java -cp /app/lib/*.jar com.example.shop.App"`)
+	if !strings.Contains(f.Fix, "grep App") || !strings.Contains(f.Fix, "-cp '/app/lib/*'") {
+		t.Errorf("fix %q", f.Fix)
+	}
+	s.Pods[0].Spec.Containers[0].Command = []string{"java", "-jar", "/app/shop-0.1.0-plain.jar"}
+	s.Logs[0].Lines = []string{"no main manifest attribute, in /app/shop-0.1.0-plain.jar"}
+	f = only(t, Diagnose(s))
+	expect(t, f, "KD409", "Deployment shop/web", "names no Main-Class in its manifest", "it is the plain jar Spring Boot's Gradle build writes")
+	if !strings.Contains(f.Fix, "repackage") {
+		t.Errorf("fix %q", f.Fix)
+	}
+}

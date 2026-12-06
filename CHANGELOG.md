@@ -8,7 +8,9 @@
   - a program that needs a newer glibc than the image's, with the glibc of the image's release, or glibc on an Alpine
     (musl) image (KD407);
   - a compiled module built for another platform or runtime: a Node.js addon for another NODE_MODULE_VERSION, a
-    binary built on macOS or Windows, sharp for another platform, another word size (KD408).
+    binary built on macOS or Windows, sharp for another platform, another word size (KD408);
+  - a JVM that cannot find the app's main class on its classpath, or a jar with no Main-Class, as Spring Boot's plain
+    jar (KD409).
 
 ## [0.23.0] - 2026-12-05
 

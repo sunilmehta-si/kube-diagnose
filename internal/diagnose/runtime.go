@@ -151,3 +151,41 @@ func nativeModule(p kube.Pod, cs kube.ContainerStatus, lines []string, ev []Evid
 	return newProblem(p, cs.Name, "KD408", "Compiled module was built for another platform or runtime", Critical,
 		fmt.Sprintf("%s%s; its log says: %q", cause, initNote(p, cs.Name), clip(line, 220)), key, fix, append(ev, envEvidence(p, cs.Name))...)
 }
+
+// reJavaMain is a JVM that starts and cannot run the app: the main class is not on the classpath, or the jar it was
+// given names none (no Main-Class in its manifest).
+var reJavaMain = regexp.MustCompile(`Error: Could not find or load main class (\S+)|no main manifest attribute, in (\S+)`)
+
+// javaMain is KD409: the JVM cannot find the app's main class.
+func javaMain(p kube.Pod, cs kube.ContainerStatus, lines []string, ev []Evidence) *problem {
+	line, m := lastMatch(lines, reJavaMain)
+	if m == nil {
+		return nil
+	}
+	c, _ := containerSpec(p, cs.Name)
+	cmd := strings.TrimSpace(strings.Join(append(append([]string{}, c.Command...), c.Args...), " "))
+	var cause, fix, key string
+	if m[1] != "" {
+		key = "javamain|" + m[1]
+		cause = fmt.Sprintf("container %s exits at start because the JVM finds no class %s on its classpath", cs.Name, m[1])
+		fix = fmt.Sprintf("Check that %s is the main class's full name (package and class, as in the jar: jar tf app.jar | grep %s), and that the classpath holds the jar or directory with it; a classpath wildcard must reach java unexpanded (-cp '/app/lib/*', quoted in a shell), or run the app's jar with -jar.", m[1], m[1][strings.LastIndexAny(m[1], "./")+1:])
+		for _, flag := range []string{"-cp", "-classpath", "--class-path"} {
+			if cp, ok := argValue(c, flag); ok && cp != "" {
+				cause += fmt.Sprintf(" (%s %s)", flag, cp)
+				break
+			}
+		}
+	} else {
+		key = "javamanifest|" + m[2]
+		cause = fmt.Sprintf("container %s exits at start because %s names no Main-Class in its manifest, so java -jar cannot run it", cs.Name, m[2])
+		fix = "Copy the runnable jar into the image: Spring Boot's Gradle build also writes a plain jar (*-plain.jar) without its dependencies or a launcher, and a Maven build needs the spring-boot-maven-plugin's repackage goal (or the jar plugin's mainClass) to write the Main-Class. Or run java -cp app.jar <main class>."
+		if strings.Contains(m[2], "-plain") {
+			cause += ": it is the plain jar Spring Boot's Gradle build writes beside the runnable one"
+		}
+	}
+	if cmd != "" {
+		cause += fmt.Sprintf("; the container runs %q", clip(cmd, 160))
+	}
+	return newProblem(p, cs.Name, "KD409", "JVM cannot find the app's main class", Critical,
+		fmt.Sprintf("%s%s; its log says: %q", cause, initNote(p, cs.Name), clip(line, 200)), key, fix, append(ev, envEvidence(p, cs.Name))...)
+}
