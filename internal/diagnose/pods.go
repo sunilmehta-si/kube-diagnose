@@ -1619,6 +1619,9 @@ func crash(ix *index, p kube.Pod, cs kube.ContainerStatus) *problem {
 	if pr := phpPlatform(p, cs, log.Lines, ev); pr != nil {
 		return pr
 	}
+	if pr := npmNoScript(p, cs, log.Lines, ev); pr != nil {
+		return pr
+	}
 	if pr := nodeModuleSystem(p, cs, log.Lines, ev); pr != nil {
 		return pr
 	}

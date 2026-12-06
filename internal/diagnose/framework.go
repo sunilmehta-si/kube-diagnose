@@ -137,3 +137,59 @@ func appServerImport(p kube.Pod, cs kube.ContainerStatus, lines []string, ev []E
 	return newProblem(p, cs.Name, "KD458", "App server cannot import the app its command names", Critical,
 		fmt.Sprintf("%s%s; its log says: %q", cause, initNote(p, cs.Name), clip(line, 200)), "appimport|"+mod+"|"+attr, fix, ev...)
 }
+
+// Node.js package managers that find no package.json where they run, or no script by the name the command gives:
+// npm (ERR! before npm 10, error since), yarn and pnpm.
+var (
+	reNoPackageJSON = regexp.MustCompile(`Could not read package\.json: Error: ENOENT: no such file or directory, open '([^']+)'` +
+		`|Couldn't find a package\.json file in "([^"]+)"` +
+		`|No package\.json \(or package\.yaml, or package\.json5\) was found in "([^"]+)"`)
+	reNoScript   = regexp.MustCompile(`Missing script: "?([\w:.-]+)"?|error Command "([\w:.-]+)" not found`)
+	reDidYouMean = regexp.MustCompile(`^npm (?:error|ERR!)\s+npm run ([\w:.-]+)\s+#`)
+)
+
+// npmNoScript is KD466: the package manager finds no package.json in its working directory, or no script by the name
+// the container's command runs.
+func npmNoScript(p kube.Pod, cs kube.ContainerStatus, lines []string, ev []Evidence) *problem {
+	c, _ := containerSpec(p, cs.Name)
+	cmd := strings.TrimSpace(strings.Join(append(append([]string{}, c.Command...), c.Args...), " "))
+	dir := c.WorkingDir
+	if line, m := lastMatch(lines, reNoPackageJSON); m != nil {
+		path := m[1] + m[2] + m[3]
+		where := strings.TrimSuffix(path, "/package.json")
+		if where == "" {
+			where = "/"
+		}
+		cause := fmt.Sprintf("container %s exits because its package manager looks for package.json in %s, its working directory, and there is none", cs.Name, where)
+		if dir == "" {
+			cause += ": the container sets no workingDir and the image's WORKDIR is not where the app is"
+		}
+		if cmd != "" {
+			cause += fmt.Sprintf("; the container runs %q", clip(cmd, 120))
+		}
+		return newProblem(p, cs.Name, "KD466", "Package manager finds no package.json or script to run", Critical,
+			fmt.Sprintf("%s%s; its log says: %q", cause, initNote(p, cs.Name), clip(line, 200)), "nopkgjson|"+where,
+			"Set workingDir to the directory the image keeps the app in (the Dockerfile's WORKDIR, where package.json is), or run node on the app's entry file by its full path.", append(ev, envEvidence(p, cs.Name))...)
+	}
+	line, m := lastMatch(lines, reNoScript)
+	if m == nil {
+		return nil
+	}
+	script := m[1] + m[2]
+	var has []string
+	for _, l := range lines {
+		if d := reDidYouMean.FindStringSubmatch(l); d != nil {
+			has = append(has, d[1])
+		}
+	}
+	cause := fmt.Sprintf("container %s exits because the app's package.json has no script %q, which its command runs", cs.Name, script)
+	if len(has) > 0 {
+		cause += fmt.Sprintf("; it has %s", strings.Join(has, ", "))
+	}
+	if cmd != "" {
+		cause += fmt.Sprintf("; the container runs %q", clip(cmd, 120))
+	}
+	fix := fmt.Sprintf("Run a script the package.json defines, or add %q to its scripts; or run node on the app's entry file (node server.js), which also keeps npm out of the way of the container's signals.", script)
+	return newProblem(p, cs.Name, "KD466", "Package manager finds no package.json or script to run", Critical,
+		fmt.Sprintf("%s%s; its log says: %q", cause, initNote(p, cs.Name), clip(line, 200)), "noscript|"+script, fix, append(ev, envEvidence(p, cs.Name))...)
+}

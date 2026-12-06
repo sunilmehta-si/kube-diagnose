@@ -62,3 +62,21 @@ func TestAppServerCannotImportTheApp(t *testing.T) {
 	s.Logs[0].Lines = []string{"ModuleNotFoundError: No module named 'psycopg'"}
 	expect(t, only(t, Diagnose(s)), "KD401", "Deployment shop/web", "Python module psycopg")
 }
+
+func TestPackageManagerFindsNoPackageJSONOrScript(t *testing.T) {
+	s := limitApp("npm error code ENOENT",
+		"npm error syscall open",
+		"npm error path /package.json",
+		"npm error errno -2",
+		"npm error enoent Could not read package.json: Error: ENOENT: no such file or directory, open '/package.json'",
+		"npm error enoent This is related to npm not being able to find a file.")
+	s.Pods[0].Spec.Containers[0].Command = []string{"npm", "start"}
+	f := only(t, Diagnose(s))
+	expect(t, f, "KD466", "Deployment shop/web", "looks for package.json in /, its working directory, and there is none", "sets no workingDir", `runs "npm start"`)
+	s.Logs[0].Lines = []string{`npm error Missing script: "start"`, "npm error", "npm error Did you mean one of these?", "npm error   npm run serve # run the \"serve\" package script", "npm error   npm run build # run the \"build\" package script"}
+	expect(t, only(t, Diagnose(s)), "KD466", "Deployment shop/web", `package.json has no script "start"`, "it has serve, build")
+	s.Logs[0].Lines = []string{"ERR_PNPM_NO_SCRIPT  Missing script: start"}
+	expect(t, only(t, Diagnose(s)), "KD466", "Deployment shop/web", `no script "start"`)
+	s.Logs[0].Lines = []string{`error Couldn't find a package.json file in "/srv"`}
+	expect(t, only(t, Diagnose(s)), "KD466", "Deployment shop/web", "looks for package.json in /srv")
+}

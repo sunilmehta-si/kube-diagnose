@@ -50,6 +50,8 @@
   (KD464).
 - An image whose Python is older than the app's code (tomllib, typing.Self, X | None, pip's Requires-Python), with
   both releases (KD465).
+- npm, yarn or pnpm finding no package.json in the working directory, or no script by the name the command runs
+  (KD466).
 
 ### Changed
 - A probe answered 400 or 403 because the app refuses its Host header, the pod's IP, names the framework from the
