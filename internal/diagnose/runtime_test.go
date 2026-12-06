@@ -3,8 +3,10 @@ package diagnose
 import (
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/sunilmehta-si/kube-diagnose/internal/kube"
+	"github.com/sunilmehta-si/kube-diagnose/internal/snapshot"
 )
 
 func TestImagesJavaRuntimeIsOlderThanTheClasses(t *testing.T) {
@@ -108,4 +110,44 @@ func TestNodeBuildNeedsAHashOpenSSL3NoLongerHas(t *testing.T) {
 	c.Image = "registry.example.com/shop/web:2.1"
 	c.Env = append(c.Env, kube.EnvVar{Name: "NODE_OPTIONS", Value: "--max-old-space-size=512"})
 	expect(t, only(t, Diagnose(s)), "KD448", "Deployment shop/web", "Node.js 17 or newer", `NODE_OPTIONS is "--max-old-space-size=512"`)
+}
+
+func TestGunicornKillsItsWorkersBeforeTheyAnswer(t *testing.T) {
+	// Liveness kills the container; the log shows each worker killed while it loads the app.
+	s := snap()
+	deployment(s, "api", 1, 0)
+	p := pod("api-rs-a", "api")
+	c := &p.Spec.Containers[0]
+	c.Command = []string{"gunicorn", "app:create_app()", "-b", "0.0.0.0:8000", "-w", "2"}
+	c.LivenessProbe = &kube.Probe{HTTPGet: &kube.HTTPGetAction{Path: "/healthz", Port: port(8000)}}
+	crashed(&p, 137, "Error", 4)
+	s.Pods = []kube.Pod{p}
+	s.Events = []kube.Event{event("Pod", p.Metadata.Name, "Unhealthy", "Liveness probe failed: Get \"http://10.244.0.9:8000/healthz\": context deadline exceeded", time.Minute),
+		event("Pod", p.Metadata.Name, "Killing", "Container web failed liveness probe, will be restarted", time.Minute)}
+	s.Logs = []snapshot.Log{{Pod: p.Ref(), Container: "web", Previous: true, Lines: []string{
+		"[2026-12-06 08:00:00 +0000] [1] [INFO] Starting gunicorn 25.1.0",
+		"[2026-12-06 08:00:00 +0000] [7] [INFO] Booting worker with pid: 7",
+		"[2026-12-06 08:00:00 +0000] [8] [INFO] Booting worker with pid: 8",
+		"[2026-12-06 08:00:31 +0000] [1] [CRITICAL] WORKER TIMEOUT (pid:7)",
+		"[2026-12-06 08:00:31 +0000] [1] [CRITICAL] WORKER TIMEOUT (pid:8)",
+		"[2026-12-06 08:00:32 +0000] [1] [ERROR] Worker (pid:7) was sent SIGKILL! Perhaps out of memory?",
+	}}}
+	f := only(t, Diagnose(s))
+	expect(t, f, "KD449", "Deployment shop/api", "kills its workers that do not report in within its default of 30 seconds: 2 worker(s) killed", "killed while it loads the app")
+	if !strings.Contains(f.Fix, "--preload") {
+		t.Errorf("fix %q", f.Fix)
+	}
+	// A set timeout, and a worker that served requests before: a slow request.
+	s.Pods[0].Spec.Containers[0].Env = []kube.EnvVar{{Name: "GUNICORN_CMD_ARGS", Value: "--timeout 60 --workers 2"}}
+	s.Logs[0].Lines = append(s.Logs[0].Lines, `10.244.0.1 - - [06/Dec/2026:08:01:00 +0000] "GET /orders HTTP/1.1" 200 512`, "[2026-12-06 08:02:01 +0000] [1] [CRITICAL] WORKER TIMEOUT (pid:9)")
+	expect(t, only(t, Diagnose(s)), "KD449", "Deployment shop/api", "within 60 seconds (--timeout): 3 worker(s)", "blocked on a slow request")
+
+	// Not ready, never restarted: the readiness probe fails for the same reason.
+	q := pod("api-rs-b", "api")
+	notReady(&q)
+	q.Spec.Containers[0].ReadinessProbe = &kube.Probe{HTTPGet: &kube.HTTPGetAction{Path: "/ready", Port: port(8000)}}
+	s.Pods = []kube.Pod{q}
+	s.Events = []kube.Event{event("Pod", q.Metadata.Name, "Unhealthy", "Readiness probe failed: Get \"http://10.244.0.9:8000/ready\": context deadline exceeded", time.Minute)}
+	s.Logs = []snapshot.Log{{Pod: q.Ref(), Container: "web", Lines: []string{"[2026-12-06 08:00:31 +0000] [1] [CRITICAL] WORKER TIMEOUT (pid:7)"}}}
+	expect(t, only(t, Diagnose(s)), "KD449", "Deployment shop/api", "1 worker(s) killed")
 }

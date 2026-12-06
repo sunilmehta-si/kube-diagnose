@@ -1417,6 +1417,9 @@ func crash(ix *index, p kube.Pod, cs kube.ContainerStatus) *problem {
 	if pr := processLimit(p, cs, log.Lines, ev); pr != nil {
 		return pr
 	}
+	if pr := gunicornTimeout(ix, p, cs, ev); pr != nil {
+		return pr
+	}
 	if pr := heapExhausted(p, cs, log.Lines, ev); pr != nil {
 		return pr
 	}
@@ -2218,6 +2221,9 @@ func livenessKilled(ix *index, p kube.Pod, cs kube.ContainerStatus) *problem {
 			return pr
 		}
 	}
+	if pr := gunicornTimeout(ix, p, cs, nil); pr != nil {
+		return pr
+	}
 	var ev []Evidence
 	for _, e := range ix.eventsFor(p.Ref(), "Unhealthy", "Killing") {
 		if mentionsContainer(e, cs.Name) && strings.Contains(strings.ToLower(e.Message), "probe") {
@@ -2370,6 +2376,9 @@ func probeProblem(ix *index, p kube.Pod, cs kube.ContainerStatus) *problem {
 	for _, e := range ix.eventsFor(p.Ref(), "Unhealthy") {
 		if !mentionsContainer(e, cs.Name) || !strings.Contains(strings.ToLower(e.Message), "readiness probe") {
 			continue
+		}
+		if pr := gunicornTimeout(ix, p, cs, nil); pr != nil {
+			return pr
 		}
 		c, _ := containerSpec(p, cs.Name)
 		cause := fmt.Sprintf("container %s runs but fails its readiness probe, so it gets no traffic", cs.Name)

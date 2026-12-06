@@ -19,6 +19,8 @@
   container's securityContext.privileged is now read.
 - A webpack 4 build that Node.js 17 and newer refuse for its MD4 hash (error:0308010C), with the image's Node.js
   release (KD448).
+- Gunicorn killing its workers at its timeout, so probes fail: the timeout, the workers killed, and whether they were
+  loading the app or blocked on a slow request (KD449).
 
 ### Changed
 - A probe answered 400 or 403 because the app refuses its Host header, the pod's IP, names the framework from the

@@ -220,3 +220,44 @@ func nodeOpenSSL(p kube.Pod, cs kube.ContainerStatus, lines []string, ev []Evide
 	return newProblem(p, cs.Name, "KD448", "Node.js build needs a hash OpenSSL 3 no longer has", Critical,
 		fmt.Sprintf("%s%s; its log says: %q", cause, initNote(p, cs.Name), clip(line, 200)), "openssl3|"+runs, fix, append(ev, envEvidence(p, cs.Name))...)
 }
+
+// reWorkerTimeout is gunicorn's master killing a worker that has not reported in within its timeout.
+var reWorkerTimeout = regexp.MustCompile(`\[CRITICAL\] WORKER TIMEOUT \(pid:(\d+)\)`)
+
+// reGunicornTimeout is a --timeout (or -t) in GUNICORN_CMD_ARGS or one argument.
+var reGunicornTimeout = regexp.MustCompile(`(?:--timeout|-t)[= ](\d+)`)
+
+// gunicornTimeout is KD449: gunicorn kills its workers at its timeout, so the app never answers, or stops answering,
+// and its probes fail or the container exits.
+func gunicornTimeout(ix *index, p kube.Pod, cs kube.ContainerStatus, ev []Evidence) *problem {
+	lines := ix.logs[logKey{p.Metadata.Namespace, p.Metadata.Name, cs.Name}].Lines
+	var line string
+	pids := map[string]bool{}
+	for _, l := range lines {
+		if m := reWorkerTimeout.FindStringSubmatch(l); m != nil {
+			line, pids[m[1]] = l, true
+		}
+	}
+	if line == "" {
+		return nil
+	}
+	c, _ := containerSpec(p, cs.Name)
+	timeout := "its default of 30 seconds"
+	all := strings.Join(append(append(append([]string{}, c.Command...), c.Args...), envValue(c, "GUNICORN_CMD_ARGS")), " ")
+	if m := reGunicornTimeout.FindStringSubmatch(all); m != nil {
+		timeout = m[1] + " seconds (--timeout)"
+	}
+	booted := false
+	for _, l := range lines {
+		booted = booted || strings.Contains(l, "Application startup complete") || strings.Contains(l, "GET /") || strings.Contains(l, "POST /")
+	}
+	cause := fmt.Sprintf("gunicorn in container %s kills its workers that do not report in within %s: %d worker(s) killed in the log's last %d lines", cs.Name, timeout, len(pids), len(lines))
+	if booted {
+		cause += ". The app served requests, so a worker is blocked on a slow request (a sync worker handles one at a time and cannot report in meanwhile)"
+	} else {
+		cause += ". No request was served, so each worker is killed while it loads the app (a model, a large import, a connection at start) before it can answer"
+	}
+	cause += fmt.Sprintf("; its log says: %q", clip(line, 160))
+	fix := "Raise gunicorn's --timeout above how long a worker takes to load the app or answer its slowest request, or load the app once in the master with --preload; for requests that wait on I/O, a gthread or async worker class (or uvicorn's) keeps the worker reporting in. The probe then has a worker to answer it."
+	return newProblem(p, cs.Name, "KD449", "Gunicorn kills its workers before they answer", Critical, cause, "gunicorn|"+cs.Name, fix, append(ev, envEvidence(p, cs.Name))...)
+}
