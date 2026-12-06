@@ -37,6 +37,9 @@
   container toolkit's refusal to start it, with the nodes whose driver supports it (KD456).
 - A framework build with no CUDA kernels for the node's GPU (no kernel image is available), with the GPU, its compute
   capability and the ones the build supports (KD457).
+- A Python app server that cannot import the module:attribute its command names (uvicorn, gunicorn, Flask), with the
+  working directory Python looks from; a ModuleNotFoundError for that module is no longer read as a missing package
+  (KD458).
 
 ### Changed
 - A probe answered 400 or 403 because the app refuses its Host header, the pod's IP, names the framework from the

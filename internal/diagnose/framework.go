@@ -80,3 +80,60 @@ func secretKeyMissing(ix *index, p kube.Pod, cs kube.ContainerStatus, lines []st
 	return newProblem(p, cs.Name, "KD455", "Web framework has no secret key to start with", Critical,
 		fmt.Sprintf("%s%s; its log says: %q", cause, initNote(p, cs.Name), clip(line, 200)), "secretkey|"+k.framework, fix, append(ev, envEvidence(p, cs.Name))...)
 }
+
+// reAppImport is a Python app server that cannot load the app its command names: uvicorn's Error loading ASGI app,
+// gunicorn's attribute not found, Flask's CLI finding no application.
+var reAppImport = regexp.MustCompile(`Error loading ASGI app\. Could not import module "([^"]+)"` +
+	`|Error loading ASGI app\. Attribute "([^"]+)" not found in module "([^"]+)"` +
+	`|Failed to find attribute '([^']+)' in '([^']+)'` +
+	`|Error: Could not import '([^']+)'` +
+	`|Failed to find Flask application or factory in module '([^']+)'`)
+
+// reAppSpec is an app server's module:attribute argument (main:app, app.main:create_app()).
+var reAppSpec = regexp.MustCompile(`^([A-Za-z_][\w.]*):([A-Za-z_][\w]*(?:\(\))?)$`)
+
+// appServerImport is KD458: the app server starts and cannot import the app module or attribute its command names.
+func appServerImport(p kube.Pod, cs kube.ContainerStatus, lines []string, ev []Evidence) *problem {
+	c, _ := containerSpec(p, cs.Name)
+	args := append(append([]string{}, c.Command...), c.Args...)
+	spec, mod := "", ""
+	for _, a := range args {
+		if m := reAppSpec.FindStringSubmatch(a); m != nil {
+			spec, mod = a, m[1]
+		}
+	}
+	line, m := lastMatch(lines, reAppImport)
+	var attr string
+	switch {
+	case m != nil:
+		mod = m[1] + m[3] + m[5] + m[6] + m[7]
+		attr = m[2] + m[4]
+	case mod != "":
+		// gunicorn's worker fails on the import itself, with Python's own words.
+		l, pm := lastMatch(lines, rePyModule)
+		if pm == nil || (pm[1] != mod && !strings.HasPrefix(mod, pm[1]+".")) {
+			return nil
+		}
+		line = l
+	default:
+		return nil
+	}
+	dir := c.WorkingDir
+	where := "the image's working directory (WORKDIR)"
+	if dir != "" {
+		where = "workingDir " + dir
+	}
+	var cause, fix string
+	if attr != "" {
+		cause = fmt.Sprintf("container %s exits because its app server imports module %s and finds no %s in it", cs.Name, mod, attr)
+		fix = fmt.Sprintf("Name the object the module defines (the variable that holds the app, or its factory with parentheses: %s:create_app()) in the server's command.", mod)
+	} else {
+		cause = fmt.Sprintf("container %s exits because its app server cannot import module %s: Python looks for it from %s and on its path, and it is not there", cs.Name, mod, where)
+		fix = fmt.Sprintf("Set workingDir to the directory that holds %s.py (or the %s package), give the server that directory (gunicorn --chdir, uvicorn --app-dir), or name the module by its full path from the working directory (app.main:app for /app/app/main.py).", strings.ReplaceAll(mod, ".", "/"), strings.SplitN(mod, ".", 2)[0])
+	}
+	if spec != "" {
+		cause += fmt.Sprintf("; the command names %s", spec)
+	}
+	return newProblem(p, cs.Name, "KD458", "App server cannot import the app its command names", Critical,
+		fmt.Sprintf("%s%s; its log says: %q", cause, initNote(p, cs.Name), clip(line, 200)), "appimport|"+mod+"|"+attr, fix, ev...)
+}

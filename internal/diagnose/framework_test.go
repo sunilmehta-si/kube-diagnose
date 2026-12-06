@@ -36,3 +36,29 @@ func TestWebFrameworkHasNoSecretKey(t *testing.T) {
 	s.Logs[0].Lines = []string{"Missing `secret_key_base` for 'production' environment, set this string with `bin/rails credentials:edit` (ArgumentError)"}
 	expect(t, only(t, Diagnose(s)), "KD455", "Deployment shop/web", "the container sets SECRET_KEY_BASE_PROD, which the framework does not read")
 }
+
+func TestAppServerCannotImportTheApp(t *testing.T) {
+	s := limitApp("INFO:     Will watch for changes in these directories: ['/']",
+		`ERROR:    Error loading ASGI app. Could not import module "main".`)
+	c := &s.Pods[0].Spec.Containers[0]
+	c.Command = []string{"uvicorn", "main:app", "--host", "0.0.0.0", "--port", "8000"}
+	f := only(t, Diagnose(s))
+	expect(t, f, "KD458", "Deployment shop/web", "cannot import module main: Python looks for it from the image's working directory (WORKDIR)", "the command names main:app")
+	if !strings.Contains(f.Fix, "--app-dir") || !strings.Contains(f.Fix, "app.main:app") {
+		t.Errorf("fix %q", f.Fix)
+	}
+	s.Logs[0].Lines = []string{`ERROR:    Error loading ASGI app. Attribute "app" not found in module "main".`}
+	expect(t, only(t, Diagnose(s)), "KD458", "Deployment shop/web", "imports module main and finds no app in it")
+
+	// gunicorn: Python's own ModuleNotFoundError for the module the command names is this, not a missing package.
+	c.Command, c.WorkingDir = []string{"gunicorn", "-b", "0.0.0.0:8000", "shop.wsgi:application"}, "/srv"
+	s.Logs[0].Lines = []string{"[2026-12-06 08:00:00 +0000] [7] [ERROR] Exception in worker process",
+		`  File "/usr/local/lib/python3.13/site-packages/gunicorn/util.py", line 370, in import_app`,
+		"ModuleNotFoundError: No module named 'shop'"}
+	expect(t, only(t, Diagnose(s)), "KD458", "Deployment shop/web", "cannot import module shop.wsgi: Python looks for it from workingDir /srv")
+	s.Logs[0].Lines = []string{"Failed to find attribute 'application' in 'shop.wsgi'."}
+	expect(t, only(t, Diagnose(s)), "KD458", "Deployment shop/web", "finds no application in it")
+	// Another module missing is still KD401.
+	s.Logs[0].Lines = []string{"ModuleNotFoundError: No module named 'psycopg'"}
+	expect(t, only(t, Diagnose(s)), "KD401", "Deployment shop/web", "Python module psycopg")
+}
