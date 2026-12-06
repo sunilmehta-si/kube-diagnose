@@ -18,6 +18,10 @@
   init container that sets it without privilege), or the runtime's open files, threads or locked memory (KD356). A
   container's securityContext.privileged is now read.
 
+### Changed
+- A probe answered 400 or 403 because the app refuses its Host header, the pod's IP, names the framework from the
+  log: Django's ALLOWED_HOSTS, Rails' host authorization, Vite's dev server (KD112, KD120).
+
 ## [0.23.0] - 2026-12-05
 
 - The fault suite's committed run (47487536222): kube-diagnose names the root cause in its first finding, with the
