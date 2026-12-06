@@ -40,7 +40,8 @@
 - A Python app server that cannot import the module:attribute its command names (uvicorn, gunicorn, Flask), with the
   working directory Python looks from; a ModuleNotFoundError for that module is no longer read as a missing package
   (KD458).
-
+- An image with no time zone database for the zone the app loads, from Go and Python's zoneinfo, with the TZ variable
+  (KD459), and a zone name that is no zone of the database (KD460).
 ### Changed
 - A probe answered 400 or 403 because the app refuses its Host header, the pod's IP, names the framework from the
   log: Django's ALLOWED_HOSTS, Rails' host authorization, Vite's dev server (KD112, KD120).

@@ -271,3 +271,24 @@ func TestNodeLoadsAModuleUnderTheOtherModuleSystem(t *testing.T) {
 	s.Logs[0].Lines = []string{"node:internal/modules/cjs/loader:1428", "Error [ERR_REQUIRE_ASYNC_MODULE]: require() cannot be used on an ESM graph with top-level await. Use import() instead. To see where the top-level await comes from, use --experimental-print-required-tla.", "  code: 'ERR_REQUIRE_ASYNC_MODULE'"}
 	expect(t, only(t, Diagnose(s)), "KD454", "Deployment shop/web", "require()s an ES module that uses top-level await")
 }
+
+func TestImageHasNoTimeZoneDatabase(t *testing.T) {
+	s := limitApp(`2026/12/06 08:00:01 load schedule: unknown time zone Asia/Kolkata`)
+	c := &s.Pods[0].Spec.Containers[0]
+	c.Image = "gcr.io/distroless/static-debian13:nonroot"
+	c.Env = []kube.EnvVar{{Name: "TZ", Value: "Asia/Kolkata"}}
+	f := only(t, Diagnose(s))
+	expect(t, f, "KD459", "Deployment shop/web", "loads time zone Asia/Kolkata and Go finds no time zone database in the image", "the container sets TZ=Asia/Kolkata")
+	if !strings.Contains(f.Fix, `import _ "time/tzdata"`) {
+		t.Errorf("fix %q", f.Fix)
+	}
+	s.Logs[0].Lines = []string{"zoneinfo._common.ZoneInfoNotFoundError: 'No time zone found with key America/Sao_Paulo'"}
+	f = only(t, Diagnose(s))
+	expect(t, f, "KD459", "Deployment shop/web", "time zone America/Sao_Paulo and Python's zoneinfo finds no time zone database")
+	if !strings.Contains(f.Fix, "pip install tzdata") {
+		t.Errorf("fix %q", f.Fix)
+	}
+	// A name that is no zone.
+	s.Logs[0].Lines = []string{"load schedule: unknown time zone India/Kolkata"}
+	expect(t, only(t, Diagnose(s)), "KD460", "Deployment shop/web", "time zone India/Kolkata, which is no zone of the time zone database")
+}

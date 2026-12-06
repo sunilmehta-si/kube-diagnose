@@ -559,3 +559,34 @@ func orFile(f string) string {
 	}
 	return f
 }
+
+// reNoZoneinfo is an app that loads a time zone by name and finds no time zone database in the image: Go's
+// time.LoadLocation and Python's zoneinfo read /usr/share/zoneinfo, which scratch, distroless/static and Alpine
+// images (without tzdata) do not have.
+var reNoZoneinfo = regexp.MustCompile(`unknown time zone ([A-Za-z_]+/[A-Za-z_/+-]+)|ZoneInfoNotFoundError: 'No time zone found with key ([^']+)'`)
+
+// noZoneinfo is KD459: the image has no time zone database for the zone the app loads.
+func noZoneinfo(p kube.Pod, cs kube.ContainerStatus, lines []string, ev []Evidence) *problem {
+	line, m := lastMatch(lines, reNoZoneinfo)
+	if m == nil {
+		return nil
+	}
+	c, _ := containerSpec(p, cs.Name)
+	zone := m[1] + m[2]
+	lang, fix := "Go", "Embed the database in the program (import _ \"time/tzdata\", or build with -tags timetzdata), or copy /usr/share/zoneinfo into the image from the build stage."
+	if m[2] != "" {
+		lang, fix = "Python's zoneinfo", "Add the tzdata package to the app's dependencies (pip install tzdata), which zoneinfo falls back to, or install the system's tzdata in the image (apt-get install tzdata, apk add tzdata)."
+	}
+	region, _, _ := strings.Cut(zone, "/")
+	if !slices.Contains([]string{"Africa", "America", "Antarctica", "Arctic", "Asia", "Atlantic", "Australia", "Europe", "Indian", "Pacific", "Etc"}, region) {
+		return newProblem(p, cs.Name, "KD460", "App names a time zone that does not exist", Critical,
+			fmt.Sprintf("container %s exits because the app loads time zone %s, which is no zone of the time zone database: its names begin with a region (Europe/Berlin, America/New_York, Asia/Kolkata, Etc/UTC); its log says: %q", cs.Name, zone, clip(line, 200)),
+			"zonename|"+zone, "Use the zone's name as the database spells it, Region/City (timedatectl list-timezones, or the tz database's list).", append(ev, envEvidence(p, cs.Name))...)
+	}
+	cause := fmt.Sprintf("container %s exits because the app loads time zone %s and %s finds no time zone database in the image (/usr/share/zoneinfo), which scratch, distroless/static, slim and Alpine images leave out; the image is %s", cs.Name, zone, lang, c.Image)
+	if tz := envValue(c, "TZ"); tz != "" {
+		cause += fmt.Sprintf("; the container sets TZ=%s", tz)
+	}
+	return newProblem(p, cs.Name, "KD459", "Image has no time zone database", Critical,
+		fmt.Sprintf("%s%s; its log says: %q", cause, initNote(p, cs.Name), clip(line, 200)), "zoneinfo", fix, append(ev, envEvidence(p, cs.Name))...)
+}
