@@ -100,6 +100,7 @@ var (
 	rePyModule   = regexp.MustCompile(`ModuleNotFoundError: No module named '([^']+)'`)
 	reNodeModule = regexp.MustCompile(`Error: Cannot find module '([^./'][^']*)'|ERR_MODULE_NOT_FOUND\]: Cannot find package '([^']+)' imported from (\S+)`)
 	reRubyGem    = regexp.MustCompile(`cannot load such file -- (\S+) \(LoadError\)`)
+	reBundlerGem = regexp.MustCompile(`Could not find (?:gem '([^']+)'|([\w.-]+?)-\d[\w.]*)(?:,[^(]*)? in (?:locally installed gems|any of the (?:gem )?sources)`)
 	reJavaClass  = regexp.MustCompile(`(?:ClassNotFoundException|NoClassDefFoundError): ([\w./$]+)`)
 	reSharedLib  = regexp.MustCompile(`error while loading shared libraries: ([^:]+): cannot open shared object file|ImportError: ([^:\s]+\.so[.\d]*): cannot open shared object file`)
 	reRequirer   = regexp.MustCompile(`^\s*- (/\S+)$`)
@@ -125,6 +126,8 @@ func moduleMissing(p kube.Pod, cs kube.ContainerStatus, lines []string, ev []Evi
 			}
 		} else if m := reRubyGem.FindStringSubmatch(l); m != nil {
 			line, what, name = l, "Ruby library", m[1]
+		} else if m := reBundlerGem.FindStringSubmatch(l); m != nil {
+			line, what, name = l, "Ruby gem", m[1]+m[2]
 		} else if m := reSharedLib.FindStringSubmatch(l); m != nil {
 			line, what, name = l, "shared library", m[1]+m[2]
 		} else if m := reJavaClass.FindStringSubmatch(l); m != nil {
@@ -141,6 +144,14 @@ func moduleMissing(p kube.Pod, cs kube.ContainerStatus, lines []string, ev []Evi
 	case "shared library":
 		cause += ": the dynamic loader finds no " + name + ", which a program or native extension was linked against. A binary built on a full distribution and copied into a slim or Alpine image meets this"
 		fix = fmt.Sprintf("Install the package that provides %s in the image (apt-get install, apk add), or build the program in the image it runs in.", name)
+	case "Ruby gem":
+		cause += ": Bundler finds it in the Gemfile.lock and not among the gems installed in the image"
+		fix = "Run bundle install in the image build, with the same BUNDLE_PATH and BUNDLE_WITHOUT the container runs with, and rebuild."
+		for _, v := range []string{"BUNDLE_WITHOUT", "BUNDLE_PATH", "GEM_HOME", "BUNDLE_DEPLOYMENT"} {
+			if e := envValue(c, v); e != "" {
+				cause += fmt.Sprintf("; the container sets %s=%s", v, e)
+			}
+		}
 	case "Java class":
 		cause += " on its classpath: the jar that holds it is not in the image, or not on the classpath the command gives"
 		fix = fmt.Sprintf("Add the jar with %s to the image and the classpath (a shaded or fat jar, or -cp), and rebuild.", name)

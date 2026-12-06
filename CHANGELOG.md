@@ -55,6 +55,7 @@
 - A Ruby image whose release is not the one the Gemfile names, with both (KD467).
 
 ### Changed
+- KD401 reads Bundler's GemNotFound, with the container's BUNDLE_WITHOUT and BUNDLE_PATH.
 - A probe answered 400 or 403 because the app refuses its Host header, the pod's IP, names the framework from the
   log: Django's ALLOWED_HOSTS, Rails' host authorization, Vite's dev server (KD112, KD120).
 - A name DNS does not know is read as nginx (its upstreams and resolver), HAProxy, MySQL's and MariaDB's clients,
