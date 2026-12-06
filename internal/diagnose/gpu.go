@@ -562,3 +562,78 @@ func gpuArchUnsupported(ix *index, p kube.Pod, cs kube.ContainerStatus, lines []
 	return newProblem(p, cs.Name, "KD457", "Image's framework has no CUDA kernels for the node's GPU", Critical,
 		fmt.Sprintf("%s; its log says: %q", cause, clip(line, 200)), "gpuarch|"+gpu, fix, ev...)
 }
+
+// reBF16 is vLLM refusing bfloat16 on a GPU older than Ampere, with the GPU and its compute capability.
+var reBF16 = regexp.MustCompile(`Bfloat16 is only supported on GPUs with compute capability of at least (\d+(?:\.\d+)?)\. Your (.+?) GPU has compute capability (\d+(?:\.\d+)?)`)
+
+// dtypeUnsupported is KD461: the model's dtype, bfloat16, is not supported by the node's GPU.
+func dtypeUnsupported(ix *index, p kube.Pod, cs kube.ContainerStatus, lines []string, ev []Evidence) *problem {
+	line, m := lastMatch(lines, reBF16)
+	if m == nil {
+		return nil
+	}
+	c, _ := containerSpec(p, cs.Name)
+	cause := fmt.Sprintf("container %s exits because the model runs in bfloat16 (its config's torch_dtype, or --dtype) and the node's GPU, %s, has compute capability %s; bfloat16 needs %s (Ampere, A100, A10, L4 and newer)", cs.Name, m[2], m[3], m[1])
+	if d, ok := argValue(c, "--dtype"); ok {
+		cause += fmt.Sprintf("; the container passes --dtype %s", d)
+	}
+	fix := "Run the model in float16 (--dtype half), which this GPU supports, or schedule the pod on Ampere or newer GPUs (a nodeSelector on nvidia.com/gpu.product)."
+	return newProblem(p, cs.Name, "KD461", "Model's dtype is not supported by the node's GPU", Critical,
+		fmt.Sprintf("%s; its log says: %q", cause, clip(line, 220)), "bf16|"+m[2], fix, ev...)
+}
+
+// reParallelGPUs is a model server whose parallel size needs more GPUs than it can see: vLLM's world size larger
+// than the GPUs on the node, Ray's placement group without enough GPUs, and attention heads that the tensor parallel
+// size does not divide.
+var reParallelGPUs = regexp.MustCompile(`World size \((\d+)\) is larger than the number of available GPUs \((\d+)\)` +
+	`|(The number of required GPUs exceeds the total number of available GPUs in the placement group)` +
+	`|Total number of attention heads \((\d+)\) must be divisible by tensor parallel size \((\d+)\)`)
+
+// parallelGPUs is KD462: the model server's tensor and pipeline parallel sizes need more GPUs than the container
+// requests, or a tensor parallel size the model's attention heads cannot be split by.
+func parallelGPUs(ix *index, p kube.Pod, cs kube.ContainerStatus, lines []string, ev []Evidence) *problem {
+	line, m := lastMatch(lines, reParallelGPUs)
+	if m == nil {
+		return nil
+	}
+	c, _ := containerSpec(p, cs.Name)
+	tp, pp := 1, 1
+	for _, f := range []string{"--tensor-parallel-size", "-tp"} {
+		if v, ok := argValue(c, f); ok {
+			tp, _ = strconv.Atoi(v)
+		}
+	}
+	for _, f := range []string{"--pipeline-parallel-size", "-pp"} {
+		if v, ok := argValue(c, f); ok {
+			pp, _ = strconv.Atoi(v)
+		}
+	}
+	res, count := gpuAsked(c)
+	if m[4] != "" {
+		heads, size := m[4], m[5]
+		cause := fmt.Sprintf("container %s exits because its tensor parallel size, %s, does not divide the model's %s attention heads, and each GPU must hold a whole share of them", cs.Name, size, heads)
+		fix := fmt.Sprintf("Set --tensor-parallel-size to a divisor of %s that fits the GPUs (1, 2, 4 or 8, as a rule), and request that many GPUs; use --pipeline-parallel-size for the rest.", heads)
+		return newProblem(p, cs.Name, "KD462", "Model server's parallel size does not fit its GPUs", Critical,
+			fmt.Sprintf("%s; its log says: %q", cause, clip(line, 200)), "tpheads|"+size, fix, ev...)
+	}
+	need := tp * pp
+	if m[1] != "" {
+		need, _ = strconv.Atoi(m[1])
+	}
+	cause := fmt.Sprintf("container %s exits because the model server needs %d GPUs (tensor parallel size %d x pipeline parallel size %d)", cs.Name, need, tp, pp)
+	switch {
+	case res != "":
+		cause += fmt.Sprintf(" and the container requests %s %s", count, res)
+	default:
+		cause += " and the container requests no GPU"
+	}
+	if m[2] != "" {
+		cause += fmt.Sprintf("; it sees %s", m[2])
+	}
+	if res == "" {
+		res = "nvidia.com/gpu"
+	}
+	fix := fmt.Sprintf("Request %d GPUs (resources.limits %s: %d), on a node that has that many, or lower --tensor-parallel-size to the GPUs the container gets; across nodes, pipeline parallelism needs a multi-node setup (LeaderWorkerSet, a Ray cluster).", need, res, need)
+	return newProblem(p, cs.Name, "KD462", "Model server's parallel size does not fit its GPUs", Critical,
+		fmt.Sprintf("%s; its log says: %q", cause, clip(line, 200)), "tpgpus|"+strconv.Itoa(need), fix, ev...)
+}

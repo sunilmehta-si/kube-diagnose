@@ -253,3 +253,27 @@ func TestImagesFrameworkHasNoCUDAKernelsForTheGPU(t *testing.T) {
 	s.Nodes[0].Metadata.Labels["nvidia.com/gpu.product"] = "NVIDIA-RTX-PRO-6000-Blackwell"
 	expect(t, only(t, Diagnose(s)), "KD457", "Deployment shop/llm", "the node's GPU is NVIDIA-RTX-PRO-6000-Blackwell")
 }
+
+func TestModelsDtypeIsNotSupportedByTheGPU(t *testing.T) {
+	s := modelServer("ValueError: Bfloat16 is only supported on GPUs with compute capability of at least 8.0. Your Tesla T4 GPU has compute capability 7.5. You can use float16 instead by explicitly setting the `dtype` flag in CLI, for example: --dtype=half.")
+	s.Pods[0].Spec.Containers[0].Resources.Limits = map[string]string{"nvidia.com/gpu": "1"}
+	f := only(t, Diagnose(s))
+	expect(t, f, "KD461", "Deployment shop/llm", "the node's GPU, Tesla T4, has compute capability 7.5; bfloat16 needs 8.0")
+	if !strings.Contains(f.Fix, "--dtype half") {
+		t.Errorf("fix %q", f.Fix)
+	}
+}
+
+func TestModelServersParallelSizeDoesNotFitItsGPUs(t *testing.T) {
+	s := modelServer("ValueError: World size (4) is larger than the number of available GPUs (1) in this node. If this is intentional and you are using:")
+	c := &s.Pods[0].Spec.Containers[0]
+	c.Args = append(c.Args, "--tensor-parallel-size", "4")
+	c.Resources.Limits = map[string]string{"nvidia.com/gpu": "1"}
+	f := only(t, Diagnose(s))
+	expect(t, f, "KD462", "Deployment shop/llm", "needs 4 GPUs (tensor parallel size 4 x pipeline parallel size 1) and the container requests 1 nvidia.com/gpu; it sees 1")
+	if !strings.Contains(f.Fix, "nvidia.com/gpu: 4") {
+		t.Errorf("fix %q", f.Fix)
+	}
+	s.Logs[0].Lines = []string{"ValueError: Total number of attention heads (32) must be divisible by tensor parallel size (3)."}
+	expect(t, only(t, Diagnose(s)), "KD462", "Deployment shop/llm", "tensor parallel size, 3, does not divide the model's 32 attention heads")
+}

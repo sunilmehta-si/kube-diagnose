@@ -42,6 +42,10 @@
   (KD458).
 - An image with no time zone database for the zone the app loads, from Go and Python's zoneinfo, with the TZ variable
   (KD459), and a zone name that is no zone of the database (KD460).
+- A model in bfloat16 on a GPU older than Ampere, with the GPU and its compute capability (KD461).
+- A model server whose tensor and pipeline parallel sizes need more GPUs than the container requests, or do not
+  divide the model's attention heads (KD462).
+
 ### Changed
 - A probe answered 400 or 403 because the app refuses its Host header, the pod's IP, names the framework from the
   log: Django's ALLOWED_HOSTS, Rails' host authorization, Vite's dev server (KD112, KD120).
