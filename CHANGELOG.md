@@ -45,6 +45,9 @@
 - A model in bfloat16 on a GPU older than Ampere, with the GPU and its compute capability (KD461).
 - A model server whose tensor and pipeline parallel sizes need more GPUs than the container requests, or do not
   divide the model's attention heads (KD462).
+- A model file left incomplete by a cut-off download, with the volume that keeps it (KD463).
+- A model server whose release does not know the model's architecture (vLLM, Transformers), with the model and image
+  (KD464).
 
 ### Changed
 - A probe answered 400 or 403 because the app refuses its Host header, the pod's IP, names the framework from the

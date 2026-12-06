@@ -637,3 +637,74 @@ func parallelGPUs(ix *index, p kube.Pod, cs kube.ContainerStatus, lines []string
 	return newProblem(p, cs.Name, "KD462", "Model server's parallel size does not fit its GPUs", Critical,
 		fmt.Sprintf("%s; its log says: %q", cause, clip(line, 200)), "tpgpus|"+strconv.Itoa(need), fix, ev...)
 }
+
+// reModelTruncated is a model file the server cannot read because it is incomplete: safetensors' header past the end
+// of the file, and PyTorch's zip archive without its central directory, which is written last.
+var reModelTruncated = regexp.MustCompile(`SafetensorError: Error while deserializing header: (MetadataIncompleteBuffer|HeaderTooLarge|InvalidHeaderDeserialization)` +
+	`|(PytorchStreamReader failed reading zip archive: failed finding central directory)`)
+
+// modelCacheDirs is where model servers keep downloaded models, by the variables that move them.
+var modelCacheDirs = []string{"HF_HOME", "HF_HUB_CACHE", "HUGGINGFACE_HUB_CACHE", "TRANSFORMERS_CACHE", "MODEL_PATH", "OLLAMA_MODELS"}
+
+// modelTruncated is KD463: the model's files on disk are incomplete, so the server cannot load them.
+func modelTruncated(p kube.Pod, cs kube.ContainerStatus, lines []string, ev []Evidence) *problem {
+	line, m := lastMatch(lines, reModelTruncated)
+	if m == nil {
+		return nil
+	}
+	c, _ := containerSpec(p, cs.Name)
+	cause := fmt.Sprintf("container %s exits because a model file it loads is incomplete (%s): a download that was cut off, by a restart, a full volume or a timeout, left a partial file that the cache now serves as if it were whole", cs.Name, m[1]+m[2])
+	key := "modeltrunc"
+	dir := ""
+	for _, v := range modelCacheDirs {
+		if d := envValue(c, v); strings.HasPrefix(d, "/") {
+			dir = d
+			break
+		}
+	}
+	if dir == "" {
+		dir = "/root/.cache/huggingface"
+	}
+	if mnt, ok := p.MountAt(cs.Name, dir); ok {
+		cause += fmt.Sprintf("; the model cache, %s, is on volume %s (%s), so the partial file outlives the container", dir, mnt.Name, mnt.Volume.Source())
+		key += "|" + mnt.Name
+	}
+	fix := "Delete the model's directory from the cache (or the volume) and download it again, checking that the volume has room for the whole model; downloading in an init container or a Job, before the server starts, keeps a cut-off download from being served."
+	return newProblem(p, cs.Name, "KD463", "Model's files on disk are incomplete", Critical,
+		fmt.Sprintf("%s; its log says: %q", cause, clip(line, 200)), key, fix, ev...)
+}
+
+// reArchUnknown is a model server whose release does not know the model's architecture: vLLM's unsupported
+// architectures, and Transformers' unrecognized model type.
+var reArchUnknown = regexp.MustCompile(`Model architectures \[([^\]]+)\] are not supported for now` +
+	"|checkpoint you are trying to load has model type [`']([\\w-]+)[`'] but Transformers does not recognize this architecture")
+
+// modelArchUnknown is KD464: the image's model server or Transformers is older than the model's architecture.
+func modelArchUnknown(p kube.Pod, cs kube.ContainerStatus, lines []string, ev []Evidence) *problem {
+	line, m := lastMatch(lines, reArchUnknown)
+	if m == nil {
+		return nil
+	}
+	c, _ := containerSpec(p, cs.Name)
+	arch := strings.Trim(m[1]+m[2], "' ")
+	model, _ := argValue(c, "--model")
+	if model == "" {
+		for i, a := range c.Args {
+			if a == "serve" && i+1 < len(c.Args) {
+				model = c.Args[i+1]
+			}
+		}
+	}
+	who := "vLLM"
+	if m[2] != "" {
+		who = "the Transformers library"
+	}
+	cause := fmt.Sprintf("container %s exits because %s in the image does not know the model's architecture, %s", cs.Name, who, arch)
+	if model != "" {
+		cause += fmt.Sprintf(" (model %s)", model)
+	}
+	cause += fmt.Sprintf(": the model is newer than the release; the image is %s", c.Image)
+	fix := fmt.Sprintf("Run a release of the server that supports %s (its release notes and supported-models list name the version), or serve a model of an architecture this release knows.", arch)
+	return newProblem(p, cs.Name, "KD464", "Model server's release does not know the model's architecture", Critical,
+		fmt.Sprintf("%s; its log says: %q", cause, clip(line, 200)), "arch|"+arch, fix, ev...)
+}

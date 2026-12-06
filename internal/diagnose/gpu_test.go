@@ -277,3 +277,24 @@ func TestModelServersParallelSizeDoesNotFitItsGPUs(t *testing.T) {
 	s.Logs[0].Lines = []string{"ValueError: Total number of attention heads (32) must be divisible by tensor parallel size (3)."}
 	expect(t, only(t, Diagnose(s)), "KD462", "Deployment shop/llm", "tensor parallel size, 3, does not divide the model's 32 attention heads")
 }
+
+func TestModelsFilesOnDiskAreIncomplete(t *testing.T) {
+	s := modelServer(`  File "/usr/local/lib/python3.12/dist-packages/vllm/model_executor/model_loader/weight_utils.py", line 461, in safetensors_weights_iterator`,
+		"safetensors_rust.SafetensorError: Error while deserializing header: MetadataIncompleteBuffer")
+	p := &s.Pods[0]
+	p.Spec.Containers[0].Env = []kube.EnvVar{{Name: "HF_HOME", Value: "/models"}}
+	p.Spec.Containers[0].VolumeMounts = []kube.VolumeMount{{Name: "models", MountPath: "/models"}}
+	p.Spec.Volumes = []kube.Volume{{Name: "models", PersistentVolumeClaim: &kube.PVCVolumeSource{ClaimName: "models"}}}
+	f := only(t, Diagnose(s))
+	expect(t, f, "KD463", "Deployment shop/llm", "a model file it loads is incomplete (MetadataIncompleteBuffer)", "the model cache, /models, is on volume models (PersistentVolumeClaim models)")
+	s.Logs[0].Lines = []string{"RuntimeError: PytorchStreamReader failed reading zip archive: failed finding central directory"}
+	expect(t, only(t, Diagnose(s)), "KD463", "Deployment shop/llm", "incomplete (PytorchStreamReader")
+}
+
+func TestModelServersReleaseDoesNotKnowTheArchitecture(t *testing.T) {
+	s := modelServer("ValueError: Model architectures ['Qwen4ForCausalLM'] are not supported for now. Supported architectures: dict_keys(['AquilaForCausalLM', 'LlamaForCausalLM'])")
+	f := only(t, Diagnose(s))
+	expect(t, f, "KD464", "Deployment shop/llm", "vLLM in the image does not know the model's architecture, Qwen4ForCausalLM (model meta-llama/Llama-3.1-8B-Instruct)", "the image is docker.io/vllm/vllm-openai:v0.32.0")
+	s.Logs[0].Lines = []string{"ValueError: The checkpoint you are trying to load has model type `gemma4` but Transformers does not recognize this architecture. This could be because of an issue with the checkpoint, or because your version of Transformers is out of date."}
+	expect(t, only(t, Diagnose(s)), "KD464", "Deployment shop/llm", "the Transformers library in the image does not know the model's architecture, gemma4")
+}
