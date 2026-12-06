@@ -1,0 +1,153 @@
+package diagnose
+
+import (
+	"fmt"
+	"regexp"
+	"strconv"
+	"strings"
+
+	"github.com/sunilmehta-si/kube-diagnose/internal/kube"
+)
+
+// The app's runtime (KD406 and on): the image's JVM, C library, Node.js or Python is not the one the app was built
+// for. Each fails at start, in words of its own, with a cause in how the image was built rather than in the cluster.
+
+// reClassVersion is a JVM refusing classes compiled for a newer Java than it runs.
+var reClassVersion = regexp.MustCompile(`UnsupportedClassVersionError: (\S+) has been compiled by a more recent version of the Java Runtime \(class file version (\d+)(?:\.\d+)?\), this version of the Java Runtime only recognizes class file versions up to (\d+)`)
+
+// javaOfClass is the Java release a class file version belongs to: 52 is Java 8, 65 Java 21.
+func javaOfClass(v string) string {
+	n, err := strconv.Atoi(v)
+	if err != nil || n < 49 {
+		return "?"
+	}
+	return strconv.Itoa(n - 44)
+}
+
+// jvmTooOld is KD406: the image's Java runtime is older than the Java the app was compiled for.
+func jvmTooOld(p kube.Pod, cs kube.ContainerStatus, lines []string, ev []Evidence) *problem {
+	line, m := lastMatch(lines, reClassVersion)
+	if m == nil {
+		return nil
+	}
+	c, _ := containerSpec(p, cs.Name)
+	built, runs := javaOfClass(m[2]), javaOfClass(m[3])
+	cause := fmt.Sprintf("container %s exits at start because its classes were compiled for Java %s (class file version %s) and the image's Java runtime is Java %s, which reads class files up to version %s; the image is %s",
+		cs.Name, built, m[2], runs, m[3], c.Image)
+	fix := fmt.Sprintf("Run the app on a Java %s runtime (for example an eclipse-temurin:%s-jre base image), or compile it for Java %s (javac --release %s, or the build tool's release setting).", built, built, runs, runs)
+	return newProblem(p, cs.Name, "KD406", "Image's Java runtime is older than the app's classes", Critical,
+		fmt.Sprintf("%s%s; its log says: %q", cause, initNote(p, cs.Name), clip(line, 220)), "jvm|"+built+"|"+runs, fix, append(ev, envEvidence(p, cs.Name))...)
+}
+
+// reLibc is a program that needs another C library than the image has: a newer glibc (version GLIBC_2.38 not found),
+// or glibc itself in an image built on musl (Alpine), where its symbols are missing.
+var reLibc = regexp.MustCompile("version [`']GLIBC_([\\d.]+)' not found \\(required by ([^)]+)\\)" +
+	`|Error relocating ([^:]+): (\S+): symbol not found` +
+	`|Error loading shared library (ld-linux[\w.-]*|libc\.so\.6): No such file or directory \(needed by ([^)]+)\)`)
+
+// glibcOf is the glibc of a common base image, read from its tag: Debian and Ubuntu by release, UBI by major.
+var glibcOf = []struct{ word, glibc string }{
+	{"bullseye", "2.31"}, {"bookworm", "2.36"}, {"trixie", "2.41"},
+	{"focal", "2.31"}, {"20.04", "2.31"}, {"jammy", "2.35"}, {"22.04", "2.35"}, {"noble", "2.39"}, {"24.04", "2.39"},
+	{"ubi8", "2.28"}, {"ubi9", "2.34"},
+}
+
+// imageGlibc is the glibc an image's tag says it has, and the word that says it; "" when the tag does not.
+func imageGlibc(image string) (string, string) {
+	ref := strings.ToLower(image)
+	if i := strings.Index(ref, "@"); i >= 0 {
+		ref = ref[:i]
+	}
+	for _, g := range glibcOf {
+		if strings.Contains(ref, g.word) {
+			return g.glibc, g.word
+		}
+	}
+	return "", ""
+}
+
+// libcMismatch is KD407: the program was built against a C library the image does not have.
+func libcMismatch(p kube.Pod, cs kube.ContainerStatus, lines []string, ev []Evidence) *problem {
+	line, m := lastMatch(lines, reLibc)
+	if m == nil {
+		return nil
+	}
+	c, _ := containerSpec(p, cs.Name)
+	var cause, fix, key string
+	if m[1] != "" {
+		key = "glibc|" + m[1]
+		cause = fmt.Sprintf("container %s exits at start because %s was built against glibc %s or newer, and the image's glibc is older", cs.Name, strings.TrimSpace(m[2]), m[1])
+		if g, word := imageGlibc(c.Image); g != "" {
+			cause += fmt.Sprintf(" (%s, whose tag names %s, has glibc %s)", c.Image, word, g)
+		} else {
+			cause += fmt.Sprintf(" (the image is %s)", c.Image)
+		}
+		fix = "Build the program in a stage on the same base image it runs on (a multi-stage Dockerfile whose build and runtime stages share a release), or run it on a base image whose glibc is at least the one it needs; a Go program built with CGO_ENABLED=0 needs no C library at all."
+	} else {
+		bin := m[3] + m[6]
+		key = "musl|" + bin
+		cause = fmt.Sprintf("container %s exits at start because %s was built against glibc and the image is built on musl (Alpine), which lacks glibc's symbols and loader; the image is %s", cs.Name, bin, c.Image)
+		fix = "Build the program on Alpine too (a build stage FROM the same alpine release), or run it on a glibc base image (debian-slim, distroless/base); a Go program built with CGO_ENABLED=0 runs on either. Adding gcompat to Alpine covers only some programs."
+	}
+	return newProblem(p, cs.Name, "KD407", "Program needs a C library the image does not have", Critical,
+		fmt.Sprintf("%s%s; its log says: %q", cause, initNote(p, cs.Name), clip(line, 220)), key, fix, append(ev, envEvidence(p, cs.Name))...)
+}
+
+// reNativeModule is a compiled extension built for another platform or runtime than the image's: Node.js's
+// NODE_MODULE_VERSION mismatch, an addon or Python extension that is not a Linux ELF file (built on macOS or
+// Windows and copied in), sharp's prebuilt binary for another platform, and a 32/64-bit or architecture mismatch.
+var reNativeModule = regexp.MustCompile(`(\S+\.(?:node|so))[:']? invalid ELF header` +
+	`|Could not load the "(sharp)" module using the (\S+) runtime` +
+	`|(\S+\.so): wrong ELF class: (ELFCLASS\d+)`)
+
+// reNodeABI is Node.js's NODE_MODULE_VERSION mismatch, which it prints over three lines; it is matched on the log's
+// lines joined.
+var reNodeABI = regexp.MustCompile(`The module '([^']+\.node)'\s+was compiled against a different Node\.js version using\s+NODE_MODULE_VERSION (\d+)\. This version of Node\.js requires\s+NODE_MODULE_VERSION (\d+)`)
+
+// reNodeABILine is the line of that message quoted.
+var reNodeABILine = regexp.MustCompile(`was compiled against a different Node\.js version`)
+
+// nodeOfABI is the Node.js release of a NODE_MODULE_VERSION.
+var nodeOfABI = map[string]string{"83": "14", "88": "15", "93": "16", "102": "17", "108": "18", "111": "19", "115": "20", "120": "21", "127": "22", "131": "23", "137": "24"}
+
+// nativeModule is KD408: a compiled module in the image was built for another platform or Node.js version.
+func nativeModule(p kube.Pod, cs kube.ContainerStatus, lines []string, ev []Evidence) *problem {
+	var abi []string
+	line, m := lastMatch(lines, reNativeModule)
+	if m == nil {
+		if abi = reNodeABI.FindStringSubmatch(strings.Join(lines, " ")); abi == nil {
+			return nil
+		}
+		line, _ = lastMatch(lines, reNodeABILine)
+	}
+	c, _ := containerSpec(p, cs.Name)
+	fix := "Install dependencies inside the image build, on the image the app runs on (npm ci or pip install in the Dockerfile), and keep the local node_modules or virtualenv out of the build context (.dockerignore); npm rebuild recompiles addons for the runtime that runs them."
+	var cause, key string
+	switch {
+	case abi != nil:
+		built, runs := nodeOfABI[abi[2]], nodeOfABI[abi[3]]
+		key = "nodeabi|" + abi[2] + "|" + abi[3]
+		cause = fmt.Sprintf("container %s exits at start because the addon %s was compiled for NODE_MODULE_VERSION %s", cs.Name, abi[1], abi[2])
+		if built != "" {
+			cause += " (Node.js " + built + ")"
+		}
+		cause += fmt.Sprintf(" and the image runs NODE_MODULE_VERSION %s", abi[3])
+		if runs != "" {
+			cause += " (Node.js " + runs + ")"
+		}
+		cause += ": it was built with another Node.js than the image's"
+	case m[1] != "":
+		key = "elf|" + m[1]
+		cause = fmt.Sprintf("container %s exits at start because %s is not a Linux binary (invalid ELF header): it was built on another operating system, macOS or Windows, and copied into the image with the app's files", cs.Name, m[1])
+	case m[2] != "":
+		key = "sharp|" + m[3]
+		cause = fmt.Sprintf("container %s exits at start because the sharp module has no binary for the image's platform, %s: the dependencies were installed for another platform and copied into the image", cs.Name, m[3])
+		fix = "Install dependencies in the image build, for the platform the image runs on (npm ci in the Dockerfile; npm install --os=linux --cpu=<arch> sharp when installing elsewhere), and keep the local node_modules out of the build context (.dockerignore)."
+	default:
+		key = "elfclass|" + m[4]
+		cause = fmt.Sprintf("container %s exits at start because %s is built for another word size (%s) than the image's runtime", cs.Name, m[4], m[5])
+	}
+	cause += "; the image is " + c.Image
+	return newProblem(p, cs.Name, "KD408", "Compiled module was built for another platform or runtime", Critical,
+		fmt.Sprintf("%s%s; its log says: %q", cause, initNote(p, cs.Name), clip(line, 220)), key, fix, append(ev, envEvidence(p, cs.Name))...)
+}

@@ -1,5 +1,15 @@
 # Changelog
 
+## [Unreleased]
+
+### Added
+- Rules for the app's runtime, when the image is not what the app was built for:
+  - a Java runtime older than the app's classes, with both Java releases (KD406);
+  - a program that needs a newer glibc than the image's, with the glibc of the image's release, or glibc on an Alpine
+    (musl) image (KD407);
+  - a compiled module built for another platform or runtime: a Node.js addon for another NODE_MODULE_VERSION, a
+    binary built on macOS or Windows, sharp for another platform, another word size (KD408).
+
 ## [0.23.0] - 2026-12-05
 
 - The fault suite's committed run (47487536222): kube-diagnose names the root cause in its first finding, with the
