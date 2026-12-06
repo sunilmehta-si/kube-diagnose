@@ -369,6 +369,9 @@ func initStuck(ix *index, p kube.Pod, cs kube.ContainerStatus) *problem {
 	if pr := initWaitsForItself(ix, p, cs, lines, ev); pr != nil {
 		return pr
 	}
+	if pr := migrationBlocked(ix, p, cs, lines, ev); pr != nil {
+		return pr
+	}
 	if svc, _, ok := refusedService(ix, p.Metadata.Namespace, lines); ok && len(svc.Spec.Selector) > 0 && readyBehind(ix, svc) == 0 {
 		cause += fmt.Sprintf("; it waits for Service %s, which has no ready pods", svc.Metadata.Name)
 		fix = fmt.Sprintf("Fix Service %s's pods (their own findings say why they are not ready, or the workload is scaled to 0); the init container finishes once they answer.", svc.Metadata.Name)
@@ -1529,6 +1532,9 @@ func crash(ix *index, p kube.Pod, cs kube.ContainerStatus) *problem {
 		return pr
 	}
 	// A column's error names its relation too ("column c of relation t does not exist"), so columns come first.
+	if pr := migrationBlocked(ix, p, cs, log.Lines, ev); pr != nil {
+		return pr
+	}
 	if pr := dbNoColumn(ix, p, cs, log.Lines, ev); pr != nil {
 		return pr
 	}

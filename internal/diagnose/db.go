@@ -887,3 +887,69 @@ func dbNoRole(ix *index, p kube.Pod, cs kube.ContainerStatus, lines []string, ev
 	return newProblem(p, cs.Name, "KD445", "Database has no role by the name a client logs in as", Critical,
 		fmt.Sprintf("%s%s; its log says: %q", cause, initNote(p, cs.Name), clip(line, 200)), "dbnorole|"+role, fix, append(ev, envEvidence(p, cs.Name))...)
 }
+
+// reMigrationBlocked is a schema migration tool that will not run because an earlier run left the database locked or
+// marked failed: Liquibase's changelog lock, golang-migrate's dirty version, Flyway's and Prisma's failed migration,
+// and Rails' lock held by another migration.
+var reMigrationBlocked = regexp.MustCompile(`Could not acquire change log lock\.\s+Currently locked by (.+?) since ([^\n]+)` +
+	`|(Waiting for changelog lock)` +
+	`|Dirty database version (\d+)\. Fix and force version` +
+	`|Detected failed migration to version (\S+)` +
+	`|(P3009) migrate found failed migrations` +
+	`|(ConcurrentMigrationError)`)
+
+// migrationBlocked is KD447: the migration tool refuses to run, or waits for ever, because of what an earlier run left.
+func migrationBlocked(ix *index, p kube.Pod, cs kube.ContainerStatus, lines []string, ev []Evidence) *problem {
+	line, m := lastMatch(lines, reMigrationBlocked)
+	if m == nil {
+		return nil
+	}
+	var cause, fix, key string
+	switch {
+	case m[1] != "" || m[3] != "":
+		key = "liquibaselock"
+		cause = fmt.Sprintf("container %s cannot migrate because Liquibase's changelog lock (table DATABASECHANGELOGLOCK) is held", cs.Name)
+		if m[1] != "" {
+			holder := strings.TrimSpace(m[1])
+			cause += fmt.Sprintf(" by %s since %s", holder, strings.TrimSpace(m[2]))
+			name := strings.Fields(holder)[0]
+			alive := false
+			for _, q := range ix.s.Pods {
+				if q.Metadata.Namespace == p.Metadata.Namespace && (q.Metadata.Name == name || q.Status.PodIP != "" && strings.Contains(holder, "("+q.Status.PodIP+")")) && q.Status.Phase == "Running" {
+					alive = true
+				}
+			}
+			if !alive {
+				cause += fmt.Sprintf(", and no running pod in namespace %s is %s: the run that took the lock was killed before it released it", p.Metadata.Namespace, name)
+			}
+		} else {
+			cause += ", and it waits for it to be released; a run killed while it held the lock (a deleted pod, a timeout) never releases it"
+		}
+		fix = "Once no migration is running, release the lock (liquibase releaseLocks, or UPDATE DATABASECHANGELOGLOCK SET LOCKED=FALSE, LOCKGRANTED=NULL, LOCKEDBY=NULL WHERE ID=1) and run again; run migrations once per rollout, from a Job, rather than in every replica."
+	case m[4] != "":
+		key = "migratedirty|" + m[4]
+		cause = fmt.Sprintf("container %s cannot migrate because golang-migrate marked the database dirty at version %s: that migration failed partway, and the tool runs nothing until someone says how far it got", cs.Name, m[4])
+		fix = fmt.Sprintf("Read why version %s failed (the earlier run's log), undo or finish its changes by hand, then set the version (migrate force %s if they are applied, or the version before it if they are undone) and run again.", m[4], m[4])
+	case m[5] != "":
+		key = "flywayfailed|" + m[5]
+		cause = fmt.Sprintf("container %s cannot migrate because Flyway's history records migration %s as failed, and validation refuses to run past it", cs.Name, m[5])
+		fix = fmt.Sprintf("Fix migration %s (or undo what it did on a database without transactional DDL, such as MySQL), run flyway repair to remove the failed entry, and run again.", m[5])
+	case m[6] != "":
+		key = "prismafailed"
+		cause = fmt.Sprintf("container %s cannot migrate because Prisma's history records a failed migration (P3009), and it applies no new one until that is resolved", cs.Name)
+		fix = "Fix what the failed migration left, then mark it with prisma migrate resolve --rolled-back <name> (to run it again) or --applied <name>, and deploy again."
+	default:
+		key = "railslock"
+		cause = fmt.Sprintf("container %s cannot migrate because another migration holds Rails' advisory lock (ConcurrentMigrationError)", cs.Name)
+		fix = "Run migrations once per rollout, from a Job (or one init container of a single replica), not in every pod that starts; Rails takes an advisory lock so that two runs cannot migrate at once."
+	}
+	if key == "liquibaselock" || key == "railslock" {
+		if o := ix.owner(p); o.Kind == "Deployment" || o.Kind == "StatefulSet" {
+			if w, ok := ix.workloads[o]; ok && w.Spec.Replicas != nil && *w.Spec.Replicas > 1 {
+				cause += fmt.Sprintf("; %s %s runs %d replicas, and each runs the migrations as it starts", o.Kind, o.Name, *w.Spec.Replicas)
+			}
+		}
+	}
+	return newProblem(p, cs.Name, "KD447", "Migration is blocked by what an earlier run left", Critical,
+		fmt.Sprintf("%s%s; its log says: %q", cause, initNote(p, cs.Name), clip(line, 220)), key, fix, append(ev, envEvidence(p, cs.Name))...)
+}

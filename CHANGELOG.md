@@ -11,6 +11,9 @@
     binary built on macOS or Windows, sharp for another platform, another word size (KD408);
   - a JVM that cannot find the app's main class on its classpath, or a jar with no Main-Class, as Spring Boot's plain
     jar (KD409).
+- A migration blocked by what an earlier run left: Liquibase's changelog lock and whether its holder still runs,
+  golang-migrate's dirty version, Flyway's and Prisma's failed migration, Rails' ConcurrentMigrationError; replicas
+  that each migrate at start are named (KD447).
 
 ## [0.23.0] - 2026-12-05
 
