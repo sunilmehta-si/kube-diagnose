@@ -498,3 +498,59 @@ func springDataSource(ix *index, p kube.Pod, cs kube.ContainerStatus, lines []st
 	return newProblem(p, cs.Name, "KD453", "Spring Boot app finds no database URL", Critical,
 		fmt.Sprintf("%s%s; its log says: %q", cause, initNote(p, cs.Name), clip(line, 160)), key, fix, append(ev, envEvidence(p, cs.Name))...)
 }
+
+// Node.js's two module systems meeting the wrong way: CommonJS code that require()s a package that is ES modules
+// only, ES module syntax in a file Node.js loads as CommonJS, and require() in a file it loads as an ES module.
+var (
+	reRequireESM   = regexp.MustCompile(`ERR_REQUIRE_ESM\]?:? require\(\) of ES Module (\S+) from (\S+) not supported`)
+	reImportInCJS  = regexp.MustCompile(`SyntaxError: Cannot use import statement outside a module`)
+	reRequireInESM = regexp.MustCompile(`ReferenceError: require is not defined in ES module scope`)
+	reNodeFile     = regexp.MustCompile(`^(?:file://)?(/\S+\.(?:c|m)?js):\d+`)
+	reNodePackage  = regexp.MustCompile(`node_modules/((?:@[^/]+/)?[^/]+)/`)
+)
+
+// nodeModuleSystem is KD454: CommonJS and ES modules meet the wrong way, so the app exits at start.
+func nodeModuleSystem(p kube.Pod, cs kube.ContainerStatus, lines []string, ev []Evidence) *problem {
+	c, _ := containerSpec(p, cs.Name)
+	file := ""
+	for _, l := range lines {
+		if m := reNodeFile.FindStringSubmatch(l); m != nil && file == "" {
+			file = m[1]
+		}
+	}
+	var cause, fix, key, line string
+	if l, m := lastMatch(lines, reRequireESM); m != nil {
+		line = l
+		pkg := m[1]
+		if n := reNodePackage.FindStringSubmatch(m[1]); n != nil {
+			pkg = n[1]
+		}
+		key = "esm|" + pkg
+		runs := ""
+		if n := reNodeMajor.FindStringSubmatch(c.Image); n != nil {
+			runs = " (the image runs Node.js " + n[1] + ")"
+		}
+		cause = fmt.Sprintf("container %s exits at start because %s, which is CommonJS, require()s %s, a package published as ES modules only, which this Node.js cannot require%s", cs.Name, m[2], pkg, runs)
+		fix = fmt.Sprintf("Pin %s to its last CommonJS major in package.json, load it with await import() instead of require(), or move to Node.js 20.19 or 22.12 and newer, which can require() ES modules.", pkg)
+	} else if l, m := lastMatch(lines, reImportInCJS); m != nil {
+		line, key = l, "importcjs"
+		cause = fmt.Sprintf("container %s exits at start because %s uses ES module syntax (import), and Node.js loads it as CommonJS: the nearest package.json has no \"type\": \"module\" and the file is not .mjs", cs.Name, orFile(file))
+		fix = "Add \"type\": \"module\" to the app's package.json (or name the file .mjs), or run what the TypeScript or Babel build writes, not its source; a package.json left out of the image (COPY of the code only) has the same effect."
+	} else if l, m := lastMatch(lines, reRequireInESM); m != nil {
+		line, key = l, "requireesm"
+		cause = fmt.Sprintf("container %s exits at start because %s calls require(), and Node.js loads it as an ES module: the nearest package.json says \"type\": \"module\"", cs.Name, orFile(file))
+		fix = "Use import in that file, or name it .cjs so Node.js loads it as CommonJS; createRequire from node:module gives an ES module a require()."
+	} else {
+		return nil
+	}
+	return newProblem(p, cs.Name, "KD454", "Node.js loads a module under the other module system", Critical,
+		fmt.Sprintf("%s%s; its log says: %q", cause, initNote(p, cs.Name), clip(line, 200)), key, fix, append(ev, envEvidence(p, cs.Name))...)
+}
+
+// orFile is the app's file a Node.js error names, or words for it.
+func orFile(f string) string {
+	if f == "" {
+		return "the app's code"
+	}
+	return f
+}

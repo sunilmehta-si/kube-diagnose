@@ -29,6 +29,8 @@
   (KD452).
 - A Spring Boot app with no database URL: the active profiles, and a variable set under another name than
   SPRING_DATASOURCE_URL (KD453).
+- A Node.js app whose CommonJS and ES modules meet the wrong way: an ES-only package require()d (ERR_REQUIRE_ESM),
+  import in a CommonJS file, require() in an ES module (KD454).
 
 ### Changed
 - A probe answered 400 or 403 because the app refuses its Host header, the pod's IP, names the framework from the

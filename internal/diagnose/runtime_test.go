@@ -246,3 +246,26 @@ func TestSpringBootAppFindsNoDatabaseURL(t *testing.T) {
 		t.Errorf("fix %q", f.Fix)
 	}
 }
+
+func TestNodeLoadsAModuleUnderTheOtherModuleSystem(t *testing.T) {
+	s := limitApp("/app/server.js:3",
+		"const fetch = require('node-fetch');",
+		"              ^",
+		"",
+		"Error [ERR_REQUIRE_ESM]: require() of ES Module /app/node_modules/node-fetch/src/index.js from /app/server.js not supported.",
+		"Instead change the require of index.js in /app/server.js to a dynamic import() which is available in all CommonJS modules.",
+		"    at Object.<anonymous> (/app/server.js:3:15) {",
+		"  code: 'ERR_REQUIRE_ESM'",
+		"}",
+		"Node.js v18.20.8")
+	s.Pods[0].Spec.Containers[0].Image = "node:18-slim"
+	f := only(t, Diagnose(s))
+	expect(t, f, "KD454", "Deployment shop/web", "/app/server.js, which is CommonJS, require()s node-fetch, a package published as ES modules only", "the image runs Node.js 18")
+	if !strings.HasPrefix(f.Fix, "Pin node-fetch to its last CommonJS major") {
+		t.Errorf("fix %q", f.Fix)
+	}
+	s.Logs[0].Lines = []string{"/app/index.js:1", "import express from 'express';", "^^^^^^", "", "SyntaxError: Cannot use import statement outside a module"}
+	expect(t, only(t, Diagnose(s)), "KD454", "Deployment shop/web", `/app/index.js uses ES module syntax (import), and Node.js loads it as CommonJS`)
+	s.Logs[0].Lines = []string{"file:///app/index.js:1", "const express = require('express');", "ReferenceError: require is not defined in ES module scope, you can use import instead"}
+	expect(t, only(t, Diagnose(s)), "KD454", "Deployment shop/web", `/app/index.js calls require(), and Node.js loads it as an ES module`)
+}
