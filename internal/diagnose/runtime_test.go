@@ -327,3 +327,15 @@ func TestImagesPythonIsOlderThanTheAppsCode(t *testing.T) {
 		}
 	}
 }
+
+func TestImagesRubyIsNotTheGemfiles(t *testing.T) {
+	s := limitApp("Your Ruby version is 3.2.6, but your Gemfile specified 3.4.1")
+	s.Pods[0].Spec.Containers[0].Image = "ruby:3.2-slim"
+	f := only(t, Diagnose(s))
+	expect(t, f, "KD467", "Deployment shop/web", "Gemfile asks for Ruby 3.4.1 and the image runs Ruby 3.2.6; the image is ruby:3.2-slim")
+	if !strings.Contains(f.Fix, "ruby:3.4.1") {
+		t.Errorf("fix %q", f.Fix)
+	}
+	s.Logs[0].Lines = []string{"Your Ruby version is 3.3.6, but your Gemfile specified ~> 3.4.0"}
+	expect(t, only(t, Diagnose(s)), "KD467", "Deployment shop/web", "asks for Ruby ~> 3.4.0")
+}

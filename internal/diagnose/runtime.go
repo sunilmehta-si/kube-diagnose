@@ -661,3 +661,20 @@ func pyTooOld(p kube.Pod, cs kube.ContainerStatus, lines []string, ev []Evidence
 	return newProblem(p, cs.Name, "KD465", "Image's Python is older than the app's code", Critical,
 		fmt.Sprintf("%s%s; its log says: %q", cause, initNote(p, cs.Name), clip(line, 200)), "pyold|"+needs, fix, append(ev, envEvidence(p, cs.Name))...)
 }
+
+// reRubyVersion is Bundler refusing to run because the image's Ruby is not the one the Gemfile names.
+var reRubyVersion = regexp.MustCompile(`Your Ruby version is ([\d.]+), but your Gemfile specified ([\d.~>= ]+)`)
+
+// rubyVersion is KD467: the image's Ruby is not the release the app's Gemfile asks for.
+func rubyVersion(p kube.Pod, cs kube.ContainerStatus, lines []string, ev []Evidence) *problem {
+	line, m := lastMatch(lines, reRubyVersion)
+	if m == nil {
+		return nil
+	}
+	c, _ := containerSpec(p, cs.Name)
+	want := strings.TrimSpace(m[2])
+	cause := fmt.Sprintf("container %s exits because Bundler refuses to run: the app's Gemfile asks for Ruby %s and the image runs Ruby %s; the image is %s", cs.Name, want, m[1], c.Image)
+	fix := fmt.Sprintf("Build the image FROM the Ruby the Gemfile names (ruby:%s), or change the Gemfile's ruby line (and .ruby-version) to the image's Ruby and bundle again.", strings.TrimLeft(want, "~>= "))
+	return newProblem(p, cs.Name, "KD467", "Image's Ruby is not the Gemfile's", Critical,
+		fmt.Sprintf("%s%s; its log says: %q", cause, initNote(p, cs.Name), clip(line, 200)), "ruby|"+want, fix, append(ev, envEvidence(p, cs.Name))...)
+}

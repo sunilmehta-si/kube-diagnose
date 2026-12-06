@@ -52,6 +52,7 @@
   both releases (KD465).
 - npm, yarn or pnpm finding no package.json in the working directory, or no script by the name the command runs
   (KD466).
+- A Ruby image whose release is not the one the Gemfile names, with both (KD467).
 
 ### Changed
 - A probe answered 400 or 403 because the app refuses its Host header, the pod's IP, names the framework from the
