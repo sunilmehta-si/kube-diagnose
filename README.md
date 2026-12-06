@@ -167,8 +167,25 @@ none, a GPU that is allocated without its driver in the container (the nvidia Ru
 named), the GPU's own memory running out, which no memory limit changes, vLLM's context length that does not fit in the
 GPU memory left after the weights (with the --max-model-len that does), a download the Hugging Face Hub refuses for want
 of a token or of access to a gated model, a Hub the pod cannot reach, and a model larger than the memory the container
-may use. A kind cluster has no GPU, so these rules are held by unit tests on the servers' own messages, not by the
-fault suite.
+may use. It names a node driver older than the image's CUDA (with the nodes whose driver supports it, from GPU feature
+discovery's labels), a GPU newer than the framework was built for, bfloat16 on a GPU older than Ampere, a tensor
+parallel size the container's GPUs do not fit, a model file left incomplete by a cut-off download, and a server release
+older than the model's architecture. A kind cluster has no GPU, so these rules are held by unit tests on the servers'
+own messages, not by the fault suite.
+
+When an app exits because its image is not what it was built for, the finding names the two sides: a Java runtime
+older than the app's classes (both Java releases), a program that needs a newer glibc than the image's release has or
+glibc on Alpine, a Node.js addon or binary built for another platform or NODE_MODULE_VERSION, a .NET app on an image
+without the framework it targets, a PHP image older than the Composer dependencies require or without their
+extensions, a standard-library module the image's Python removed (distutils, imp, PEP 594's dead batteries), a webpack
+4 build that Node.js 17 and newer refuse for its MD4 hash, CommonJS and ES modules that meet the wrong way, and an image
+with no time zone database. It also reads the settings a framework will not start without: Spring Boot's database
+URL, a secret key for Django, Rails or Laravel, the module:attribute an app server is told to serve, migrations
+blocked by a lock or failed run an earlier attempt left, gunicorn killing its workers at its timeout, Elasticsearch's
+bootstrap check finding vm.max_map_count too low, and a probe refused for its Host header (Django's ALLOWED_HOSTS,
+Rails' host authorization, Vite). The fault suite runs the Python and Node.js ones
+(python-module-removed, node-openssl-md4, node-require-in-es-module, node-require-async-module); the rest are held by
+unit tests on the runtimes' own messages.
 
 It also reports what was deleted and has not gone: a namespace stuck Terminating, with the finalizer, the content or
 the unanswering API its own conditions name, and a Deployment, Service or claim that a finalizer still holds; and what
