@@ -326,6 +326,31 @@ var reNeedVar = regexp.MustCompile(`\b([A-Z][A-Z0-9_]{2,})\b['"]?\s+(?:environme
 	`|KeyError: '([A-Z][A-Z0-9_]{2,})'` +
 	`|(?i:environment variable)\s+['"]?([A-Z][A-Z0-9_]{2,})['"]?\s+(?i:is not set|not set|is missing|is required|not found)`)
 
+// envNames is the variables a container sets, from env and from the ConfigMaps and Secrets it loads with envFrom;
+// known is false when an envFrom's keys are not known.
+func envNames(ix *index, p kube.Pod, c kube.Container) (names []string, known bool) {
+	for _, e := range c.Env {
+		names = append(names, e.Name)
+	}
+	for _, src := range c.EnvFrom {
+		kind, ref := "configmap", src.ConfigMapRef
+		if ref == nil {
+			kind, ref = "secret", src.SecretRef
+		}
+		if ref == nil {
+			continue
+		}
+		ks, exists, ok := ix.keySet(kind, p.Metadata.Namespace, ref.Name)
+		if !ok || !exists {
+			return names, false
+		}
+		for _, k := range ks.Keys {
+			names = append(names, src.Prefix+k)
+		}
+	}
+	return names, true
+}
+
 // varNeverSet is KD404: the app exits because a variable it needs is not set, and nothing in the container's env
 // or envFrom sets it. Where it most likely went is named: a variable of a similar name the container does set,
 // another container of the pod that sets it (each container has its own environment), or a ConfigMap or Secret of
@@ -342,26 +367,11 @@ func varNeverSet(ix *index, p kube.Pod, cs kube.ContainerStatus, lines []string,
 	if name == "" || definesVar(c, name) || strings.HasPrefix(name, "KUBERNETES_") || serviceLinkVar(ix, ns, name) {
 		return nil
 	}
-	// What the container does have, from env and from every envFrom; an envFrom whose keys are unknown could hold it.
-	have := []string{}
-	for _, e := range c.Env {
-		have = append(have, e.Name)
-	}
-	for _, src := range c.EnvFrom {
-		kind, ref := "configmap", src.ConfigMapRef
-		if ref == nil {
-			kind, ref = "secret", src.SecretRef
-		}
-		if ref == nil {
-			continue
-		}
-		ks, exists, known := ix.keySet(kind, ns, ref.Name)
-		if !known || !exists {
-			return nil // unknown keys, or a missing object (KD130, KD131, KD235)
-		}
-		for _, k := range ks.Keys {
-			have = append(have, src.Prefix+k)
-		}
+	// What the container does have, from env and from every envFrom; an envFrom whose keys are unknown, or a missing
+	// object (KD130, KD131, KD235), could hold it.
+	have, known := envNames(ix, p, c)
+	if !known {
+		return nil
 	}
 	if slices.Contains(have, name) {
 		return nil

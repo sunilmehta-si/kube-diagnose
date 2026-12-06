@@ -459,31 +459,6 @@ var (
 	reSpringProfiles   = regexp.MustCompile(`\((no profiles are currently active|the profiles? "?([^)"]+?)"? (?:is|are) currently active)\)`)
 )
 
-// envNames is the variables a container sets, from env and from the ConfigMaps and Secrets it loads with envFrom;
-// known is false when an envFrom's keys are not known.
-func envNames(ix *index, p kube.Pod, c kube.Container) (names []string, known bool) {
-	for _, e := range c.Env {
-		names = append(names, e.Name)
-	}
-	for _, src := range c.EnvFrom {
-		kind, ref := "configmap", src.ConfigMapRef
-		if ref == nil {
-			kind, ref = "secret", src.SecretRef
-		}
-		if ref == nil {
-			continue
-		}
-		ks, exists, ok := ix.keySet(kind, p.Metadata.Namespace, ref.Name)
-		if !ok || !exists {
-			return names, false
-		}
-		for _, k := range ks.Keys {
-			names = append(names, src.Prefix+k)
-		}
-	}
-	return names, true
-}
-
 // springDataSource is KD453: a Spring Boot app finds no database URL, so it does not start.
 func springDataSource(ix *index, p kube.Pod, cs kube.ContainerStatus, lines []string, ev []Evidence) *problem {
 	line, m := lastMatch(lines, reSpringDataSource)
