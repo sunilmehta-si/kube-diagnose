@@ -292,3 +292,38 @@ func TestImageHasNoTimeZoneDatabase(t *testing.T) {
 	s.Logs[0].Lines = []string{"load schedule: unknown time zone India/Kolkata"}
 	expect(t, only(t, Diagnose(s)), "KD460", "Deployment shop/web", "time zone India/Kolkata, which is no zone of the time zone database")
 }
+
+func TestImagesPythonIsOlderThanTheAppsCode(t *testing.T) {
+	s := limitApp("Traceback (most recent call last):",
+		`  File "/app/settings.py", line 2, in <module>`,
+		"    import tomllib",
+		"ModuleNotFoundError: No module named 'tomllib'")
+	s.Pods[0].Spec.Containers[0].Image = "python:3.10-slim"
+	f := only(t, Diagnose(s))
+	expect(t, f, "KD465", "Deployment shop/web", "uses module tomllib, which Python 3.11 added, and the image runs Python 3.10")
+	if !strings.Contains(f.Fix, "python:3.11-slim") || !strings.Contains(f.Fix, "tomli") {
+		t.Errorf("fix %q", f.Fix)
+	}
+	s.Pods[0].Spec.Containers[0].Image = "registry.example.com/shop/web:3"
+	for l, want := range map[string]string{
+		"ImportError: cannot import name 'Self' from 'typing' (/usr/local/lib/python3.10/typing.py)": "uses typing.Self, which Python 3.11 added, and the image runs Python 3.10",
+		"TypeError: unsupported operand type(s) for |: 'type' and 'NoneType'":                        "the X | None union in an annotation, which Python 3.10 added",
+		"ERROR: Package 'shop' requires a different Python: 3.9.21 not in '>=3.11'":                  "pip refuses a package whose Requires-Python is >=3.11, and the image runs Python 3.9.21",
+	} {
+		s.Logs[0].Lines = []string{l}
+		expect(t, only(t, Diagnose(s)), "KD465", "Deployment shop/web", want)
+	}
+	// A name typing never had, and a Python that has what is missing, are not this.
+	s.Logs[0].Lines = []string{"ImportError: cannot import name 'Sel' from 'typing' (/usr/local/lib/python3.12/typing.py)"}
+	for _, f := range Diagnose(s).Findings {
+		if f.Rule == "KD465" {
+			t.Errorf("typing never had Sel: %s", f.Cause)
+		}
+	}
+	s.Logs[0].Lines = []string{"ImportError: cannot import name 'Self' from 'typing' (/usr/local/lib/python3.12/typing.py)"}
+	for _, f := range Diagnose(s).Findings {
+		if f.Rule == "KD465" {
+			t.Errorf("Python 3.12 has typing.Self: %s", f.Cause)
+		}
+	}
+}

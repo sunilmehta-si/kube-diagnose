@@ -48,6 +48,8 @@
 - A model file left incomplete by a cut-off download, with the volume that keeps it (KD463).
 - A model server whose release does not know the model's architecture (vLLM, Transformers), with the model and image
   (KD464).
+- An image whose Python is older than the app's code (tomllib, typing.Self, X | None, pip's Requires-Python), with
+  both releases (KD465).
 
 ### Changed
 - A probe answered 400 or 403 because the app refuses its Host header, the pod's IP, names the framework from the

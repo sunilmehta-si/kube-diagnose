@@ -590,3 +590,74 @@ func noZoneinfo(p kube.Pod, cs kube.ContainerStatus, lines []string, ev []Eviden
 	return newProblem(p, cs.Name, "KD459", "Image has no time zone database", Critical,
 		fmt.Sprintf("%s%s; its log says: %q", cause, initNote(p, cs.Name), clip(line, 200)), "zoneinfo", fix, append(ev, envEvidence(p, cs.Name))...)
 }
+
+// pyAdded is what newer Pythons added that code written for them imports, by the release that added it.
+var pyAdded = map[string]string{
+	"tomllib": "3.11", "typing.Self": "3.11", "typing.Never": "3.11", "typing.LiteralString": "3.11", "typing.assert_never": "3.11",
+	"typing.TypeAlias": "3.10", "typing.ParamSpec": "3.10", "typing.Concatenate": "3.10", "typing.TypeGuard": "3.10",
+	"typing.override": "3.12", "typing.TypeIs": "3.13", "typing.ReadOnly": "3.13", "enum.StrEnum": "3.11", "datetime.UTC": "3.11",
+	"itertools.batched": "3.12", "itertools.pairwise": "3.10", "ExceptionGroup": "3.11",
+}
+
+// rePyTooOld is code that a Python older than it was written for cannot run: a module or name it added, the X | None
+// union of 3.10 in an annotation, and pip refusing a package whose Requires-Python the interpreter does not meet.
+var rePyTooOld = regexp.MustCompile(`No module named '(tomllib)'` +
+	`|ImportError: cannot import name '(\w+)' from '(typing|enum|datetime|itertools)'` +
+	`|NameError: name '(ExceptionGroup)' is not defined` +
+	`|(TypeError: unsupported operand type\(s\) for \|: '(?:type|types\.GenericAlias|_GenericAlias)' and '(?:NoneType|type)')` +
+	`|requires a different Python: ([\d.]+) not in '([^']+)'`)
+
+// rePyLib is the interpreter's own library directory in a traceback, which says its release.
+var rePyLib = regexp.MustCompile(`/lib/python(3\.\d+)/`)
+
+// pyTooOld is KD465: the image's Python is older than the release the app's code, or a package it installs, needs.
+func pyTooOld(p kube.Pod, cs kube.ContainerStatus, lines []string, ev []Evidence) *problem {
+	line, m := lastMatch(lines, rePyTooOld)
+	if m == nil {
+		return nil
+	}
+	c, _ := containerSpec(p, cs.Name)
+	runs := ""
+	if v := rePyVersion.FindStringSubmatch(c.Image); v != nil {
+		runs = v[1]
+	}
+	for _, l := range lines {
+		if v := rePyLib.FindStringSubmatch(l); v != nil && runs == "" {
+			runs = v[1]
+		}
+	}
+	var what, needs string
+	switch {
+	case m[1] != "":
+		what, needs = "module tomllib", pyAdded["tomllib"]
+	case m[2] != "":
+		name := m[3] + "." + m[2]
+		if needs = pyAdded[name]; needs == "" {
+			return nil // a name the module never had: the app's own mistake, or another library's
+		}
+		what = name
+	case m[4] != "":
+		what, needs = "ExceptionGroup", pyAdded["ExceptionGroup"]
+	case m[5] != "":
+		what, needs = "the X | None union in an annotation", "3.10"
+	default:
+		runs = m[6]
+		what, needs = "a package whose Requires-Python is "+m[7], strings.TrimLeft(m[7], ">=~ ")
+	}
+	if runs != "" && needs != "" && m[6] == "" && releaseAtLeast(runs, needs) {
+		return nil // the image's Python has it, so the cause is elsewhere
+	}
+	cause := fmt.Sprintf("container %s exits because the app uses %s, which Python %s added, and the image runs", cs.Name, what, needs)
+	if m[6] != "" {
+		cause = fmt.Sprintf("container %s exits because pip refuses %s, and the image runs", cs.Name, what)
+	}
+	if runs != "" {
+		cause += " Python " + runs
+	} else {
+		cause += " an older Python"
+	}
+	cause += "; the image is " + c.Image
+	fix := fmt.Sprintf("Run the app on Python %s or newer (pin it in the image's tag: python:%s-slim), or keep the code and its dependencies to what the image's Python has (typing_extensions and tomli backport most of it).", needs, needs)
+	return newProblem(p, cs.Name, "KD465", "Image's Python is older than the app's code", Critical,
+		fmt.Sprintf("%s%s; its log says: %q", cause, initNote(p, cs.Name), clip(line, 200)), "pyold|"+needs, fix, append(ev, envEvidence(p, cs.Name))...)
+}

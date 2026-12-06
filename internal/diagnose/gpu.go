@@ -439,8 +439,8 @@ func nodeCUDA(n *kube.Node) (cuda, driver string) {
 	return cuda, driver
 }
 
-// cudaAtLeast says whether CUDA release have (12.4) is at least want (12.1).
-func cudaAtLeast(have, want string) bool {
+// releaseAtLeast says whether release have (CUDA 12.4, Python 3.12) is at least want (12.1, 3.11).
+func releaseAtLeast(have, want string) bool {
 	hm, hn, _ := strings.Cut(have, ".")
 	wm, wn, _ := strings.Cut(want, ".")
 	a, _ := strconv.Atoi(hm)
@@ -495,7 +495,7 @@ func cudaDriverOld(ix *index, p kube.Pod, cs kube.ContainerStatus, text string, 
 		var newer []string
 		for i := range ix.s.Nodes {
 			n := &ix.s.Nodes[i]
-			if s, _ := nodeCUDA(n); s != "" && n.Metadata.Name != p.Spec.NodeName && cudaAtLeast(s, needs) {
+			if s, _ := nodeCUDA(n); s != "" && n.Metadata.Name != p.Spec.NodeName && releaseAtLeast(s, needs) {
 				newer = append(newer, n.Metadata.Name)
 			}
 		}
