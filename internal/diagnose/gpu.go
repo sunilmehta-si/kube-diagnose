@@ -3,6 +3,7 @@ package diagnose
 import (
 	"fmt"
 	"regexp"
+	"strconv"
 	"strings"
 
 	"github.com/sunilmehta-si/kube-diagnose/internal/kube"
@@ -404,4 +405,160 @@ func modelNeedsMoreMemory(p kube.Pod, cs kube.ContainerStatus, lines []string, e
 		fix += " With a GPU, the model loads into the GPU's memory instead."
 	}
 	return newProblem(p, cs.Name, "KD346", "Model needs more memory than the container has", Critical, fmt.Sprintf("%s; its log says: %q", cause, clip(line, 200)), "modelmem|"+cs.Name, fix, ev...)
+}
+
+// reCUDADriverOld is a CUDA app whose CUDA is newer than the node's driver supports: PyTorch's driver too old (with
+// the CUDA version the driver supports, 12020 for 12.2), the CUDA runtime's insufficient driver, and the NVIDIA
+// container toolkit's refusal to start an image whose NVIDIA_REQUIRE_CUDA the driver does not meet.
+var reCUDADriverOld = regexp.MustCompile(`The NVIDIA driver on your system is too old \(found version (\d+)\)` +
+	`|(CUDA driver version is insufficient for CUDA runtime version)` +
+	`|unsatisfied condition: cuda\s*>=\s*([\d.]+)`)
+
+// reImageCUDA is the CUDA release an image's tag names: nvidia/cuda:12.4.1-runtime, pytorch:2.5.1-cuda12.4, cu121.
+var reImageCUDA = regexp.MustCompile(`cuda[:-]?(\d{2})\.(\d)|\bcu(\d{2})(\d)\b`)
+
+// nodeCUDA is the CUDA release a node's driver supports and its driver version, from the labels NVIDIA's GPU
+// feature discovery sets; "" when the node has none.
+func nodeCUDA(n *kube.Node) (cuda, driver string) {
+	if n == nil {
+		return "", ""
+	}
+	l := n.Metadata.Labels
+	for _, pre := range []string{"nvidia.com/cuda.runtime-version.", "nvidia.com/cuda.runtime."} {
+		if l[pre+"major"] != "" {
+			cuda = l[pre+"major"] + "." + l[pre+"minor"]
+			break
+		}
+	}
+	for _, k := range []string{"nvidia.com/cuda.driver-version.full", "nvidia.com/cuda.driver-version.major", "nvidia.com/cuda.driver.major"} {
+		if l[k] != "" {
+			driver = l[k]
+			break
+		}
+	}
+	return cuda, driver
+}
+
+// cudaAtLeast says whether CUDA release have (12.4) is at least want (12.1).
+func cudaAtLeast(have, want string) bool {
+	hm, hn, _ := strings.Cut(have, ".")
+	wm, wn, _ := strings.Cut(want, ".")
+	a, _ := strconv.Atoi(hm)
+	b, _ := strconv.Atoi(wm)
+	if a != b {
+		return a > b
+	}
+	x, _ := strconv.Atoi(hn)
+	y, _ := strconv.Atoi(wn)
+	return x >= y
+}
+
+// cudaDriverOld is KD456: the image's CUDA is newer than the node's NVIDIA driver supports. From the log, or from
+// the container runtime's message when the toolkit refused to start it.
+func cudaDriverOld(ix *index, p kube.Pod, cs kube.ContainerStatus, text string, ev []Evidence) *problem {
+	m := reCUDADriverOld.FindStringSubmatch(text)
+	if m == nil {
+		return nil
+	}
+	c, _ := containerSpec(p, cs.Name)
+	node := findNode(ix, p.Spec.NodeName)
+	supports, driver := nodeCUDA(node)
+	if m[1] != "" {
+		if n, err := strconv.Atoi(m[1]); err == nil {
+			supports = fmt.Sprintf("%d.%d", n/1000, n%1000/10)
+		}
+	}
+	needs := m[3]
+	if needs == "" {
+		if t := reImageCUDA.FindStringSubmatch(c.Image); t != nil {
+			needs = t[1] + t[3] + "." + t[2] + t[4]
+		}
+	}
+	cause := fmt.Sprintf("container %s cannot use its GPU because the CUDA it was built with", cs.Name)
+	if needs != "" {
+		cause += " (" + needs + ")"
+	}
+	cause += fmt.Sprintf(" is newer than the NVIDIA driver on %s supports", orNode(p.Spec.NodeName))
+	if supports != "" {
+		cause += " (CUDA " + supports
+		if driver != "" {
+			cause += ", driver " + driver
+		}
+		cause += ")"
+	}
+	if m[3] != "" {
+		cause += ": the NVIDIA container toolkit refuses to start an image whose NVIDIA_REQUIRE_CUDA the driver does not meet"
+	}
+	cause += "; the image is " + c.Image
+	fix := "Run an image built for a CUDA the node's driver supports (PyTorch publishes a wheel for each CUDA release, cu121, cu124), or upgrade the node's driver (the GPU operator's driver version)."
+	if needs != "" && ix.read("nodes") {
+		var newer []string
+		for i := range ix.s.Nodes {
+			n := &ix.s.Nodes[i]
+			if s, _ := nodeCUDA(n); s != "" && n.Metadata.Name != p.Spec.NodeName && cudaAtLeast(s, needs) {
+				newer = append(newer, n.Metadata.Name)
+			}
+		}
+		if len(newer) > 0 {
+			who := "node " + newer[0] + " has"
+			if len(newer) > 1 {
+				who = "nodes " + strings.Join(newer, ", ") + " have"
+			}
+			cause += fmt.Sprintf("; %s a driver that supports CUDA %s", who, needs)
+			fix += " Meanwhile a nodeSelector on nvidia.com/cuda.runtime-version.major (from GPU feature discovery) keeps the pod on nodes whose driver supports it."
+		}
+	}
+	line := m[0]
+	for _, l := range strings.Split(text, "\n") {
+		if strings.Contains(l, m[0]) {
+			line = l
+			break
+		}
+	}
+	return newProblem(p, cs.Name, "KD456", "Node's NVIDIA driver is older than the image's CUDA", Critical,
+		fmt.Sprintf("%s; it says: %q", cause, clip(line, 200)), "cudadriver|"+p.Spec.NodeName, fix, ev...)
+}
+
+// reGPUArch is a GPU newer than the CUDA kernels the app's framework was built with: no kernel image for the device,
+// and PyTorch's warning that names the GPU, its compute capability, and the ones the build supports.
+var (
+	reGPUArch        = regexp.MustCompile(`no kernel image is available for execution on the device|cudaErrorNoKernelImageForDevice|(NVIDIA [^,]+?) with CUDA capability (sm_\d+) is not compatible with the current PyTorch installation`)
+	reGPUArchSupport = regexp.MustCompile(`current PyTorch install supports CUDA capabilities ((?:sm_\d+ ?)+)`)
+)
+
+// gpuArchUnsupported is KD457: the framework in the image has no CUDA kernels for the node's GPU.
+func gpuArchUnsupported(ix *index, p kube.Pod, cs kube.ContainerStatus, lines []string, ev []Evidence) *problem {
+	line, m := lastMatch(lines, reGPUArch)
+	if m == nil {
+		return nil
+	}
+	var gpu, sm, supports string
+	for _, l := range lines {
+		if a := reGPUArch.FindStringSubmatch(l); a != nil && a[1] != "" {
+			gpu, sm, line = a[1], a[2], l
+		}
+		if s := reGPUArchSupport.FindStringSubmatch(l); s != nil {
+			supports = strings.TrimSpace(s[1])
+		}
+	}
+	c, _ := containerSpec(p, cs.Name)
+	if gpu == "" {
+		if n := findNode(ix, p.Spec.NodeName); n != nil {
+			gpu = n.Metadata.Labels["nvidia.com/gpu.product"]
+		}
+	}
+	cause := fmt.Sprintf("container %s cannot run on its GPU because the framework in the image has no CUDA kernels built for it", cs.Name)
+	if gpu != "" {
+		cause += fmt.Sprintf(": the node's GPU is %s", gpu)
+		if sm != "" {
+			cause += fmt.Sprintf(" (compute capability %s)", sm)
+		}
+	}
+	if supports != "" {
+		cause += fmt.Sprintf(", and the build supports %s", supports)
+	}
+	cause += "; the image is " + c.Image
+	fix := "Run a build of the framework that includes the GPU's compute capability (a newer PyTorch, or its wheel for a newer CUDA: Blackwell GPUs need CUDA 12.8 builds), or keep the pod on GPUs the build supports with a nodeSelector on nvidia.com/gpu.product."
+	return newProblem(p, cs.Name, "KD457", "Image's framework has no CUDA kernels for the node's GPU", Critical,
+		fmt.Sprintf("%s; its log says: %q", cause, clip(line, 200)), "gpuarch|"+gpu, fix, ev...)
 }

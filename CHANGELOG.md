@@ -33,6 +33,10 @@
   one with top-level await (ERR_REQUIRE_ASYNC_MODULE), import in a CommonJS file, require() in an ES module (KD454).
 - A web framework with no secret key: Django's SECRET_KEY, Rails' secret_key_base or master key (and a master key
   that does not decrypt), Laravel's APP_KEY; a Secret with the key that the container does not load is named (KD455).
+- A GPU image whose CUDA is newer than the node's NVIDIA driver supports, from PyTorch, the CUDA runtime or the
+  container toolkit's refusal to start it, with the nodes whose driver supports it (KD456).
+- A framework build with no CUDA kernels for the node's GPU (no kernel image is available), with the GPU, its compute
+  capability and the ones the build supports (KD457).
 
 ### Changed
 - A probe answered 400 or 403 because the app refuses its Host header, the pod's IP, names the framework from the

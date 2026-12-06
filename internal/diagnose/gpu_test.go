@@ -212,3 +212,44 @@ func TestModelNeedsMoreMemoryThanTheContainerHas(t *testing.T) {
 	f = only(t, Diagnose(s))
 	expect(t, f, "KD346", "Deployment shop/llm", "it has no memory limit, so that is what node node-1 has free")
 }
+
+func TestNodesNVIDIADriverIsOlderThanTheImagesCUDA(t *testing.T) {
+	s := modelServer("Traceback (most recent call last):",
+		"RuntimeError: The NVIDIA driver on your system is too old (found version 12020). Please update your GPU driver by downloading and installing a new version from the URL: http://www.nvidia.com/Download/index.aspx Alternatively, go to: https://pytorch.org to install a PyTorch version that has been compiled with your version of the CUDA driver.")
+	s.Pods[0].Spec.Containers[0].Image = "docker.io/pytorch/pytorch:2.9.1-cuda12.8-cudnn9-runtime"
+	s.Pods[0].Spec.Containers[0].Resources.Limits = map[string]string{"nvidia.com/gpu": "1"}
+	s.Nodes[0].Metadata.Labels["nvidia.com/cuda.driver-version.full"] = "535.230.02"
+	n2 := node("gpu-2", "8", "32Gi")
+	n2.Metadata.Labels["nvidia.com/cuda.runtime-version.major"], n2.Metadata.Labels["nvidia.com/cuda.runtime-version.minor"] = "12", "9"
+	s.Nodes = append(s.Nodes, n2)
+	f := only(t, Diagnose(s))
+	expect(t, f, "KD456", "Deployment shop/llm", "the CUDA it was built with (12.8) is newer than the NVIDIA driver on node node-1 supports (CUDA 12.2, driver 535.230.02)", "node gpu-2 has a driver that supports CUDA 12.8")
+	if !strings.Contains(f.Fix, "cu124") || !strings.Contains(f.Fix, "nvidia.com/cuda.runtime-version.major") {
+		t.Errorf("fix %q", f.Fix)
+	}
+	s.Logs[0].Lines = []string{"CUDA error: CUDA driver version is insufficient for CUDA runtime version"}
+	expect(t, only(t, Diagnose(s)), "KD456", "Deployment shop/llm", "(12.8) is newer than the NVIDIA driver on node node-1 supports")
+
+	// The toolkit refuses to start the container.
+	p := &s.Pods[0]
+	p.Status.ContainerStatuses[0].LastTerminationState.Terminated.Reason = "StartError"
+	p.Status.ContainerStatuses[0].LastTerminationState.Terminated.ExitCode = 128
+	p.Status.ContainerStatuses[0].LastTerminationState.Terminated.Message = "failed to create containerd task: failed to create shim task: OCI runtime create failed: runc create failed: unable to start container process: error during container init: error running prestart hook #0: exit status 1, stdout: , stderr: Auto-detected mode as 'legacy'\nnvidia-container-cli: requirement error: unsatisfied condition: cuda>=12.8, please update your driver to a newer version, or use an earlier cuda container: unknown"
+	s.Logs = nil
+	expect(t, only(t, Diagnose(s)), "KD456", "Deployment shop/llm", "(12.8) is newer than the NVIDIA driver", "the NVIDIA container toolkit refuses to start an image whose NVIDIA_REQUIRE_CUDA the driver does not meet")
+}
+
+func TestImagesFrameworkHasNoCUDAKernelsForTheGPU(t *testing.T) {
+	s := modelServer("/usr/local/lib/python3.12/site-packages/torch/cuda/__init__.py:287: UserWarning:",
+		"NVIDIA B200 with CUDA capability sm_100 is not compatible with the current PyTorch installation.",
+		"The current PyTorch install supports CUDA capabilities sm_50 sm_60 sm_70 sm_75 sm_80 sm_86 sm_90.",
+		"RuntimeError: CUDA error: no kernel image is available for execution on the device")
+	f := only(t, Diagnose(s))
+	expect(t, f, "KD457", "Deployment shop/llm", "the node's GPU is NVIDIA B200 (compute capability sm_100), and the build supports sm_50 sm_60 sm_70 sm_75 sm_80 sm_86 sm_90")
+	if !strings.Contains(f.Fix, "CUDA 12.8") || !strings.Contains(f.Fix, "nvidia.com/gpu.product") {
+		t.Errorf("fix %q", f.Fix)
+	}
+	s.Logs[0].Lines = []string{"RuntimeError: CUDA error: no kernel image is available for execution on the device"}
+	s.Nodes[0].Metadata.Labels["nvidia.com/gpu.product"] = "NVIDIA-RTX-PRO-6000-Blackwell"
+	expect(t, only(t, Diagnose(s)), "KD457", "Deployment shop/llm", "the node's GPU is NVIDIA-RTX-PRO-6000-Blackwell")
+}

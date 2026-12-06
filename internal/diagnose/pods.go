@@ -1174,6 +1174,9 @@ func startError(ix *index, p kube.Pod, cs kube.ContainerStatus, msg string) *pro
 	if pr := subPathOntoFile(ix, p, cs.Name, msg, ev); pr != nil {
 		return pr
 	}
+	if pr := cudaDriverOld(ix, p, cs, msg, ev); pr != nil {
+		return pr
+	}
 	if pr := appArmorNotLoaded(p, cs, msg, ev); pr != nil {
 		return pr
 	}
@@ -1421,6 +1424,12 @@ func crash(ix *index, p kube.Pod, cs kube.ContainerStatus) *problem {
 		return pr
 	}
 	if pr := heapExhausted(p, cs, log.Lines, ev); pr != nil {
+		return pr
+	}
+	if pr := cudaDriverOld(ix, p, cs, strings.Join(log.Lines, "\n"), ev); pr != nil {
+		return pr
+	}
+	if pr := gpuArchUnsupported(ix, p, cs, log.Lines, ev); pr != nil {
 		return pr
 	}
 	if pr := noGPU(ix, p, cs, log.Lines, ev); pr != nil {
