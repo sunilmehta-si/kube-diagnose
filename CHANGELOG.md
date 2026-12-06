@@ -1,5 +1,81 @@
 # Changelog
 
+## [0.24.0] - 2026-12-06
+
+- The fault suite's committed run (47625014557): kube-diagnose names the root cause in its first finding, with the
+  exact rule and object, for 320 of 322 faults and raises no false alarm; k8sgpt v0.4.41 names 36, 12 of them first.
+  The two misses are the MongoDB scenarios, whose server refuses the runner's kernel (KD446).
+
+### Added
+- 26 rules, 345 in all (`docs/rules.md`).
+- Rules for the app's runtime, when the image is not what the app was built for:
+  - a Java runtime older than the app's classes, with both Java releases (KD406);
+  - a program that needs a newer glibc than the image's, with the glibc of the image's release, or glibc on an Alpine
+    (musl) image (KD407);
+  - a compiled module built for another platform or runtime: a Node.js addon for another NODE_MODULE_VERSION, a
+    binary built on macOS or Windows, sharp for another platform, another word size (KD408);
+  - a JVM that cannot find the app's main class on its classpath, or a jar with no Main-Class, as Spring Boot's plain
+    jar (KD409).
+- A migration blocked by what an earlier run left: Liquibase's changelog lock and whether its holder still runs,
+  golang-migrate's dirty version, Flyway's and Prisma's failed migration, Rails' ConcurrentMigrationError; replicas
+  that each migrate at start are named (KD447).
+- Elasticsearch's or OpenSearch's bootstrap check finding a limit too low: vm.max_map_count on the node (and an
+  init container that sets it without privilege), or the runtime's open files, threads or locked memory (KD356). A
+  container's securityContext.privileged is now read.
+- A webpack 4 build that Node.js 17 and newer refuse for its MD4 hash (error:0308010C), with the image's Node.js
+  release (KD448).
+- Gunicorn killing its workers at its timeout, so probes fail: the timeout, the workers killed, and whether they were
+  loading the app or blocked on a slow request (KD449).
+- An import of a standard-library module the image's Python removed (distutils and imp in 3.12, PEP 594's in 3.13),
+  with the image's Python and the package that imports it (KD450); a module Python never had stays KD401.
+- A .NET app on an image without the framework it targets: the version it needs and the ones the image has, and a
+  runtime image that lacks ASP.NET Core (KD451).
+- A PHP image older than the app's Composer dependencies require, or without the extensions they or the code need
+  (KD452).
+- A Spring Boot app with no database URL: the active profiles, and a variable set under another name than
+  SPRING_DATASOURCE_URL (KD453).
+- A Node.js app whose CommonJS and ES modules meet the wrong way: an ES-only package require()d (ERR_REQUIRE_ESM), or
+  one with top-level await (ERR_REQUIRE_ASYNC_MODULE), import in a CommonJS file, require() in an ES module (KD454).
+- A web framework with no secret key: Django's SECRET_KEY, Rails' secret_key_base or master key (and a master key
+  that does not decrypt), Laravel's APP_KEY; a Secret with the key that the container does not load is named (KD455).
+- A GPU image whose CUDA is newer than the node's NVIDIA driver supports, from PyTorch, the CUDA runtime or the
+  container toolkit's refusal to start it, with the nodes whose driver supports it (KD456).
+- A framework build with no CUDA kernels for the node's GPU (no kernel image is available), with the GPU, its compute
+  capability and the ones the build supports (KD457).
+- A Python app server that cannot import the module:attribute its command names (uvicorn, gunicorn, Flask), with the
+  working directory Python looks from; a ModuleNotFoundError for that module is no longer read as a missing package
+  (KD458).
+- An image with no time zone database for the zone the app loads, from Go and Python's zoneinfo, with the TZ variable
+  (KD459), and a zone name that is no zone of the database (KD460).
+- A model in bfloat16 on a GPU older than Ampere, with the GPU and its compute capability (KD461).
+- A model server whose tensor and pipeline parallel sizes need more GPUs than the container requests, or do not
+  divide the model's attention heads (KD462).
+- A model file left incomplete by a cut-off download, with the volume that keeps it (KD463).
+- A model server whose release does not know the model's architecture (vLLM, Transformers), with the model and image
+  (KD464).
+- An image whose Python is older than the app's code (tomllib, typing.Self, X | None, pip's Requires-Python), with
+  both releases (KD465).
+- npm, yarn or pnpm finding no package.json in the working directory, or no script by the name the command runs
+  (KD466).
+- A Ruby image whose release is not the one the Gemfile names, with both (KD467).
+
+### Changed
+- KD401 reads Bundler's GemNotFound, with the container's BUNDLE_WITHOUT and BUNDLE_PATH.
+- KD413 reads a PostgreSQL server without TLS as lib/pq, pgx, JDBC, node-postgres and asyncpg report it, not only
+  libpq, and MySQL refusing a connection without TLS (require_secure_transport).
+- A probe answered 400 or 403 because the app refuses its Host header, the pod's IP, names the framework from the
+  log: Django's ALLOWED_HOSTS, Rails' host authorization, Vite's dev server (KD112, KD120).
+- A name DNS does not know is read as nginx (its upstreams and resolver), HAProxy, MySQL's and MariaDB's clients,
+  redis-py, librdkafka, the Kafka Java client and Npgsql report it, so a missing Service behind them is named (KD121
+  and the rules that follow a lookup).
+
+### Fault suite
+- node 24.22.3 pinned by digest. New scenarios: python-module-removed (KD450), node-openssl-md4 (KD448),
+  node-require-in-es-module and node-require-async-module (KD454), npm-no-package-json and npm-missing-script
+  (KD466).
+- The fault job may run 60 minutes, not 40: with 322 scenarios it took 19 to 35, and two runs (one on main on
+  2026-12-05) were cancelled at 40 before they scored.
+
 ## [0.23.0] - 2026-12-05
 
 - The fault suite's committed run (47487536222): kube-diagnose names the root cause in its first finding, with the

@@ -14,11 +14,11 @@
           "Sensitive": [
             {
               "Unmasked": "kd-statefulset-missing-service",
-              "Masked": "JC91SUNuelQnTnBLJWFKQ3x3aS4pcE9vMm1hbG5m"
+              "Masked": "MCY7bipDLU5Pb1VaQ2l2RHRRYSdqdlsvKHUmcCwt"
             },
             {
               "Unmasked": "db-headless",
-              "Masked": "fD9VPDFYdjhzOHg="
+              "Masked": "azppMmt6PjljTV8="
             }
           ]
         }

@@ -1,0 +1,14 @@
+{
+  "namespace": "kd-python-module-removed",
+  "description": "The worker Deployment imports an installed package, legacyver, that imports distutils, which Python 3.12 removed from the standard library; the image runs Python 3.14, so it exits with ModuleNotFoundError.",
+  "rule": "KD450",
+  "object": "Deployment/worker",
+  "keywords": [
+    [
+      "distutils"
+    ],
+    [
+      "3.12"
+    ]
+  ]
+}

@@ -140,3 +140,50 @@ func kernelAtLeast(k, v string) bool {
 	}
 	return true
 }
+
+// reBootstrapCheck is Elasticsearch's (and OpenSearch's, and SonarQube's embedded one) refusal to start in production
+// mode under a limit of the node or the container that is too low: the kernel's memory map areas, open files, threads,
+// or locked memory when bootstrap.memory_lock asks for it.
+var reBootstrapCheck = regexp.MustCompile(`max virtual memory areas vm\.max_map_count \[(\d+)\] is too low, increase to at least \[(\d+)\]` +
+	`|max file descriptors \[(\d+)\] for \S+ process is too low, increase to at least \[(\d+)\]` +
+	`|max number of threads \[(\d+)\] for user \[[^\]]*\] is too low, increase to at least \[(\d+)\]` +
+	`|(memory locking requested for \S+ process but memory is not locked)`)
+
+// searchBootstrap is KD356: Elasticsearch or OpenSearch exits at start because a bootstrap check finds a limit too low.
+func searchBootstrap(p kube.Pod, cs kube.ContainerStatus, lines []string, ev []Evidence) *problem {
+	line, m := lastMatch(lines, reBootstrapCheck)
+	if m == nil {
+		return nil
+	}
+	node := orNode(p.Spec.NodeName)
+	var cause, fix, key string
+	switch {
+	case m[1] != "":
+		key = "maxmap|" + p.Spec.NodeName
+		cause = fmt.Sprintf("container %s exits at start because its bootstrap check finds the kernel's vm.max_map_count on %s at %s, and it needs at least %s memory map areas for its index files", cs.Name, node, m[1], m[2])
+		fix = fmt.Sprintf("Raise vm.max_map_count to %s on the nodes that run it: in the node's image or a privileged DaemonSet, or a privileged init container that runs sysctl -w vm.max_map_count=%s (the Elastic and OpenSearch charts have one). It is not a namespaced sysctl, so securityContext.sysctls cannot set it. Or set node.store.allow_mmap: false, which needs none.", m[2], m[2])
+		for _, ic := range p.Spec.InitContainers {
+			if strings.Contains(strings.Join(append(append([]string{}, ic.Command...), ic.Args...), " "), "max_map_count") {
+				if ic.SecurityContext == nil || ic.SecurityContext.Privileged == nil || !*ic.SecurityContext.Privileged {
+					cause += fmt.Sprintf("; init container %s sets it, but is not privileged, so the kernel refuses the write", ic.Name)
+				} else {
+					cause += fmt.Sprintf("; init container %s sets it, so look at its log", ic.Name)
+				}
+				break
+			}
+		}
+	case m[3] != "":
+		key = "esnofile"
+		cause = fmt.Sprintf("container %s exits at start because its bootstrap check finds its limit of open files at %s, and it needs at least %s; the limit comes from the container runtime on %s, not from the pod", cs.Name, m[3], m[4], node)
+		fix = fmt.Sprintf("Raise the container runtime's open-files limit on the node (LimitNOFILE in containerd's systemd unit, or its default rlimits) to %s or more; Kubernetes has no field for it.", m[4])
+	case m[5] != "":
+		key = "esnproc"
+		cause = fmt.Sprintf("container %s exits at start because its bootstrap check finds its limit of threads at %s, and it needs at least %s; the limit comes from the container runtime on %s", cs.Name, m[5], m[6], node)
+		fix = fmt.Sprintf("Raise the container runtime's process limit on the node (LimitNPROC in containerd's systemd unit) to %s or more.", m[6])
+	default:
+		key = "esmemlock"
+		cause = fmt.Sprintf("container %s exits at start because bootstrap.memory_lock is set and it could not lock its memory: the container's memlock limit, from the container runtime on %s, is too low", cs.Name, node)
+		fix = "Set bootstrap.memory_lock to false (on Kubernetes the usual answer: memory limits and no swap already keep the heap in memory), or raise the runtime's memlock limit on the node (LimitMEMLOCK=infinity) and give the container IPC_LOCK."
+	}
+	return newProblem(p, cs.Name, "KD356", "Search server's bootstrap check finds a limit too low", Critical, fmt.Sprintf("%s; its log says: %q", cause, clip(line, 220)), key, fix, ev...)
+}

@@ -4,7 +4,7 @@
   "namespaces": [
     "kd-mongo-replica-set-unreachable-members"
   ],
-  "collectedAt": "2026-12-05 06:30 UTC",
+  "collectedAt": "2026-12-06 08:07 UTC",
   "findings": [],
   "checked": {
     "pods": 2,

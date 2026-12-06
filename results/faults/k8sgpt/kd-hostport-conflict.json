@@ -2,7 +2,7 @@
   "provider": "",
   "errors": null,
   "status": "ProblemDetected",
-  "problems": 3,
+  "problems": 2,
   "results": [
     {
       "kind": "Deployment",
@@ -14,25 +14,11 @@
           "Sensitive": [
             {
               "Unmasked": "kd-hostport-conflict",
-              "Masked": "Zzh8T11nfXF1eHZmcD9kMVBBR1I="
+              "Masked": "MSMqNzZQbSF7SDVYPUJDTXQ4P2w="
             },
             {
               "Unmasked": "web",
-              "Masked": "NHZ6"
-            }
-          ]
-        },
-        {
-          "Text": "Deployment kd-hostport-conflict/web has condition Progressing=False, reason ProgressDeadlineExceeded: ReplicaSet \"web-7d46598d5d\" has timed out progressing.",
-          "KubernetesDoc": "",
-          "Sensitive": [
-            {
-              "Unmasked": "kd-hostport-conflict",
-              "Masked": "JEwzMVQ4UTA1TTdmQkhdSkZBWC0="
-            },
-            {
-              "Unmasked": "web",
-              "Masked": "Sj9m"
+              "Masked": "Kmk0"
             }
           ]
         }
@@ -42,7 +28,7 @@
     },
     {
       "kind": "Pod",
-      "name": "kd-hostport-conflict/web-7d46598d5d-2rwh9",
+      "name": "kd-hostport-conflict/web-7d46598d5d-kq99h",
       "error": [
         {
           "Text": "0/1 nodes are available: 1 node(s) didn't have free ports for the requested pod ports. preemption: 0/1 nodes are available: 1 No preemption victims found for incoming pod.",

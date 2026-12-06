@@ -4,7 +4,7 @@
   "namespaces": [
     "kd-indexed-job-index-fails"
   ],
-  "collectedAt": "2026-12-05 06:26 UTC",
+  "collectedAt": "2026-12-06 08:04 UTC",
   "findings": [
     {
       "rule": "KD110",
@@ -21,20 +21,20 @@
           "object": {
             "kind": "Pod",
             "namespace": "kd-indexed-job-index-fails",
-            "name": "shard-1-4x7wq"
+            "name": "shard-1-7gm8h"
           },
           "what": "container shard exited with code 3 (Error)",
-          "command": "kubectl get pod shard-1-4x7wq -n kd-indexed-job-index-fails -o jsonpath='{.status.containerStatuses[?(@.name==\"shard\")].state.terminated}'"
+          "command": "kubectl get pod shard-1-7gm8h -n kd-indexed-job-index-fails -o jsonpath='{.status.containerStatuses[?(@.name==\"shard\")].state.terminated}'"
         },
         {
           "object": {
             "kind": "Pod",
             "namespace": "kd-indexed-job-index-fails",
-            "name": "shard-1-4x7wq"
+            "name": "shard-1-7gm8h"
           },
           "what": "last lines of container shard's log (current run)",
           "detail": "shard 1: input /data/part-1.csv not found",
-          "command": "kubectl logs shard-1-4x7wq -n kd-indexed-job-index-fails -c shard --tail=20"
+          "command": "kubectl logs shard-1-7gm8h -n kd-indexed-job-index-fails -c shard --tail=20"
         },
         {
           "object": {
@@ -51,7 +51,7 @@
         {
           "kind": "Pod",
           "namespace": "kd-indexed-job-index-fails",
-          "name": "shard-1-4x7wq"
+          "name": "shard-1-7gm8h"
         }
       ]
     }

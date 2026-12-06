@@ -1,0 +1,43 @@
+{
+  "provider": "",
+  "errors": null,
+  "status": "ProblemDetected",
+  "problems": 2,
+  "results": [
+    {
+      "kind": "Deployment",
+      "name": "kd-node-require-async-module/web",
+      "error": [
+        {
+          "Text": "Deployment kd-node-require-async-module/web has 1 replicas but 0 are available with status running",
+          "KubernetesDoc": "",
+          "Sensitive": [
+            {
+              "Unmasked": "kd-node-require-async-module",
+              "Masked": "PGhdbVVyLWw9QWM/XmVBXlNmY0dyeHhGMGw5Nw=="
+            },
+            {
+              "Unmasked": "web",
+              "Masked": "KUVU"
+            }
+          ]
+        }
+      ],
+      "details": "",
+      "parentObject": ""
+    },
+    {
+      "kind": "Pod",
+      "name": "kd-node-require-async-module/web-fcc5d688-ltgjn",
+      "error": [
+        {
+          "Text": "the termination reason is Error exitCode=1 container=web pod=web-fcc5d688-ltgjn",
+          "KubernetesDoc": "",
+          "Sensitive": []
+        }
+      ],
+      "details": "",
+      "parentObject": "Deployment/web"
+    }
+  ]
+}

@@ -4,7 +4,7 @@
   "namespaces": [
     "kd-gateway-route-service-name-near"
   ],
-  "collectedAt": "2026-12-05 06:24 UTC",
+  "collectedAt": "2026-12-06 08:03 UTC",
   "findings": [
     {
       "rule": "KD362",

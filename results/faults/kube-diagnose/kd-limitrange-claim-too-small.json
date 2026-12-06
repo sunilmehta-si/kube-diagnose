@@ -4,7 +4,7 @@
   "namespaces": [
     "kd-limitrange-claim-too-small"
   ],
-  "collectedAt": "2026-12-05 06:28 UTC",
+  "collectedAt": "2026-12-06 08:06 UTC",
   "findings": [
     {
       "rule": "KD174",

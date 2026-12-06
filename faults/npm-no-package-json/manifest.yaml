@@ -1,0 +1,27 @@
+# The web Deployment runs npm start with no workingDir; the node image's working directory is /, which has no package.json, so npm exits with ENOENT.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: kd-npm-no-package-json
+
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: web
+  namespace: kd-npm-no-package-json
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: web
+  template:
+    metadata:
+      labels:
+        app: web
+    spec:
+      containers:
+        - name: web
+          image: docker.io/library/node:24.22.3-alpine@sha256:116b800c3754b440ee0aa3ed2f20f5bf3d99a554bfd9adeea09ea8017f6e85f5
+          # Written as if the image's working directory held the app. It is /.
+          command: ["npm", "start"]

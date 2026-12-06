@@ -1,0 +1,65 @@
+{
+  "context": "kind-kd-faults",
+  "serverVersion": "v1.37.0",
+  "namespaces": [
+    "kd-npm-missing-script"
+  ],
+  "collectedAt": "2026-12-06 08:08 UTC",
+  "findings": [
+    {
+      "rule": "KD466",
+      "title": "Package manager finds no package.json or script to run",
+      "severity": "critical",
+      "object": {
+        "kind": "Deployment",
+        "namespace": "kd-npm-missing-script",
+        "name": "web"
+      },
+      "cause": "container web exits because the app's package.json has no script \"start\", which its command runs; the container runs \"npm start\"; its log says: \"npm error Missing script: \\\"start\\\"\"; Deployment web has 0 of 1 replicas ready",
+      "evidence": [
+        {
+          "object": {
+            "kind": "Pod",
+            "namespace": "kd-npm-missing-script",
+            "name": "web-b877c76db-649z8"
+          },
+          "what": "container web exited with code 1 (Error), restarted 7 times",
+          "command": "kubectl get pod web-b877c76db-649z8 -n kd-npm-missing-script -o jsonpath='{.status.containerStatuses[?(@.name==\"web\")].lastState.terminated}'"
+        },
+        {
+          "object": {
+            "kind": "Pod",
+            "namespace": "kd-npm-missing-script",
+            "name": "web-b877c76db-649z8"
+          },
+          "what": "last lines of container web's log (run that exited)",
+          "detail": "npm error   npm star # Mark your favorite packages\nnpm error   npm stars # View packages marked as favorites\nnpm error\nnpm error To see a list of scripts, run:\nnpm error   npm run\nnpm error A complete log of this run can be found in: /root/.npm/_logs/2026-12-06T08_07_11_196Z-debug-0.log",
+          "command": "kubectl logs web-b877c76db-649z8 -n kd-npm-missing-script -c web --tail=20 --previous"
+        },
+        {
+          "object": {
+            "kind": "Pod",
+            "namespace": "kd-npm-missing-script",
+            "name": "web-b877c76db-649z8"
+          },
+          "what": "container web's variables and where they come from",
+          "command": "kubectl get pod web-b877c76db-649z8 -n kd-npm-missing-script -o jsonpath='{.spec.containers[?(@.name==\"web\")].env}'"
+        }
+      ],
+      "fix": "Run a script the package.json defines, or add \"start\" to its scripts; or run node on the app's entry file (node server.js), which also keeps npm out of the way of the container's signals.",
+      "affects": [
+        {
+          "kind": "Pod",
+          "namespace": "kd-npm-missing-script",
+          "name": "web-b877c76db-649z8"
+        }
+      ]
+    }
+  ],
+  "checked": {
+    "pods": 1,
+    "services": 0,
+    "persistentVolumeClaims": 0,
+    "nodes": 1
+  }
+}

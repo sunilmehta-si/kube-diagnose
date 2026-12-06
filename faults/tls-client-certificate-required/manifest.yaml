@@ -38,7 +38,7 @@ spec:
             - -u
             - -c
             - |-
-              import http.server, ssl, threading
+              import http.server, socket, ssl, threading
               class Hello(http.server.BaseHTTPRequestHandler):
                   def do_GET(self):
                       self.send_response(200); self.end_headers(); self.wfile.write(b"ok\n")
@@ -46,11 +46,29 @@ spec:
               class CA(Hello):
                   def do_GET(self):
                       self.send_response(200); self.end_headers(); self.wfile.write(open("/tls/tls.crt", "rb").read())
-              tls = http.server.ThreadingHTTPServer(("", 8443), Hello)
+              class Lingering(http.server.ThreadingHTTPServer):
+                  # As nginx and Go do, read what the client sent before closing a connection whose handshake failed:
+                  # closing with its request unread makes the kernel send a reset, which can reach the client before
+                  # the TLS alert that says why.
+                  def finish_request(self, request, client_address):
+                      try:
+                          request.do_handshake()
+                      except (ssl.SSLError, OSError):
+                          raw = socket.socket(fileno=request.detach())
+                          raw.settimeout(2)
+                          try:
+                              while raw.recv(4096):
+                                  pass
+                          except OSError:
+                              pass
+                          raw.close()
+                          return
+                      super().finish_request(request, client_address)
+              tls = Lingering(("", 8443), Hello)
               ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
               ctx.load_cert_chain("/tls/tls.crt", "/tls/tls.key")
               ctx.verify_mode = ssl.CERT_REQUIRED; ctx.load_verify_locations("/tls/tls.crt")
-              tls.socket = ctx.wrap_socket(tls.socket, server_side=True)
+              tls.socket = ctx.wrap_socket(tls.socket, server_side=True, do_handshake_on_connect=False)
               threading.Thread(target=tls.serve_forever, daemon=True).start()
               print("serving TLS on 8443", flush=True)
               http.server.ThreadingHTTPServer(("", 8080), CA).serve_forever()

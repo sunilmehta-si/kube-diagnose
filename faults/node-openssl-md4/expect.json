@@ -1,0 +1,14 @@
+{
+  "namespace": "kd-node-openssl-md4",
+  "description": "The web Deployment runs a build step at start that hashes with MD4, as webpack 4 does; Node.js 24 is built on OpenSSL 3, which has no MD4, so it exits with error:0308010C (ERR_OSSL_EVP_UNSUPPORTED).",
+  "rule": "KD448",
+  "object": "Deployment/web",
+  "keywords": [
+    [
+      "MD4"
+    ],
+    [
+      "OpenSSL 3"
+    ]
+  ]
+}

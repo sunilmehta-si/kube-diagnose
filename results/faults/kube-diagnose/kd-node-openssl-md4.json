@@ -1,0 +1,65 @@
+{
+  "context": "kind-kd-faults",
+  "serverVersion": "v1.37.0",
+  "namespaces": [
+    "kd-node-openssl-md4"
+  ],
+  "collectedAt": "2026-12-06 08:08 UTC",
+  "findings": [
+    {
+      "rule": "KD448",
+      "title": "Node.js build needs a hash OpenSSL 3 no longer has",
+      "severity": "critical",
+      "object": {
+        "kind": "Deployment",
+        "namespace": "kd-node-openssl-md4",
+        "name": "web"
+      },
+      "cause": "container web exits because a build it runs at start asks OpenSSL for the MD4 hash, and Node.js 24, built on OpenSSL 3, has none: webpack 4, or the react-scripts 4 or Vue CLI 4 that bundle it, hashes modules with MD4; the image is docker.io/library/node:24.22.3-alpine@sha256:116b800c3754b440ee0aa3ed2f20f5bf3d99a554bfd9adeea09ea8017f6e85f5; the container runs \"node -e console.log('Compiling...'); require('crypto').createHash('md4').update('module source').digest('hex')\"; its log says: \"code: 'ERR_OSSL_EVP_UNSUPPORTED'\"; Deployment web has 0 of 1 replicas ready",
+      "evidence": [
+        {
+          "object": {
+            "kind": "Pod",
+            "namespace": "kd-node-openssl-md4",
+            "name": "web-7769989b99-n92dm"
+          },
+          "what": "container web exited with code 1 (Error), restarted 7 times",
+          "command": "kubectl get pod web-7769989b99-n92dm -n kd-node-openssl-md4 -o jsonpath='{.status.containerStatuses[?(@.name==\"web\")].lastState.terminated}'"
+        },
+        {
+          "object": {
+            "kind": "Pod",
+            "namespace": "kd-node-openssl-md4",
+            "name": "web-7769989b99-n92dm"
+          },
+          "what": "last lines of container web's log (run that exited)",
+          "detail": "  opensslErrorStack: [ 'error:03000086:digital envelope routines::initialization error' ],\n  library: 'digital envelope routines',\n  reason: 'unsupported',\n  code: 'ERR_OSSL_EVP_UNSUPPORTED'\n}\nNode.js v24.22.3",
+          "command": "kubectl logs web-7769989b99-n92dm -n kd-node-openssl-md4 -c web --tail=20 --previous"
+        },
+        {
+          "object": {
+            "kind": "Pod",
+            "namespace": "kd-node-openssl-md4",
+            "name": "web-7769989b99-n92dm"
+          },
+          "what": "container web's variables and where they come from",
+          "command": "kubectl get pod web-7769989b99-n92dm -n kd-node-openssl-md4 -o jsonpath='{.spec.containers[?(@.name==\"web\")].env}'"
+        }
+      ],
+      "fix": "Upgrade to webpack 5 (react-scripts 5, Vue CLI 5), which uses a hash OpenSSL 3 has. Better still, build the app when the image is built and serve the files it writes, rather than building or running a dev server in the pod. NODE_OPTIONS=--openssl-legacy-provider is a stopgap that re-enables the old algorithms.",
+      "affects": [
+        {
+          "kind": "Pod",
+          "namespace": "kd-node-openssl-md4",
+          "name": "web-7769989b99-n92dm"
+        }
+      ]
+    }
+  ],
+  "checked": {
+    "pods": 1,
+    "services": 0,
+    "persistentVolumeClaims": 0,
+    "nodes": 1
+  }
+}

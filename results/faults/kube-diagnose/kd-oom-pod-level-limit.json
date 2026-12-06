@@ -4,7 +4,7 @@
   "namespaces": [
     "kd-oom-pod-level-limit"
   ],
-  "collectedAt": "2026-12-05 06:32 UTC",
+  "collectedAt": "2026-12-06 08:08 UTC",
   "findings": [
     {
       "rule": "KD111",
@@ -21,19 +21,19 @@
           "object": {
             "kind": "Pod",
             "namespace": "kd-oom-pod-level-limit",
-            "name": "indexer-695d56ddf9-698gq"
+            "name": "indexer-695d56ddf9-xxlnp"
           },
-          "what": "container indexer exited with code 137 (OOMKilled), restarted 8 times",
-          "command": "kubectl get pod indexer-695d56ddf9-698gq -n kd-oom-pod-level-limit -o jsonpath='{.status.containerStatuses[?(@.name==\"indexer\")].lastState.terminated}'"
+          "what": "container indexer exited with code 137 (OOMKilled), restarted 7 times",
+          "command": "kubectl get pod indexer-695d56ddf9-xxlnp -n kd-oom-pod-level-limit -o jsonpath='{.status.containerStatuses[?(@.name==\"indexer\")].lastState.terminated}'"
         },
         {
           "object": {
             "kind": "Pod",
             "namespace": "kd-oom-pod-level-limit",
-            "name": "indexer-695d56ddf9-698gq"
+            "name": "indexer-695d56ddf9-xxlnp"
           },
           "what": "the pod has memory limit 64Mi, and container indexer has none",
-          "command": "kubectl get pod indexer-695d56ddf9-698gq -n kd-oom-pod-level-limit -o jsonpath='{.spec.resources}{\" \"}{.spec.containers[?(@.name==\"indexer\")].resources}'"
+          "command": "kubectl get pod indexer-695d56ddf9-xxlnp -n kd-oom-pod-level-limit -o jsonpath='{.spec.resources}{\" \"}{.spec.containers[?(@.name==\"indexer\")].resources}'"
         }
       ],
       "fix": "Raise the pod-level memory limit (spec.resources.limits.memory, now 64Mi) to what all the pod's containers use together at peak, or give indexer a limit of its own inside it so that one container's growth is told apart.",
@@ -41,7 +41,7 @@
         {
           "kind": "Pod",
           "namespace": "kd-oom-pod-level-limit",
-          "name": "indexer-695d56ddf9-698gq"
+          "name": "indexer-695d56ddf9-xxlnp"
         }
       ]
     }

@@ -3,6 +3,7 @@ package diagnose
 import (
 	"fmt"
 	"regexp"
+	"strconv"
 	"strings"
 
 	"github.com/sunilmehta-si/kube-diagnose/internal/kube"
@@ -404,4 +405,306 @@ func modelNeedsMoreMemory(p kube.Pod, cs kube.ContainerStatus, lines []string, e
 		fix += " With a GPU, the model loads into the GPU's memory instead."
 	}
 	return newProblem(p, cs.Name, "KD346", "Model needs more memory than the container has", Critical, fmt.Sprintf("%s; its log says: %q", cause, clip(line, 200)), "modelmem|"+cs.Name, fix, ev...)
+}
+
+// reCUDADriverOld is a CUDA app whose CUDA is newer than the node's driver supports: PyTorch's driver too old (with
+// the CUDA version the driver supports, 12020 for 12.2), the CUDA runtime's insufficient driver, and the NVIDIA
+// container toolkit's refusal to start an image whose NVIDIA_REQUIRE_CUDA the driver does not meet.
+var reCUDADriverOld = regexp.MustCompile(`The NVIDIA driver on your system is too old \(found version (\d+)\)` +
+	`|(CUDA driver version is insufficient for CUDA runtime version)` +
+	`|unsatisfied condition: cuda\s*>=\s*([\d.]+)`)
+
+// reImageCUDA is the CUDA release an image's tag names: nvidia/cuda:12.4.1-runtime, pytorch:2.5.1-cuda12.4, cu121.
+var reImageCUDA = regexp.MustCompile(`cuda[:-]?(\d{2})\.(\d)|\bcu(\d{2})(\d)\b`)
+
+// nodeCUDA is the CUDA release a node's driver supports and its driver version, from the labels NVIDIA's GPU
+// feature discovery sets; "" when the node has none.
+func nodeCUDA(n *kube.Node) (cuda, driver string) {
+	if n == nil {
+		return "", ""
+	}
+	l := n.Metadata.Labels
+	for _, pre := range []string{"nvidia.com/cuda.runtime-version.", "nvidia.com/cuda.runtime."} {
+		if l[pre+"major"] != "" {
+			cuda = l[pre+"major"] + "." + l[pre+"minor"]
+			break
+		}
+	}
+	for _, k := range []string{"nvidia.com/cuda.driver-version.full", "nvidia.com/cuda.driver-version.major", "nvidia.com/cuda.driver.major"} {
+		if l[k] != "" {
+			driver = l[k]
+			break
+		}
+	}
+	return cuda, driver
+}
+
+// releaseAtLeast says whether release have (CUDA 12.4, Python 3.12) is at least want (12.1, 3.11).
+func releaseAtLeast(have, want string) bool {
+	hm, hn, _ := strings.Cut(have, ".")
+	wm, wn, _ := strings.Cut(want, ".")
+	a, _ := strconv.Atoi(hm)
+	b, _ := strconv.Atoi(wm)
+	if a != b {
+		return a > b
+	}
+	x, _ := strconv.Atoi(hn)
+	y, _ := strconv.Atoi(wn)
+	return x >= y
+}
+
+// cudaDriverOld is KD456: the image's CUDA is newer than the node's NVIDIA driver supports. From the log, or from
+// the container runtime's message when the toolkit refused to start it.
+func cudaDriverOld(ix *index, p kube.Pod, cs kube.ContainerStatus, text string, ev []Evidence) *problem {
+	m := reCUDADriverOld.FindStringSubmatch(text)
+	if m == nil {
+		return nil
+	}
+	c, _ := containerSpec(p, cs.Name)
+	node := findNode(ix, p.Spec.NodeName)
+	supports, driver := nodeCUDA(node)
+	if m[1] != "" {
+		if n, err := strconv.Atoi(m[1]); err == nil {
+			supports = fmt.Sprintf("%d.%d", n/1000, n%1000/10)
+		}
+	}
+	needs := m[3]
+	if needs == "" {
+		if t := reImageCUDA.FindStringSubmatch(c.Image); t != nil {
+			needs = t[1] + t[3] + "." + t[2] + t[4]
+		}
+	}
+	cause := fmt.Sprintf("container %s cannot use its GPU because the CUDA it was built with", cs.Name)
+	if needs != "" {
+		cause += " (" + needs + ")"
+	}
+	cause += fmt.Sprintf(" is newer than the NVIDIA driver on %s supports", orNode(p.Spec.NodeName))
+	if supports != "" {
+		cause += " (CUDA " + supports
+		if driver != "" {
+			cause += ", driver " + driver
+		}
+		cause += ")"
+	}
+	if m[3] != "" {
+		cause += ": the NVIDIA container toolkit refuses to start an image whose NVIDIA_REQUIRE_CUDA the driver does not meet"
+	}
+	cause += "; the image is " + c.Image
+	fix := "Run an image built for a CUDA the node's driver supports (PyTorch publishes a wheel for each CUDA release, cu121, cu124), or upgrade the node's driver (the GPU operator's driver version)."
+	if needs != "" && ix.read("nodes") {
+		var newer []string
+		for i := range ix.s.Nodes {
+			n := &ix.s.Nodes[i]
+			if s, _ := nodeCUDA(n); s != "" && n.Metadata.Name != p.Spec.NodeName && releaseAtLeast(s, needs) {
+				newer = append(newer, n.Metadata.Name)
+			}
+		}
+		if len(newer) > 0 {
+			who := "node " + newer[0] + " has"
+			if len(newer) > 1 {
+				who = "nodes " + strings.Join(newer, ", ") + " have"
+			}
+			cause += fmt.Sprintf("; %s a driver that supports CUDA %s", who, needs)
+			fix += " Meanwhile a nodeSelector on nvidia.com/cuda.runtime-version.major (from GPU feature discovery) keeps the pod on nodes whose driver supports it."
+		}
+	}
+	line := m[0]
+	for _, l := range strings.Split(text, "\n") {
+		if strings.Contains(l, m[0]) {
+			line = l
+			break
+		}
+	}
+	return newProblem(p, cs.Name, "KD456", "Node's NVIDIA driver is older than the image's CUDA", Critical,
+		fmt.Sprintf("%s; it says: %q", cause, clip(line, 200)), "cudadriver|"+p.Spec.NodeName, fix, ev...)
+}
+
+// reGPUArch is a GPU newer than the CUDA kernels the app's framework was built with: no kernel image for the device,
+// and PyTorch's warning that names the GPU, its compute capability, and the ones the build supports.
+var (
+	reGPUArch        = regexp.MustCompile(`no kernel image is available for execution on the device|cudaErrorNoKernelImageForDevice|(NVIDIA [^,]+?) with CUDA capability (sm_\d+) is not compatible with the current PyTorch installation`)
+	reGPUArchSupport = regexp.MustCompile(`current PyTorch install supports CUDA capabilities ((?:sm_\d+ ?)+)`)
+)
+
+// gpuArchUnsupported is KD457: the framework in the image has no CUDA kernels for the node's GPU.
+func gpuArchUnsupported(ix *index, p kube.Pod, cs kube.ContainerStatus, lines []string, ev []Evidence) *problem {
+	line, m := lastMatch(lines, reGPUArch)
+	if m == nil {
+		return nil
+	}
+	var gpu, sm, supports string
+	for _, l := range lines {
+		if a := reGPUArch.FindStringSubmatch(l); a != nil && a[1] != "" {
+			gpu, sm, line = a[1], a[2], l
+		}
+		if s := reGPUArchSupport.FindStringSubmatch(l); s != nil {
+			supports = strings.TrimSpace(s[1])
+		}
+	}
+	c, _ := containerSpec(p, cs.Name)
+	if gpu == "" {
+		if n := findNode(ix, p.Spec.NodeName); n != nil {
+			gpu = n.Metadata.Labels["nvidia.com/gpu.product"]
+		}
+	}
+	cause := fmt.Sprintf("container %s cannot run on its GPU because the framework in the image has no CUDA kernels built for it", cs.Name)
+	if gpu != "" {
+		cause += fmt.Sprintf(": the node's GPU is %s", gpu)
+		if sm != "" {
+			cause += fmt.Sprintf(" (compute capability %s)", sm)
+		}
+	}
+	if supports != "" {
+		cause += fmt.Sprintf(", and the build supports %s", supports)
+	}
+	cause += "; the image is " + c.Image
+	fix := "Run a build of the framework that includes the GPU's compute capability (a newer PyTorch, or its wheel for a newer CUDA: Blackwell GPUs need CUDA 12.8 builds), or keep the pod on GPUs the build supports with a nodeSelector on nvidia.com/gpu.product."
+	return newProblem(p, cs.Name, "KD457", "Image's framework has no CUDA kernels for the node's GPU", Critical,
+		fmt.Sprintf("%s; its log says: %q", cause, clip(line, 200)), "gpuarch|"+gpu, fix, ev...)
+}
+
+// reBF16 is vLLM refusing bfloat16 on a GPU older than Ampere, with the GPU and its compute capability.
+var reBF16 = regexp.MustCompile(`Bfloat16 is only supported on GPUs with compute capability of at least (\d+(?:\.\d+)?)\. Your (.+?) GPU has compute capability (\d+(?:\.\d+)?)`)
+
+// dtypeUnsupported is KD461: the model's dtype, bfloat16, is not supported by the node's GPU.
+func dtypeUnsupported(ix *index, p kube.Pod, cs kube.ContainerStatus, lines []string, ev []Evidence) *problem {
+	line, m := lastMatch(lines, reBF16)
+	if m == nil {
+		return nil
+	}
+	c, _ := containerSpec(p, cs.Name)
+	cause := fmt.Sprintf("container %s exits because the model runs in bfloat16 (its config's torch_dtype, or --dtype) and the node's GPU, %s, has compute capability %s; bfloat16 needs %s (Ampere, A100, A10, L4 and newer)", cs.Name, m[2], m[3], m[1])
+	if d, ok := argValue(c, "--dtype"); ok {
+		cause += fmt.Sprintf("; the container passes --dtype %s", d)
+	}
+	fix := "Run the model in float16 (--dtype half), which this GPU supports, or schedule the pod on Ampere or newer GPUs (a nodeSelector on nvidia.com/gpu.product)."
+	return newProblem(p, cs.Name, "KD461", "Model's dtype is not supported by the node's GPU", Critical,
+		fmt.Sprintf("%s; its log says: %q", cause, clip(line, 220)), "bf16|"+m[2], fix, ev...)
+}
+
+// reParallelGPUs is a model server whose parallel size needs more GPUs than it can see: vLLM's world size larger
+// than the GPUs on the node, Ray's placement group without enough GPUs, and attention heads that the tensor parallel
+// size does not divide.
+var reParallelGPUs = regexp.MustCompile(`World size \((\d+)\) is larger than the number of available GPUs \((\d+)\)` +
+	`|(The number of required GPUs exceeds the total number of available GPUs in the placement group)` +
+	`|Total number of attention heads \((\d+)\) must be divisible by tensor parallel size \((\d+)\)`)
+
+// parallelGPUs is KD462: the model server's tensor and pipeline parallel sizes need more GPUs than the container
+// requests, or a tensor parallel size the model's attention heads cannot be split by.
+func parallelGPUs(ix *index, p kube.Pod, cs kube.ContainerStatus, lines []string, ev []Evidence) *problem {
+	line, m := lastMatch(lines, reParallelGPUs)
+	if m == nil {
+		return nil
+	}
+	c, _ := containerSpec(p, cs.Name)
+	tp, pp := 1, 1
+	for _, f := range []string{"--tensor-parallel-size", "-tp"} {
+		if v, ok := argValue(c, f); ok {
+			tp, _ = strconv.Atoi(v)
+		}
+	}
+	for _, f := range []string{"--pipeline-parallel-size", "-pp"} {
+		if v, ok := argValue(c, f); ok {
+			pp, _ = strconv.Atoi(v)
+		}
+	}
+	res, count := gpuAsked(c)
+	if m[4] != "" {
+		heads, size := m[4], m[5]
+		cause := fmt.Sprintf("container %s exits because its tensor parallel size, %s, does not divide the model's %s attention heads, and each GPU must hold a whole share of them", cs.Name, size, heads)
+		fix := fmt.Sprintf("Set --tensor-parallel-size to a divisor of %s that fits the GPUs (1, 2, 4 or 8, as a rule), and request that many GPUs; use --pipeline-parallel-size for the rest.", heads)
+		return newProblem(p, cs.Name, "KD462", "Model server's parallel size does not fit its GPUs", Critical,
+			fmt.Sprintf("%s; its log says: %q", cause, clip(line, 200)), "tpheads|"+size, fix, ev...)
+	}
+	need := tp * pp
+	if m[1] != "" {
+		need, _ = strconv.Atoi(m[1])
+	}
+	cause := fmt.Sprintf("container %s exits because the model server needs %d GPUs (tensor parallel size %d x pipeline parallel size %d)", cs.Name, need, tp, pp)
+	switch {
+	case res != "":
+		cause += fmt.Sprintf(" and the container requests %s %s", count, res)
+	default:
+		cause += " and the container requests no GPU"
+	}
+	if m[2] != "" {
+		cause += fmt.Sprintf("; it sees %s", m[2])
+	}
+	if res == "" {
+		res = "nvidia.com/gpu"
+	}
+	fix := fmt.Sprintf("Request %d GPUs (resources.limits %s: %d), on a node that has that many, or lower --tensor-parallel-size to the GPUs the container gets; across nodes, pipeline parallelism needs a multi-node setup (LeaderWorkerSet, a Ray cluster).", need, res, need)
+	return newProblem(p, cs.Name, "KD462", "Model server's parallel size does not fit its GPUs", Critical,
+		fmt.Sprintf("%s; its log says: %q", cause, clip(line, 200)), "tpgpus|"+strconv.Itoa(need), fix, ev...)
+}
+
+// reModelTruncated is a model file the server cannot read because it is incomplete: safetensors' header past the end
+// of the file, and PyTorch's zip archive without its central directory, which is written last.
+var reModelTruncated = regexp.MustCompile(`SafetensorError: Error while deserializing header: (MetadataIncompleteBuffer|HeaderTooLarge|InvalidHeaderDeserialization)` +
+	`|(PytorchStreamReader failed reading zip archive: failed finding central directory)`)
+
+// modelCacheDirs is where model servers keep downloaded models, by the variables that move them.
+var modelCacheDirs = []string{"HF_HOME", "HF_HUB_CACHE", "HUGGINGFACE_HUB_CACHE", "TRANSFORMERS_CACHE", "MODEL_PATH", "OLLAMA_MODELS"}
+
+// modelTruncated is KD463: the model's files on disk are incomplete, so the server cannot load them.
+func modelTruncated(p kube.Pod, cs kube.ContainerStatus, lines []string, ev []Evidence) *problem {
+	line, m := lastMatch(lines, reModelTruncated)
+	if m == nil {
+		return nil
+	}
+	c, _ := containerSpec(p, cs.Name)
+	cause := fmt.Sprintf("container %s exits because a model file it loads is incomplete (%s): a download that was cut off, by a restart, a full volume or a timeout, left a partial file that the cache now serves as if it were whole", cs.Name, m[1]+m[2])
+	key := "modeltrunc"
+	dir := ""
+	for _, v := range modelCacheDirs {
+		if d := envValue(c, v); strings.HasPrefix(d, "/") {
+			dir = d
+			break
+		}
+	}
+	if dir == "" {
+		dir = "/root/.cache/huggingface"
+	}
+	if mnt, ok := p.MountAt(cs.Name, dir); ok {
+		cause += fmt.Sprintf("; the model cache, %s, is on volume %s (%s), so the partial file outlives the container", dir, mnt.Name, mnt.Volume.Source())
+		key += "|" + mnt.Name
+	}
+	fix := "Delete the model's directory from the cache (or the volume) and download it again, checking that the volume has room for the whole model; downloading in an init container or a Job, before the server starts, keeps a cut-off download from being served."
+	return newProblem(p, cs.Name, "KD463", "Model's files on disk are incomplete", Critical,
+		fmt.Sprintf("%s; its log says: %q", cause, clip(line, 200)), key, fix, ev...)
+}
+
+// reArchUnknown is a model server whose release does not know the model's architecture: vLLM's unsupported
+// architectures, and Transformers' unrecognized model type.
+var reArchUnknown = regexp.MustCompile(`Model architectures \[([^\]]+)\] are not supported for now` +
+	"|checkpoint you are trying to load has model type [`']([\\w-]+)[`'] but Transformers does not recognize this architecture")
+
+// modelArchUnknown is KD464: the image's model server or Transformers is older than the model's architecture.
+func modelArchUnknown(p kube.Pod, cs kube.ContainerStatus, lines []string, ev []Evidence) *problem {
+	line, m := lastMatch(lines, reArchUnknown)
+	if m == nil {
+		return nil
+	}
+	c, _ := containerSpec(p, cs.Name)
+	arch := strings.Trim(m[1]+m[2], "' ")
+	model, _ := argValue(c, "--model")
+	if model == "" {
+		for i, a := range c.Args {
+			if a == "serve" && i+1 < len(c.Args) {
+				model = c.Args[i+1]
+			}
+		}
+	}
+	who := "vLLM"
+	if m[2] != "" {
+		who = "the Transformers library"
+	}
+	cause := fmt.Sprintf("container %s exits because %s in the image does not know the model's architecture, %s", cs.Name, who, arch)
+	if model != "" {
+		cause += fmt.Sprintf(" (model %s)", model)
+	}
+	cause += fmt.Sprintf(": the model is newer than the release; the image is %s", c.Image)
+	fix := fmt.Sprintf("Run a release of the server that supports %s (its release notes and supported-models list name the version), or serve a model of an architecture this release knows.", arch)
+	return newProblem(p, cs.Name, "KD464", "Model server's release does not know the model's architecture", Critical,
+		fmt.Sprintf("%s; its log says: %q", cause, clip(line, 200)), "arch|"+arch, fix, ev...)
 }

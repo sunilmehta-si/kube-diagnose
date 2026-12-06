@@ -11,16 +11,26 @@ import (
 // The lines are what each client prints when DNS does not know a name.
 func TestUnresolvedHost(t *testing.T) {
 	for line, want := range map[string]string{
-		"wget: bad address 'db:5432'":                                                                 "db",
-		"curl: (6) Could not resolve host: payments.shop":                                             "payments.shop",
-		`dial tcp: lookup orders on 10.96.0.10:53: no such host`:                                      "orders",
-		`dial tcp: lookup orders.shop.svc.cluster.local: no such host`:                                "orders.shop.svc.cluster.local",
-		`NameResolutionError: Failed to resolve 'redis' ([Errno -2] Name or service not known)`:       "redis",
-		"Error: getaddrinfo ENOTFOUND mongo":                                                          "mongo",
-		"java.net.UnknownHostException: kafka":                                                        "kafka",
-		`psql: error: could not translate host name "postgres" to address: Name or service not known`: "postgres",
-		"** server can't find db.: NXDOMAIN":                                                          "db",
-		`dial tcp: lookup db on 10.96.0.10:53: read udp 10.244.0.9:41234->10.96.0.10:53: i/o timeout`: "db",
+		"wget: bad address 'db:5432'":                                                                                                                             "db",
+		"curl: (6) Could not resolve host: payments.shop":                                                                                                         "payments.shop",
+		`dial tcp: lookup orders on 10.96.0.10:53: no such host`:                                                                                                  "orders",
+		`dial tcp: lookup orders.shop.svc.cluster.local: no such host`:                                                                                            "orders.shop.svc.cluster.local",
+		`NameResolutionError: Failed to resolve 'redis' ([Errno -2] Name or service not known)`:                                                                   "redis",
+		"Error: getaddrinfo ENOTFOUND mongo":                                                                                                                      "mongo",
+		"java.net.UnknownHostException: kafka":                                                                                                                    "kafka",
+		`psql: error: could not translate host name "postgres" to address: Name or service not known`:                                                             "postgres",
+		"** server can't find db.: NXDOMAIN":                                                                                                                      "db",
+		`dial tcp: lookup db on 10.96.0.10:53: read udp 10.244.0.9:41234->10.96.0.10:53: i/o timeout`:                                                             "db",
+		`nginx: [emerg] host not found in upstream "api:8080" in /etc/nginx/conf.d/default.conf:5`:                                                                "api",
+		`2026/12/06 08:00:01 [error] 29#29: *1 api.shop.svc.cluster.local could not be resolved (3: Host not found)`:                                              "",
+		`2026/12/06 08:00:01 [error] 29#29: *1 "api.shop.svc.cluster.local" could not be resolved (3: Host not found)`:                                            "api.shop.svc.cluster.local",
+		`[ALERT]    (1) : config : parsing [/usr/local/etc/haproxy/haproxy.cfg:12] : 'server web1' : could not resolve address 'web'.`:                            "web",
+		`ERROR 2005 (HY000): Unknown MySQL server host 'mysql' (-2)`:                                                                                              "mysql",
+		`ERROR 2005 (HY000): Unknown server host 'mariadb' (-2)`:                                                                                                  "mariadb",
+		`redis.exceptions.ConnectionError: Error -2 connecting to redis:6379. Name or service not known.`:                                                         "redis",
+		`%3|1764999601.123|FAIL|rdkafka#producer-1| [thrd:kafka:9092/bootstrap]: kafka:9092/bootstrap: Failed to resolve 'kafka:9092': Name or service not known`: "kafka",
+		`Couldn't resolve server kafka:9092 from bootstrap.servers as DNS resolution failed for kafka`:                                                            "kafka",
+		`System.Net.Sockets.SocketException (00000001, 11): Name or service not known (db:5432)`:                                                                  "db",
 		"connection refused": "",
 	} {
 		if got, _ := unresolvedHost([]string{line}); got != want {
@@ -160,4 +170,19 @@ func TestClusterDNSDoesNotAnswerThePod(t *testing.T) {
 	if f = only(t, Diagnose(s)); f.Rule != "KD121" {
 		t.Errorf("NXDOMAIN: %s %s", f.Rule, f.Cause)
 	}
+}
+
+func TestNginxUpstreamThatIsNoServiceIsNamed(t *testing.T) {
+	s := snap()
+	deployment(s, "web", 1, 0)
+	p := pod("web-rs-a", "web")
+	crashed(&p, 1, "Error", 3)
+	p.Spec.Containers[0].Image = "nginx:1.29-alpine"
+	s.Pods = []kube.Pod{p}
+	s.Services = []kube.Service{service("orders", map[string]string{"app": "orders"}, port(8080))}
+	s.Logs = []snapshot.Log{{Pod: p.Ref(), Container: "web", Previous: true, Lines: []string{
+		"/docker-entrypoint.sh: Configuration complete; ready for start up",
+		`2026/12/06 08:00:01 [emerg] 1#1: host not found in upstream "order:8080" in /etc/nginx/conf.d/default.conf:5`,
+		`nginx: [emerg] host not found in upstream "order:8080" in /etc/nginx/conf.d/default.conf:5`}}}
+	expect(t, Diagnose(s).Findings[0], "KD121", "Deployment shop/web", "cannot resolve order: there is no Service order in namespace shop", "the namespace has Service orders")
 }

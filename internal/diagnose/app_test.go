@@ -278,3 +278,15 @@ func TestNonRootServerCannotBindALowPort(t *testing.T) {
 		t.Errorf("port 8080: %s", f.Cause)
 	}
 }
+
+func TestBundlerGemNotInTheImage(t *testing.T) {
+	s := limitApp("/usr/local/bundle/gems/bundler-2.6.2/lib/bundler/definition.rb:691:in 'Bundler::Definition#materialize': Could not find pg-1.5.9, puma-6.5.0 in locally installed gems (Bundler::GemNotFound)")
+	s.Pods[0].Spec.Containers[0].Env = []kube.EnvVar{{Name: "BUNDLE_WITHOUT", Value: "development:test:production"}}
+	f := only(t, Diagnose(s))
+	expect(t, f, "KD401", "Deployment shop/web", "needs Ruby gem pg, which the image does not have: Bundler finds it in the Gemfile.lock and not among the gems installed", "BUNDLE_WITHOUT=development:test:production")
+	if !strings.Contains(f.Fix, "bundle install in the image build") {
+		t.Errorf("fix %q", f.Fix)
+	}
+	s.Logs[0].Lines = []string{"Could not find gem 'sidekiq' in locally installed gems."}
+	expect(t, only(t, Diagnose(s)), "KD401", "Deployment shop/web", "needs Ruby gem sidekiq")
+}

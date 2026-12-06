@@ -1,0 +1,43 @@
+{
+  "provider": "",
+  "errors": null,
+  "status": "ProblemDetected",
+  "problems": 2,
+  "results": [
+    {
+      "kind": "Deployment",
+      "name": "kd-node-require-in-es-module/web",
+      "error": [
+        {
+          "Text": "Deployment kd-node-require-in-es-module/web has 1 replicas but 0 are available with status running",
+          "KubernetesDoc": "",
+          "Sensitive": [
+            {
+              "Unmasked": "kd-node-require-in-es-module",
+              "Masked": "VzRFS0Y+cVtIe2FXRChzSjZ0VT4xRDVwMzVoNg=="
+            },
+            {
+              "Unmasked": "web",
+              "Masked": "OyIt"
+            }
+          ]
+        }
+      ],
+      "details": "",
+      "parentObject": ""
+    },
+    {
+      "kind": "Pod",
+      "name": "kd-node-require-in-es-module/web-5968fd884c-9qfgn",
+      "error": [
+        {
+          "Text": "the termination reason is Error exitCode=1 container=web pod=web-5968fd884c-9qfgn",
+          "KubernetesDoc": "",
+          "Sensitive": []
+        }
+      ],
+      "details": "",
+      "parentObject": "Deployment/web"
+    }
+  ]
+}

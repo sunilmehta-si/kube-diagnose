@@ -4,7 +4,7 @@
   "namespaces": [
     "kd-cronjob-failures-deleted"
   ],
-  "collectedAt": "2026-12-05 06:18 UTC",
+  "collectedAt": "2026-12-06 07:59 UTC",
   "findings": [
     {
       "rule": "KD297",
@@ -15,17 +15,17 @@
         "namespace": "kd-cronjob-failures-deleted",
         "name": "backup"
       },
-      "cause": "CronJob backup's runs fail: its last 7 runs failed (backup-29940858, backup-29940857, backup-29940856, backup-29940855, backup-29940854, backup-29940853, backup-29940852), and it has never completed a run. Its failedJobsHistoryLimit is 0, so the controller deletes each failed Job and its pods as soon as it sees it, and there is no pod or log left to say why",
+      "cause": "CronJob backup's runs fail: its last 5 runs failed (backup-29942399, backup-29942398, backup-29942397, backup-29942396, backup-29942395), and it has never completed a run. Its failedJobsHistoryLimit is 0, so the controller deletes each failed Job and its pods as soon as it sees it, and there is no pod or log left to say why",
       "evidence": [
         {
           "object": {
             "kind": "Job",
             "namespace": "kd-cronjob-failures-deleted",
-            "name": "backup-29940858"
+            "name": "backup-29942399"
           },
           "what": "event BackoffLimitExceeded",
           "detail": "Job has reached the specified backoff limit",
-          "command": "kubectl get events -n kd-cronjob-failures-deleted --field-selector involvedObject.kind=Job,involvedObject.name=backup-29940858"
+          "command": "kubectl get events -n kd-cronjob-failures-deleted --field-selector involvedObject.kind=Job,involvedObject.name=backup-29942399"
         },
         {
           "object": {

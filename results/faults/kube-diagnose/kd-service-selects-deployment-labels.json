@@ -4,7 +4,7 @@
   "namespaces": [
     "kd-service-selects-deployment-labels"
   ],
-  "collectedAt": "2026-12-05 06:41 UTC",
+  "collectedAt": "2026-12-06 08:14 UTC",
   "findings": [
     {
       "rule": "KD160",

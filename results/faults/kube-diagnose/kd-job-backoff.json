@@ -4,7 +4,7 @@
   "namespaces": [
     "kd-job-backoff"
   ],
-  "collectedAt": "2026-12-05 06:27 UTC",
+  "collectedAt": "2026-12-06 08:05 UTC",
   "findings": [
     {
       "rule": "KD110",
@@ -21,20 +21,20 @@
           "object": {
             "kind": "Pod",
             "namespace": "kd-job-backoff",
-            "name": "report-gbz7h"
+            "name": "report-tp9n6"
           },
           "what": "container report exited with code 3 (Error)",
-          "command": "kubectl get pod report-gbz7h -n kd-job-backoff -o jsonpath='{.status.containerStatuses[?(@.name==\"report\")].state.terminated}'"
+          "command": "kubectl get pod report-tp9n6 -n kd-job-backoff -o jsonpath='{.status.containerStatuses[?(@.name==\"report\")].state.terminated}'"
         },
         {
           "object": {
             "kind": "Pod",
             "namespace": "kd-job-backoff",
-            "name": "report-gbz7h"
+            "name": "report-tp9n6"
           },
           "what": "last lines of container report's log (current run)",
           "detail": "error: report source is empty",
-          "command": "kubectl logs report-gbz7h -n kd-job-backoff -c report --tail=20"
+          "command": "kubectl logs report-tp9n6 -n kd-job-backoff -c report --tail=20"
         }
       ],
       "fix": "Fix what the log reports; the process exits on its own, so the cause is in the app or its configuration.",
@@ -42,12 +42,12 @@
         {
           "kind": "Pod",
           "namespace": "kd-job-backoff",
-          "name": "report-gbz7h"
+          "name": "report-tp9n6"
         },
         {
           "kind": "Pod",
           "namespace": "kd-job-backoff",
-          "name": "report-t57qg"
+          "name": "report-xf6bk"
         }
       ]
     }

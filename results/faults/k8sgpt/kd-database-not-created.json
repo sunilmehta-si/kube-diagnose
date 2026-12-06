@@ -14,11 +14,11 @@
           "Sensitive": [
             {
               "Unmasked": "kd-database-not-created",
-              "Masked": "LXRDUHZ5dEs7T2NQSmZEM2hZXkdBUWQ="
+              "Masked": "YUZiISUqKkNZUUF7eSh3JHdsdEhrQys="
             },
             {
               "Unmasked": "api",
-              "Masked": "N01Y"
+              "Masked": "Vyst"
             }
           ]
         }
@@ -28,10 +28,10 @@
     },
     {
       "kind": "Pod",
-      "name": "kd-database-not-created/api-6897dff94f-9sdkw",
+      "name": "kd-database-not-created/api-6897dff94f-jfpct",
       "error": [
         {
-          "Text": "the last termination reason is Error container=api pod=api-6897dff94f-9sdkw",
+          "Text": "the termination reason is Error exitCode=2 container=api pod=api-6897dff94f-jfpct",
           "KubernetesDoc": "",
           "Sensitive": []
         }

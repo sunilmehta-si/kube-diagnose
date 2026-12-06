@@ -1,0 +1,46 @@
+# The web Deployment runs /app/server.mjs, an ES module that also calls require(); Node.js gives ES modules no require, so it exits with ReferenceError: require is not defined in ES module scope.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: kd-node-require-in-es-module
+
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: app
+  namespace: kd-node-require-in-es-module
+data:
+  server.mjs: |
+    import http from 'node:http';
+    const os = require('node:os');
+
+    http.createServer((req, res) => res.end(os.hostname())).listen(8080);
+
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: web
+  namespace: kd-node-require-in-es-module
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: web
+  template:
+    metadata:
+      labels:
+        app: web
+    spec:
+      containers:
+        - name: web
+          image: docker.io/library/node:24.22.3-alpine@sha256:116b800c3754b440ee0aa3ed2f20f5bf3d99a554bfd9adeea09ea8017f6e85f5
+          command: ["node", "/app/server.mjs"]
+          volumeMounts:
+            - name: app
+              mountPath: /app
+      volumes:
+        - name: app
+          configMap:
+            name: app

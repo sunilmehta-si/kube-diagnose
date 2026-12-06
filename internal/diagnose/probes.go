@@ -312,6 +312,11 @@ func probeStatus(ix *index, p kube.Pod, container, kind string) (what, fix strin
 		return "", ""
 	}
 	code, _ := strconv.Atoi(reProbeStatus.FindStringSubmatch(e.Message)[1])
+	if code == 400 || code == 403 {
+		if what, fix := hostRefused(ix, p, container, code); what != "" {
+			return what, fix
+		}
+	}
 	switch {
 	case code == 404:
 		return "the app answers 404, so it does not serve the probe's path", "Set the probe's path to one the app serves (its health endpoint), or add that endpoint to the app."
@@ -328,6 +333,33 @@ func probeStatus(ix *index, p kube.Pod, container, kind string) (what, fix strin
 			"The probe works; read the app's log for what its health check reports (a dependency it cannot reach, most often), and keep checks of other services out of a liveness probe."
 	}
 	return fmt.Sprintf("the app answers %d", code), "Point the probe at a path the app answers with a 2xx or 3xx status."
+}
+
+// reHostRefused is a web framework refusing a request for its Host header: Django's ALLOWED_HOSTS (400), Rails'
+// host authorization (403), and Vite's allowedHosts (403). The kubelet's probe sends the pod's IP as the Host.
+var reHostRefused = regexp.MustCompile(`Invalid HTTP_HOST header: '([^']+)'\. You may need to add '([^']+)' to (ALLOWED_HOSTS)` +
+	`|(Blocked hosts?): (\S+)` +
+	`|Blocked request\. This host \("([^"]+)"\) is not (allowed)`)
+
+// hostRefused says that the app refuses the probe for its Host header, when its log shows the framework saying so.
+func hostRefused(ix *index, p kube.Pod, container string, code int) (what, fix string) {
+	line, m := lastMatch(ix.logs[logKey{p.Metadata.Namespace, p.Metadata.Name, container}].Lines, reHostRefused)
+	if m == nil {
+		return "", ""
+	}
+	host := m[1] + m[5] + m[6]
+	header := "set the probe's httpHeaders to send a Host the app accepts (- name: Host, value: one of its names)"
+	switch {
+	case m[3] != "":
+		return fmt.Sprintf("the app answers %d because Django refuses the Host header the kubelet sends, the pod's address %s, which is not in ALLOWED_HOSTS (its log says: %q)", code, host, clip(line, 160)),
+			"Make the probe " + header + ", or let Django accept the pod's address (ALLOWED_HOSTS from an env var that holds the pod's IP through the downward API, status.podIP). ALLOWED_HOSTS = ['*'] would turn the check off for every request."
+	case m[4] != "":
+		return fmt.Sprintf("the app answers %d because Rails' host authorization blocks the Host header the kubelet sends, the pod's address %s (its log says: %q)", code, host, clip(line, 160)),
+			"Exclude the health check's path from host authorization (config.host_authorization = { exclude: ->(request) { request.path == \"/up\" } }), or " + header + "."
+	default:
+		return fmt.Sprintf("the app answers %d because Vite's dev server refuses the Host header the kubelet sends, the pod's address %s (its log says: %q)", code, host, clip(line, 160)),
+			"Serve the built app rather than Vite's dev server; meanwhile " + header + ", or add the name to server.allowedHosts."
+	}
 }
 
 // reAnnounced matches a log line in which an app says it has started serving.

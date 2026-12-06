@@ -7476,3 +7476,27 @@ func TestClaimsDataSourceIsIgnoredByItsProvisioner(t *testing.T) {
 		t.Errorf("%s %s", r.Findings[0].Rule, r.Findings[0].Cause)
 	}
 }
+
+func TestProbeRefusedForItsHostHeaderNamesTheFramework(t *testing.T) {
+	s := snap()
+	p := pod("web-5c7d9-qwert", "web")
+	notReady(&p)
+	p.Spec.Containers[0].ReadinessProbe = &kube.Probe{HTTPGet: &kube.HTTPGetAction{Path: "/healthz", Port: port(8000)}}
+	s.Pods = []kube.Pod{p}
+	for _, c := range []struct{ code, line, want, fix string }{
+		{"400", "Invalid HTTP_HOST header: '10.244.0.7:8000'. You may need to add '10.244.0.7' to ALLOWED_HOSTS.", "Django refuses the Host header the kubelet sends, the pod's address 10.244.0.7:8000, which is not in ALLOWED_HOSTS", "status.podIP"},
+		{"403", "[ActionDispatch::HostAuthorization::DefaultResponseApp] Blocked hosts: 10.244.0.7:3000", "Rails' host authorization blocks the Host header the kubelet sends, the pod's address 10.244.0.7:3000", "config.host_authorization"},
+		{"403", `Blocked request. This host ("10.244.0.7") is not allowed.`, "Vite's dev server refuses the Host header", "server.allowedHosts"},
+	} {
+		s.Events = []kube.Event{event("Pod", p.Metadata.Name, "Unhealthy", "Readiness probe failed: HTTP probe failed with statuscode: "+c.code, time.Minute)}
+		s.Logs = []snapshot.Log{{Pod: p.Ref(), Container: "web", Lines: []string{c.line}}}
+		f := only(t, Diagnose(s))
+		expect(t, f, "KD120", "ReplicaSet shop/web-rs", "so it gets no traffic: the app answers "+c.code+" because "+c.want)
+		if !strings.Contains(f.Fix, c.fix) || !strings.Contains(f.Fix, "httpHeaders") {
+			t.Errorf("fix %q", f.Fix)
+		}
+	}
+	// A 403 with no such line still means credentials.
+	s.Logs = nil
+	expect(t, only(t, Diagnose(s)), "KD120", "ReplicaSet shop/web-rs", "needs credentials")
+}

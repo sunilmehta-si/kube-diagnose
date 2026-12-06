@@ -4,7 +4,7 @@
   "namespaces": [
     "kd-pv-access-mode-mismatch"
   ],
-  "collectedAt": "2026-12-05 06:35 UTC",
+  "collectedAt": "2026-12-06 08:11 UTC",
   "findings": [
     {
       "rule": "KD250",
@@ -49,7 +49,7 @@
         {
           "kind": "Pod",
           "namespace": "kd-pv-access-mode-mismatch",
-          "name": "db-56f8666648-7qrhz"
+          "name": "db-56f8666648-gg4sh"
         }
       ]
     }

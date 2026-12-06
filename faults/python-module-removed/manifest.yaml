@@ -1,0 +1,48 @@
+# The worker Deployment imports an installed package, legacyver, that imports distutils, which Python 3.12 removed from the standard library; the image runs Python 3.14, so it exits with ModuleNotFoundError.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: kd-python-module-removed
+
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: legacyver
+  namespace: kd-python-module-removed
+data:
+  # A package written for Python 3.11 and older, installed beside the app.
+  __init__.py: |
+    from distutils.version import LooseVersion
+
+
+    def newer(a, b):
+        return LooseVersion(a) > LooseVersion(b)
+
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: worker
+  namespace: kd-python-module-removed
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: worker
+  template:
+    metadata:
+      labels:
+        app: worker
+    spec:
+      containers:
+        - name: worker
+          image: docker.io/library/python:3.14.9-slim@sha256:35caba83af2fe6da9a5d922f9b0156f21d1246a48278c58a08bd253303ba42e8
+          command: ["python3", "-c", "import legacyver\nprint(legacyver.newer('1.10', '1.9'))"]
+          volumeMounts:
+            - name: legacyver
+              mountPath: /usr/local/lib/python3.14/site-packages/legacyver
+      volumes:
+        - name: legacyver
+          configMap:
+            name: legacyver

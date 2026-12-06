@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/sunilmehta-si/kube-diagnose/internal/kube"
 	"github.com/sunilmehta-si/kube-diagnose/internal/snapshot"
@@ -167,6 +168,11 @@ func TestDatabaseRefusesTheAppsAddress(t *testing.T) {
 		{"ERROR 1130 (HY000): Host '10.244.1.7' is not allowed to connect to this MySQL server", "MySQL has the user only at host patterns that 10.244.1.7, the pod's own address", "'%'"},
 		{"ERROR 1129 (HY000): Host '10.244.3.2' is blocked because of many connection errors; unblock with 'mysqladmin flush-hosts'", "MySQL has blocked address 10.244.3.2", "FLUSH HOSTS"},
 		{`psql: error: connection to server at "db" (10.96.12.4), port 5432 failed: server does not support SSL, but SSL was required`, "asks PostgreSQL for TLS", "sslmode=prefer"},
+		{"2026/12/06 08:00:01 ping db: pq: SSL is not enabled on the server", "asks PostgreSQL for TLS", "sslmode=prefer"},
+		{"failed to connect to `user=shop database=shop`: 10.96.12.4:5432 (db): server refused TLS connection", "asks PostgreSQL for TLS", "sslmode=prefer"},
+		{"org.postgresql.util.PSQLException: The server does not support SSL.", "asks PostgreSQL for TLS", "sslmode=prefer"},
+		{"Error: The server does not support SSL connections", "asks PostgreSQL for TLS", "sslmode=prefer"},
+		{"ERROR 3159 (HY000): Connections using insecure transport are prohibited while --require_secure_transport=ON.", "MySQL requires TLS (require_secure_transport=ON) and the app connects without it", "ssl-mode=REQUIRED"},
 	} {
 		s.Logs[0].Lines = []string{tc.line}
 		f := only(t, Diagnose(s))
@@ -492,4 +498,40 @@ func TestDatabaseHasNoRoleByTheNameAClientUses(t *testing.T) {
 	s.Pods[1] = postgresPod(kube.EnvVar{Name: "POSTGRES_USER", Value: "shop_app"})
 	f = only(t, Diagnose(s))
 	expect(t, f, "KD445", "Deployment shop/web", "with its data on claim data-db-0", "only when it initialises an empty data directory")
+}
+
+func TestMigrationIsBlockedByWhatAnEarlierRunLeft(t *testing.T) {
+	// Liquibase in an init container, waiting for a lock that a deleted pod took.
+	s := snap()
+	deployment(s, "web", 3, 0)
+	p := pod("web-rs-a", "web")
+	p.Spec.InitContainers = []kube.Container{{Name: "migrate", Image: "liquibase/liquibase:4.33"}}
+	p.Status.Phase = "Pending"
+	waiting(&p, "PodInitializing", "")
+	p.Status.InitContainerStatuses = []kube.ContainerStatus{{Name: "migrate", State: kube.ContainerState{Running: &kube.ContainerStateRunning{StartedAt: t0.Add(-8 * time.Minute)}}}}
+	s.Pods = []kube.Pod{p}
+	s.Logs = []snapshot.Log{{Pod: p.Ref(), Container: "migrate", Lines: []string{"Waiting for changelog lock....", "Waiting for changelog lock...."}}}
+	f := only(t, Diagnose(s))
+	expect(t, f, "KD447", "Deployment shop/web", "Liquibase's changelog lock (table DATABASECHANGELOGLOCK) is held", "Deployment web runs 3 replicas, and each runs the migrations as it starts")
+	if !strings.Contains(f.Fix, "liquibase releaseLocks") {
+		t.Errorf("fix %q", f.Fix)
+	}
+	s.Logs[0].Lines = []string{"liquibase.exception.LockException: Could not acquire change log lock.  Currently locked by web-rs-old (10.244.0.12) since 12/6/26, 4:01 AM"}
+	expect(t, only(t, Diagnose(s)), "KD447", "Deployment shop/web", "by web-rs-old (10.244.0.12) since 12/6/26, 4:01 AM", "no running pod in namespace shop is web-rs-old")
+
+	// The tools that mark a failed run and stop, in a crashing container.
+	c := limitApp("error: Dirty database version 3. Fix and force version.")
+	for _, tc := range []struct{ line, has, fix string }{
+		{"error: Dirty database version 3. Fix and force version.", "golang-migrate marked the database dirty at version 3", "migrate force 3"},
+		{"Detected failed migration to version 3 (add discount).", "Flyway's history records migration 3 as failed", "flyway repair"},
+		{"Error: P3009 migrate found failed migrations in the target database, new migrations will not be applied.", "Prisma's history records a failed migration (P3009)", "prisma migrate resolve"},
+		{"ActiveRecord::ConcurrentMigrationError: Cannot run migrations because another migration process is currently running.", "another migration holds Rails' advisory lock", "from a Job"},
+	} {
+		c.Logs[0].Lines = []string{tc.line}
+		f := only(t, Diagnose(c))
+		expect(t, f, "KD447", "Deployment shop/web", tc.has)
+		if !strings.Contains(f.Fix, tc.fix) {
+			t.Errorf("%s: fix %q", tc.has, f.Fix)
+		}
+	}
 }

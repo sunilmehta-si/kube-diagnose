@@ -369,6 +369,9 @@ func initStuck(ix *index, p kube.Pod, cs kube.ContainerStatus) *problem {
 	if pr := initWaitsForItself(ix, p, cs, lines, ev); pr != nil {
 		return pr
 	}
+	if pr := migrationBlocked(ix, p, cs, lines, ev); pr != nil {
+		return pr
+	}
 	if svc, _, ok := refusedService(ix, p.Metadata.Namespace, lines); ok && len(svc.Spec.Selector) > 0 && readyBehind(ix, svc) == 0 {
 		cause += fmt.Sprintf("; it waits for Service %s, which has no ready pods", svc.Metadata.Name)
 		fix = fmt.Sprintf("Fix Service %s's pods (their own findings say why they are not ready, or the workload is scaled to 0); the init container finishes once they answer.", svc.Metadata.Name)
@@ -1171,6 +1174,9 @@ func startError(ix *index, p kube.Pod, cs kube.ContainerStatus, msg string) *pro
 	if pr := subPathOntoFile(ix, p, cs.Name, msg, ev); pr != nil {
 		return pr
 	}
+	if pr := cudaDriverOld(ix, p, cs, msg, ev); pr != nil {
+		return pr
+	}
 	if pr := appArmorNotLoaded(p, cs, msg, ev); pr != nil {
 		return pr
 	}
@@ -1405,13 +1411,37 @@ func crash(ix *index, p kube.Pod, cs kube.ContainerStatus) *problem {
 	if pr := shmTooSmall(p, cs, log.Lines, ev); pr != nil {
 		return pr
 	}
+	if pr := searchBootstrap(p, cs, log.Lines, ev); pr != nil {
+		return pr
+	}
 	if pr := inotifyUsedUp(p, cs, log.Lines, ev); pr != nil {
 		return pr
 	}
 	if pr := processLimit(p, cs, log.Lines, ev); pr != nil {
 		return pr
 	}
+	if pr := gunicornTimeout(ix, p, cs, ev); pr != nil {
+		return pr
+	}
 	if pr := heapExhausted(p, cs, log.Lines, ev); pr != nil {
+		return pr
+	}
+	if pr := cudaDriverOld(ix, p, cs, strings.Join(log.Lines, "\n"), ev); pr != nil {
+		return pr
+	}
+	if pr := modelTruncated(p, cs, log.Lines, ev); pr != nil {
+		return pr
+	}
+	if pr := modelArchUnknown(p, cs, log.Lines, ev); pr != nil {
+		return pr
+	}
+	if pr := dtypeUnsupported(ix, p, cs, log.Lines, ev); pr != nil {
+		return pr
+	}
+	if pr := parallelGPUs(ix, p, cs, log.Lines, ev); pr != nil {
+		return pr
+	}
+	if pr := gpuArchUnsupported(ix, p, cs, log.Lines, ev); pr != nil {
 		return pr
 	}
 	if pr := noGPU(ix, p, cs, log.Lines, ev); pr != nil {
@@ -1529,6 +1559,9 @@ func crash(ix *index, p kube.Pod, cs kube.ContainerStatus) *problem {
 		return pr
 	}
 	// A column's error names its relation too ("column c of relation t does not exist"), so columns come first.
+	if pr := migrationBlocked(ix, p, cs, log.Lines, ev); pr != nil {
+		return pr
+	}
 	if pr := dbNoColumn(ix, p, cs, log.Lines, ev); pr != nil {
 		return pr
 	}
@@ -1565,7 +1598,55 @@ func crash(ix *index, p kube.Pod, cs kube.ContainerStatus) *problem {
 	if pr := volumeHidesProgram(p, cs, log.Lines, ev); pr != nil {
 		return pr
 	}
+	if pr := jvmTooOld(p, cs, log.Lines, ev); pr != nil {
+		return pr
+	}
+	if pr := libcMismatch(p, cs, log.Lines, ev); pr != nil {
+		return pr
+	}
+	if pr := nativeModule(p, cs, log.Lines, ev); pr != nil {
+		return pr
+	}
+	if pr := dotnetFramework(p, cs, log.Lines, ev); pr != nil {
+		return pr
+	}
+	if pr := secretKeyMissing(ix, p, cs, log.Lines, ev); pr != nil {
+		return pr
+	}
+	if pr := springDataSource(ix, p, cs, log.Lines, ev); pr != nil {
+		return pr
+	}
+	if pr := phpPlatform(p, cs, log.Lines, ev); pr != nil {
+		return pr
+	}
+	if pr := npmNoScript(p, cs, log.Lines, ev); pr != nil {
+		return pr
+	}
+	if pr := nodeModuleSystem(p, cs, log.Lines, ev); pr != nil {
+		return pr
+	}
+	if pr := nodeOpenSSL(p, cs, log.Lines, ev); pr != nil {
+		return pr
+	}
+	if pr := javaMain(p, cs, log.Lines, ev); pr != nil {
+		return pr
+	}
 	if pr := scriptNotFound(p, cs, log.Lines, ev); pr != nil {
+		return pr
+	}
+	if pr := noZoneinfo(p, cs, log.Lines, ev); pr != nil {
+		return pr
+	}
+	if pr := appServerImport(p, cs, log.Lines, ev); pr != nil {
+		return pr
+	}
+	if pr := rubyVersion(p, cs, log.Lines, ev); pr != nil {
+		return pr
+	}
+	if pr := pyTooOld(p, cs, log.Lines, ev); pr != nil {
+		return pr
+	}
+	if pr := pyModuleRemoved(p, cs, log.Lines, ev); pr != nil {
 		return pr
 	}
 	if pr := moduleMissing(p, cs, log.Lines, ev); pr != nil {
@@ -2194,6 +2275,9 @@ func livenessKilled(ix *index, p kube.Pod, cs kube.ContainerStatus) *problem {
 			return pr
 		}
 	}
+	if pr := gunicornTimeout(ix, p, cs, nil); pr != nil {
+		return pr
+	}
 	var ev []Evidence
 	for _, e := range ix.eventsFor(p.Ref(), "Unhealthy", "Killing") {
 		if mentionsContainer(e, cs.Name) && strings.Contains(strings.ToLower(e.Message), "probe") {
@@ -2346,6 +2430,9 @@ func probeProblem(ix *index, p kube.Pod, cs kube.ContainerStatus) *problem {
 	for _, e := range ix.eventsFor(p.Ref(), "Unhealthy") {
 		if !mentionsContainer(e, cs.Name) || !strings.Contains(strings.ToLower(e.Message), "readiness probe") {
 			continue
+		}
+		if pr := gunicornTimeout(ix, p, cs, nil); pr != nil {
+			return pr
 		}
 		c, _ := containerSpec(p, cs.Name)
 		cause := fmt.Sprintf("container %s runs but fails its readiness probe, so it gets no traffic", cs.Name)

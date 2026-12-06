@@ -1,0 +1,14 @@
+{
+  "namespace": "kd-npm-missing-script",
+  "description": "The web Deployment runs npm start in /app, whose package.json defines serve and build but no start script, so npm exits with Missing script: \"start\".",
+  "rule": "KD466",
+  "object": "Deployment/web",
+  "keywords": [
+    [
+      "start"
+    ],
+    [
+      "script"
+    ]
+  ]
+}

@@ -2,8 +2,43 @@
   "provider": "",
   "errors": null,
   "status": "ProblemDetected",
-  "problems": 1,
+  "problems": 3,
   "results": [
+    {
+      "kind": "Deployment",
+      "name": "kd-service-refused/web",
+      "error": [
+        {
+          "Text": "Deployment kd-service-refused/web has 1 replicas but 0 are available with status running",
+          "KubernetesDoc": "",
+          "Sensitive": [
+            {
+              "Unmasked": "kd-service-refused",
+              "Masked": "MFpxemM/OUp8LU1XbzVDJF9Y"
+            },
+            {
+              "Unmasked": "web",
+              "Masked": "TjJv"
+            }
+          ]
+        }
+      ],
+      "details": "",
+      "parentObject": ""
+    },
+    {
+      "kind": "Pod",
+      "name": "kd-service-refused/web-bc988964d-4h2bl",
+      "error": [
+        {
+          "Text": "the last termination reason is Error container=web pod=web-bc988964d-4h2bl",
+          "KubernetesDoc": "",
+          "Sensitive": []
+        }
+      ],
+      "details": "",
+      "parentObject": "Deployment/web"
+    },
     {
       "kind": "Service",
       "name": "kd-service-refused/db",
@@ -14,11 +49,11 @@
           "Sensitive": [
             {
               "Unmasked": "app",
-              "Masked": "NFR3"
+              "Masked": "VjNE"
             },
             {
               "Unmasked": "db",
-              "Masked": "dTI="
+              "Masked": "Vko="
             }
           ]
         }

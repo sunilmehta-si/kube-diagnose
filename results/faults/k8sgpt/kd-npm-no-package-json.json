@@ -1,0 +1,43 @@
+{
+  "provider": "",
+  "errors": null,
+  "status": "ProblemDetected",
+  "problems": 2,
+  "results": [
+    {
+      "kind": "Deployment",
+      "name": "kd-npm-no-package-json/web",
+      "error": [
+        {
+          "Text": "Deployment kd-npm-no-package-json/web has 1 replicas but 0 are available with status running",
+          "KubernetesDoc": "",
+          "Sensitive": [
+            {
+              "Unmasked": "kd-npm-no-package-json",
+              "Masked": "RyxPOHYleT8mRHZmaHVQeUF8YWpvIw=="
+            },
+            {
+              "Unmasked": "web",
+              "Masked": "LipE"
+            }
+          ]
+        }
+      ],
+      "details": "",
+      "parentObject": ""
+    },
+    {
+      "kind": "Pod",
+      "name": "kd-npm-no-package-json/web-664cc94fd5-jpj95",
+      "error": [
+        {
+          "Text": "the last termination reason is Error container=web pod=web-664cc94fd5-jpj95",
+          "KubernetesDoc": "",
+          "Sensitive": []
+        }
+      ],
+      "details": "",
+      "parentObject": "Deployment/web"
+    }
+  ]
+}

@@ -5,44 +5,8 @@
   "problems": 3,
   "results": [
     {
-      "kind": "Deployment",
-      "name": "kd-pod-anti-affinity/web",
-      "error": [
-        {
-          "Text": "Deployment kd-pod-anti-affinity/web has 2 replicas but 1 are available with status running",
-          "KubernetesDoc": "",
-          "Sensitive": [
-            {
-              "Unmasked": "kd-pod-anti-affinity",
-              "Masked": "d3c5P2tCQDxFU25mSUJaR0Q+cSg="
-            },
-            {
-              "Unmasked": "web",
-              "Masked": "ImhM"
-            }
-          ]
-        },
-        {
-          "Text": "Deployment kd-pod-anti-affinity/web has condition Progressing=False, reason ProgressDeadlineExceeded: ReplicaSet \"web-769478f8ff\" has timed out progressing.",
-          "KubernetesDoc": "",
-          "Sensitive": [
-            {
-              "Unmasked": "kd-pod-anti-affinity",
-              "Masked": "TiRTPjxMVzZLbTU/REk3W05kdEY="
-            },
-            {
-              "Unmasked": "web",
-              "Masked": "OyFn"
-            }
-          ]
-        }
-      ],
-      "details": "",
-      "parentObject": ""
-    },
-    {
       "kind": "Pod",
-      "name": "kd-pod-anti-affinity/web-769478f8ff-f9rtl",
+      "name": "kd-pod-anti-affinity/web-769478f8ff-zxnsl",
       "error": [
         {
           "Text": "0/1 nodes are available: 1 node(s) didn't match pod anti-affinity rules. preemption: 0/1 nodes are available: 1 No preemption victims found for incoming pod.",
@@ -52,6 +16,42 @@
       ],
       "details": "",
       "parentObject": "Deployment/web"
+    },
+    {
+      "kind": "Deployment",
+      "name": "kd-pod-anti-affinity/web",
+      "error": [
+        {
+          "Text": "Deployment kd-pod-anti-affinity/web has 2 replicas but 1 are available with status running",
+          "KubernetesDoc": "",
+          "Sensitive": [
+            {
+              "Unmasked": "kd-pod-anti-affinity",
+              "Masked": "SjhydGdyQjJeU0ZxUUF4YkpVey0="
+            },
+            {
+              "Unmasked": "web",
+              "Masked": "SFpC"
+            }
+          ]
+        },
+        {
+          "Text": "Deployment kd-pod-anti-affinity/web has condition Progressing=False, reason ProgressDeadlineExceeded: ReplicaSet \"web-769478f8ff\" has timed out progressing.",
+          "KubernetesDoc": "",
+          "Sensitive": [
+            {
+              "Unmasked": "kd-pod-anti-affinity",
+              "Masked": "SHMvUCMyeENxLWpeS3NeXS4zd0w="
+            },
+            {
+              "Unmasked": "web",
+              "Masked": "MEFo"
+            }
+          ]
+        }
+      ],
+      "details": "",
+      "parentObject": ""
     }
   ]
 }

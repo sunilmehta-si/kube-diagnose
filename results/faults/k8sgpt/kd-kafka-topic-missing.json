@@ -1,7 +1,43 @@
 {
   "provider": "",
   "errors": null,
-  "status": "OK",
-  "problems": 0,
-  "results": null
+  "status": "ProblemDetected",
+  "problems": 2,
+  "results": [
+    {
+      "kind": "Deployment",
+      "name": "kd-kafka-topic-missing/api",
+      "error": [
+        {
+          "Text": "Deployment kd-kafka-topic-missing/api has 1 replicas but 0 are available with status running",
+          "KubernetesDoc": "",
+          "Sensitive": [
+            {
+              "Unmasked": "kd-kafka-topic-missing",
+              "Masked": "aENJL2JvcDtQIihFISg+cU40aztsUA=="
+            },
+            {
+              "Unmasked": "api",
+              "Masked": "SUo3"
+            }
+          ]
+        }
+      ],
+      "details": "",
+      "parentObject": ""
+    },
+    {
+      "kind": "Pod",
+      "name": "kd-kafka-topic-missing/api-6864d67695-t5dn4",
+      "error": [
+        {
+          "Text": "the last termination reason is Error container=api pod=api-6864d67695-t5dn4",
+          "KubernetesDoc": "",
+          "Sensitive": []
+        }
+      ],
+      "details": "",
+      "parentObject": "Deployment/api"
+    }
+  ]
 }

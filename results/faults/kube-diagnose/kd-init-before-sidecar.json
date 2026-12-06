@@ -4,7 +4,7 @@
   "namespaces": [
     "kd-init-before-sidecar"
   ],
-  "collectedAt": "2026-12-05 06:26 UTC",
+  "collectedAt": "2026-12-06 08:05 UTC",
   "findings": [
     {
       "rule": "KD115",
@@ -21,29 +21,29 @@
           "object": {
             "kind": "Pod",
             "namespace": "kd-init-before-sidecar",
-            "name": "api-5b67f84bb9-4hvm6"
+            "name": "api-5b67f84bb9-z8tcx"
           },
-          "what": "container migrate exited with code 1 (Error), restarted 7 times",
-          "command": "kubectl get pod api-5b67f84bb9-4hvm6 -n kd-init-before-sidecar -o jsonpath='{.status.initContainerStatuses[?(@.name==\"migrate\")].lastState.terminated}'"
+          "what": "container migrate exited with code 1 (Error), restarted 6 times",
+          "command": "kubectl get pod api-5b67f84bb9-z8tcx -n kd-init-before-sidecar -o jsonpath='{.status.initContainerStatuses[?(@.name==\"migrate\")].lastState.terminated}'"
         },
         {
           "object": {
             "kind": "Pod",
             "namespace": "kd-init-before-sidecar",
-            "name": "api-5b67f84bb9-4hvm6"
+            "name": "api-5b67f84bb9-z8tcx"
           },
           "what": "last lines of container migrate's log (run that exited)",
           "detail": "Connecting to 127.0.0.1:5432 (127.0.0.1:5432)\nwget: can't connect to remote host (127.0.0.1): Connection refused",
-          "command": "kubectl logs api-5b67f84bb9-4hvm6 -n kd-init-before-sidecar -c migrate --tail=20 --previous"
+          "command": "kubectl logs api-5b67f84bb9-z8tcx -n kd-init-before-sidecar -c migrate --tail=20 --previous"
         },
         {
           "object": {
             "kind": "Pod",
             "namespace": "kd-init-before-sidecar",
-            "name": "api-5b67f84bb9-4hvm6"
+            "name": "api-5b67f84bb9-z8tcx"
           },
           "what": "the pod's init containers, in order; db-proxy has restartPolicy Always and port 5432",
-          "command": "kubectl get pod api-5b67f84bb9-4hvm6 -n kd-init-before-sidecar -o jsonpath='{range .spec.initContainers[*]}{.name}{\" \"}{.restartPolicy}{\" \"}{.ports[*].containerPort}{\"\\n\"}{end}'"
+          "command": "kubectl get pod api-5b67f84bb9-z8tcx -n kd-init-before-sidecar -o jsonpath='{range .spec.initContainers[*]}{.name}{\" \"}{.restartPolicy}{\" \"}{.ports[*].containerPort}{\"\\n\"}{end}'"
         }
       ],
       "fix": "Move sidecar db-proxy above migrate in initContainers, so it starts first, and give it a startupProbe on port 5432, so migrate starts only once db-proxy listens.",
@@ -51,7 +51,7 @@
         {
           "kind": "Pod",
           "namespace": "kd-init-before-sidecar",
-          "name": "api-5b67f84bb9-4hvm6"
+          "name": "api-5b67f84bb9-z8tcx"
         }
       ]
     }

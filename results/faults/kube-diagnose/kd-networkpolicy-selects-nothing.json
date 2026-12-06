@@ -4,7 +4,7 @@
   "namespaces": [
     "kd-networkpolicy-selects-nothing"
   ],
-  "collectedAt": "2026-12-05 06:31 UTC",
+  "collectedAt": "2026-12-06 08:07 UTC",
   "findings": [
     {
       "rule": "KD262",

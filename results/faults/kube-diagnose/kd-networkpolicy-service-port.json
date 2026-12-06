@@ -4,7 +4,7 @@
   "namespaces": [
     "kd-networkpolicy-service-port"
   ],
-  "collectedAt": "2026-12-05 06:31 UTC",
+  "collectedAt": "2026-12-06 08:07 UTC",
   "findings": [
     {
       "rule": "KD127",
@@ -21,20 +21,20 @@
           "object": {
             "kind": "Pod",
             "namespace": "kd-networkpolicy-service-port",
-            "name": "client-5858c98f74-4tjh6"
+            "name": "client-5858c98f74-95l4p"
           },
-          "what": "container client exited with code 1 (Error), restarted 8 times",
-          "command": "kubectl get pod client-5858c98f74-4tjh6 -n kd-networkpolicy-service-port -o jsonpath='{.status.containerStatuses[?(@.name==\"client\")].lastState.terminated}'"
+          "what": "container client exited with code 1 (Error), restarted 7 times",
+          "command": "kubectl get pod client-5858c98f74-95l4p -n kd-networkpolicy-service-port -o jsonpath='{.status.containerStatuses[?(@.name==\"client\")].state.terminated}'"
         },
         {
           "object": {
             "kind": "Pod",
             "namespace": "kd-networkpolicy-service-port",
-            "name": "client-5858c98f74-4tjh6"
+            "name": "client-5858c98f74-95l4p"
           },
-          "what": "last lines of container client's log (run that exited)",
-          "detail": "Connecting to web (10.96.4.50:80)\nwget: download timed out",
-          "command": "kubectl logs client-5858c98f74-4tjh6 -n kd-networkpolicy-service-port -c client --tail=20 --previous"
+          "what": "last lines of container client's log (current run)",
+          "detail": "Connecting to web (10.96.236.253:80)\nwget: download timed out",
+          "command": "kubectl logs client-5858c98f74-95l4p -n kd-networkpolicy-service-port -c client --tail=20"
         },
         {
           "object": {
@@ -60,7 +60,7 @@
         {
           "kind": "Pod",
           "namespace": "kd-networkpolicy-service-port",
-          "name": "client-5858c98f74-4tjh6"
+          "name": "client-5858c98f74-95l4p"
         }
       ]
     }
