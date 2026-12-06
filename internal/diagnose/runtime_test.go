@@ -151,3 +151,24 @@ func TestGunicornKillsItsWorkersBeforeTheyAnswer(t *testing.T) {
 	s.Logs = []snapshot.Log{{Pod: q.Ref(), Container: "web", Lines: []string{"[2026-12-06 08:00:31 +0000] [1] [CRITICAL] WORKER TIMEOUT (pid:7)"}}}
 	expect(t, only(t, Diagnose(s)), "KD449", "Deployment shop/api", "1 worker(s) killed")
 }
+
+func TestAppImportsAModuleItsPythonReleaseRemoved(t *testing.T) {
+	s := limitApp("Traceback (most recent call last):",
+		`  File "/app/main.py", line 3, in <module>`,
+		"    import celery_once",
+		`  File "/usr/local/lib/python3.13/site-packages/oldlib/compat.py", line 2, in <module>`,
+		"    from distutils.version import LooseVersion",
+		"ModuleNotFoundError: No module named 'distutils'")
+	s.Pods[0].Spec.Containers[0].Image = "python:3.13-slim"
+	f := only(t, Diagnose(s))
+	expect(t, f, "KD450", "Deployment shop/web", "imports distutils, a module of Python's standard library that Python 3.12 removed, and the image runs Python 3.13 (python:3.13-slim)", "installed package oldlib")
+	if !strings.HasPrefix(f.Fix, "Upgrade oldlib to a release that supports Python 3.12") || !strings.Contains(f.Fix, "setuptools") {
+		t.Errorf("fix %q", f.Fix)
+	}
+	s.Logs[0].Lines = []string{"ModuleNotFoundError: No module named 'telnetlib'"}
+	s.Pods[0].Spec.Containers[0].Image = "registry.example.com/shop/web:1.2"
+	expect(t, only(t, Diagnose(s)), "KD450", "Deployment shop/web", "Python 3.13 removed, and the image runs Python 3.13 or newer")
+	// A module Python never had is KD401.
+	s.Logs[0].Lines = []string{"ModuleNotFoundError: No module named 'requests'"}
+	expect(t, only(t, Diagnose(s)), "KD401", "Deployment shop/web", "Python module requests")
+}

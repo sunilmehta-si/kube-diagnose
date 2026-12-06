@@ -261,3 +261,66 @@ func gunicornTimeout(ix *index, p kube.Pod, cs kube.ContainerStatus, ev []Eviden
 	fix := "Raise gunicorn's --timeout above how long a worker takes to load the app or answer its slowest request, or load the app once in the master with --preload; for requests that wait on I/O, a gthread or async worker class (or uvicorn's) keeps the worker reporting in. The probe then has a worker to answer it."
 	return newProblem(p, cs.Name, "KD449", "Gunicorn kills its workers before they answer", Critical, cause, "gunicorn|"+cs.Name, fix, append(ev, envEvidence(p, cs.Name))...)
 }
+
+// pyRemoved is the standard-library modules a Python release removed (PEP 594 and PEP 632), by the release that
+// removed them.
+var pyRemoved = map[string]string{
+	"distutils": "3.12", "imp": "3.12", "asynchat": "3.12", "asyncore": "3.12", "smtpd": "3.12",
+	"aifc": "3.13", "audioop": "3.13", "cgi": "3.13", "cgitb": "3.13", "chunk": "3.13", "crypt": "3.13", "imghdr": "3.13",
+	"lib2to3": "3.13", "mailcap": "3.13", "msilib": "3.13", "nis": "3.13", "nntplib": "3.13", "ossaudiodev": "3.13",
+	"pipes": "3.13", "sndhdr": "3.13", "spwd": "3.13", "sunau": "3.13", "telnetlib": "3.13", "uu": "3.13", "xdrlib": "3.13",
+}
+
+// pyReplacement is what to use instead, where there is one to name.
+var pyReplacement = map[string]string{
+	"distutils": "setuptools (which ships a distutils of its own) or packaging and sysconfig",
+	"imp":       "importlib",
+	"asyncore":  "asyncio", "asynchat": "asyncio", "smtpd": "aiosmtpd",
+	"cgi": "the email package or multipart, for parsing forms", "crypt": "passlib or bcrypt", "imghdr": "filetype or Pillow",
+	"pipes": "shlex.quote", "telnetlib": "telnetlib3", "audioop": "audioop-lts",
+}
+
+// rePyVersion is the Python release an image's tag names: python:3.13-slim, python:3.12.8-bookworm.
+var rePyVersion = regexp.MustCompile(`(?:^|/)python:(3\.\d+)`)
+
+// reSitePackage is a traceback frame in an installed package.
+var reSitePackage = regexp.MustCompile(`File "[^"]*/site-packages/([A-Za-z0-9_]+)/`)
+
+// pyModuleRemoved is KD450: the app, or a package it installs, imports a standard-library module that the image's
+// Python release removed.
+func pyModuleRemoved(p kube.Pod, cs kube.ContainerStatus, lines []string, ev []Evidence) *problem {
+	line, m := lastMatch(lines, rePyModule)
+	if m == nil {
+		return nil
+	}
+	mod := strings.SplitN(m[1], ".", 2)[0]
+	gone, ok := pyRemoved[mod]
+	if !ok {
+		return nil
+	}
+	c, _ := containerSpec(p, cs.Name)
+	runs := "Python " + gone + " or newer"
+	if v := rePyVersion.FindStringSubmatch(c.Image); v != nil {
+		runs = "Python " + v[1]
+	}
+	cause := fmt.Sprintf("container %s exits because the app imports %s, a module of Python's standard library that Python %s removed, and the image runs %s (%s)", cs.Name, mod, gone, runs, c.Image)
+	pkg := ""
+	for _, l := range lines {
+		if s := reSitePackage.FindStringSubmatch(l); s != nil {
+			pkg = s[1]
+		}
+	}
+	if pkg != "" {
+		cause += fmt.Sprintf("; the import is in the installed package %s", pkg)
+	}
+	fix := fmt.Sprintf("Upgrade what imports %s to a release that supports Python %s, or run the app on a Python before %s until it does", mod, gone, gone)
+	if pkg != "" {
+		fix = fmt.Sprintf("Upgrade %s to a release that supports Python %s, or run the app on a Python before %s until it does", pkg, gone, gone)
+	}
+	if r := pyReplacement[mod]; r != "" {
+		fix += fmt.Sprintf("; code of the app's own replaces %s with %s", mod, r)
+	}
+	fix += ". Pin the Python release in the image's tag (python:3.11-slim, not python:3-slim) so a rebuild does not move it."
+	return newProblem(p, cs.Name, "KD450", "App imports a module its Python release removed", Critical,
+		fmt.Sprintf("%s%s; its log says: %q", cause, initNote(p, cs.Name), clip(line, 200)), "pyremoved|"+mod, fix, append(ev, envEvidence(p, cs.Name))...)
+}
