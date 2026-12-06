@@ -62,7 +62,8 @@
 
 ### Fault suite
 - node 24.22.3 pinned by digest. New scenarios: python-module-removed (KD450), node-openssl-md4 (KD448),
-  node-require-in-es-module and node-require-async-module (KD454).
+  node-require-in-es-module and node-require-async-module (KD454), npm-no-package-json and npm-missing-script
+  (KD466).
 
 ## [0.23.0] - 2026-12-05
 

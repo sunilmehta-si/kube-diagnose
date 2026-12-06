@@ -49,7 +49,7 @@ wrong port, on kind ([`testdata/faults`](testdata/faults)). A test keeps this bl
   that refuses anything but `get`, `logs`, `version` and two `config` reads, and the tests hold every command the
   tool prints as evidence to the same allowlist. Secrets are read as key names only, through a kubectl template, so
   their values never reach the process.
-- **Measured against real broken clusters.** The [fault suite](#the-fault-suite) breaks a kind cluster in 320 ways on
+- **Measured against real broken clusters.** The [fault suite](#the-fault-suite) breaks a kind cluster in 322 ways on
   every push and scores kube-diagnose, k8sgpt and HolmesGPT by the same test.
 
 It knows 344 rules ([docs/rules.md](docs/rules.md)): images that do not exist, cannot be pulled, are rate-limited, have
@@ -184,7 +184,8 @@ will not start without: Spring Boot's database URL, a secret key for Django, Rai
 app server is told to serve, migrations blocked by a lock or failed run an earlier attempt left, gunicorn killing its
 workers at its timeout, Elasticsearch's bootstrap check finding vm.max_map_count too low, and a probe refused for its
 Host header (Django's ALLOWED_HOSTS, Rails' host authorization, Vite). The fault suite runs the Python and Node.js ones
-(python-module-removed, node-openssl-md4, node-require-in-es-module, node-require-async-module); the rest are held by
+(python-module-removed, node-openssl-md4, node-require-in-es-module, node-require-async-module, npm-no-package-json,
+npm-missing-script); the rest are held by
 unit tests on the runtimes' own messages.
 
 It also reports what was deleted and has not gone: a namespace stuck Terminating, with the finalizer, the content or
@@ -267,7 +268,7 @@ shows are lost with the logs).
 
 ## The fault suite
 
-[`faults/`](faults) holds 320 broken namespaces and one healthy one. Each broken one is a manifest that breaks it in a
+[`faults/`](faults) holds 322 broken namespaces and one healthy one. Each broken one is a manifest that breaks it in a
 known way (an image tag that does not exist, a liveness probe on the wrong port, a Service selector that matches no
 pod, a claim for a StorageClass that does not exist, a quota that is used up, an image built for another CPU
 architecture, and more) and an `expect.json` with the words that name its root cause. On every push,

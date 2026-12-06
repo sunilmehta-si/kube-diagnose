@@ -1,0 +1,15 @@
+{
+  "namespace": "kd-npm-no-package-json",
+  "description": "The web Deployment runs npm start with no workingDir; the node image's working directory is /, which has no package.json, so npm exits with ENOENT.",
+  "rule": "KD466",
+  "object": "Deployment/web",
+  "keywords": [
+    [
+      "package.json"
+    ],
+    [
+      "working directory",
+      "workingDir"
+    ]
+  ]
+}

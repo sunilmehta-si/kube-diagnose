@@ -1,0 +1,52 @@
+# The web Deployment runs npm start in /app, whose package.json defines serve and build but no start script, so npm exits with Missing script: "start".
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: kd-npm-missing-script
+
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: app
+  namespace: kd-npm-missing-script
+data:
+  package.json: |
+    {
+      "name": "web",
+      "version": "1.0.0",
+      "private": true,
+      "scripts": {
+        "serve": "node app.js",
+        "build": "echo nothing to build"
+      }
+    }
+
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: web
+  namespace: kd-npm-missing-script
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: web
+  template:
+    metadata:
+      labels:
+        app: web
+    spec:
+      containers:
+        - name: web
+          image: docker.io/library/node:24.22.3-alpine@sha256:116b800c3754b440ee0aa3ed2f20f5bf3d99a554bfd9adeea09ea8017f6e85f5
+          workingDir: /app
+          command: ["npm", "start"]
+          volumeMounts:
+            - name: app
+              mountPath: /app
+      volumes:
+        - name: app
+          configMap:
+            name: app
