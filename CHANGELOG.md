@@ -29,7 +29,7 @@
   (KD452).
 - A Spring Boot app with no database URL: the active profiles, and a variable set under another name than
   SPRING_DATASOURCE_URL (KD453).
-- A Node.js app whose CommonJS and ES modules meet the wrong way: an ES-only package require()d (ERR_REQUIRE_ESM),
+- A Node.js app whose CommonJS and ES modules meet the wrong way: an ES-only package require()d (ERR_REQUIRE_ESM), or one with top-level await (ERR_REQUIRE_ASYNC_MODULE),
   import in a CommonJS file, require() in an ES module (KD454).
 
 ### Changed

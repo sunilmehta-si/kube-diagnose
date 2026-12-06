@@ -268,4 +268,6 @@ func TestNodeLoadsAModuleUnderTheOtherModuleSystem(t *testing.T) {
 	expect(t, only(t, Diagnose(s)), "KD454", "Deployment shop/web", `/app/index.js uses ES module syntax (import), and Node.js loads it as CommonJS`)
 	s.Logs[0].Lines = []string{"file:///app/index.js:1", "const express = require('express');", "ReferenceError: require is not defined in ES module scope, you can use import instead"}
 	expect(t, only(t, Diagnose(s)), "KD454", "Deployment shop/web", `/app/index.js calls require(), and Node.js loads it as an ES module`)
+	s.Logs[0].Lines = []string{"node:internal/modules/cjs/loader:1428", "Error [ERR_REQUIRE_ASYNC_MODULE]: require() cannot be used on an ESM graph with top-level await. Use import() instead. To see where the top-level await comes from, use --experimental-print-required-tla.", "  code: 'ERR_REQUIRE_ASYNC_MODULE'"}
+	expect(t, only(t, Diagnose(s)), "KD454", "Deployment shop/web", "require()s an ES module that uses top-level await")
 }

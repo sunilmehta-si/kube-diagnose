@@ -505,6 +505,7 @@ var (
 	reRequireESM   = regexp.MustCompile(`ERR_REQUIRE_ESM\]?:? require\(\) of ES Module (\S+) from (\S+) not supported`)
 	reImportInCJS  = regexp.MustCompile(`SyntaxError: Cannot use import statement outside a module`)
 	reRequireInESM = regexp.MustCompile(`ReferenceError: require is not defined in ES module scope`)
+	reRequireTLA   = regexp.MustCompile(`ERR_REQUIRE_ASYNC_MODULE|require\(\) cannot be used on an ESM graph with top-level await`)
 	reNodeFile     = regexp.MustCompile(`^(?:file://)?(/\S+\.(?:c|m)?js):\d+`)
 	reNodePackage  = regexp.MustCompile(`node_modules/((?:@[^/]+/)?[^/]+)/`)
 )
@@ -532,6 +533,10 @@ func nodeModuleSystem(p kube.Pod, cs kube.ContainerStatus, lines []string, ev []
 		}
 		cause = fmt.Sprintf("container %s exits at start because %s, which is CommonJS, require()s %s, a package published as ES modules only, which this Node.js cannot require%s", cs.Name, m[2], pkg, runs)
 		fix = fmt.Sprintf("Pin %s to its last CommonJS major in package.json, load it with await import() instead of require(), or move to Node.js 20.19 or 22.12 and newer, which can require() ES modules.", pkg)
+	} else if l, m := lastMatch(lines, reRequireTLA); m != nil {
+		line, key = l, "requiretla"
+		cause = fmt.Sprintf("container %s exits at start because %s require()s an ES module that uses top-level await, which require() cannot load: it loads ES modules only when they finish loading at once", cs.Name, orFile(file))
+		fix = "Load that module with await import() instead of require(), or move its top-level await into a function the app calls; node --experimental-print-required-tla names the await."
 	} else if l, m := lastMatch(lines, reImportInCJS); m != nil {
 		line, key = l, "importcjs"
 		cause = fmt.Sprintf("container %s exits at start because %s uses ES module syntax (import), and Node.js loads it as CommonJS: the nearest package.json has no \"type\": \"module\" and the file is not .mjs", cs.Name, orFile(file))
