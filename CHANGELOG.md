@@ -17,6 +17,8 @@
 - Elasticsearch's or OpenSearch's bootstrap check finding a limit too low: vm.max_map_count on the node (and an
   init container that sets it without privilege), or the runtime's open files, threads or locked memory (KD356). A
   container's securityContext.privileged is now read.
+- A webpack 4 build that Node.js 17 and newer refuse for its MD4 hash (error:0308010C), with the image's Node.js
+  release (KD448).
 
 ### Changed
 - A probe answered 400 or 403 because the app refuses its Host header, the pod's IP, names the framework from the

@@ -189,3 +189,34 @@ func javaMain(p kube.Pod, cs kube.ContainerStatus, lines []string, ev []Evidence
 	return newProblem(p, cs.Name, "KD409", "JVM cannot find the app's main class", Critical,
 		fmt.Sprintf("%s%s; its log says: %q", cause, initNote(p, cs.Name), clip(line, 200)), key, fix, append(ev, envEvidence(p, cs.Name))...)
 }
+
+// reOpenSSLLegacy is Node.js 17 and newer, built on OpenSSL 3, refusing the MD4 hash that webpack 4 (and the
+// react-scripts 4 and Vue CLI 4 that bundle it) asks for: digital envelope routines unsupported.
+var reOpenSSLLegacy = regexp.MustCompile(`error:0308010C:digital envelope routines::unsupported|ERR_OSSL_EVP_UNSUPPORTED`)
+
+// reNodeMajor is the Node.js major release an image's tag names: node:18-alpine, node:20.11.1-bookworm-slim.
+var reNodeMajor = regexp.MustCompile(`(?:^|/)node:(\d+)`)
+
+// nodeOpenSSL is KD448: a webpack 4 build that Node.js 17 or newer cannot run, because OpenSSL 3 has no MD4.
+func nodeOpenSSL(p kube.Pod, cs kube.ContainerStatus, lines []string, ev []Evidence) *problem {
+	line, m := lastMatch(lines, reOpenSSLLegacy)
+	if m == nil {
+		return nil
+	}
+	c, _ := containerSpec(p, cs.Name)
+	runs := "Node.js 17 or newer"
+	if n := reNodeMajor.FindStringSubmatch(c.Image); n != nil {
+		runs = "Node.js " + n[1]
+	}
+	cause := fmt.Sprintf("container %s exits because a build it runs at start asks OpenSSL for the MD4 hash, and %s, built on OpenSSL 3, has none: webpack 4, or the react-scripts 4 or Vue CLI 4 that bundle it, hashes modules with MD4; the image is %s", cs.Name, runs, c.Image)
+	if opts := envValue(c, "NODE_OPTIONS"); opts != "" {
+		cause += fmt.Sprintf("; NODE_OPTIONS is %q", clip(opts, 80))
+	}
+	cmd := strings.TrimSpace(strings.Join(append(append([]string{}, c.Command...), c.Args...), " "))
+	if cmd != "" {
+		cause += fmt.Sprintf("; the container runs %q", clip(cmd, 120))
+	}
+	fix := "Upgrade to webpack 5 (react-scripts 5, Vue CLI 5), which uses a hash OpenSSL 3 has. Better still, build the app when the image is built and serve the files it writes, rather than building or running a dev server in the pod. NODE_OPTIONS=--openssl-legacy-provider is a stopgap that re-enables the old algorithms."
+	return newProblem(p, cs.Name, "KD448", "Node.js build needs a hash OpenSSL 3 no longer has", Critical,
+		fmt.Sprintf("%s%s; its log says: %q", cause, initNote(p, cs.Name), clip(line, 200)), "openssl3|"+runs, fix, append(ev, envEvidence(p, cs.Name))...)
+}

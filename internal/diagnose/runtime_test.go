@@ -3,6 +3,8 @@ package diagnose
 import (
 	"strings"
 	"testing"
+
+	"github.com/sunilmehta-si/kube-diagnose/internal/kube"
 )
 
 func TestImagesJavaRuntimeIsOlderThanTheClasses(t *testing.T) {
@@ -87,4 +89,23 @@ func TestJVMCannotFindTheAppsMainClass(t *testing.T) {
 	if !strings.Contains(f.Fix, "repackage") {
 		t.Errorf("fix %q", f.Fix)
 	}
+}
+
+func TestNodeBuildNeedsAHashOpenSSL3NoLongerHas(t *testing.T) {
+	s := limitApp("Starting the development server...",
+		"Error: error:0308010C:digital envelope routines::unsupported",
+		"    at new Hash (node:internal/crypto/hash:79:19)",
+		"  code: 'ERR_OSSL_EVP_UNSUPPORTED'",
+		"Node.js v20.19.5")
+	c := &s.Pods[0].Spec.Containers[0]
+	c.Image = "node:20-alpine"
+	c.Command = []string{"npm", "start"}
+	f := only(t, Diagnose(s))
+	expect(t, f, "KD448", "Deployment shop/web", "asks OpenSSL for the MD4 hash, and Node.js 20, built on OpenSSL 3, has none", `the container runs "npm start"`)
+	if !strings.Contains(f.Fix, "webpack 5") || !strings.Contains(f.Fix, "--openssl-legacy-provider is a stopgap") {
+		t.Errorf("fix %q", f.Fix)
+	}
+	c.Image = "registry.example.com/shop/web:2.1"
+	c.Env = append(c.Env, kube.EnvVar{Name: "NODE_OPTIONS", Value: "--max-old-space-size=512"})
+	expect(t, only(t, Diagnose(s)), "KD448", "Deployment shop/web", "Node.js 17 or newer", `NODE_OPTIONS is "--max-old-space-size=512"`)
 }
