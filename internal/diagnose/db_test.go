@@ -168,6 +168,10 @@ func TestDatabaseRefusesTheAppsAddress(t *testing.T) {
 		{"ERROR 1130 (HY000): Host '10.244.1.7' is not allowed to connect to this MySQL server", "MySQL has the user only at host patterns that 10.244.1.7, the pod's own address", "'%'"},
 		{"ERROR 1129 (HY000): Host '10.244.3.2' is blocked because of many connection errors; unblock with 'mysqladmin flush-hosts'", "MySQL has blocked address 10.244.3.2", "FLUSH HOSTS"},
 		{`psql: error: connection to server at "db" (10.96.12.4), port 5432 failed: server does not support SSL, but SSL was required`, "asks PostgreSQL for TLS", "sslmode=prefer"},
+		{"2026/12/06 08:00:01 ping db: pq: SSL is not enabled on the server", "asks PostgreSQL for TLS", "sslmode=prefer"},
+		{"failed to connect to `user=shop database=shop`: 10.96.12.4:5432 (db): server refused TLS connection", "asks PostgreSQL for TLS", "sslmode=prefer"},
+		{"org.postgresql.util.PSQLException: The server does not support SSL.", "asks PostgreSQL for TLS", "sslmode=prefer"},
+		{"Error: The server does not support SSL connections", "asks PostgreSQL for TLS", "sslmode=prefer"},
 	} {
 		s.Logs[0].Lines = []string{tc.line}
 		f := only(t, Diagnose(s))

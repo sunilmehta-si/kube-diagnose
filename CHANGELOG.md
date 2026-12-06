@@ -56,6 +56,8 @@
 
 ### Changed
 - KD401 reads Bundler's GemNotFound, with the container's BUNDLE_WITHOUT and BUNDLE_PATH.
+- KD413 reads a PostgreSQL server without TLS as lib/pq, pgx, JDBC, node-postgres and asyncpg report it, not only
+  libpq.
 - A probe answered 400 or 403 because the app refuses its Host header, the pod's IP, names the framework from the
   log: Django's ALLOWED_HOSTS, Rails' host authorization, Vite's dev server (KD112, KD120).
 - A name DNS does not know is read as nginx (its upstreams and resolver), HAProxy, MySQL's and MariaDB's clients,

@@ -235,11 +235,12 @@ func dbFull(ix *index, p kube.Pod, cs kube.ContainerStatus, lines []string, ev [
 
 // reDBHost is a database that turns the connection away before any password: PostgreSQL's pg_hba.conf has no line
 // for the client's address, user, database and encryption; MySQL knows the user at no host pattern the address
-// matches, or has blocked the address; libpq wants TLS from a server that has none.
+// matches, or has blocked the address; the client (libpq, lib/pq, pgx, JDBC, node-postgres, asyncpg) wants TLS from
+// a server that has none.
 var reDBHost = regexp.MustCompile(`no pg_hba\.conf entry for host "([^"]+)", user "([^"]+)", database "([^"]+)"(?:, (SSL off|SSL on|no encryption|SSL encryption|GSS encryption))?` +
 	`|Host '([^']+)' is not allowed to connect to this (?:MySQL|MariaDB) server` +
 	`|Host '([^']+)' is (blocked) because of many connection errors` +
-	`|(server does not support SSL, but SSL was required)`)
+	`|(server does not support SSL, but SSL was required|pq: SSL is not enabled on the server|server refused TLS connection|The server does not support SSL(?: connections)?|rejected SSL upgrade)`)
 
 // dbRefusesHost is KD413: a container exits because the database refuses connections from its address, or of its
 // kind (unencrypted, or encrypted where the server has no TLS), before it looks at a password.
