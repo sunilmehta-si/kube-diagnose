@@ -29,15 +29,16 @@
   (KD452).
 - A Spring Boot app with no database URL: the active profiles, and a variable set under another name than
   SPRING_DATASOURCE_URL (KD453).
-- A Node.js app whose CommonJS and ES modules meet the wrong way: an ES-only package require()d (ERR_REQUIRE_ESM), or one with top-level await (ERR_REQUIRE_ASYNC_MODULE),
-  import in a CommonJS file, require() in an ES module (KD454).
+- A Node.js app whose CommonJS and ES modules meet the wrong way: an ES-only package require()d (ERR_REQUIRE_ESM), or
+  one with top-level await (ERR_REQUIRE_ASYNC_MODULE), import in a CommonJS file, require() in an ES module (KD454).
 
 ### Changed
 - A probe answered 400 or 403 because the app refuses its Host header, the pod's IP, names the framework from the
   log: Django's ALLOWED_HOSTS, Rails' host authorization, Vite's dev server (KD112, KD120).
 
 ### Fault suite
-- node 24.22.3 pinned by digest. New scenarios: python-module-removed (KD450), node-openssl-md4 (KD448).
+- node 24.22.3 pinned by digest. New scenarios: python-module-removed (KD450), node-openssl-md4 (KD448),
+  node-require-in-es-module and node-require-async-module (KD454).
 
 ## [0.23.0] - 2026-12-05
 

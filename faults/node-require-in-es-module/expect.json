@@ -1,0 +1,14 @@
+{
+  "namespace": "kd-node-require-in-es-module",
+  "description": "The web Deployment runs /app/server.mjs, an ES module that also calls require(); Node.js gives ES modules no require, so it exits with ReferenceError: require is not defined in ES module scope.",
+  "rule": "KD454",
+  "object": "Deployment/web",
+  "keywords": [
+    [
+      "require"
+    ],
+    [
+      "ES module"
+    ]
+  ]
+}

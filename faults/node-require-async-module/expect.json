@@ -1,0 +1,11 @@
+{
+  "namespace": "kd-node-require-async-module",
+  "description": "The web Deployment's CommonJS server.js require()s ./config.mjs, an ES module that reads its settings with top-level await; require() cannot load an ES module that waits, so Node.js exits with ERR_REQUIRE_ASYNC_MODULE.",
+  "rule": "KD454",
+  "object": "Deployment/web",
+  "keywords": [
+    [
+      "top-level await"
+    ]
+  ]
+}
