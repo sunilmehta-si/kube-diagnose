@@ -4,7 +4,7 @@
   "namespaces": [
     "kd-arg-trailing-newline"
   ],
-  "collectedAt": "2026-12-05 06:16 UTC",
+  "collectedAt": "2026-12-06 07:58 UTC",
   "findings": [
     {
       "rule": "KD238",
@@ -21,29 +21,29 @@
           "object": {
             "kind": "Pod",
             "namespace": "kd-arg-trailing-newline",
-            "name": "web-d76f578b5-pkpw5"
+            "name": "web-d76f578b5-sh4q5"
           },
           "what": "container web exited with code 1 (Error), restarted 5 times",
-          "command": "kubectl get pod web-d76f578b5-pkpw5 -n kd-arg-trailing-newline -o jsonpath='{.status.containerStatuses[?(@.name==\"web\")].lastState.terminated}'"
+          "command": "kubectl get pod web-d76f578b5-sh4q5 -n kd-arg-trailing-newline -o jsonpath='{.status.containerStatuses[?(@.name==\"web\")].state.terminated}'"
         },
         {
           "object": {
             "kind": "Pod",
             "namespace": "kd-arg-trailing-newline",
-            "name": "web-d76f578b5-pkpw5"
+            "name": "web-d76f578b5-sh4q5"
           },
-          "what": "last lines of container web's log (run that exited)",
+          "what": "last lines of container web's log (current run)",
           "detail": "cat: can't open '/etc/app/app.conf\n': No such file or directory",
-          "command": "kubectl logs web-d76f578b5-pkpw5 -n kd-arg-trailing-newline -c web --tail=20 --previous"
+          "command": "kubectl logs web-d76f578b5-sh4q5 -n kd-arg-trailing-newline -c web --tail=20"
         },
         {
           "object": {
             "kind": "Pod",
             "namespace": "kd-arg-trailing-newline",
-            "name": "web-d76f578b5-pkpw5"
+            "name": "web-d76f578b5-sh4q5"
           },
           "what": "container web's args ends with a newline: \"/etc/app/app.conf\\n\"",
-          "command": "kubectl get pod web-d76f578b5-pkpw5 -n kd-arg-trailing-newline -o jsonpath='{.spec.containers[?(@.name==\"web\")]['\\''command'\\'','\\''args'\\'','\\''env'\\'']}'"
+          "command": "kubectl get pod web-d76f578b5-sh4q5 -n kd-arg-trailing-newline -o jsonpath='{.spec.containers[?(@.name==\"web\")]['\\''command'\\'','\\''args'\\'','\\''env'\\'']}'"
         }
       ],
       "fix": "Write \"/etc/app/app.conf\" on one line in quotes, or use |- or \u003e- so YAML drops the final newline.",
@@ -51,7 +51,7 @@
         {
           "kind": "Pod",
           "namespace": "kd-arg-trailing-newline",
-          "name": "web-d76f578b5-pkpw5"
+          "name": "web-d76f578b5-sh4q5"
         }
       ]
     }

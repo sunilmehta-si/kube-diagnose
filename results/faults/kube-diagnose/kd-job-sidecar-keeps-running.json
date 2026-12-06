@@ -4,7 +4,7 @@
   "namespaces": [
     "kd-job-sidecar-keeps-running"
   ],
-  "collectedAt": "2026-12-05 06:27 UTC",
+  "collectedAt": "2026-12-06 08:05 UTC",
   "findings": [
     {
       "rule": "KD292",
@@ -15,25 +15,25 @@
         "namespace": "kd-job-sidecar-keeps-running",
         "name": "report"
       },
-      "cause": "Job report's pod report-7mn47 has done its work (1 container main exited 0, 15m0s ago) but 1 container proxy is still running, so the pod never succeeds and the Job never completes",
+      "cause": "Job report's pod report-j9wsj has done its work (1 container main exited 0, 11m0s ago) but 1 container proxy is still running, so the pod never succeeds and the Job never completes",
       "evidence": [
         {
           "object": {
             "kind": "Pod",
             "namespace": "kd-job-sidecar-keeps-running",
-            "name": "report-7mn47"
+            "name": "report-j9wsj"
           },
-          "what": "container main exited 0 at 2026-12-05T06:12:29Z",
-          "command": "kubectl get pod report-7mn47 -n kd-job-sidecar-keeps-running -o jsonpath='{.status.containerStatuses[?(@.name==\"main\")].state}'"
+          "what": "container main exited 0 at 2026-12-06T07:54:38Z",
+          "command": "kubectl get pod report-j9wsj -n kd-job-sidecar-keeps-running -o jsonpath='{.status.containerStatuses[?(@.name==\"main\")].state}'"
         },
         {
           "object": {
             "kind": "Pod",
             "namespace": "kd-job-sidecar-keeps-running",
-            "name": "report-7mn47"
+            "name": "report-j9wsj"
           },
           "what": "container proxy is still running, and the pod's phase is Running",
-          "command": "kubectl get pod report-7mn47 -n kd-job-sidecar-keeps-running -o jsonpath='{.status.containerStatuses[?(@.name==\"proxy\")].state}'"
+          "command": "kubectl get pod report-j9wsj -n kd-job-sidecar-keeps-running -o jsonpath='{.status.containerStatuses[?(@.name==\"proxy\")].state}'"
         },
         {
           "object": {
@@ -50,7 +50,7 @@
         {
           "kind": "Pod",
           "namespace": "kd-job-sidecar-keeps-running",
-          "name": "report-7mn47"
+          "name": "report-j9wsj"
         }
       ]
     }

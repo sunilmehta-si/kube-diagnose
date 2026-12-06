@@ -5,19 +5,6 @@
   "problems": 2,
   "results": [
     {
-      "kind": "Pod",
-      "name": "kd-tls-to-plain-port/web-85bc99fcbb-c6vl2",
-      "error": [
-        {
-          "Text": "the last termination reason is Error container=web pod=web-85bc99fcbb-c6vl2",
-          "KubernetesDoc": "",
-          "Sensitive": []
-        }
-      ],
-      "details": "",
-      "parentObject": "Deployment/web"
-    },
-    {
       "kind": "Deployment",
       "name": "kd-tls-to-plain-port/web",
       "error": [
@@ -27,17 +14,30 @@
           "Sensitive": [
             {
               "Unmasked": "kd-tls-to-plain-port",
-              "Masked": "bkdHcmhRJjtCKk1oIToibE5oRHI="
+              "Masked": "RkhDQH1EaC1qczdFMVI8LVEpRiU="
             },
             {
               "Unmasked": "web",
-              "Masked": "MEwq"
+              "Masked": "cTVb"
             }
           ]
         }
       ],
       "details": "",
       "parentObject": ""
+    },
+    {
+      "kind": "Pod",
+      "name": "kd-tls-to-plain-port/web-85bc99fcbb-t6knv",
+      "error": [
+        {
+          "Text": "the last termination reason is Error container=web pod=web-85bc99fcbb-t6knv",
+          "KubernetesDoc": "",
+          "Sensitive": []
+        }
+      ],
+      "details": "",
+      "parentObject": "Deployment/web"
     }
   ]
 }

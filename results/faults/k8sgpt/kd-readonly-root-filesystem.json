@@ -14,11 +14,11 @@
           "Sensitive": [
             {
               "Unmasked": "kd-readonly-root-filesystem",
-              "Masked": "QmpsfUkuOHpQJ1IpYnAoNXZfUUU4TjtTKnVT"
+              "Masked": "Z2ZKaVNpLnlFd1AsVEFoXmVXZVpVe3chSV1j"
             },
             {
               "Unmasked": "web",
-              "Masked": "TGFN"
+              "Masked": "WEZM"
             }
           ]
         }
@@ -28,10 +28,10 @@
     },
     {
       "kind": "Pod",
-      "name": "kd-readonly-root-filesystem/web-5ff6c69c94-g9lqk",
+      "name": "kd-readonly-root-filesystem/web-5ff6c69c94-d4bcc",
       "error": [
         {
-          "Text": "the last termination reason is Error container=web pod=web-5ff6c69c94-g9lqk",
+          "Text": "the termination reason is Error exitCode=1 container=web pod=web-5ff6c69c94-d4bcc",
           "KubernetesDoc": "",
           "Sensitive": []
         }

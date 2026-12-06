@@ -5,6 +5,28 @@
   "problems": 3,
   "results": [
     {
+      "kind": "Deployment",
+      "name": "kd-optional-envfrom-missing/api",
+      "error": [
+        {
+          "Text": "Deployment kd-optional-envfrom-missing/api has 1 replicas but 0 are available with status running",
+          "KubernetesDoc": "",
+          "Sensitive": [
+            {
+              "Unmasked": "kd-optional-envfrom-missing",
+              "Masked": "dkY2KSUsJFZmfUowQkFfZnJQb0V8di5LcXco"
+            },
+            {
+              "Unmasked": "api",
+              "Masked": "dW8z"
+            }
+          ]
+        }
+      ],
+      "details": "",
+      "parentObject": ""
+    },
+    {
       "kind": "ConfigMap",
       "name": "kd-optional-envfrom-missing/app-env",
       "error": [
@@ -18,33 +40,11 @@
       "parentObject": ""
     },
     {
-      "kind": "Deployment",
-      "name": "kd-optional-envfrom-missing/api",
-      "error": [
-        {
-          "Text": "Deployment kd-optional-envfrom-missing/api has 1 replicas but 0 are available with status running",
-          "KubernetesDoc": "",
-          "Sensitive": [
-            {
-              "Unmasked": "kd-optional-envfrom-missing",
-              "Masked": "MHo8cUpDV0ludS0pWTNMdVpLWm53TXRteCpx"
-            },
-            {
-              "Unmasked": "api",
-              "Masked": "WUxH"
-            }
-          ]
-        }
-      ],
-      "details": "",
-      "parentObject": ""
-    },
-    {
       "kind": "Pod",
-      "name": "kd-optional-envfrom-missing/api-7dc995dd89-hrntz",
+      "name": "kd-optional-envfrom-missing/api-7dc995dd89-fh7pw",
       "error": [
         {
-          "Text": "the last termination reason is Error container=api pod=api-7dc995dd89-hrntz",
+          "Text": "the last termination reason is Error container=api pod=api-7dc995dd89-fh7pw",
           "KubernetesDoc": "",
           "Sensitive": []
         }

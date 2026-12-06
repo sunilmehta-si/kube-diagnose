@@ -14,11 +14,11 @@
           "Sensitive": [
             {
               "Unmasked": "kd-networkpolicy-service-cluster-ip",
-              "Masked": "ISFzIXEqLXI1L1kpU2x4a0hCbFZ9LG9yRjw1ZHhzV2ohYXo="
+              "Masked": "O2IwXWsyL1k5VjwiQ01LXnZpRlNDQCpFVFVoRz8yZWxTPSg="
             },
             {
               "Unmasked": "client",
-              "Masked": "NVZkLDZJ"
+              "Masked": "NEQiQShy"
             }
           ]
         }
@@ -28,10 +28,10 @@
     },
     {
       "kind": "Pod",
-      "name": "kd-networkpolicy-service-cluster-ip/client-5858c98f74-gr9zg",
+      "name": "kd-networkpolicy-service-cluster-ip/client-5858c98f74-dlv4h",
       "error": [
         {
-          "Text": "the last termination reason is Error container=client pod=client-5858c98f74-gr9zg",
+          "Text": "the last termination reason is Error container=client pod=client-5858c98f74-dlv4h",
           "KubernetesDoc": "",
           "Sensitive": []
         }

@@ -1,0 +1,65 @@
+{
+  "context": "kind-kd-faults",
+  "serverVersion": "v1.37.0",
+  "namespaces": [
+    "kd-node-require-async-module"
+  ],
+  "collectedAt": "2026-12-06 08:08 UTC",
+  "findings": [
+    {
+      "rule": "KD454",
+      "title": "Node.js loads a module under the other module system",
+      "severity": "critical",
+      "object": {
+        "kind": "Deployment",
+        "namespace": "kd-node-require-async-module",
+        "name": "web"
+      },
+      "cause": "container web exits at start because the app's code require()s an ES module that uses top-level await, which require() cannot load: it loads ES modules only when they finish loading at once; its log says: \"code: 'ERR_REQUIRE_ASYNC_MODULE'\"; Deployment web has 0 of 1 replicas ready",
+      "evidence": [
+        {
+          "object": {
+            "kind": "Pod",
+            "namespace": "kd-node-require-async-module",
+            "name": "web-fcc5d688-ltgjn"
+          },
+          "what": "container web exited with code 1 (Error), restarted 7 times",
+          "command": "kubectl get pod web-fcc5d688-ltgjn -n kd-node-require-async-module -o jsonpath='{.status.containerStatuses[?(@.name==\"web\")].state.terminated}'"
+        },
+        {
+          "object": {
+            "kind": "Pod",
+            "namespace": "kd-node-require-async-module",
+            "name": "web-fcc5d688-ltgjn"
+          },
+          "what": "last lines of container web's log (current run)",
+          "detail": "    at Module._load (node:internal/modules/cjs/loader:1443:12)\n    at wrapModuleLoad (node:internal/modules/cjs/loader:261:19)\n    at Module.require (node:internal/modules/cjs/loader:1674:12) {\n  code: 'ERR_REQUIRE_ASYNC_MODULE'\n}\nNode.js v24.22.3",
+          "command": "kubectl logs web-fcc5d688-ltgjn -n kd-node-require-async-module -c web --tail=20"
+        },
+        {
+          "object": {
+            "kind": "Pod",
+            "namespace": "kd-node-require-async-module",
+            "name": "web-fcc5d688-ltgjn"
+          },
+          "what": "container web's variables and where they come from",
+          "command": "kubectl get pod web-fcc5d688-ltgjn -n kd-node-require-async-module -o jsonpath='{.spec.containers[?(@.name==\"web\")].env}'"
+        }
+      ],
+      "fix": "Load that module with await import() instead of require(), or move its top-level await into a function the app calls; node --experimental-print-required-tla names the await.",
+      "affects": [
+        {
+          "kind": "Pod",
+          "namespace": "kd-node-require-async-module",
+          "name": "web-fcc5d688-ltgjn"
+        }
+      ]
+    }
+  ],
+  "checked": {
+    "pods": 1,
+    "services": 0,
+    "persistentVolumeClaims": 0,
+    "nodes": 1
+  }
+}

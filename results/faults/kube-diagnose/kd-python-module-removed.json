@@ -1,0 +1,65 @@
+{
+  "context": "kind-kd-faults",
+  "serverVersion": "v1.37.0",
+  "namespaces": [
+    "kd-python-module-removed"
+  ],
+  "collectedAt": "2026-12-06 08:11 UTC",
+  "findings": [
+    {
+      "rule": "KD450",
+      "title": "App imports a module its Python release removed",
+      "severity": "critical",
+      "object": {
+        "kind": "Deployment",
+        "namespace": "kd-python-module-removed",
+        "name": "worker"
+      },
+      "cause": "container worker exits because the app imports distutils, a module of Python's standard library that Python 3.12 removed, and the image runs Python 3.14 (docker.io/library/python:3.14.9-slim@sha256:35caba83af2fe6da9a5d922f9b0156f21d1246a48278c58a08bd253303ba42e8); the import is in the installed package legacyver; its log says: \"ModuleNotFoundError: No module named 'distutils'\"; Deployment worker has 0 of 1 replicas ready",
+      "evidence": [
+        {
+          "object": {
+            "kind": "Pod",
+            "namespace": "kd-python-module-removed",
+            "name": "worker-7ccf694df4-r68jw"
+          },
+          "what": "container worker exited with code 1 (Error), restarted 7 times",
+          "command": "kubectl get pod worker-7ccf694df4-r68jw -n kd-python-module-removed -o jsonpath='{.status.containerStatuses[?(@.name==\"worker\")].lastState.terminated}'"
+        },
+        {
+          "object": {
+            "kind": "Pod",
+            "namespace": "kd-python-module-removed",
+            "name": "worker-7ccf694df4-r68jw"
+          },
+          "what": "last lines of container worker's log (run that exited)",
+          "detail": "Traceback (most recent call last):\n  File \"\u003cstring\u003e\", line 1, in \u003cmodule\u003e\n    import legacyver\n  File \"/usr/local/lib/python3.14/site-packages/legacyver/__init__.py\", line 1, in \u003cmodule\u003e\n    from distutils.version import LooseVersion\nModuleNotFoundError: No module named 'distutils'",
+          "command": "kubectl logs worker-7ccf694df4-r68jw -n kd-python-module-removed -c worker --tail=20 --previous"
+        },
+        {
+          "object": {
+            "kind": "Pod",
+            "namespace": "kd-python-module-removed",
+            "name": "worker-7ccf694df4-r68jw"
+          },
+          "what": "container worker's variables and where they come from",
+          "command": "kubectl get pod worker-7ccf694df4-r68jw -n kd-python-module-removed -o jsonpath='{.spec.containers[?(@.name==\"worker\")].env}'"
+        }
+      ],
+      "fix": "Upgrade legacyver to a release that supports Python 3.12, or run the app on a Python before 3.12 until it does; code of the app's own replaces distutils with setuptools (which ships a distutils of its own) or packaging and sysconfig. Pin the Python release in the image's tag (python:3.11-slim, not python:3-slim) so a rebuild does not move it.",
+      "affects": [
+        {
+          "kind": "Pod",
+          "namespace": "kd-python-module-removed",
+          "name": "worker-7ccf694df4-r68jw"
+        }
+      ]
+    }
+  ],
+  "checked": {
+    "pods": 1,
+    "services": 0,
+    "persistentVolumeClaims": 0,
+    "nodes": 1
+  }
+}

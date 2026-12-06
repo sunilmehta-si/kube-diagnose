@@ -1,0 +1,43 @@
+{
+  "provider": "",
+  "errors": null,
+  "status": "ProblemDetected",
+  "problems": 2,
+  "results": [
+    {
+      "kind": "Deployment",
+      "name": "kd-node-openssl-md4/web",
+      "error": [
+        {
+          "Text": "Deployment kd-node-openssl-md4/web has 1 replicas but 0 are available with status running",
+          "KubernetesDoc": "",
+          "Sensitive": [
+            {
+              "Unmasked": "kd-node-openssl-md4",
+              "Masked": "Vzl0VjZxL0pFcWRSZ3AtOSVXag=="
+            },
+            {
+              "Unmasked": "web",
+              "Masked": "bnBz"
+            }
+          ]
+        }
+      ],
+      "details": "",
+      "parentObject": ""
+    },
+    {
+      "kind": "Pod",
+      "name": "kd-node-openssl-md4/web-7769989b99-n92dm",
+      "error": [
+        {
+          "Text": "the last termination reason is Error container=web pod=web-7769989b99-n92dm",
+          "KubernetesDoc": "",
+          "Sensitive": []
+        }
+      ],
+      "details": "",
+      "parentObject": "Deployment/web"
+    }
+  ]
+}

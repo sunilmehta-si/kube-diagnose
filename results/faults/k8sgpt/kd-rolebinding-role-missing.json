@@ -14,11 +14,11 @@
           "Sensitive": [
             {
               "Unmasked": "kd-rolebinding-role-missing",
-              "Masked": "VTE0KSMxQT1CKmpDP1I9eihPcVJETV0hU1ZR"
+              "Masked": "MDAhOkZwJjBoVTpJWmhlQmhYclFQZC13PnFu"
             },
             {
               "Unmasked": "worker",
-              "Masked": "MnxkdW1I"
+              "Masked": "IUEkW3lb"
             }
           ]
         }
@@ -41,10 +41,10 @@
     },
     {
       "kind": "Pod",
-      "name": "kd-rolebinding-role-missing/worker-7ccbf678cc-l9w6g",
+      "name": "kd-rolebinding-role-missing/worker-7ccbf678cc-c6gll",
       "error": [
         {
-          "Text": "the last termination reason is Error container=worker pod=worker-7ccbf678cc-l9w6g",
+          "Text": "the last termination reason is Error container=worker pod=worker-7ccbf678cc-c6gll",
           "KubernetesDoc": "",
           "Sensitive": []
         }

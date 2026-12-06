@@ -4,7 +4,7 @@
   "namespaces": [
     "kd-sidecar-startup-probe"
   ],
-  "collectedAt": "2026-12-05 06:41 UTC",
+  "collectedAt": "2026-12-06 08:15 UTC",
   "findings": [
     {
       "rule": "KD112",
@@ -15,27 +15,27 @@
         "namespace": "kd-sidecar-startup-probe",
         "name": "web"
       },
-      "cause": "container proxy fails its startup probe (GET /ready on port 15021), so the kubelet restarts it (11 restarts); it is a sidecar (an init container with restartPolicy: Always), and the containers after it start only once its startup probe passes, so container web never starts; Deployment web has 0 of 1 replicas ready",
+      "cause": "container proxy fails its startup probe (GET /ready on port 15021), so the kubelet restarts it (9 restarts); it is a sidecar (an init container with restartPolicy: Always), and the containers after it start only once its startup probe passes, so container web never starts; Deployment web has 0 of 1 replicas ready",
       "evidence": [
         {
           "object": {
             "kind": "Pod",
             "namespace": "kd-sidecar-startup-probe",
-            "name": "web-6cf79ccb5b-w47lh"
+            "name": "web-6cf79ccb5b-hmw46"
           },
           "what": "event Unhealthy (25 times)",
-          "detail": "Startup probe failed: Get \"http://10.244.1.32:15021/ready\": dial tcp 10.244.1.32:15021: connect: connection refused",
-          "command": "kubectl get events -n kd-sidecar-startup-probe --field-selector involvedObject.kind=Pod,involvedObject.name=web-6cf79ccb5b-w47lh"
+          "detail": "Startup probe failed: Get \"http://10.244.1.53:15021/ready\": dial tcp 10.244.1.53:15021: connect: connection refused",
+          "command": "kubectl get events -n kd-sidecar-startup-probe --field-selector involvedObject.kind=Pod,involvedObject.name=web-6cf79ccb5b-hmw46"
         },
         {
           "object": {
             "kind": "Pod",
             "namespace": "kd-sidecar-startup-probe",
-            "name": "web-6cf79ccb5b-w47lh"
+            "name": "web-6cf79ccb5b-hmw46"
           },
           "what": "event Killing (6 times)",
           "detail": "Init container proxy failed startup probe",
-          "command": "kubectl get events -n kd-sidecar-startup-probe --field-selector involvedObject.kind=Pod,involvedObject.name=web-6cf79ccb5b-w47lh"
+          "command": "kubectl get events -n kd-sidecar-startup-probe --field-selector involvedObject.kind=Pod,involvedObject.name=web-6cf79ccb5b-hmw46"
         }
       ],
       "fix": "Point the probe at a port and path the app serves, or give it a startupProbe or longer initialDelaySeconds if it starts slowly.",
@@ -43,7 +43,7 @@
         {
           "kind": "Pod",
           "namespace": "kd-sidecar-startup-probe",
-          "name": "web-6cf79ccb5b-w47lh"
+          "name": "web-6cf79ccb5b-hmw46"
         }
       ]
     }

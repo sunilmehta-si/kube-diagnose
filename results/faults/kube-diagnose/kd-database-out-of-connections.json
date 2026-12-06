@@ -4,7 +4,7 @@
   "namespaces": [
     "kd-database-out-of-connections"
   ],
-  "collectedAt": "2026-12-05 06:19 UTC",
+  "collectedAt": "2026-12-06 08:00 UTC",
   "findings": [
     {
       "rule": "KD412",
@@ -15,35 +15,35 @@
         "namespace": "kd-database-out-of-connections",
         "name": "worker"
       },
-      "cause": "container worker exits because PostgreSQL has no connections left (max_connections, 100 by default): every one is taken, by this app's pools and the database's other clients; Deployment kd-database-out-of-connections/worker runs 1 replica and each opens up to 8 (POOL_SIZE=8), 8 connections in all; its log says: \"psql: error: connection to server at \\\"db\\\" (10.96.142.110), port 5432 failed: FATAL:  sorry, too many clients already\"; Deployment worker has 0 of 1 replicas ready",
+      "cause": "container worker exits because PostgreSQL has no connections left (max_connections, 100 by default): every one is taken, by this app's pools and the database's other clients; Deployment kd-database-out-of-connections/worker runs 1 replica and each opens up to 8 (POOL_SIZE=8), 8 connections in all; its log says: \"psql: error: connection to server at \\\"db\\\" (10.96.150.173), port 5432 failed: FATAL:  sorry, too many clients already\"; Deployment worker has 0 of 1 replicas ready",
       "evidence": [
         {
           "object": {
             "kind": "Pod",
             "namespace": "kd-database-out-of-connections",
-            "name": "worker-7c99b78498-9lxjn"
+            "name": "worker-7c99b78498-k5gxk"
           },
-          "what": "container worker exited with code 2 (Error), restarted 6 times",
-          "command": "kubectl get pod worker-7c99b78498-9lxjn -n kd-database-out-of-connections -o jsonpath='{.status.containerStatuses[?(@.name==\"worker\")].state.terminated}'"
+          "what": "container worker exited with code 2 (Error), restarted 5 times",
+          "command": "kubectl get pod worker-7c99b78498-k5gxk -n kd-database-out-of-connections -o jsonpath='{.status.containerStatuses[?(@.name==\"worker\")].lastState.terminated}'"
         },
         {
           "object": {
             "kind": "Pod",
             "namespace": "kd-database-out-of-connections",
-            "name": "worker-7c99b78498-9lxjn"
+            "name": "worker-7c99b78498-k5gxk"
           },
-          "what": "last lines of container worker's log (current run)",
-          "detail": "psql: error: connection to server at \"db\" (10.96.142.110), port 5432 failed: FATAL:  sorry, too many clients already\npsql: error: connection to server at \"db\" (10.96.142.110), port 5432 failed: FATAL:  sorry, too many clients already\npsql: error: connection to server at \"db\" (10.96.142.110), port 5432 failed: FATAL:  sorry, too many clients already\npsql: error: connection to server at \"db\" (10.96.142.110), port 5432 failed: FATAL:  sorry, too many clients already\npsql: error: connection to server at \"db\" (10.96.142.110), port 5432 failed: FATAL:  sorry, too many clients already\npsql: error: connection to server at \"db\" (10.96.142.110), port 5432 failed: FATAL:  sorry, too many clients already",
-          "command": "kubectl logs worker-7c99b78498-9lxjn -n kd-database-out-of-connections -c worker --tail=20"
+          "what": "last lines of container worker's log (run that exited)",
+          "detail": "psql: error: connection to server at \"db\" (10.96.150.173), port 5432 failed: FATAL:  sorry, too many clients already\npsql: error: connection to server at \"db\" (10.96.150.173), port 5432 failed: FATAL:  sorry, too many clients already\npsql: error: connection to server at \"db\" (10.96.150.173), port 5432 failed: FATAL:  sorry, too many clients already\npsql: error: connection to server at \"db\" (10.96.150.173), port 5432 failed: FATAL:  sorry, too many clients already\npsql: error: connection to server at \"db\" (10.96.150.173), port 5432 failed: FATAL:  sorry, too many clients already\npsql: error: connection to server at \"db\" (10.96.150.173), port 5432 failed: FATAL:  sorry, too many clients already",
+          "command": "kubectl logs worker-7c99b78498-k5gxk -n kd-database-out-of-connections -c worker --tail=20 --previous"
         },
         {
           "object": {
             "kind": "Pod",
             "namespace": "kd-database-out-of-connections",
-            "name": "worker-7c99b78498-9lxjn"
+            "name": "worker-7c99b78498-k5gxk"
           },
           "what": "container worker's variables and where they come from",
-          "command": "kubectl get pod worker-7c99b78498-9lxjn -n kd-database-out-of-connections -o jsonpath='{.spec.containers[?(@.name==\"worker\")].env}'"
+          "command": "kubectl get pod worker-7c99b78498-k5gxk -n kd-database-out-of-connections -o jsonpath='{.spec.containers[?(@.name==\"worker\")].env}'"
         }
       ],
       "fix": "Make the connections the clients may open, replicas times pool size for each, fit under the database's limit: smaller pools, a connection pooler in front (PgBouncer, ProxySQL), or a higher limit on the database, which costs memory per connection.",
@@ -51,7 +51,7 @@
         {
           "kind": "Pod",
           "namespace": "kd-database-out-of-connections",
-          "name": "worker-7c99b78498-9lxjn"
+          "name": "worker-7c99b78498-k5gxk"
         }
       ]
     }

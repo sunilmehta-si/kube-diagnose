@@ -14,11 +14,11 @@
           "Sensitive": [
             {
               "Unmasked": "kd-postgres-18-old-data-path",
-              "Masked": "IjF8XjUjaSNGKlZpNS80fSovYWJ2Vn1QITZOXg=="
+              "Masked": "XWwndmUtXlR1WDdiZm9ZN21we1VLQTVWRy1eSA=="
             },
             {
               "Unmasked": "db",
-              "Masked": "VEA="
+              "Masked": "JXM="
             }
           ]
         }
@@ -28,10 +28,10 @@
     },
     {
       "kind": "Pod",
-      "name": "kd-postgres-18-old-data-path/db-5cc99c5c4c-vcvqz",
+      "name": "kd-postgres-18-old-data-path/db-5cc99c5c4c-nsfp6",
       "error": [
         {
-          "Text": "the last termination reason is Error container=postgres pod=db-5cc99c5c4c-vcvqz",
+          "Text": "the last termination reason is Error container=postgres pod=db-5cc99c5c4c-nsfp6",
           "KubernetesDoc": "",
           "Sensitive": []
         }

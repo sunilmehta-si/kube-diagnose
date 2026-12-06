@@ -4,7 +4,7 @@
   "namespaces": [
     "kd-pod-os-mismatch"
   ],
-  "collectedAt": "2026-12-05 06:33 UTC",
+  "collectedAt": "2026-12-06 08:09 UTC",
   "findings": [
     {
       "rule": "KD244",

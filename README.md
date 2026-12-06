@@ -8,24 +8,24 @@ that shows it to you. It never changes anything: every kubectl command it runs i
 
 ```text
 $ kubectl diagnose -n kd-liveness-wrong-port
-kube-diagnose · context kind-kd-faults · namespace kd-liveness-wrong-port · 2026-12-05 06:29 UTC
+kube-diagnose · context kind-kd-faults · namespace kd-liveness-wrong-port · 2026-12-06 08:06 UTC
 1 problem: 1 critical.
 
 1. CRITICAL  Liveness probe kills the container  KD112
    Deployment kd-liveness-wrong-port/web
    Cause: container web fails its liveness probe (GET / on port 9090, but the container declares
-          port 8080), so the kubelet restarts it (9 restarts); Deployment web has 0 of 1 replicas
+          port 8080), so the kubelet restarts it (7 restarts); Deployment web has 0 of 1 replicas
           ready
    Evidence:
-     [1] Pod kd-liveness-wrong-port/web-67fbcb44db-cjgtx: event Unhealthy (10 times)
-         │ Liveness probe failed: Get "http://10.244.0.135:9090/": dial tcp 10.244.0.135:9090: connect: connection refused
-         $ kubectl get events -n kd-liveness-wrong-port --field-selector involvedObject.kind=Pod,involvedObject.name=web-67fbcb44db-cjgtx
-     [2] Pod kd-liveness-wrong-port/web-67fbcb44db-cjgtx: event Killing (6 times)
+     [1] Pod kd-liveness-wrong-port/web-67fbcb44db-vkx4q: event Unhealthy (8 times)
+         │ Liveness probe failed: Get "http://10.244.0.133:9090/": dial tcp 10.244.0.133:9090: connect: connection refused
+         $ kubectl get events -n kd-liveness-wrong-port --field-selector involvedObject.kind=Pod,involvedObject.name=web-67fbcb44db-vkx4q
+     [2] Pod kd-liveness-wrong-port/web-67fbcb44db-vkx4q: event Killing (6 times)
          │ Container web failed liveness probe, will be restarted
-         $ kubectl get events -n kd-liveness-wrong-port --field-selector involvedObject.kind=Pod,involvedObject.name=web-67fbcb44db-cjgtx
+         $ kubectl get events -n kd-liveness-wrong-port --field-selector involvedObject.kind=Pod,involvedObject.name=web-67fbcb44db-vkx4q
    Fix: Point the probe at a port and path the app serves, or give it a startupProbe or longer
         initialDelaySeconds if it starts slowly.
-   Affects: Pod web-67fbcb44db-cjgtx
+   Affects: Pod web-67fbcb44db-vkx4q
 ```
 
 That is a real run: the [fault suite](#the-fault-suite)'s recording of a Deployment whose liveness probe checks the
@@ -185,8 +185,7 @@ app server is told to serve, migrations blocked by a lock or failed run an earli
 workers at its timeout, Elasticsearch's bootstrap check finding vm.max_map_count too low, and a probe refused for its
 Host header (Django's ALLOWED_HOSTS, Rails' host authorization, Vite). The fault suite runs the Python and Node.js ones
 (python-module-removed, node-openssl-md4, node-require-in-es-module, node-require-async-module, npm-no-package-json,
-npm-missing-script); the rest are held by
-unit tests on the runtimes' own messages.
+npm-missing-script); the rest are held by unit tests on the runtimes' own messages.
 
 It also reports what was deleted and has not gone: a namespace stuck Terminating, with the finalizer, the content or
 the unanswering API its own conditions name, and a Deployment, Service or claim that a finalizer still holds; and what
@@ -288,18 +287,18 @@ count as false alarms. The workflow's summary shows the table for each run; `hac
 machine with Docker and Go, on its own kind cluster, and `cmd/faultsuite` refuses any kubeconfig context that is not
 kind-*.
 
-The run committed in [`results/faults`](results/faults) ([run 47487536222](https://github.com/sunilmehta-si/kube-diagnose/actions/runs/47487536222),
-5 December 2026, Kubernetes v1.37.0 on kind v0.33.0, k8sgpt v0.4.41):
+The run committed in [`results/faults`](results/faults) ([run 47625014557](https://github.com/sunilmehta-si/kube-diagnose/actions/runs/47625014557),
+6 December 2026, Kubernetes v1.37.0 on kind v0.33.0, k8sgpt v0.4.41):
 
 | Tool | Named the root cause | In its first finding | False alarms on the healthy namespace | Other findings on the faults |
 |---|---|---|---|---|
-| kube-diagnose | 314 of 316 (exact rule and object: 314) | 314 | 0 | 1 |
-| k8sgpt | 36 of 316 | 10 | 0 | 527 |
+| kube-diagnose | 320 of 322 (exact rule and object: 320) | 320 | 0 | 1 |
+| k8sgpt | 36 of 322 | 12 | 0 | 533 |
 | holmesgpt | not run | | | |
 
 | Scenario | Fault | kube-diagnose | k8sgpt | holmesgpt |
 |---|---|---|---|---|
-| admission-policy-denies | ValidatingAdmissionPolicy kd-faults-require-team-label, bound to the namespace, denies every pod without a team label, and the web pods have none, so none is created. | ✅ | ☑️ | – |
+| admission-policy-denies | ValidatingAdmissionPolicy kd-faults-require-team-label, bound to the namespace, denies every pod without a team label, and the web pods have none, so none is created. | ✅ | ✅ | – |
 | app-listens-on-localhost | A web server is started with -p 127.0.0.1:8080, as on a laptop; in a pod that address is reachable only from the pod itself, so the kubelet's readiness probe is refused and the pod never becomes ready. | ✅ | ❌ | – |
 | apparmor-profile-missing | The pod runs under the Localhost AppArmor profile k8s-kd-faults-hardened, which no node has loaded, so its container cannot be created. | ✅ | ❌ | – |
 | arg-trailing-newline | Deployment web passes its config path as an args item written as a YAML literal block (- |), which keeps a newline at its end, so cat looks for /etc/app/app.conf with a line break in its name and the container exits. | ✅ | ❌ | – |
@@ -422,7 +421,7 @@ The run committed in [`results/faults`](results/faults) ([run 47487536222](https
 | init-waits-for-own-service | An init container waits until Service web answers, but the only pods behind that Service are this Deployment's own, which cannot serve until the init container exits: each waits for the other and the workload never starts. | ✅ | ❌ | – |
 | insufficient-cpu | A pod requests more CPU than any node has. | ✅ | ☑️ | – |
 | interpreter-nothing-to-do | Deployment etl runs the python image with no command, meant to come from the chart's values, which left it empty; the image's default is python3, which with no program, terminal or input exits 0 at once, and the kubelet restarts it. | ✅ | ❌ | – |
-| job-active-deadline | A Job has activeDeadlineSeconds: 30 and its work takes longer, so the Job controller ends its running pod at 30 seconds and fails the Job; no pod is left and nothing crashed. | ✅ | ☑️ | – |
+| job-active-deadline | A Job has activeDeadlineSeconds: 30 and its work takes longer, so the Job controller ends its running pod at 30 seconds and fails the Job; no pod is left and nothing crashed. | ✅ | ✅ | – |
 | job-backoff | A Job's container fails until the Job hits its backoff limit. | ✅ | ❌ | – |
 | job-managed-by-missing-controller | Job train has spec.managedBy batch.example.com/scheduler, copied from a cluster that runs that scheduler; Kubernetes' Job controller leaves it alone and nothing here runs it, so it never starts. | ✅ | ❌ | – |
 | job-parallelism-zero | A Job sets parallelism 0, so it starts no pods and never completes, and nothing reports an error. | ✅ | ❌ | – |
@@ -466,6 +465,9 @@ The run committed in [`results/faults`](results/faults) ([run 47487536222](https
 | networkpolicy-service-cluster-ip | An egress NetworkPolicy allows the client to reach the web Service by its cluster IP in an ipBlock; policies are checked after the Service forwards the connection, against the web pod's IP, so it is dropped. | ✅ | ❌ | – |
 | networkpolicy-service-port | An egress NetworkPolicy lets the client reach the web pods on port 80, the Service port; policies are checked against the pods own port 8080 after the Service forwards the connection, so it is dropped. | ✅ | ❌ | – |
 | node-affinity-no-match | The pods require node affinity kubernetes.io/arch In arm64, and kind's node is amd64, so the scheduler places them on no node. | ✅ | ❌ | – |
+| node-openssl-md4 | The web Deployment runs a build step at start that hashes with MD4, as webpack 4 does; Node.js 24 is built on OpenSSL 3, which has no MD4, so it exits with error:0308010C (ERR_OSSL_EVP_UNSUPPORTED). | ✅ | ❌ | – |
+| node-require-async-module | The web Deployment's CommonJS server.js require()s ./config.mjs, an ES module that reads its settings with top-level await; require() cannot load an ES module that waits, so Node.js exits with ERR_REQUIRE_ASYNC_MODULE. | ✅ | ❌ | – |
+| node-require-in-es-module | The web Deployment runs /app/server.mjs, an ES module that also calls require(); Node.js gives ES modules no require, so it exits with ReferenceError: require is not defined in ES module scope. | ✅ | ❌ | – |
 | node-selector-case | The web pods' nodeSelector asks for kubernetes.io/os: Linux; node labels are case-sensitive and the nodes are labelled kubernetes.io/os=linux, so no node matches and the pods stay Pending. | ✅ | ❌ | – |
 | node-selector | A pod's nodeSelector matches no node. | ✅ | ❌ | – |
 | nodename-bypasses-binding | A Deployment pins its pod with nodeName and mounts a claim of the WaitForFirstConsumer class, which binds only when the scheduler places the pod, so it never binds. | ✅ | ❌ | – |
@@ -475,6 +477,8 @@ The run committed in [`results/faults`](results/faults) ([run 47487536222](https
 | nodename-out-of-cpu | A Job pins its pod with nodeName to the cluster's node and asks for 1000 CPUs; the scheduler is bypassed, so the kubelet itself rejects each pod with OutOfcpu until the Job gives up. | ✅ | ❌ | – |
 | nodeselector-node-gone | The pods are pinned with nodeSelector kubernetes.io/hostname to node kd-faults-worker-old, which does not exist, so the scheduler places them on no node. | ✅ | ❌ | – |
 | nonroot-writes-image-path | A pod runs as user 1000 and its start command creates /www in the image, where only root may write, so the container exits with permission denied. | ✅ | ❌ | – |
+| npm-missing-script | The web Deployment runs npm start in /app, whose package.json defines serve and build but no start script, so npm exits with Missing script: "start". | ✅ | ❌ | – |
+| npm-no-package-json | The web Deployment runs npm start with no workingDir; the node image's working directory is /, which has no package.json, so npm exits with ENOENT. | ✅ | ❌ | – |
 | oom-pod-level-limit | The indexer pod sets a 64Mi memory limit for the whole pod (spec.resources) and none on its containers; the indexer grows past it and is OOMKilled again and again. | ✅ | ❌ | – |
 | oomkilled | A container uses more memory than its limit. | ✅ | ☑️ | – |
 | optional-envfrom-missing | The api takes its variables with envFrom from ConfigMap api-env, marked optional, and the ConfigMap is named app-env, so no variable is set and the api exits saying API_URL is not set. | ✅ | ❌ | – |
@@ -486,7 +490,7 @@ The run committed in [`results/faults`](results/faults) ([run 47487536222](https
 | plain-http-to-tls-port | The app calls http://api:8443, and Service api's port 8443 (https) serves TLS, so the server drops the plain-text request and the app exits. | ✅ | ❌ | – |
 | pod-active-deadline | A Job's pod template sets activeDeadlineSeconds: 10 for work that takes a minute; the kubelet stops each attempt at 10 seconds (DeadlineExceeded) until the Job gives up. | ✅ | ❌ | – |
 | pod-affinity-no-match | The web pods require podAffinity to pods labelled app=cache, and the cache pods are labelled app=redis, so no node qualifies and the web pods stay Pending. | ✅ | ❌ | – |
-| pod-anti-affinity | Two replicas require different nodes (pod anti-affinity) on a one-node cluster, so the second is never scheduled. | ✅ | ☑️ | – |
+| pod-anti-affinity | Two replicas require different nodes (pod anti-affinity) on a one-node cluster, so the second is never scheduled. | ✅ | ✅ | – |
 | pod-fqdn-too-long | StatefulSet reporting-analytics-worker sets setHostnameAsFQDN, and its pods' full names (pod, serviceName reporting-analytics, namespace, cluster domain) run past 64 characters, so the kubelet cannot make them the hostname and no pod starts. | ✅ | ❌ | – |
 | pod-os-mismatch | A log agent's Pod sets spec.os.name: windows and no nodeSelector; the scheduler does not compare spec.os with nodes, so it lands on the Linux node, and the kubelet rejects it with PodOSNotSupported. | ✅ | ❌ | – |
 | pod-security-restricted | The namespace enforces the restricted Pod Security level and the pods do not meet it. | ✅ | ☑️ | – |
@@ -497,7 +501,7 @@ The run committed in [`results/faults`](results/faults) ([run 47487536222](https
 | poststart-hook-fails | A postStart hook runs a script that is not in the image, so the kubelet kills the container each time it starts. | ✅ | ❌ | – |
 | preempted-by-higher-priority | The node advertises one kd.example.com/slot; Deployment web holds it, and a minute later Deployment train, of PriorityClass kd-faults-preempt-high, asks for it, so the scheduler preempts web's pod and its replacement waits for a slot. | ✅ | ❌ | – |
 | prestop-outlasts-grace | A web server's preStop hook sleeps 45 seconds to let load balancers drain, but the pod keeps the default 30-second grace period, which includes the hook; on every rollout the kubelet kills the server before it gets SIGTERM. | ✅ | ❌ | – |
-| priorityclass-missing | Pods name a PriorityClass that does not exist, so none is created. | ✅ | ✅ | – |
+| priorityclass-missing | Pods name a PriorityClass that does not exist, so none is created. | ✅ | ☑️ | – |
 | priorityclass-name-swapped | The checkout pods name priorityClassName kd-faults-buisness-critical; the cluster's PriorityClass is kd-faults-business-critical, so admission refuses every pod and the ReplicaSet creates none. | ✅ | ❌ | – |
 | probe-command-missing | A liveness probe runs curl, which the busybox image does not have, so every probe errors and the kubelet ignores it: the container runs with a liveness check that checks nothing. | ✅ | ❌ | – |
 | probe-command-one-string | A readiness probe has its command line as one item, "cat /tmp/ready", so the kubelet looks for a program with that whole name, every probe errors, and the pod never becomes ready. | ✅ | ❌ | – |
@@ -522,7 +526,8 @@ The run committed in [`results/faults`](results/faults) ([run 47487536222](https
 | pvc-lost | A claim copied from another cluster still carries its volumeName and bind annotation, and no such PersistentVolume exists here, so the claim is Lost and the database that mounts it is never scheduled. | ✅ | ❌ | – |
 | pvc-missing-storageclass | A claim asks for a StorageClass that does not exist, and the pod waits for it. | ✅ | ☑️ | – |
 | pvc-selector-dynamic | Claim data has a selector, tier=fast, and asks StorageClass standard, whose provisioner does not provision for a claim with a selector, so the claim stays Pending. | ✅ | ❌ | – |
-| quota-exceeded | A ResourceQuota allows one pod and the Deployment wants three. | ✅ | ✅ | – |
+| python-module-removed | The worker Deployment imports an installed package, legacyver, that imports distutils, which Python 3.12 removed from the standard library; the image runs Python 3.14, so it exits with ModuleNotFoundError. | ✅ | ❌ | – |
+| quota-exceeded | A ResourceQuota allows one pod and the Deployment wants three. | ✅ | ☑️ | – |
 | quota-requires-limits | A ResourceQuota limits limits.memory in the namespace and a Deployment sets requests only, so the API server refuses its pods for having no memory limit, though the quota is unused. | ✅ | ☑️ | – |
 | rbac-all-namespaces | Role pod-reader, bound by a RoleBinding, lets the app list and watch pods in its own namespace, and the app watches the pods of all namespaces, a request at the cluster scope that only a ClusterRoleBinding grants. | ✅ | ❌ | – |
 | rbac-clusterrole-rolebinding | ClusterRole node-reader, which allows reading nodes, is bound with a RoleBinding, which grants its rules only within the namespace; nodes belong to no namespace, so the API server refuses the tool. | ✅ | ❌ | – |
@@ -552,7 +557,7 @@ The run committed in [`results/faults`](results/faults) ([run 47487536222](https
 | run-as-unknown-uid | The pod runs as user 10001, which busybox has no /etc/passwd entry for, and the app looks up its user name and exits. | ✅ | ❌ | – |
 | runasnonroot-root-image | The pod requires a non-root user and the image runs as root, so the container is never created. | ✅ | ☑️ | – |
 | runtimeclass-handler-missing | A Deployment runs with RuntimeClass kd-nvidia, whose handler nvidia exists on GPU nodes only; the kind node's containerd has no such runtime, so the pod's sandbox is never created. | ✅ | ☑️ | – |
-| runtimeclass-missing | A Deployment's pods name a RuntimeClass the cluster does not have, so admission rejects every pod and none is created. | ✅ | ☑️ | – |
+| runtimeclass-missing | A Deployment's pods name a RuntimeClass the cluster does not have, so admission rejects every pod and none is created. | ✅ | ✅ | – |
 | runtimeclass-name-near | The web pods name runtimeClassName kd-faults-kata-container; the cluster's RuntimeClass is kd-faults-kata-containers, so admission refuses every pod and the ReplicaSet creates none. | ✅ | ❌ | – |
 | runtimeclass-node-selector | The scanner runs under RuntimeClass kd-faults-sandboxed, whose scheduling.nodeSelector sandbox.example.com/runtime=gvisor is merged into its pods, and no node has that label. | ✅ | ❌ | – |
 | rwo-claim-shared | A Deployment scaled to two replicas mounts one ReadWriteOnce claim for uploads; on kind's single node both start, but on a cluster with more nodes the replica placed elsewhere cannot attach the volume (Multi-Attach) and never starts. | ✅ | ❌ | – |
@@ -619,12 +624,13 @@ The run committed in [`results/faults`](results/faults) ([run 47487536222](https
 
 ✅ named the root cause in its first finding · ☑️ named it, but not first · ❌ did not name it · ⚠️ N: N false alarms · – not run
 
-The two misses in this run are the MongoDB scenarios, and the fault in both never happened: mongod 8.3.13 refused to
-start on the runner's kernel (Linux 6.19 or newer, MongoDB's SERVER-121912), so neither app reached the server it was
-meant to fail on. The run before it, on the same runner image, had a host whose kernel mongod accepted. kube-diagnose
-reported the refusal as a crash; KD446, added after the run, names it. Their recordings are left out of
-testdata/faults, as they hold no fault to diagnose; the two scenarios are held meanwhile by the unit tests of KD438 and
-KD443.
+The two misses in this run are the MongoDB scenarios, and the fault in neither happened: mongod 8.3.13 refuses to start
+on the runner's kernel (Linux 6.19 or newer, MongoDB's SERVER-121912), and kube-diagnose names that refusal in
+mongo-transaction-on-standalone (KD446). In mongo-replica-set-unreachable-members, on the same node, mongod runs in the
+background of a shell that keeps waiting for it, so its container stayed Running with no restart and the api was still
+waiting for the replica set when the namespace was collected; the same refusal is the likely cause, though with no
+failing pod the snapshot holds no log to show it. Their recordings are left out of testdata/faults, as they hold no
+fault; the two scenarios are held meanwhile by the unit tests of KD438 and KD443.
 
 k8sgpt reports what each of its analyzers sees: the symptom where kube-diagnose names the cause behind it. For the crash
 it said only that the last termination reason is Error (earlier runs added exit code 1), not that the log says

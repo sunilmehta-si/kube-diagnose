@@ -14,11 +14,11 @@
           "Sensitive": [
             {
               "Unmasked": "app",
-              "Masked": "YnJS"
+              "Masked": "U0c0"
             },
             {
               "Unmasked": "database",
-              "Masked": "V29FSWchc24="
+              "Masked": "JXQvVUZsWlc="
             }
           ]
         }

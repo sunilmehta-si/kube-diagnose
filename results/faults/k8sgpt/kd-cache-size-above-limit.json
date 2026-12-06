@@ -5,19 +5,6 @@
   "problems": 2,
   "results": [
     {
-      "kind": "Pod",
-      "name": "kd-cache-size-above-limit/cache-7cfcf9d74d-bbhwq",
-      "error": [
-        {
-          "Text": "the last termination reason is OOMKilled container=cache pod=cache-7cfcf9d74d-bbhwq",
-          "KubernetesDoc": "",
-          "Sensitive": []
-        }
-      ],
-      "details": "",
-      "parentObject": "Deployment/cache"
-    },
-    {
       "kind": "Deployment",
       "name": "kd-cache-size-above-limit/cache",
       "error": [
@@ -27,17 +14,30 @@
           "Sensitive": [
             {
               "Unmasked": "kd-cache-size-above-limit",
-              "Masked": "fTBKIjB9WTIhKSJadTZqVUJPKzFhTGUlMQ=="
+              "Masked": "LHpFKTU0dSo8bTV5VVhBMnBZbXU7UU4jbg=="
             },
             {
               "Unmasked": "cache",
-              "Masked": "dVhBR1I="
+              "Masked": "PWcxYmk="
             }
           ]
         }
       ],
       "details": "",
       "parentObject": ""
+    },
+    {
+      "kind": "Pod",
+      "name": "kd-cache-size-above-limit/cache-7cfcf9d74d-mx4jx",
+      "error": [
+        {
+          "Text": "the last termination reason is OOMKilled container=cache pod=cache-7cfcf9d74d-mx4jx",
+          "KubernetesDoc": "",
+          "Sensitive": []
+        }
+      ],
+      "details": "",
+      "parentObject": "Deployment/cache"
     }
   ]
 }

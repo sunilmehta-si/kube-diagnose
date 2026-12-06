@@ -4,7 +4,7 @@
   "namespaces": [
     "kd-volume-hides-script"
   ],
-  "collectedAt": "2026-12-05 06:44 UTC",
+  "collectedAt": "2026-12-06 08:16 UTC",
   "findings": [
     {
       "rule": "KD214",
@@ -21,29 +21,29 @@
           "object": {
             "kind": "Pod",
             "namespace": "kd-volume-hides-script",
-            "name": "web-7db5bbd44b-22wj8"
+            "name": "web-7db5bbd44b-7b22x"
           },
-          "what": "container web exited with code 2 (Error), restarted 10 times",
-          "command": "kubectl get pod web-7db5bbd44b-22wj8 -n kd-volume-hides-script -o jsonpath='{.status.containerStatuses[?(@.name==\"web\")].lastState.terminated}'"
+          "what": "container web exited with code 2 (Error), restarted 8 times",
+          "command": "kubectl get pod web-7db5bbd44b-7b22x -n kd-volume-hides-script -o jsonpath='{.status.containerStatuses[?(@.name==\"web\")].lastState.terminated}'"
         },
         {
           "object": {
             "kind": "Pod",
             "namespace": "kd-volume-hides-script",
-            "name": "web-7db5bbd44b-22wj8"
+            "name": "web-7db5bbd44b-7b22x"
           },
           "what": "last lines of container web's log (run that exited)",
           "detail": "python3: can't open file '/usr/local/lib/python3.14/http/server.py': [Errno 2] No such file or directory",
-          "command": "kubectl logs web-7db5bbd44b-22wj8 -n kd-volume-hides-script -c web --tail=20 --previous"
+          "command": "kubectl logs web-7db5bbd44b-7b22x -n kd-volume-hides-script -c web --tail=20 --previous"
         },
         {
           "object": {
             "kind": "Pod",
             "namespace": "kd-volume-hides-script",
-            "name": "web-7db5bbd44b-22wj8"
+            "name": "web-7db5bbd44b-7b22x"
           },
           "what": "container web mounts volume scratch at /usr/local/lib/python3.14/http, and its command runs /usr/local/lib/python3.14/http/server.py",
-          "command": "kubectl get pod web-7db5bbd44b-22wj8 -n kd-volume-hides-script -o jsonpath='{.spec.containers[?(@.name==\"web\")].volumeMounts}'"
+          "command": "kubectl get pod web-7db5bbd44b-7b22x -n kd-volume-hides-script -o jsonpath='{.spec.containers[?(@.name==\"web\")].volumeMounts}'"
         }
       ],
       "fix": "Mount volume scratch somewhere the image keeps no files (a subdirectory such as /usr/local/lib/python3.14/http/data), or use subPath to mount only the directory the app writes to.",
@@ -51,7 +51,7 @@
         {
           "kind": "Pod",
           "namespace": "kd-volume-hides-script",
-          "name": "web-7db5bbd44b-22wj8"
+          "name": "web-7db5bbd44b-7b22x"
         }
       ]
     }

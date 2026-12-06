@@ -5,6 +5,42 @@
   "problems": 4,
   "results": [
     {
+      "kind": "Deployment",
+      "name": "kd-pv-access-mode-mismatch/db",
+      "error": [
+        {
+          "Text": "Deployment kd-pv-access-mode-mismatch/db has 1 replicas but 0 are available with status running",
+          "KubernetesDoc": "",
+          "Sensitive": [
+            {
+              "Unmasked": "kd-pv-access-mode-mismatch",
+              "Masked": "SDxsbVBkeXEzcl9QR0VoMkN6aTNXYzNsZDU="
+            },
+            {
+              "Unmasked": "db",
+              "Masked": "Iyo="
+            }
+          ]
+        },
+        {
+          "Text": "Deployment kd-pv-access-mode-mismatch/db has condition Progressing=False, reason ProgressDeadlineExceeded: ReplicaSet \"db-56f8666648\" has timed out progressing.",
+          "KubernetesDoc": "",
+          "Sensitive": [
+            {
+              "Unmasked": "kd-pv-access-mode-mismatch",
+              "Masked": "Jlk2QWlQayMoeUZJdmRJaEIqa1JBVk1xUmI="
+            },
+            {
+              "Unmasked": "db",
+              "Masked": "c0g="
+            }
+          ]
+        }
+      ],
+      "details": "",
+      "parentObject": ""
+    },
+    {
       "kind": "PersistentVolumeClaim",
       "name": "kd-pv-access-mode-mismatch/data",
       "error": [
@@ -18,44 +54,8 @@
       "parentObject": ""
     },
     {
-      "kind": "Deployment",
-      "name": "kd-pv-access-mode-mismatch/db",
-      "error": [
-        {
-          "Text": "Deployment kd-pv-access-mode-mismatch/db has 1 replicas but 0 are available with status running",
-          "KubernetesDoc": "",
-          "Sensitive": [
-            {
-              "Unmasked": "kd-pv-access-mode-mismatch",
-              "Masked": "WiJHU0hMQ01jTmFFNU05QzdjKGQ5JlFyOTc="
-            },
-            {
-              "Unmasked": "db",
-              "Masked": "PXM="
-            }
-          ]
-        },
-        {
-          "Text": "Deployment kd-pv-access-mode-mismatch/db has condition Progressing=False, reason ProgressDeadlineExceeded: ReplicaSet \"db-56f8666648\" has timed out progressing.",
-          "KubernetesDoc": "",
-          "Sensitive": [
-            {
-              "Unmasked": "kd-pv-access-mode-mismatch",
-              "Masked": "UzBxa3lKfU1seHtUaWhCPjZzS0BjX1IzUzw="
-            },
-            {
-              "Unmasked": "db",
-              "Masked": "VjE="
-            }
-          ]
-        }
-      ],
-      "details": "",
-      "parentObject": ""
-    },
-    {
       "kind": "Pod",
-      "name": "kd-pv-access-mode-mismatch/db-56f8666648-7qrhz",
+      "name": "kd-pv-access-mode-mismatch/db-56f8666648-gg4sh",
       "error": [
         {
           "Text": "0/1 nodes are available: pod has unbound immediate PersistentVolumeClaims. not found",

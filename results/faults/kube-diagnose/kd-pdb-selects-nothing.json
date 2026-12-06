@@ -4,7 +4,7 @@
   "namespaces": [
     "kd-pdb-selects-nothing"
   ],
-  "collectedAt": "2026-12-05 06:32 UTC",
+  "collectedAt": "2026-12-06 08:09 UTC",
   "findings": [
     {
       "rule": "KD186",

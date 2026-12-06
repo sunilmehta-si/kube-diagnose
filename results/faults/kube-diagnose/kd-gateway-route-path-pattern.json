@@ -4,7 +4,7 @@
   "namespaces": [
     "kd-gateway-route-path-pattern"
   ],
-  "collectedAt": "2026-12-05 06:23 UTC",
+  "collectedAt": "2026-12-06 08:03 UTC",
   "findings": [
     {
       "rule": "KD375",

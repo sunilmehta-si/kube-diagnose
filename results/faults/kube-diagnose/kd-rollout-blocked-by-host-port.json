@@ -4,7 +4,7 @@
   "namespaces": [
     "kd-rollout-blocked-by-host-port"
   ],
-  "collectedAt": "2026-12-05 06:38 UTC",
+  "collectedAt": "2026-12-06 08:13 UTC",
   "findings": [
     {
       "rule": "KD248",
@@ -15,35 +15,35 @@
         "namespace": "kd-rollout-blocked-by-host-port",
         "name": "web"
       },
-      "cause": "the new pod of Deployment web's rollout cannot be placed: it needs host port 18080, and pod web-5bcf697c8c-9sb5k of the same Deployment's earlier revision has it on node kd-faults-control-plane. The rollout removes no old pod until a new one is ready (maxUnavailable 25% of 1 replica is 0), and the new one cannot start until the old one is gone, so neither moves; Deployment web has 1 of 1 replicas ready",
+      "cause": "the new pod of Deployment web's rollout cannot be placed: it needs host port 18080, and pod web-5bcf697c8c-q7ljk of the same Deployment's earlier revision has it on node kd-faults-control-plane. The rollout removes no old pod until a new one is ready (maxUnavailable 25% of 1 replica is 0), and the new one cannot start until the old one is gone, so neither moves; Deployment web has 1 of 1 replicas ready",
       "evidence": [
         {
           "object": {
             "kind": "Pod",
             "namespace": "kd-rollout-blocked-by-host-port",
-            "name": "web-7b8b8f676-94fk2"
+            "name": "web-7b8b8f676-7wjns"
           },
           "what": "pod is not scheduled: Unschedulable",
           "detail": "0/1 nodes are available: 1 node(s) didn't have free ports for the requested pod ports. preemption: 0/1 nodes are available: 1 No preemption victims found for incoming pod.",
-          "command": "kubectl get pod web-7b8b8f676-94fk2 -n kd-rollout-blocked-by-host-port -o jsonpath='{.status.conditions[?(@.type==\"PodScheduled\")].message}'"
+          "command": "kubectl get pod web-7b8b8f676-7wjns -n kd-rollout-blocked-by-host-port -o jsonpath='{.status.conditions[?(@.type==\"PodScheduled\")].message}'"
         },
         {
           "object": {
             "kind": "Pod",
             "namespace": "kd-rollout-blocked-by-host-port",
-            "name": "web-7b8b8f676-94fk2"
+            "name": "web-7b8b8f676-7wjns"
           },
           "what": "pod requests host ports 18080",
-          "command": "kubectl get pod web-7b8b8f676-94fk2 -n kd-rollout-blocked-by-host-port -o jsonpath='{.spec.containers[*].ports}'"
+          "command": "kubectl get pod web-7b8b8f676-7wjns -n kd-rollout-blocked-by-host-port -o jsonpath='{.spec.containers[*].ports}'"
         },
         {
           "object": {
             "kind": "Pod",
             "namespace": "kd-rollout-blocked-by-host-port",
-            "name": "web-5bcf697c8c-9sb5k"
+            "name": "web-5bcf697c8c-q7ljk"
           },
-          "what": "pod web-5bcf697c8c-9sb5k, of ReplicaSet web-5bcf697c8c, runs on node kd-faults-control-plane",
-          "command": "kubectl get pod web-5bcf697c8c-9sb5k -n kd-rollout-blocked-by-host-port -o jsonpath='{.spec.nodeName}{\" \"}{.metadata.ownerReferences[0].name}'"
+          "what": "pod web-5bcf697c8c-q7ljk, of ReplicaSet web-5bcf697c8c, runs on node kd-faults-control-plane",
+          "command": "kubectl get pod web-5bcf697c8c-q7ljk -n kd-rollout-blocked-by-host-port -o jsonpath='{.spec.nodeName}{\" \"}{.metadata.ownerReferences[0].name}'"
         },
         {
           "object": {
@@ -55,12 +55,12 @@
           "command": "kubectl get deployment web -n kd-rollout-blocked-by-host-port -o jsonpath='{.spec.strategy}'"
         }
       ],
-      "fix": "Let an old pod go first: set strategy.type: Recreate on Deployment web, or rollingUpdate with maxSurge: 0 and maxUnavailable: 1. The rollout that is stuck moves on once the old pod is deleted (kubectl delete pod web-5bcf697c8c-9sb5k -n kd-rollout-blocked-by-host-port).",
+      "fix": "Let an old pod go first: set strategy.type: Recreate on Deployment web, or rollingUpdate with maxSurge: 0 and maxUnavailable: 1. The rollout that is stuck moves on once the old pod is deleted (kubectl delete pod web-5bcf697c8c-q7ljk -n kd-rollout-blocked-by-host-port).",
       "affects": [
         {
           "kind": "Pod",
           "namespace": "kd-rollout-blocked-by-host-port",
-          "name": "web-7b8b8f676-94fk2"
+          "name": "web-7b8b8f676-7wjns"
         }
       ]
     }

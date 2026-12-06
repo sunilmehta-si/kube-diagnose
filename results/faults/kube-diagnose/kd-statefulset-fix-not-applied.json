@@ -4,7 +4,7 @@
   "namespaces": [
     "kd-statefulset-fix-not-applied"
   ],
-  "collectedAt": "2026-12-05 06:42 UTC",
+  "collectedAt": "2026-12-06 08:15 UTC",
   "findings": [
     {
       "rule": "KD281",
@@ -23,7 +23,7 @@
             "namespace": "kd-statefulset-fix-not-applied",
             "name": "db-0"
           },
-          "what": "container db exited with code 1 (Error), restarted 10 times",
+          "what": "container db exited with code 1 (Error), restarted 8 times",
           "command": "kubectl get pod db-0 -n kd-statefulset-fix-not-applied -o jsonpath='{.status.containerStatuses[?(@.name==\"db\")].lastState.terminated}'"
         },
         {

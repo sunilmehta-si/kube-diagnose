@@ -2,7 +2,7 @@
   "provider": "",
   "errors": null,
   "status": "ProblemDetected",
-  "problems": 1,
+  "problems": 2,
   "results": [
     {
       "kind": "Deployment",
@@ -14,17 +14,30 @@
           "Sensitive": [
             {
               "Unmasked": "kd-command-shell-operator-no-shell",
-              "Masked": "ZmM/aUBlTyonYklVUGNUVDFlQDglWDlPJFdwNlk9fSE2cA=="
+              "Masked": "VmY4UTZdK3owOTEwJURhL0c+PidpVGR1V2c1QjdRSyNlaA=="
             },
             {
               "Unmasked": "worker",
-              "Masked": "O095RD8r"
+              "Masked": "OW8tUHR2"
             }
           ]
         }
       ],
       "details": "",
       "parentObject": ""
+    },
+    {
+      "kind": "Pod",
+      "name": "kd-command-shell-operator-no-shell/worker-f5859c76d-4pxsf",
+      "error": [
+        {
+          "Text": "the last termination reason is Completed container=worker pod=worker-f5859c76d-4pxsf",
+          "KubernetesDoc": "",
+          "Sensitive": []
+        }
+      ],
+      "details": "",
+      "parentObject": "Deployment/worker"
     }
   ]
 }

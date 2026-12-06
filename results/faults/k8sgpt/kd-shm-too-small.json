@@ -14,11 +14,11 @@
           "Sensitive": [
             {
               "Unmasked": "kd-shm-too-small",
-              "Masked": "WGQyd0okRzMzTE5mL0NzYQ=="
+              "Masked": "Jy4zVig1e1Z1UEJZKDJJKw=="
             },
             {
               "Unmasked": "trainer",
-              "Masked": "R21NVWpHQw=="
+              "Masked": "bWktRE4hbg=="
             }
           ]
         }
@@ -28,10 +28,10 @@
     },
     {
       "kind": "Pod",
-      "name": "kd-shm-too-small/trainer-75f5d88cf5-5s6kt",
+      "name": "kd-shm-too-small/trainer-75f5d88cf5-rrmpr",
       "error": [
         {
-          "Text": "the termination reason is Error exitCode=1 container=trainer pod=trainer-75f5d88cf5-5s6kt",
+          "Text": "the last termination reason is Error container=trainer pod=trainer-75f5d88cf5-rrmpr",
           "KubernetesDoc": "",
           "Sensitive": []
         }

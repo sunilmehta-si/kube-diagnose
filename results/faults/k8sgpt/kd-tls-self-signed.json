@@ -14,11 +14,11 @@
           "Sensitive": [
             {
               "Unmasked": "kd-tls-self-signed",
-              "Masked": "bnQ2WWtSJVEyQiE1MUR2PlIh"
+              "Masked": "WiI7OTFbNGs4SlFfOk0ofTRS"
             },
             {
               "Unmasked": "web",
-              "Masked": "dm05"
+              "Masked": "UE9G"
             }
           ]
         }
@@ -28,10 +28,10 @@
     },
     {
       "kind": "Pod",
-      "name": "kd-tls-self-signed/web-95cbd686f-dk2r4",
+      "name": "kd-tls-self-signed/web-95cbd686f-z7hfm",
       "error": [
         {
-          "Text": "the last termination reason is Error container=web pod=web-95cbd686f-dk2r4",
+          "Text": "the last termination reason is Error container=web pod=web-95cbd686f-z7hfm",
           "KubernetesDoc": "",
           "Sensitive": []
         }

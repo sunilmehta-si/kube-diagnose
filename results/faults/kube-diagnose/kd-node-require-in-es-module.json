@@ -1,0 +1,65 @@
+{
+  "context": "kind-kd-faults",
+  "serverVersion": "v1.37.0",
+  "namespaces": [
+    "kd-node-require-in-es-module"
+  ],
+  "collectedAt": "2026-12-06 08:08 UTC",
+  "findings": [
+    {
+      "rule": "KD454",
+      "title": "Node.js loads a module under the other module system",
+      "severity": "critical",
+      "object": {
+        "kind": "Deployment",
+        "namespace": "kd-node-require-in-es-module",
+        "name": "web"
+      },
+      "cause": "container web exits at start because /app/..2026_12_06_07_54_54.42745822/server.mjs calls require(), and Node.js loads it as an ES module: the nearest package.json says \"type\": \"module\"; its log says: \"ReferenceError: require is not defined in ES module scope, you can use import instead\"; Deployment web has 0 of 1 replicas ready",
+      "evidence": [
+        {
+          "object": {
+            "kind": "Pod",
+            "namespace": "kd-node-require-in-es-module",
+            "name": "web-5968fd884c-9qfgn"
+          },
+          "what": "container web exited with code 1 (Error), restarted 7 times",
+          "command": "kubectl get pod web-5968fd884c-9qfgn -n kd-node-require-in-es-module -o jsonpath='{.status.containerStatuses[?(@.name==\"web\")].state.terminated}'"
+        },
+        {
+          "object": {
+            "kind": "Pod",
+            "namespace": "kd-node-require-in-es-module",
+            "name": "web-5968fd884c-9qfgn"
+          },
+          "what": "last lines of container web's log (current run)",
+          "detail": "ReferenceError: require is not defined in ES module scope, you can use import instead\n    at file:///app/..2026_12_06_07_54_54.42745822/server.mjs:2:12\n    at ModuleJob.run (node:internal/modules/esm/module_job:561:25)\n    at async node:internal/modules/esm/loader:647:26\n    at async asyncRunEntryPointWithESMLoader (node:internal/modules/run_main:101:5)\nNode.js v24.22.3",
+          "command": "kubectl logs web-5968fd884c-9qfgn -n kd-node-require-in-es-module -c web --tail=20"
+        },
+        {
+          "object": {
+            "kind": "Pod",
+            "namespace": "kd-node-require-in-es-module",
+            "name": "web-5968fd884c-9qfgn"
+          },
+          "what": "container web's variables and where they come from",
+          "command": "kubectl get pod web-5968fd884c-9qfgn -n kd-node-require-in-es-module -o jsonpath='{.spec.containers[?(@.name==\"web\")].env}'"
+        }
+      ],
+      "fix": "Use import in that file, or name it .cjs so Node.js loads it as CommonJS; createRequire from node:module gives an ES module a require().",
+      "affects": [
+        {
+          "kind": "Pod",
+          "namespace": "kd-node-require-in-es-module",
+          "name": "web-5968fd884c-9qfgn"
+        }
+      ]
+    }
+  ],
+  "checked": {
+    "pods": 1,
+    "services": 0,
+    "persistentVolumeClaims": 0,
+    "nodes": 1
+  }
+}

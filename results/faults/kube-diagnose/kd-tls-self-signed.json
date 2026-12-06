@@ -4,7 +4,7 @@
   "namespaces": [
     "kd-tls-self-signed"
   ],
-  "collectedAt": "2026-12-05 06:43 UTC",
+  "collectedAt": "2026-12-06 08:16 UTC",
   "findings": [
     {
       "rule": "KD331",
@@ -21,20 +21,20 @@
           "object": {
             "kind": "Pod",
             "namespace": "kd-tls-self-signed",
-            "name": "web-95cbd686f-dk2r4"
+            "name": "web-95cbd686f-z7hfm"
           },
-          "what": "container web exited with code 1 (Error), restarted 10 times",
-          "command": "kubectl get pod web-95cbd686f-dk2r4 -n kd-tls-self-signed -o jsonpath='{.status.containerStatuses[?(@.name==\"web\")].lastState.terminated}'"
+          "what": "container web exited with code 1 (Error), restarted 8 times",
+          "command": "kubectl get pod web-95cbd686f-z7hfm -n kd-tls-self-signed -o jsonpath='{.status.containerStatuses[?(@.name==\"web\")].lastState.terminated}'"
         },
         {
           "object": {
             "kind": "Pod",
             "namespace": "kd-tls-self-signed",
-            "name": "web-95cbd686f-dk2r4"
+            "name": "web-95cbd686f-z7hfm"
           },
           "what": "last lines of container web's log (run that exited)",
           "detail": "GET https://api:8443/ failed: \u003curlopen error [SSL: CERTIFICATE_VERIFY_FAILED] certificate verify failed: self-signed certificate (_ssl.c:1082)\u003e",
-          "command": "kubectl logs web-95cbd686f-dk2r4 -n kd-tls-self-signed -c web --tail=20 --previous"
+          "command": "kubectl logs web-95cbd686f-z7hfm -n kd-tls-self-signed -c web --tail=20 --previous"
         },
         {
           "object": {
@@ -51,7 +51,7 @@
         {
           "kind": "Pod",
           "namespace": "kd-tls-self-signed",
-          "name": "web-95cbd686f-dk2r4"
+          "name": "web-95cbd686f-z7hfm"
         }
       ]
     }
