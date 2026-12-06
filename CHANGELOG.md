@@ -1,12 +1,13 @@
 # Changelog
 
-## [Unreleased]
+## [0.24.0] - 2026-12-06
 
 - The fault suite's committed run (47625014557): kube-diagnose names the root cause in its first finding, with the
   exact rule and object, for 320 of 322 faults and raises no false alarm; k8sgpt v0.4.41 names 36, 12 of them first.
   The two misses are the MongoDB scenarios, whose server refuses the runner's kernel (KD446).
 
 ### Added
+- 26 rules, 345 in all (`docs/rules.md`).
 - Rules for the app's runtime, when the image is not what the app was built for:
   - a Java runtime older than the app's classes, with both Java releases (KD406);
   - a program that needs a newer glibc than the image's, with the glibc of the image's release, or glibc on an Alpine

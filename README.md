@@ -750,6 +750,10 @@ The 13 added for 0.23.0 caught one rule on their first run: PostgreSQL 18's noti
 than the log lines the collector keeps, and KD417 matched only its first line; it reads the tail now. The same run
 found two of the scenarios at fault, and one of their faults became a rule: an init script that logs in as role
 postgres, which the image does not create when POSTGRES_USER names another, is KD445.
+The 6 added for 0.24.0 were named on their first run, and the run caught an earlier scenario instead:
+tls-client-certificate-required's app logged a connection reset, not the TLS alert, because the scenario's server
+closed with the client's request unread and the kernel's reset can overtake the alert. Its server reads what the client
+sent before closing now, as nginx and Go do.
 The TLS scenarios issue their certificates when they start (an init container runs openssl), so the repository holds
 no private key; the one certificate it does hold, a throwaway encoded twice for KD337, is public. The seven model-server
 rules (KD340 to KD346) have no scenario: a kind cluster has no GPU, and their tests are the servers' own messages.
