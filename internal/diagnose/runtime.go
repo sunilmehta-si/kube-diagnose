@@ -3,6 +3,7 @@ package diagnose
 import (
 	"fmt"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -449,4 +450,76 @@ func phpPlatform(p kube.Pod, cs kube.ContainerStatus, lines []string, ev []Evide
 	}
 	return newProblem(p, cs.Name, "KD452", "Image's PHP is not what the app's dependencies need", Critical,
 		fmt.Sprintf("%s%s; its log says: %q", cause, initNote(p, cs.Name), clip(line, 220)), key, fix, append(ev, envEvidence(p, cs.Name))...)
+}
+
+// Spring Boot's report that it has no database to connect to: no spring.datasource.url and no embedded database on
+// the classpath, with the profiles that were active.
+var (
+	reSpringDataSource = regexp.MustCompile(`Failed to configure a DataSource: 'url' attribute is not specified`)
+	reSpringProfiles   = regexp.MustCompile(`\((no profiles are currently active|the profiles? "?([^)"]+?)"? (?:is|are) currently active)\)`)
+)
+
+// envNames is the variables a container sets, from env and from the ConfigMaps and Secrets it loads with envFrom;
+// known is false when an envFrom's keys are not known.
+func envNames(ix *index, p kube.Pod, c kube.Container) (names []string, known bool) {
+	for _, e := range c.Env {
+		names = append(names, e.Name)
+	}
+	for _, src := range c.EnvFrom {
+		kind, ref := "configmap", src.ConfigMapRef
+		if ref == nil {
+			kind, ref = "secret", src.SecretRef
+		}
+		if ref == nil {
+			continue
+		}
+		ks, exists, ok := ix.keySet(kind, p.Metadata.Namespace, ref.Name)
+		if !ok || !exists {
+			return names, false
+		}
+		for _, k := range ks.Keys {
+			names = append(names, src.Prefix+k)
+		}
+	}
+	return names, true
+}
+
+// springDataSource is KD453: a Spring Boot app finds no database URL, so it does not start.
+func springDataSource(ix *index, p kube.Pod, cs kube.ContainerStatus, lines []string, ev []Evidence) *problem {
+	line, m := lastMatch(lines, reSpringDataSource)
+	if m == nil {
+		return nil
+	}
+	c, _ := containerSpec(p, cs.Name)
+	cause := fmt.Sprintf("container %s exits because Spring Boot finds no database URL: spring.datasource.url is not set (SPRING_DATASOURCE_URL as a variable) and no embedded database is on the classpath", cs.Name)
+	fix := "Set SPRING_DATASOURCE_URL (with SPRING_DATASOURCE_USERNAME and SPRING_DATASOURCE_PASSWORD) in the container's env, from a ConfigMap or Secret, or activate the profile whose properties hold the datasource (SPRING_PROFILES_ACTIVE)."
+	key := "springds"
+	if _, pm := lastMatch(lines, reSpringProfiles); pm != nil {
+		if pm[2] == "" {
+			cause += "; no Spring profile is active"
+		} else {
+			cause += fmt.Sprintf("; the active profiles are %s", pm[2])
+		}
+	}
+	names, known := envNames(ix, p, c)
+	var near []string
+	for _, n := range names {
+		u := strings.ToUpper(n)
+		if u == "SPRING_DATASOURCE_URL" {
+			continue
+		}
+		if strings.Contains(u, "DATASOURCE") || strings.HasSuffix(u, "JDBC_URL") || u == "DB_URL" || u == "DATABASE_URL" {
+			near = append(near, n)
+		}
+	}
+	switch {
+	case len(near) > 0:
+		cause += fmt.Sprintf("; the container sets %s, which Spring does not read as spring.datasource.url", strings.Join(near, ", "))
+		fix = fmt.Sprintf("Rename %s to SPRING_DATASOURCE_URL (Spring maps it to spring.datasource.url), or reference it in application properties (spring.datasource.url=${%s}).", near[0], near[0])
+		key += "|" + near[0]
+	case known && envValue(c, "SPRING_PROFILES_ACTIVE") == "" && !slices.Contains(names, "SPRING_PROFILES_ACTIVE"):
+		cause += "; the container sets no SPRING_DATASOURCE_URL and no SPRING_PROFILES_ACTIVE"
+	}
+	return newProblem(p, cs.Name, "KD453", "Spring Boot app finds no database URL", Critical,
+		fmt.Sprintf("%s%s; its log says: %q", cause, initNote(p, cs.Name), clip(line, 160)), key, fix, append(ev, envEvidence(p, cs.Name))...)
 }

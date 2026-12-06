@@ -223,3 +223,26 @@ func TestImagesPHPIsNotWhatTheDependenciesNeed(t *testing.T) {
 		expect(t, only(t, Diagnose(s)), "KD452", "Deployment shop/web", want)
 	}
 }
+
+func TestSpringBootAppFindsNoDatabaseURL(t *testing.T) {
+	s := limitApp("***************************",
+		"APPLICATION FAILED TO START",
+		"***************************",
+		"Description:",
+		"Failed to configure a DataSource: 'url' attribute is not specified and no embedded datasource could be configured.",
+		"Reason: Failed to determine a suitable driver class",
+		"Action:",
+		"Consider the following:",
+		"\tIf you want an embedded database (H2, HSQL or Derby), please put it on the classpath.",
+		"\tIf you have database settings to be loaded from a particular profile you may need to activate it (no profiles are currently active).")
+	f := only(t, Diagnose(s))
+	expect(t, f, "KD453", "Deployment shop/web", "Spring Boot finds no database URL", "no Spring profile is active", "sets no SPRING_DATASOURCE_URL and no SPRING_PROFILES_ACTIVE")
+	// A variable of another name.
+	s.Pods[0].Spec.Containers[0].Env = []kube.EnvVar{{Name: "SPRING_PROFILES_ACTIVE", Value: "prod"}, {Name: "DATASOURCE_URL", Value: "jdbc:postgresql://db:5432/shop"}}
+	s.Logs[0].Lines[len(s.Logs[0].Lines)-1] = `	If you have database settings to be loaded from a particular profile you may need to activate it (the profiles "prod" are currently active).`
+	f = only(t, Diagnose(s))
+	expect(t, f, "KD453", "Deployment shop/web", "the active profiles are prod", "sets DATASOURCE_URL, which Spring does not read")
+	if !strings.HasPrefix(f.Fix, "Rename DATASOURCE_URL to SPRING_DATASOURCE_URL") {
+		t.Errorf("fix %q", f.Fix)
+	}
+}

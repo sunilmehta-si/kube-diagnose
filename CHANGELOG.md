@@ -27,6 +27,8 @@
   runtime image that lacks ASP.NET Core (KD451).
 - A PHP image older than the app's Composer dependencies require, or without the extensions they or the code need
   (KD452).
+- A Spring Boot app with no database URL: the active profiles, and a variable set under another name than
+  SPRING_DATASOURCE_URL (KD453).
 
 ### Changed
 - A probe answered 400 or 403 because the app refuses its Host header, the pod's IP, names the framework from the
