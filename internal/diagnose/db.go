@@ -240,7 +240,8 @@ func dbFull(ix *index, p kube.Pod, cs kube.ContainerStatus, lines []string, ev [
 var reDBHost = regexp.MustCompile(`no pg_hba\.conf entry for host "([^"]+)", user "([^"]+)", database "([^"]+)"(?:, (SSL off|SSL on|no encryption|SSL encryption|GSS encryption))?` +
 	`|Host '([^']+)' is not allowed to connect to this (?:MySQL|MariaDB) server` +
 	`|Host '([^']+)' is (blocked) because of many connection errors` +
-	`|(server does not support SSL, but SSL was required|pq: SSL is not enabled on the server|server refused TLS connection|The server does not support SSL(?: connections)?|rejected SSL upgrade)`)
+	`|(server does not support SSL, but SSL was required|pq: SSL is not enabled on the server|server refused TLS connection|The server does not support SSL(?: connections)?|rejected SSL upgrade)` +
+	`|(Connections using insecure transport are prohibited while --require_secure_transport=ON)`)
 
 // dbRefusesHost is KD413: a container exits because the database refuses connections from its address, or of its
 // kind (unencrypted, or encrypted where the server has no TLS), before it looks at a password.
@@ -287,6 +288,10 @@ func dbRefusesHost(ix *index, p kube.Pod, cs kube.ContainerStatus, lines []strin
 		key = "myblocked"
 		cause = fmt.Sprintf("container %s exits because MySQL has blocked address %s after more failed connections from it than max_connect_errors allows: an earlier client there failed again and again, so the server refuses everything from it", cs.Name, addr(m[6]))
 		fix = "Unblock it with FLUSH HOSTS (or mysqladmin flush-hosts; TRUNCATE performance_schema.host_cache in MySQL 8.0.23 and on) and fix what failed; a probe or a load balancer health check that opens a TCP connection and closes it without a handshake counts as a failure, so raise max_connect_errors or point it elsewhere."
+	case m[9] != "":
+		key = "mytls"
+		cause = fmt.Sprintf("container %s exits because MySQL requires TLS (require_secure_transport=ON) and the app connects without it", cs.Name)
+		fix = "Have the app connect over TLS (ssl-mode=REQUIRED, or the driver's tls or useSSL setting, with the server's CA to verify it), or turn require_secure_transport off if the connection need not be encrypted inside the cluster."
 	default:
 		key = "pgssl"
 		cause = fmt.Sprintf("container %s exits because it asks PostgreSQL for TLS (sslmode require or stricter) and the server has no TLS: ssl is off there", cs.Name)

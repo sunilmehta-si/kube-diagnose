@@ -172,6 +172,7 @@ func TestDatabaseRefusesTheAppsAddress(t *testing.T) {
 		{"failed to connect to `user=shop database=shop`: 10.96.12.4:5432 (db): server refused TLS connection", "asks PostgreSQL for TLS", "sslmode=prefer"},
 		{"org.postgresql.util.PSQLException: The server does not support SSL.", "asks PostgreSQL for TLS", "sslmode=prefer"},
 		{"Error: The server does not support SSL connections", "asks PostgreSQL for TLS", "sslmode=prefer"},
+		{"ERROR 3159 (HY000): Connections using insecure transport are prohibited while --require_secure_transport=ON.", "MySQL requires TLS (require_secure_transport=ON) and the app connects without it", "ssl-mode=REQUIRED"},
 	} {
 		s.Logs[0].Lines = []string{tc.line}
 		f := only(t, Diagnose(s))
