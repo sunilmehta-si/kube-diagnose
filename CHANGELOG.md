@@ -31,6 +31,8 @@
   SPRING_DATASOURCE_URL (KD453).
 - A Node.js app whose CommonJS and ES modules meet the wrong way: an ES-only package require()d (ERR_REQUIRE_ESM), or
   one with top-level await (ERR_REQUIRE_ASYNC_MODULE), import in a CommonJS file, require() in an ES module (KD454).
+- A web framework with no secret key: Django's SECRET_KEY, Rails' secret_key_base or master key (and a master key
+  that does not decrypt), Laravel's APP_KEY; a Secret with the key that the container does not load is named (KD455).
 
 ### Changed
 - A probe answered 400 or 403 because the app refuses its Host header, the pod's IP, names the framework from the
