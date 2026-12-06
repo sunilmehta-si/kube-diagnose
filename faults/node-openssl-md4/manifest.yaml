@@ -1,0 +1,27 @@
+# The web Deployment runs a build step at start that hashes with MD4, as webpack 4 does; Node.js 24 is built on OpenSSL 3, which has no MD4, so it exits with error:0308010C (ERR_OSSL_EVP_UNSUPPORTED).
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: kd-node-openssl-md4
+
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: web
+  namespace: kd-node-openssl-md4
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: web
+  template:
+    metadata:
+      labels:
+        app: web
+    spec:
+      containers:
+        - name: web
+          image: docker.io/library/node:24.22.3-alpine@sha256:116b800c3754b440ee0aa3ed2f20f5bf3d99a554bfd9adeea09ea8017f6e85f5
+          # webpack 4 names each module by an MD4 hash of its source.
+          command: ["node", "-e", "console.log('Compiling...'); require('crypto').createHash('md4').update('module source').digest('hex')"]

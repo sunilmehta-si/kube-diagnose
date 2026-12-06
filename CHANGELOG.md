@@ -28,6 +28,9 @@
 - A probe answered 400 or 403 because the app refuses its Host header, the pod's IP, names the framework from the
   log: Django's ALLOWED_HOSTS, Rails' host authorization, Vite's dev server (KD112, KD120).
 
+### Fault suite
+- node 24.22.3 pinned by digest. New scenarios: python-module-removed (KD450), node-openssl-md4 (KD448).
+
 ## [0.23.0] - 2026-12-05
 
 - The fault suite's committed run (47487536222): kube-diagnose names the root cause in its first finding, with the
