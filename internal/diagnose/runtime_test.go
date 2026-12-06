@@ -199,3 +199,27 @@ func TestImageHasNoDotnetRuntimeTheAppTargets(t *testing.T) {
 		"      8.0.22 at [/usr/share/dotnet/shared/Microsoft.NETCore.App]"}
 	expect(t, only(t, Diagnose(s)), "KD451", "Deployment shop/web", "targets Microsoft.NETCore.App 10.0.0", "it has Microsoft.NETCore.App 8.0.22")
 }
+
+func TestImagesPHPIsNotWhatTheDependenciesNeed(t *testing.T) {
+	s := limitApp(`PHP Fatal error:  Composer detected issues in your platform: Your Composer dependencies require a PHP version ">= 8.3.0". You are running 8.2.29. in /var/www/html/vendor/composer/platform_check.php on line 24`)
+	s.Pods[0].Spec.Containers[0].Image = "php:8.2-fpm"
+	f := only(t, Diagnose(s))
+	expect(t, f, "KD452", "Deployment shop/web", "require PHP >= 8.3.0 and the image runs PHP 8.2.29; the image is php:8.2-fpm")
+	if !strings.Contains(f.Fix, "config.platform.php") {
+		t.Errorf("fix %q", f.Fix)
+	}
+	s.Logs[0].Lines = []string{`PHP Fatal error:  Composer detected issues in your platform: Your Composer dependencies require the following PHP extensions to be installed: gd, intl. in /var/www/html/vendor/composer/platform_check.php on line 25`}
+	f = only(t, Diagnose(s))
+	expect(t, f, "KD452", "Deployment shop/web", "require PHP extensions the image does not have: gd, intl")
+	if !strings.Contains(f.Fix, "docker-php-ext-install gd intl") {
+		t.Errorf("fix %q", f.Fix)
+	}
+	for l, want := range map[string]string{
+		"PHP Fatal error:  Uncaught Error: Call to undefined function mysqli_connect() in /var/www/html/db.php:4": "lacks the mysqli extension",
+		`PHP Fatal error:  Uncaught Error: Class "Redis" not found in /var/www/html/cache.php:3`:                  "lacks the redis extension",
+		"PDOException: could not find driver in /var/www/html/vendor/laravel/framework/src/Connection.php:70":     "PDO has no driver",
+	} {
+		s.Logs[0].Lines = []string{l}
+		expect(t, only(t, Diagnose(s)), "KD452", "Deployment shop/web", want)
+	}
+}

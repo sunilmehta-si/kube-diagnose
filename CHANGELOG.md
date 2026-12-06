@@ -25,6 +25,8 @@
   with the image's Python and the package that imports it (KD450); a module Python never had stays KD401.
 - A .NET app on an image without the framework it targets: the version it needs and the ones the image has, and a
   runtime image that lacks ASP.NET Core (KD451).
+- A PHP image older than the app's Composer dependencies require, or without the extensions they or the code need
+  (KD452).
 
 ### Changed
 - A probe answered 400 or 403 because the app refuses its Host header, the pod's IP, names the framework from the

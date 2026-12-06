@@ -376,3 +376,77 @@ func dotnetFramework(p kube.Pod, cs kube.ContainerStatus, lines []string, ev []E
 	return newProblem(p, cs.Name, "KD451", "Image has no .NET runtime the app targets", Critical,
 		fmt.Sprintf("%s%s; its log says: %q", cause, initNote(p, cs.Name), clip(line, 160)), "dotnet|"+fw+"|"+major, fix, append(ev, envEvidence(p, cs.Name))...)
 }
+
+// rePHPPlatform is Composer's platform check, which vendor/autoload.php runs: the image's PHP is older than the
+// dependencies require, or lacks extensions they need. Undefined mysqli or pdo functions are an extension missing
+// without the check.
+var (
+	rePHPPlatform  = regexp.MustCompile(`Your Composer dependencies require a PHP version "([^"]+)"\. You are running (\d+(?:\.\d+)*)|Your Composer dependencies require the following PHP extensions to be installed: ([\w, -]+?)\.?(?:\s+in\s|$)`)
+	rePHPExtension = regexp.MustCompile(`Call to undefined function (mysqli_connect|pg_connect|imagecreatefrom\w+|curl_init|mb_\w+|intl\w*)\(\)|Class "(PDO|Redis|Memcached|IntlDateFormatter|NumberFormatter|ZipArchive|SoapClient)" not found|could not find driver`)
+)
+
+// phpExtensionOf is the extension a missing function or class belongs to.
+func phpExtensionOf(name string) string {
+	switch {
+	case strings.HasPrefix(name, "mysqli"):
+		return "mysqli"
+	case strings.HasPrefix(name, "pg_"):
+		return "pgsql"
+	case strings.HasPrefix(name, "image"):
+		return "gd"
+	case strings.HasPrefix(name, "curl"):
+		return "curl"
+	case strings.HasPrefix(name, "mb_"):
+		return "mbstring"
+	case name == "Redis":
+		return "redis"
+	case name == "Memcached":
+		return "memcached"
+	case name == "ZipArchive":
+		return "zip"
+	case name == "SoapClient":
+		return "soap"
+	case name == "PDO":
+		return "pdo"
+	case name == "could not find driver":
+		return "the database's PDO driver (pdo_mysql, pdo_pgsql)"
+	}
+	return "intl"
+}
+
+// phpPlatform is KD452: the image's PHP is not the release, or lacks the extensions, the app needs.
+func phpPlatform(p kube.Pod, cs kube.ContainerStatus, lines []string, ev []Evidence) *problem {
+	c, _ := containerSpec(p, cs.Name)
+	var cause, fix, key string
+	line, m := lastMatch(lines, rePHPPlatform)
+	switch {
+	case m != nil && m[1] != "":
+		key = "phpversion|" + m[1]
+		cause = fmt.Sprintf("container %s exits because the app's Composer dependencies require PHP %s and the image runs PHP %s; the image is %s", cs.Name, m[1], m[2], c.Image)
+		fix = fmt.Sprintf("Run the app on a PHP image that meets %s (the php image's tag names the release), or lock the dependencies for the PHP the image has (config.platform.php in composer.json, then composer update).", m[1])
+	case m != nil:
+		exts := strings.TrimSpace(m[3])
+		key = "phpext|" + exts
+		cause = fmt.Sprintf("container %s exits because the app's Composer dependencies require PHP extensions the image does not have: %s; the image is %s", cs.Name, exts, c.Image)
+		fix = fmt.Sprintf("Install the extensions in the image (docker-php-ext-install %s in the php image, or the distribution's php packages), and rebuild.", strings.ReplaceAll(exts, ",", ""))
+	default:
+		line, m = lastMatch(lines, rePHPExtension)
+		if m == nil {
+			return nil
+		}
+		name := m[1] + m[2]
+		if name == "" {
+			name = "could not find driver"
+		}
+		ext := phpExtensionOf(name)
+		key = "phpext|" + ext
+		cause = fmt.Sprintf("container %s fails because the image's PHP lacks the %s extension: %s is not defined; the image is %s", cs.Name, ext, name, c.Image)
+		if name == "could not find driver" {
+			cause = fmt.Sprintf("container %s fails because PDO has no driver for the app's database: the image's PHP lacks %s; the image is %s", cs.Name, ext, c.Image)
+			ext = "pdo_mysql (or pdo_pgsql)"
+		}
+		fix = fmt.Sprintf("Install the extension in the image (docker-php-ext-install %s in the php image, pecl install for redis and memcached), and rebuild.", ext)
+	}
+	return newProblem(p, cs.Name, "KD452", "Image's PHP is not what the app's dependencies need", Critical,
+		fmt.Sprintf("%s%s; its log says: %q", cause, initNote(p, cs.Name), clip(line, 220)), key, fix, append(ev, envEvidence(p, cs.Name))...)
+}
