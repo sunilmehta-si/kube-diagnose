@@ -324,3 +324,55 @@ func pyModuleRemoved(p kube.Pod, cs kube.ContainerStatus, lines []string, ev []E
 	return newProblem(p, cs.Name, "KD450", "App imports a module its Python release removed", Critical,
 		fmt.Sprintf("%s%s; its log says: %q", cause, initNote(p, cs.Name), clip(line, 200)), "pyremoved|"+mod, fix, append(ev, envEvidence(p, cs.Name))...)
 }
+
+// reDotnetFramework is the .NET host finding no shared framework of the version the app targets, in today's words
+// and in .NET 5's.
+var (
+	reDotnetFramework = regexp.MustCompile(`Framework: '([\w.]+)', version '([\d.]+)'|The framework '([\w.]+)', version '([\d.]+)' \([^)]*\) was not found`)
+	reDotnetFound     = regexp.MustCompile(`^\s*([\d.]+) at \[[^\]]*/shared/([\w.]+)\]`)
+	reDotnetMissing   = regexp.MustCompile(`You must install or update \.NET to run this application|It was not possible to find any compatible framework version`)
+)
+
+// dotnetFramework is KD451: the image has no .NET runtime of the framework and version the app targets.
+func dotnetFramework(p kube.Pod, cs kube.ContainerStatus, lines []string, ev []Evidence) *problem {
+	line, m := lastMatch(lines, reDotnetMissing)
+	if m == nil {
+		return nil
+	}
+	var fw, ver string
+	var found []string
+	for _, l := range lines {
+		if f := reDotnetFramework.FindStringSubmatch(l); f != nil {
+			fw, ver = f[1]+f[3], f[2]+f[4]
+		}
+		if f := reDotnetFound.FindStringSubmatch(l); f != nil {
+			found = append(found, f[2]+" "+f[1])
+		}
+	}
+	if fw == "" {
+		return nil
+	}
+	c, _ := containerSpec(p, cs.Name)
+	major := strings.SplitN(ver, ".", 2)[0]
+	cause := fmt.Sprintf("container %s exits at start because the app targets %s %s and the image has no such runtime", cs.Name, fw, ver)
+	if len(found) > 0 {
+		cause += "; it has " + strings.Join(found, ", ")
+	} else {
+		cause += "; it has no shared framework at all"
+	}
+	cause += "; the image is " + c.Image
+	image := "mcr.microsoft.com/dotnet/runtime:" + major + ".0"
+	if fw == "Microsoft.AspNetCore.App" {
+		image = "mcr.microsoft.com/dotnet/aspnet:" + major + ".0"
+		hasCore := false
+		for _, f := range found {
+			hasCore = hasCore || strings.HasPrefix(f, "Microsoft.NETCore.App ")
+		}
+		if hasCore && !strings.Contains(strings.Join(found, " "), "Microsoft.AspNetCore.App") {
+			cause += ": it is a runtime image, which holds .NET but not ASP.NET Core"
+		}
+	}
+	fix := fmt.Sprintf("Run the app on an image with %s %s (%s), the release the project's TargetFramework names; or publish it self-contained (dotnet publish --self-contained), which carries its runtime with it.", fw, major, image)
+	return newProblem(p, cs.Name, "KD451", "Image has no .NET runtime the app targets", Critical,
+		fmt.Sprintf("%s%s; its log says: %q", cause, initNote(p, cs.Name), clip(line, 160)), "dotnet|"+fw+"|"+major, fix, append(ev, envEvidence(p, cs.Name))...)
+}

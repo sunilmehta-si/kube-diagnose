@@ -23,6 +23,8 @@
   loading the app or blocked on a slow request (KD449).
 - An import of a standard-library module the image's Python removed (distutils and imp in 3.12, PEP 594's in 3.13),
   with the image's Python and the package that imports it (KD450); a module Python never had stays KD401.
+- A .NET app on an image without the framework it targets: the version it needs and the ones the image has, and a
+  runtime image that lacks ASP.NET Core (KD451).
 
 ### Changed
 - A probe answered 400 or 403 because the app refuses its Host header, the pod's IP, names the framework from the

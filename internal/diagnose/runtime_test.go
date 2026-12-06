@@ -172,3 +172,30 @@ func TestAppImportsAModuleItsPythonReleaseRemoved(t *testing.T) {
 	s.Logs[0].Lines = []string{"ModuleNotFoundError: No module named 'requests'"}
 	expect(t, only(t, Diagnose(s)), "KD401", "Deployment shop/web", "Python module requests")
 }
+
+func TestImageHasNoDotnetRuntimeTheAppTargets(t *testing.T) {
+	s := limitApp("You must install or update .NET to run this application.",
+		"",
+		"App: /app/Shop.Api.dll",
+		"Architecture: x64",
+		"Framework: 'Microsoft.AspNetCore.App', version '9.0.0' (x64)",
+		".NET location: /usr/share/dotnet/",
+		"",
+		"The following frameworks were found:",
+		"  9.0.11 at [/usr/share/dotnet/shared/Microsoft.NETCore.App]",
+		"",
+		"Learn more:",
+		"https://aka.ms/dotnet/app-launch-failed")
+	s.Pods[0].Spec.Containers[0].Image = "mcr.microsoft.com/dotnet/runtime:9.0"
+	f := only(t, Diagnose(s))
+	expect(t, f, "KD451", "Deployment shop/web", "targets Microsoft.AspNetCore.App 9.0.0 and the image has no such runtime; it has Microsoft.NETCore.App 9.0.11", "a runtime image, which holds .NET but not ASP.NET Core")
+	if !strings.Contains(f.Fix, "mcr.microsoft.com/dotnet/aspnet:9.0") || !strings.Contains(f.Fix, "--self-contained") {
+		t.Errorf("fix %q", f.Fix)
+	}
+	// .NET 5's words, an older runtime of the same framework.
+	s.Logs[0].Lines = []string{"It was not possible to find any compatible framework version",
+		"The framework 'Microsoft.NETCore.App', version '10.0.0' (x64) was not found.",
+		"  - The following frameworks were found:",
+		"      8.0.22 at [/usr/share/dotnet/shared/Microsoft.NETCore.App]"}
+	expect(t, only(t, Diagnose(s)), "KD451", "Deployment shop/web", "targets Microsoft.NETCore.App 10.0.0", "it has Microsoft.NETCore.App 8.0.22")
+}
