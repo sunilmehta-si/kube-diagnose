@@ -68,6 +68,8 @@
 - node 24.22.3 pinned by digest. New scenarios: python-module-removed (KD450), node-openssl-md4 (KD448),
   node-require-in-es-module and node-require-async-module (KD454), npm-no-package-json and npm-missing-script
   (KD466).
+- The fault job may run 60 minutes, not 40: with 322 scenarios it took 19 to 35, and two runs (one on main on
+  2026-12-05) were cancelled at 40 before they scored.
 
 ## [0.23.0] - 2026-12-05
 
