@@ -1,8 +1,13 @@
 # Changelog
 
-## [Unreleased]
+## [0.25.0] - 2026-12-07
+
+- The fault suite's committed run (47766359648): kube-diagnose names the root cause in its first finding, with the
+  exact rule and object, for 334 of 336 faults and raises no false alarm; k8sgpt v0.4.41 names 36, 9 of them first.
+  The two misses are the MongoDB scenarios, whose server refuses the runner's kernel (KD446).
 
 ### Added
+- 15 rules, 360 in all (`docs/rules.md`).
 - Why Kueue has not admitted a Job. Where the cluster serves Kueue, the collector also reads the namespace's
   Workloads and the cluster's ClusterQueues, ResourceFlavors and AdmissionChecks, and a suspended Job that waits
   for Kueue gets the reason from them instead of "read the Job's Workload":
