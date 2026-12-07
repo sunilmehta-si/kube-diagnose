@@ -9,6 +9,7 @@
 #   hack/faults.sh                          # run and score
 #   HOLMES_MODEL=<litellm model> hack/faults.sh   # also HolmesGPT; needs that provider's API key in the environment
 #   KEEP_CLUSTER=1 hack/faults.sh           # leave the cluster up afterwards (kind delete cluster --name kd-faults)
+#   FAULTS_ONLY=crashloop,oom hack/faults.sh  # only these scenarios (a partial run: not one to commit as results)
 set -euo pipefail
 cd "$(dirname "$0")/.."
 while IFS='=' read -r key value; do
@@ -83,12 +84,19 @@ for _ in $(seq 1 60); do
   sleep 2
 done
 [ -n "$kueue_ready" ] || { echo "faults.sh: Kueue's webhook did not answer within two minutes" >&2; exit 1; }
+# An aggregated API that is not available makes every kubectl call slow, and Kueue installs one (its visibility
+# API). Say so here rather than leave a slow run unexplained.
+kubectl --kubeconfig "$work/kubeconfig" get apiservices.apiregistration.k8s.io \
+  -o jsonpath='{range .items[?(@.spec.service)]}{.metadata.name}{" Available="}{.status.conditions[?(@.type=="Available")].status}{" "}{.status.conditions[?(@.type=="Available")].reason}{"\n"}{end}' |
+  sed 's/^/faults.sh: aggregated API /' >&2
 
 make build
 gpt_args=()
 [ -n "$k8sgpt" ] && gpt_args=(--k8sgpt "$k8sgpt")
 # The ${a[@]+"${a[@]}"} form expands an empty array under set -u on every bash, including macOS's 3.2.
-go run ./cmd/faultsuite run --kubeconfig "$work/kubeconfig" --out "$work" ${gpt_args[@]+"${gpt_args[@]}"} ${holmes_args[@]+"${holmes_args[@]}"}
+only_args=()
+[ -n "${FAULTS_ONLY:-}" ] && only_args=(--only "$FAULTS_ONLY")
+go run ./cmd/faultsuite run --kubeconfig "$work/kubeconfig" --out "$work" ${only_args[@]+"${only_args[@]}"} ${gpt_args[@]+"${gpt_args[@]}"} ${holmes_args[@]+"${holmes_args[@]}"}
 go run ./cmd/faultsuite score --results "$work/results" --markdown "$work/results.md" --json "$work/results.json"
 
 if [ -z "${KEEP_CLUSTER:-}" ]; then

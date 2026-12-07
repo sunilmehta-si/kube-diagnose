@@ -99,19 +99,28 @@ func run(args []string) error {
 		}
 		timings[tool][ns] = d.Seconds()
 	}
-	for _, s := range scenarios {
+	// The timings are written after every scenario, and each scenario is a line in the log, so a run that is cut off
+	// still shows how far it got and where the time went.
+	saveTimings := func() error {
+		b, _ := json.MarshalIndent(timings, "", "  ")
+		return os.WriteFile(filepath.Join(*out, "results", "timings.json"), append(b, '\n'), 0o644)
+	}
+	started := time.Now()
+	for i, s := range scenarios {
 		ns := s.Namespace
 		d, err := capture(env, filepath.Join(*out, "results", "kube-diagnose", ns+".json"), *kd, "-n", ns, "-o", "json")
 		record("kube-diagnose", ns, d)
 		report("kube-diagnose", ns, err)
 		os.MkdirAll(filepath.Join(*out, "snapshots"), 0o755)
-		_, err = capture(env, "", *kd, "record", "-n", ns, "-o", filepath.Join(*out, "snapshots", ns+".snapshot.json.gz"))
+		rd, err := capture(env, "", *kd, "record", "-n", ns, "-o", filepath.Join(*out, "snapshots", ns+".snapshot.json.gz"))
 		report("kube-diagnose record", ns, err)
+		line := fmt.Sprintf("%d/%d %s: kube-diagnose %.1fs, record %.1fs", i+1, len(scenarios), s.Name, d.Seconds(), rd.Seconds())
 		if *k8sgpt != "" {
 			d, err := capture(env, filepath.Join(*out, "results", "k8sgpt", ns+".json"), *k8sgpt,
 				"analyze", "--namespace", ns, "--output", "json", "--kubeconfig", kc)
 			record("k8sgpt", ns, d)
 			report("k8sgpt", ns, err)
+			line += fmt.Sprintf(", k8sgpt %.1fs", d.Seconds())
 		}
 		if *holmes != "" {
 			q := fmt.Sprintf("Something is broken in Kubernetes namespace %s. Investigate it and state the root cause.", ns)
@@ -122,10 +131,14 @@ func run(args []string) error {
 			d, err := capture(env, filepath.Join(*out, "results", "holmesgpt", ns+".txt"), *holmes, a...)
 			record("holmesgpt", ns, d)
 			report("holmesgpt", ns, err)
+			line += fmt.Sprintf(", holmesgpt %.1fs", d.Seconds())
+		}
+		fmt.Fprintf(os.Stderr, "%s (%s elapsed)\n", line, time.Since(started).Round(time.Second))
+		if err := saveTimings(); err != nil {
+			return err
 		}
 	}
-	b, _ := json.MarshalIndent(timings, "", "  ")
-	return os.WriteFile(filepath.Join(*out, "results", "timings.json"), append(b, '\n'), 0o644)
+	return saveTimings()
 }
 
 // capture runs a tool and writes its stdout to path; on failure it writes path's .err twin instead, which the

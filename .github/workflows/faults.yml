@@ -15,6 +15,10 @@ on:
         description: "Model for HolmesGPT (LiteLLM name, e.g. anthropic/<model>); empty skips HolmesGPT"
         required: false
         default: ""
+      only:
+        description: "Comma-separated scenario names to run, for a quick look at a few; empty runs them all"
+        required: false
+        default: ""
 
 defaults:
   run:
@@ -42,6 +46,7 @@ jobs:
       - name: Break a kind cluster and score each tool
         env:
           HOLMES_MODEL: ${{ inputs.holmes_model }}
+          FAULTS_ONLY: ${{ inputs.only }}
           ANTHROPIC_API_KEY: ${{ inputs.holmes_model != '' && secrets.ANTHROPIC_API_KEY || '' }}
           OPENAI_API_KEY: ${{ inputs.holmes_model != '' && secrets.OPENAI_API_KEY || '' }}
         run: hack/faults.sh
