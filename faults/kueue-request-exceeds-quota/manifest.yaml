@@ -1,0 +1,57 @@
+# Job sweep runs 4 pods at once, each requesting 1 cpu, and waits in LocalQueue small of ClusterQueue kd-small, whose whole quota is 2 cpu: the Job would not fit in an empty queue, so Kueue never admits it.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: kd-kueue-request-exceeds-quota
+
+---
+apiVersion: kueue.x-k8s.io/v1beta2
+kind: ResourceFlavor
+metadata:
+  name: kd-small-nodes
+---
+apiVersion: kueue.x-k8s.io/v1beta2
+kind: ClusterQueue
+metadata:
+  name: kd-small
+spec:
+  namespaceSelector: {}
+  resourceGroups:
+    - coveredResources: ["cpu", "memory"]
+      flavors:
+        - name: kd-small-nodes
+          resources:
+            - name: "cpu"
+              nominalQuota: "2"
+            - name: "memory"
+              nominalQuota: "8Gi"
+---
+apiVersion: kueue.x-k8s.io/v1beta2
+kind: LocalQueue
+metadata:
+  name: small
+  namespace: kd-kueue-request-exceeds-quota
+spec:
+  clusterQueue: kd-small
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: sweep
+  namespace: kd-kueue-request-exceeds-quota
+  labels:
+    kueue.x-k8s.io/queue-name: small
+spec:
+  suspend: true
+  backoffLimit: 1
+  parallelism: 4
+  completions: 4
+  template:
+    spec:
+      restartPolicy: Never
+      containers:
+        - name: sweep
+          image: docker.io/library/busybox:1.37.0@sha256:a7dbc319b1438115a207e11930dc4bb3e643dcb3ec0bdd694bb36cd8fad289ec
+          command: ["sh", "-c", "echo sweep runs; sleep 3600"]
+          resources:
+            requests: {cpu: "1", memory: 64Mi}

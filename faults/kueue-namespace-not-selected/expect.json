@@ -1,0 +1,21 @@
+{
+  "namespace": "kd-kueue-namespace-not-selected",
+  "description": "Job train waits in LocalQueue team-ml of ClusterQueue kd-team-ml, whose namespaceSelector admits only namespaces labelled kd-kueue=enabled; the Job's namespace has no such label, so the queue takes nothing from it.",
+  "rule": "KD474",
+  "object": "Job/train",
+  "keywords": [
+    [
+      "namespaceSelector",
+      "namespace"
+    ],
+    [
+      "kd-kueue=enabled",
+      "kd-kueue"
+    ],
+    [
+      "does not",
+      "not match",
+      "not admit"
+    ]
+  ]
+}

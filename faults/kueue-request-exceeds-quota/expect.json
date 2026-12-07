@@ -1,0 +1,19 @@
+{
+  "namespace": "kd-kueue-request-exceeds-quota",
+  "description": "Job sweep runs 4 pods at once, each requesting 1 cpu, and waits in LocalQueue small of ClusterQueue kd-small, whose whole quota is 2 cpu: the Job would not fit in an empty queue, so Kueue never admits it.",
+  "rule": "KD476",
+  "object": "Job/sweep",
+  "keywords": [
+    [
+      "cpu"
+    ],
+    [
+      "more than",
+      "at most",
+      "maximum"
+    ],
+    [
+      "kd-small"
+    ]
+  ]
+}

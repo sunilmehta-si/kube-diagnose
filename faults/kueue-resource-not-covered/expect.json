@@ -1,0 +1,19 @@
+{
+  "namespace": "kd-kueue-resource-not-covered",
+  "description": "Job train requests cpu and memory and waits in LocalQueue cpu-only of ClusterQueue kd-cpu-only, which has quota for cpu alone; Kueue counts every resource a pod requests, so the Job is never admitted.",
+  "rule": "KD475",
+  "object": "Job/train",
+  "keywords": [
+    [
+      "memory"
+    ],
+    [
+      "no quota",
+      "not cover",
+      "unavailable"
+    ],
+    [
+      "kd-cpu-only"
+    ]
+  ]
+}
