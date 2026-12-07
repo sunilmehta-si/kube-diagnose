@@ -106,3 +106,28 @@ func TestClusterQueueNamesAResourceFlavorThatDoesNotExist(t *testing.T) {
 	s.ResourceFlavors = []kube.ResourceFlavor{spot}
 	expect(t, only(t, Diagnose(s)), "KD187", "Job shop/train", "waited 20m0s for Kueue to admit it")
 }
+
+func TestKueueQueueIsStopped(t *testing.T) {
+	s := kueueJob("LocalQueue team-a is stopped")
+	s.LocalQueues[0].Spec.StopPolicy = "Hold"
+	f := only(t, Diagnose(s))
+	expect(t, f, "KD472", "Job shop/train", "the queue is stopped: its spec.stopPolicy is Hold, so Kueue admits nothing from it until the policy is None")
+	if f.Severity != Warning || !strings.Contains(f.Fix, `kubectl patch localqueues.kueue.x-k8s.io team-a -n shop --type=merge -p '{"spec":{"stopPolicy":"None"}}'`) {
+		t.Errorf("%s fix %q", f.Severity, f.Fix)
+	}
+	if e := f.Evidence[len(f.Evidence)-1]; e.What != "LocalQueue team-a has spec.stopPolicy: Hold" || !strings.Contains(e.Command, "kubectl get localqueues.kueue.x-k8s.io team-a -n shop") {
+		t.Errorf("evidence %+v", e)
+	}
+	// The ClusterQueue is the one stopped, and drained: what ran is suspended again, and others wait too.
+	s = kueueJob("ClusterQueue gpus is stopped")
+	s.ClusterQueues[0].Spec.StopPolicy = "HoldAndDrain"
+	s.ClusterQueues[0].Status.PendingWorkloads = 7
+	f = only(t, Diagnose(s))
+	expect(t, f, "KD472", "Job shop/train", "its ClusterQueue gpus is stopped: its spec.stopPolicy is HoldAndDrain", "HoldAndDrain also evicts what the queue had admitted", "7 workloads wait in the ClusterQueue")
+	if !strings.Contains(f.Fix, "kubectl patch clusterqueues.kueue.x-k8s.io gpus --type=merge") {
+		t.Errorf("fix %q", f.Fix)
+	}
+	// stopPolicy None is no stop.
+	s.ClusterQueues[0].Spec.StopPolicy = "None"
+	expect(t, only(t, Diagnose(s)), "KD187", "Job shop/train", "waited 20m0s for Kueue to admit it")
+}

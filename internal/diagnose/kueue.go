@@ -45,6 +45,7 @@ type kueueWait struct {
 // kueueRules are tried in order: what makes the queue unusable before what makes this Workload not fit.
 var kueueRules = []func(*kueueWait) *Finding{
 	missingClusterQueue,
+	stoppedQueue,
 	missingFlavor,
 }
 
@@ -125,6 +126,36 @@ func missingClusterQueue(k *kueueWait) *Finding {
 		cause += "; the cluster's ClusterQueues are " + strings.Join(have, ", ")
 	}
 	return k.finding("KD470", "LocalQueue feeds a ClusterQueue that does not exist", Critical, cause, fix, k.lqEvidence(), listEv)
+}
+
+// stopped reports whether a queue's stopPolicy holds it: Hold admits nothing new, HoldAndDrain also evicts what
+// was admitted.
+func stopped(policy string) bool { return policy == "Hold" || policy == "HoldAndDrain" }
+
+// stoppedQueue is KD472: the LocalQueue or its ClusterQueue has a stopPolicy that holds it, so Kueue admits
+// nothing from it until someone sets the policy back.
+func stoppedQueue(k *kueueWait) *Finding {
+	kind, res, name, ns, policy := "LocalQueue", resLocalQueue, k.lq.Metadata.Name, k.lq.Metadata.Namespace, k.lq.Spec.StopPolicy
+	if !stopped(policy) {
+		if !k.hasCQ || !stopped(k.cq.Spec.StopPolicy) {
+			return nil
+		}
+		kind, res, name, ns, policy = "ClusterQueue", resClusterQueue, k.cq.Metadata.Name, "", k.cq.Spec.StopPolicy
+	}
+	which := "the queue"
+	if kind == "ClusterQueue" {
+		which = "its ClusterQueue " + name
+	}
+	cause := fmt.Sprintf("%s, and %s is stopped: its spec.stopPolicy is %s, so Kueue admits nothing from it until the policy is None", k.waits(), which, policy)
+	if policy == "HoldAndDrain" {
+		cause += "; HoldAndDrain also evicts what the queue had admitted, so Jobs that ran are suspended again"
+	}
+	if kind == "ClusterQueue" && k.cq.Status.PendingWorkloads > 1 {
+		cause += fmt.Sprintf("; %d workloads wait in the ClusterQueue", k.cq.Status.PendingWorkloads)
+	}
+	fix := fmt.Sprintf("When the queue should admit again, set the policy back: kubectl patch %s %s%s --type=merge -p '{\"spec\":{\"stopPolicy\":\"None\"}}'. A stopPolicy is set by hand (for maintenance, or to drain a queue), so ask who set it before changing it.", res, name, nsFlag(ns))
+	return k.finding("KD472", "Kueue queue is stopped", Warning, cause, fix,
+		Evidence{Object: kube.Ref{Kind: kind, Namespace: ns, Name: name}, What: kind + " " + name + " has spec.stopPolicy: " + policy, Command: cmdGet(res, ns, name, `{.spec.stopPolicy}`)})
 }
 
 // inactive is the ClusterQueue's Active condition when it says the queue admits nothing.

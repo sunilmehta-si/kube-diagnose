@@ -10,6 +10,7 @@
     was probably meant (KD470);
   - a ClusterQueue made inactive by a ResourceFlavor it names and the cluster does not have, with the flavor of a
     near name (KD471);
+  - a LocalQueue or ClusterQueue stopped by its stopPolicy, and what HoldAndDrain does to Jobs that ran (KD472);
 
 ### Changed
 
