@@ -14,11 +14,11 @@
           "Sensitive": [
             {
               "Unmasked": "kd-networkpolicy-namespace-label",
-              "Masked": "UCo0b0pyQGFsbmM2dFp4anEnWmcxdDswMFVdazQ1UUg="
+              "Masked": "bk8mSnpSXSRsR2owMU5EdDtDeDo5czc7Q1ZBcm5KWDA="
             },
             {
               "Unmasked": "client",
-              "Masked": "c0IsTDRN"
+              "Masked": "PzQzVy1q"
             }
           ]
         }
@@ -28,10 +28,10 @@
     },
     {
       "kind": "Pod",
-      "name": "kd-networkpolicy-namespace-label/client-5858c98f74-bh2jw",
+      "name": "kd-networkpolicy-namespace-label/client-5858c98f74-cwnp6",
       "error": [
         {
-          "Text": "the termination reason is Error exitCode=1 container=client pod=client-5858c98f74-bh2jw",
+          "Text": "the last termination reason is Error container=client pod=client-5858c98f74-cwnp6",
           "KubernetesDoc": "",
           "Sensitive": []
         }

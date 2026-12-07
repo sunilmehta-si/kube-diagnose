@@ -4,7 +4,7 @@
   "namespaces": [
     "kd-proxy-for-cluster-service"
   ],
-  "collectedAt": "2026-12-06 08:10 UTC",
+  "collectedAt": "2026-12-07 07:06 UTC",
   "findings": [
     {
       "rule": "KD338",
@@ -21,20 +21,20 @@
           "object": {
             "kind": "Pod",
             "namespace": "kd-proxy-for-cluster-service",
-            "name": "web-55fc5445cc-vndcq"
+            "name": "web-55fc5445cc-gtk9s"
           },
-          "what": "container web exited with code 1 (Error), restarted 7 times",
-          "command": "kubectl get pod web-55fc5445cc-vndcq -n kd-proxy-for-cluster-service -o jsonpath='{.status.containerStatuses[?(@.name==\"web\")].lastState.terminated}'"
+          "what": "container web exited with code 1 (Error), restarted 8 times",
+          "command": "kubectl get pod web-55fc5445cc-gtk9s -n kd-proxy-for-cluster-service -o jsonpath='{.status.containerStatuses[?(@.name==\"web\")].state.terminated}'"
         },
         {
           "object": {
             "kind": "Pod",
             "namespace": "kd-proxy-for-cluster-service",
-            "name": "web-55fc5445cc-vndcq"
+            "name": "web-55fc5445cc-gtk9s"
           },
-          "what": "last lines of container web's log (run that exited)",
+          "what": "last lines of container web's log (current run)",
           "detail": "GET http://api/ failed: \u003curlopen error [Errno -2] Name or service not known\u003e",
-          "command": "kubectl logs web-55fc5445cc-vndcq -n kd-proxy-for-cluster-service -c web --tail=20 --previous"
+          "command": "kubectl logs web-55fc5445cc-gtk9s -n kd-proxy-for-cluster-service -c web --tail=20"
         },
         {
           "object": {
@@ -49,10 +49,10 @@
           "object": {
             "kind": "Pod",
             "namespace": "kd-proxy-for-cluster-service",
-            "name": "web-55fc5445cc-vndcq"
+            "name": "web-55fc5445cc-gtk9s"
           },
           "what": "container web sets http_proxy=http://proxy.corp.example:3128 and NO_PROXY=localhost,127.0.0.1,.svc,.cluster.local",
-          "command": "kubectl get pod web-55fc5445cc-vndcq -n kd-proxy-for-cluster-service -o jsonpath='{.spec.containers[?(@.name==\"web\")].env}'"
+          "command": "kubectl get pod web-55fc5445cc-gtk9s -n kd-proxy-for-cluster-service -o jsonpath='{.spec.containers[?(@.name==\"web\")].env}'"
         }
       ],
       "fix": "Keep cluster traffic off the proxy: add api,.svc,.cluster.local to NO_PROXY (and no_proxy; some clients read only one), with the Service address range for calls by cluster IP.",
@@ -60,7 +60,7 @@
         {
           "kind": "Pod",
           "namespace": "kd-proxy-for-cluster-service",
-          "name": "web-55fc5445cc-vndcq"
+          "name": "web-55fc5445cc-gtk9s"
         }
       ]
     }

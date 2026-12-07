@@ -1,0 +1,75 @@
+{
+  "context": "kind-kd-faults",
+  "serverVersion": "v1.37.0",
+  "namespaces": [
+    "kd-kueue-admission-check-inactive"
+  ],
+  "collectedAt": "2026-12-07 07:00 UTC",
+  "findings": [
+    {
+      "rule": "KD473",
+      "title": "ClusterQueue is inactive",
+      "severity": "critical",
+      "object": {
+        "kind": "Job",
+        "namespace": "kd-kueue-admission-check-inactive",
+        "name": "train"
+      },
+      "cause": "Job train has waited 12m0s for Kueue to admit it from LocalQueue budgeted, and its ClusterQueue kd-budgeted is inactive (AdmissionCheckInactive): a check it names is not active, and Kueue admits nothing through an inactive check: AdmissionCheck kd-budget-check, which controller kd.example.com/budget-controller answers, has no Active condition: no controller has taken it, so that controller is not running or not installed",
+      "evidence": [
+        {
+          "object": {
+            "kind": "Job",
+            "namespace": "kd-kueue-admission-check-inactive",
+            "name": "train"
+          },
+          "what": "Job has spec.suspend: true",
+          "command": "kubectl get job train -n kd-kueue-admission-check-inactive -o jsonpath='{.spec.suspend}{\" \"}{.status.conditions}'"
+        },
+        {
+          "object": {
+            "kind": "Workload",
+            "namespace": "kd-kueue-admission-check-inactive",
+            "name": "job-train-48719"
+          },
+          "what": "Kueue's Workload for the Job has no quota reserved",
+          "detail": "ClusterQueue kd-budgeted is inactive",
+          "command": "kubectl get workloads.kueue.x-k8s.io job-train-48719 -n kd-kueue-admission-check-inactive -o jsonpath='{.status.conditions[?(@.type==\"QuotaReserved\")]}'"
+        },
+        {
+          "object": {
+            "kind": "LocalQueue",
+            "namespace": "kd-kueue-admission-check-inactive",
+            "name": "budgeted"
+          },
+          "what": "LocalQueue budgeted feeds ClusterQueue kd-budgeted",
+          "command": "kubectl get localqueues.kueue.x-k8s.io budgeted -n kd-kueue-admission-check-inactive -o jsonpath='{.spec.clusterQueue}'"
+        },
+        {
+          "object": {
+            "kind": "ClusterQueue",
+            "name": "kd-budgeted"
+          },
+          "what": "ClusterQueue kd-budgeted is not active: AdmissionCheckInactive",
+          "detail": "Can't admit new workloads: references inactive AdmissionCheck(s): kd-budget-check.",
+          "command": "kubectl get clusterqueues.kueue.x-k8s.io kd-budgeted -o jsonpath='{.status.conditions[?(@.type==\"Active\")]}'"
+        },
+        {
+          "object": {
+            "kind": "AdmissionCheck",
+            "name": "kd-budget-check"
+          },
+          "what": "AdmissionCheck kd-budget-check is not active",
+          "command": "kubectl get admissionchecks.kueue.x-k8s.io kd-budget-check -o jsonpath='{.spec.controllerName}{\" \"}{.spec.parameters}{\" \"}{.status.conditions}'"
+        }
+      ],
+      "fix": "Read the check's Active condition (kubectl get admissionchecks.kueue.x-k8s.io -o yaml): install or start the controller its spec.controllerName names, and create the object its spec.parameters points at."
+    }
+  ],
+  "checked": {
+    "pods": 0,
+    "services": 0,
+    "persistentVolumeClaims": 0,
+    "nodes": 1
+  }
+}

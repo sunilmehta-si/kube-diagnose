@@ -1,0 +1,21 @@
+{
+  "provider": "",
+  "errors": null,
+  "status": "ProblemDetected",
+  "problems": 1,
+  "results": [
+    {
+      "kind": "Pod",
+      "name": "kd-kueue-pod-exceeds-quota/solver",
+      "error": [
+        {
+          "Text": "Scheduling is blocked due to non-empty scheduling gates",
+          "KubernetesDoc": "",
+          "Sensitive": []
+        }
+      ],
+      "details": "",
+      "parentObject": ""
+    }
+  ]
+}

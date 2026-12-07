@@ -4,7 +4,7 @@
   "namespaces": [
     "kd-job-suspended"
   ],
-  "collectedAt": "2026-12-06 08:05 UTC",
+  "collectedAt": "2026-12-07 07:00 UTC",
   "findings": [
     {
       "rule": "KD187",
@@ -15,7 +15,7 @@
         "namespace": "kd-job-suspended",
         "name": "train"
       },
-      "cause": "Job train has been suspended for 11m0s, so it runs no pods until spec.suspend is set to false",
+      "cause": "Job train has been suspended for 12m0s, so it runs no pods until spec.suspend is set to false",
       "evidence": [
         {
           "object": {

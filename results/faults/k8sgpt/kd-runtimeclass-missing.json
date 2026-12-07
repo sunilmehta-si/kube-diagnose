@@ -5,6 +5,42 @@
   "problems": 4,
   "results": [
     {
+      "kind": "Deployment",
+      "name": "kd-runtimeclass-missing/web",
+      "error": [
+        {
+          "Text": "Deployment kd-runtimeclass-missing/web has 1 replicas but 0 are available with status running",
+          "KubernetesDoc": "",
+          "Sensitive": [
+            {
+              "Unmasked": "kd-runtimeclass-missing",
+              "Masked": "UnVmOGo1LyVLZitJL2MuQnUsfTE2Tkk="
+            },
+            {
+              "Unmasked": "web",
+              "Masked": "QDI8"
+            }
+          ]
+        },
+        {
+          "Text": "Deployment kd-runtimeclass-missing/web has condition Progressing=False, reason ProgressDeadlineExceeded: ReplicaSet \"web-69dd9c9864\" has timed out progressing.",
+          "KubernetesDoc": "",
+          "Sensitive": [
+            {
+              "Unmasked": "kd-runtimeclass-missing",
+              "Masked": "I1tdKTBZTTtsNzp6NSRrTVE2U3cne0g="
+            },
+            {
+              "Unmasked": "web",
+              "Masked": "eGNf"
+            }
+          ]
+        }
+      ],
+      "details": "",
+      "parentObject": ""
+    },
+    {
       "kind": "ReplicaSet",
       "name": "kd-runtimeclass-missing/web-69dd9c9864",
       "error": [
@@ -16,42 +52,6 @@
       ],
       "details": "",
       "parentObject": "Deployment/web"
-    },
-    {
-      "kind": "Deployment",
-      "name": "kd-runtimeclass-missing/web",
-      "error": [
-        {
-          "Text": "Deployment kd-runtimeclass-missing/web has 1 replicas but 0 are available with status running",
-          "KubernetesDoc": "",
-          "Sensitive": [
-            {
-              "Unmasked": "kd-runtimeclass-missing",
-              "Masked": "QGtsO215VHxAMjNuQWt2cy0lbFBRIkA="
-            },
-            {
-              "Unmasked": "web",
-              "Masked": "M0c4"
-            }
-          ]
-        },
-        {
-          "Text": "Deployment kd-runtimeclass-missing/web has condition Progressing=False, reason ProgressDeadlineExceeded: ReplicaSet \"web-69dd9c9864\" has timed out progressing.",
-          "KubernetesDoc": "",
-          "Sensitive": [
-            {
-              "Unmasked": "kd-runtimeclass-missing",
-              "Masked": "fDdlJkx9QU05TXpIPyE4Tzw9YTElTl4="
-            },
-            {
-              "Unmasked": "web",
-              "Masked": "e2Ft"
-            }
-          ]
-        }
-      ],
-      "details": "",
-      "parentObject": ""
     },
     {
       "kind": "ConfigMap",

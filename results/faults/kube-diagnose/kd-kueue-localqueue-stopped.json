@@ -1,0 +1,58 @@
+{
+  "context": "kind-kd-faults",
+  "serverVersion": "v1.37.0",
+  "namespaces": [
+    "kd-kueue-localqueue-stopped"
+  ],
+  "collectedAt": "2026-12-07 07:01 UTC",
+  "findings": [
+    {
+      "rule": "KD472",
+      "title": "Kueue queue is stopped",
+      "severity": "warning",
+      "object": {
+        "kind": "Job",
+        "namespace": "kd-kueue-localqueue-stopped",
+        "name": "train"
+      },
+      "cause": "Job train has waited 13m0s for Kueue to admit it from LocalQueue nightly, and the queue is stopped: its spec.stopPolicy is Hold, so Kueue admits nothing from it until the policy is None",
+      "evidence": [
+        {
+          "object": {
+            "kind": "Job",
+            "namespace": "kd-kueue-localqueue-stopped",
+            "name": "train"
+          },
+          "what": "Job has spec.suspend: true",
+          "command": "kubectl get job train -n kd-kueue-localqueue-stopped -o jsonpath='{.spec.suspend}{\" \"}{.status.conditions}'"
+        },
+        {
+          "object": {
+            "kind": "Workload",
+            "namespace": "kd-kueue-localqueue-stopped",
+            "name": "job-train-634d3"
+          },
+          "what": "Kueue's Workload for the Job has no quota reserved",
+          "detail": "LocalQueue nightly is inactive",
+          "command": "kubectl get workloads.kueue.x-k8s.io job-train-634d3 -n kd-kueue-localqueue-stopped -o jsonpath='{.status.conditions[?(@.type==\"QuotaReserved\")]}'"
+        },
+        {
+          "object": {
+            "kind": "LocalQueue",
+            "namespace": "kd-kueue-localqueue-stopped",
+            "name": "nightly"
+          },
+          "what": "LocalQueue nightly has spec.stopPolicy: Hold",
+          "command": "kubectl get localqueues.kueue.x-k8s.io nightly -n kd-kueue-localqueue-stopped -o jsonpath='{.spec.stopPolicy}'"
+        }
+      ],
+      "fix": "When the queue should admit again, set the policy back: kubectl patch localqueues.kueue.x-k8s.io nightly -n kd-kueue-localqueue-stopped --type=merge -p '{\"spec\":{\"stopPolicy\":\"None\"}}'. A stopPolicy is set by hand (for maintenance, or to drain a queue), so ask who set it before changing it."
+    }
+  ],
+  "checked": {
+    "pods": 0,
+    "services": 0,
+    "persistentVolumeClaims": 0,
+    "nodes": 1
+  }
+}

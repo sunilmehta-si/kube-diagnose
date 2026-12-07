@@ -5,6 +5,19 @@
   "problems": 3,
   "results": [
     {
+      "kind": "Service",
+      "name": "kd-readiness-gate-unset/web",
+      "error": [
+        {
+          "Text": "Service has not ready endpoints, pods: [Pod/web-54495c8f84-ntdv7], expected 1",
+          "KubernetesDoc": "",
+          "Sensitive": []
+        }
+      ],
+      "details": "",
+      "parentObject": ""
+    },
+    {
       "kind": "Deployment",
       "name": "kd-readiness-gate-unset/web",
       "error": [
@@ -14,11 +27,11 @@
           "Sensitive": [
             {
               "Unmasked": "kd-readiness-gate-unset",
-              "Masked": "STU8TmFFKV1rc0YqSS93YS0/LTpaUmc="
+              "Masked": "XlhDOzwuTj5NJnVoMFkiJD5WWGZTW0g="
             },
             {
               "Unmasked": "web",
-              "Masked": "bHJs"
+              "Masked": "Uykt"
             }
           ]
         },
@@ -28,26 +41,13 @@
           "Sensitive": [
             {
               "Unmasked": "kd-readiness-gate-unset",
-              "Masked": "b0pXd0Jtak1mblNsUF5GLXQkUHx5Myk="
+              "Masked": "UV4uQ1paK18xe0krKk5Bc05OJ1ZGRW0="
             },
             {
               "Unmasked": "web",
-              "Masked": "UFR3"
+              "Masked": "WCYr"
             }
           ]
-        }
-      ],
-      "details": "",
-      "parentObject": ""
-    },
-    {
-      "kind": "Service",
-      "name": "kd-readiness-gate-unset/web",
-      "error": [
-        {
-          "Text": "Service has not ready endpoints, pods: [Pod/web-54495c8f84-rtp9r], expected 1",
-          "KubernetesDoc": "",
-          "Sensitive": []
         }
       ],
       "details": "",

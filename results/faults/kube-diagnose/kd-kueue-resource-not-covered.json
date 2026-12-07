@@ -1,0 +1,66 @@
+{
+  "context": "kind-kd-faults",
+  "serverVersion": "v1.37.0",
+  "namespaces": [
+    "kd-kueue-resource-not-covered"
+  ],
+  "collectedAt": "2026-12-07 07:01 UTC",
+  "findings": [
+    {
+      "rule": "KD475",
+      "title": "Job requests a resource its ClusterQueue has no quota for",
+      "severity": "critical",
+      "object": {
+        "kind": "Job",
+        "namespace": "kd-kueue-resource-not-covered",
+        "name": "train"
+      },
+      "cause": "Job train has waited 13m0s for Kueue to admit it from LocalQueue cpu-only, and its pods request memory, which ClusterQueue kd-cpu-only has no quota for: Kueue counts every resource a pod requests, and admits a workload only when each is covered; the queue covers cpu",
+      "evidence": [
+        {
+          "object": {
+            "kind": "Job",
+            "namespace": "kd-kueue-resource-not-covered",
+            "name": "train"
+          },
+          "what": "Job has spec.suspend: true",
+          "command": "kubectl get job train -n kd-kueue-resource-not-covered -o jsonpath='{.spec.suspend}{\" \"}{.status.conditions}'"
+        },
+        {
+          "object": {
+            "kind": "Workload",
+            "namespace": "kd-kueue-resource-not-covered",
+            "name": "job-train-4256d"
+          },
+          "what": "Kueue's Workload for the Job has no quota reserved",
+          "detail": "couldn't assign flavors to pod set main: resource memory unavailable in ClusterQueue",
+          "command": "kubectl get workloads.kueue.x-k8s.io job-train-4256d -n kd-kueue-resource-not-covered -o jsonpath='{.status.conditions[?(@.type==\"QuotaReserved\")]}'"
+        },
+        {
+          "object": {
+            "kind": "LocalQueue",
+            "namespace": "kd-kueue-resource-not-covered",
+            "name": "cpu-only"
+          },
+          "what": "LocalQueue cpu-only feeds ClusterQueue kd-cpu-only",
+          "command": "kubectl get localqueues.kueue.x-k8s.io cpu-only -n kd-kueue-resource-not-covered -o jsonpath='{.spec.clusterQueue}'"
+        },
+        {
+          "object": {
+            "kind": "ClusterQueue",
+            "name": "kd-cpu-only"
+          },
+          "what": "the resources ClusterQueue kd-cpu-only covers: cpu",
+          "command": "kubectl get clusterqueues.kueue.x-k8s.io kd-cpu-only -o jsonpath='{.spec.resourceGroups[*].coveredResources}'"
+        }
+      ],
+      "fix": "Add memory to a resource group of ClusterQueue kd-cpu-only: to spec.resourceGroups[].coveredResources, with a nominalQuota for it in every flavor of that group. Or drop the request from the Job's pods if it is not meant. A resource Kueue should never count (a device plugin's by-product, say) goes in the Kueue configuration's resources.excludeResourcePrefixes."
+    }
+  ],
+  "checked": {
+    "pods": 0,
+    "services": 0,
+    "persistentVolumeClaims": 0,
+    "nodes": 1
+  }
+}

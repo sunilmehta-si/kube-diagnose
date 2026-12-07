@@ -14,11 +14,11 @@
           "Sensitive": [
             {
               "Unmasked": "kd-init-waits-for-own-service",
-              "Masked": "NTssZ0xrJHtSNyRvYXBWNW16aiRnMmcvKzx0QDA="
+              "Masked": "bjNBeFMtYlV0WWtUfWNlSEhFazQhVHdaMyRMUCQ="
             },
             {
               "Unmasked": "web",
-              "Masked": "I15a"
+              "Masked": "Tntk"
             }
           ]
         },
@@ -28,11 +28,11 @@
           "Sensitive": [
             {
               "Unmasked": "kd-init-waits-for-own-service",
-              "Masked": "PDFxT2h7WiU9KzItai5ybzVUJG9wRV4wS0InUHQ="
+              "Masked": "XTB0QHAjXTFqTjIzRU5neURYIy5rcklAW31DSDM="
             },
             {
               "Unmasked": "web",
-              "Masked": "fXo2"
+              "Masked": "Ljck"
             }
           ]
         }
@@ -45,7 +45,7 @@
       "name": "kd-init-waits-for-own-service/web",
       "error": [
         {
-          "Text": "Service has not ready endpoints, pods: [Pod/web-df8d558d8-wzgkl], expected 1",
+          "Text": "Service has not ready endpoints, pods: [Pod/web-df8d558d8-j5xk7], expected 1",
           "KubernetesDoc": "",
           "Sensitive": []
         }

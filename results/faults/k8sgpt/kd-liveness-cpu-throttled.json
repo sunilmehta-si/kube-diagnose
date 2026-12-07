@@ -1,7 +1,43 @@
 {
   "provider": "",
   "errors": null,
-  "status": "OK",
-  "problems": 0,
-  "results": null
+  "status": "ProblemDetected",
+  "problems": 2,
+  "results": [
+    {
+      "kind": "Deployment",
+      "name": "kd-liveness-cpu-throttled/web",
+      "error": [
+        {
+          "Text": "Deployment kd-liveness-cpu-throttled/web has 1 replicas but 0 are available with status running",
+          "KubernetesDoc": "",
+          "Sensitive": [
+            {
+              "Unmasked": "kd-liveness-cpu-throttled",
+              "Masked": "am12ZWIvd0VZKE1pPHxbcmV2bDM7cUFGYg=="
+            },
+            {
+              "Unmasked": "web",
+              "Masked": "UWZE"
+            }
+          ]
+        }
+      ],
+      "details": "",
+      "parentObject": ""
+    },
+    {
+      "kind": "Pod",
+      "name": "kd-liveness-cpu-throttled/web-865fcc8898-jl9qx",
+      "error": [
+        {
+          "Text": "the last termination reason is Error container=web pod=web-865fcc8898-jl9qx",
+          "KubernetesDoc": "",
+          "Sensitive": []
+        }
+      ],
+      "details": "",
+      "parentObject": "Deployment/web"
+    }
+  ]
 }

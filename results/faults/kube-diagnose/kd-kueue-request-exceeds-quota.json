@@ -1,0 +1,66 @@
+{
+  "context": "kind-kd-faults",
+  "serverVersion": "v1.37.0",
+  "namespaces": [
+    "kd-kueue-request-exceeds-quota"
+  ],
+  "collectedAt": "2026-12-07 07:01 UTC",
+  "findings": [
+    {
+      "rule": "KD476",
+      "title": "Job asks for more than its ClusterQueue can ever give",
+      "severity": "critical",
+      "object": {
+        "kind": "Job",
+        "namespace": "kd-kueue-request-exceeds-quota",
+        "name": "sweep"
+      },
+      "cause": "Job sweep has waited 13m0s for Kueue to admit it from LocalQueue small, and it asks for more than ClusterQueue kd-small can ever give: 4 of cpu in flavor kd-small-nodes, where the queue can give at most 2 (nominalQuota 2). This is not a wait for others to finish: the Job would not fit in an empty queue",
+      "evidence": [
+        {
+          "object": {
+            "kind": "Job",
+            "namespace": "kd-kueue-request-exceeds-quota",
+            "name": "sweep"
+          },
+          "what": "Job has spec.suspend: true",
+          "command": "kubectl get job sweep -n kd-kueue-request-exceeds-quota -o jsonpath='{.spec.suspend}{\" \"}{.status.conditions}'"
+        },
+        {
+          "object": {
+            "kind": "Workload",
+            "namespace": "kd-kueue-request-exceeds-quota",
+            "name": "job-sweep-38bae"
+          },
+          "what": "Kueue's Workload for the Job has no quota reserved",
+          "detail": "couldn't assign flavors to pod set main: insufficient quota for cpu in flavor kd-small-nodes, previously considered podsets requests (0) + current podset request (4) \u003e maximum capacity (2)",
+          "command": "kubectl get workloads.kueue.x-k8s.io job-sweep-38bae -n kd-kueue-request-exceeds-quota -o jsonpath='{.status.conditions[?(@.type==\"QuotaReserved\")]}'"
+        },
+        {
+          "object": {
+            "kind": "LocalQueue",
+            "namespace": "kd-kueue-request-exceeds-quota",
+            "name": "small"
+          },
+          "what": "LocalQueue small feeds ClusterQueue kd-small",
+          "command": "kubectl get localqueues.kueue.x-k8s.io small -n kd-kueue-request-exceeds-quota -o jsonpath='{.spec.clusterQueue}'"
+        },
+        {
+          "object": {
+            "kind": "ClusterQueue",
+            "name": "kd-small"
+          },
+          "what": "ClusterQueue kd-small's quota per flavor and resource",
+          "command": "kubectl get clusterqueues.kueue.x-k8s.io kd-small -o jsonpath='{range .spec.resourceGroups[*].flavors[*]}{.name}{\": \"}{.resources}{\"\\n\"}{end}'"
+        }
+      ],
+      "fix": "Make the Job smaller (its pods' requests times its parallelism is what Kueue counts), or raise ClusterQueue kd-small's nominalQuota for the resource; a queue in a cohort can also borrow what the cohort's other queues leave unused. For a Job that may run with fewer pods, partial admission (the kueue.x-k8s.io/job-min-parallelism annotation) lets Kueue admit it at a lower parallelism."
+    }
+  ],
+  "checked": {
+    "pods": 0,
+    "services": 0,
+    "persistentVolumeClaims": 0,
+    "nodes": 1
+  }
+}

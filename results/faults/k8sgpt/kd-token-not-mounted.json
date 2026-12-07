@@ -14,17 +14,30 @@
           "Sensitive": [
             {
               "Unmasked": "kd-token-not-mounted",
-              "Masked": "UV5fUWp0bzk8UjIyJURAIU8qNG8="
+              "Masked": "OT52NjIhaHsiaFAkWCEvJCZ3T0M="
             },
             {
               "Unmasked": "watcher",
-              "Masked": "amtnJVkuYw=="
+              "Masked": "R2wlIVJeOg=="
             }
           ]
         }
       ],
       "details": "",
       "parentObject": ""
+    },
+    {
+      "kind": "Pod",
+      "name": "kd-token-not-mounted/watcher-7975754ccb-vgktl",
+      "error": [
+        {
+          "Text": "the last termination reason is Error container=watcher pod=watcher-7975754ccb-vgktl",
+          "KubernetesDoc": "",
+          "Sensitive": []
+        }
+      ],
+      "details": "",
+      "parentObject": "Deployment/watcher"
     },
     {
       "kind": "ConfigMap",
@@ -38,19 +51,6 @@
       ],
       "details": "",
       "parentObject": ""
-    },
-    {
-      "kind": "Pod",
-      "name": "kd-token-not-mounted/watcher-7975754ccb-bwm44",
-      "error": [
-        {
-          "Text": "the last termination reason is Error container=watcher pod=watcher-7975754ccb-bwm44",
-          "KubernetesDoc": "",
-          "Sensitive": []
-        }
-      ],
-      "details": "",
-      "parentObject": "Deployment/watcher"
     }
   ]
 }

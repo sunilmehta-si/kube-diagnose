@@ -1,0 +1,75 @@
+{
+  "context": "kind-kd-faults",
+  "serverVersion": "v1.37.0",
+  "namespaces": [
+    "kd-kueue-admission-check-missing"
+  ],
+  "collectedAt": "2026-12-07 07:00 UTC",
+  "findings": [
+    {
+      "rule": "KD473",
+      "title": "ClusterQueue is inactive",
+      "severity": "critical",
+      "object": {
+        "kind": "Job",
+        "namespace": "kd-kueue-admission-check-missing",
+        "name": "train"
+      },
+      "cause": "Job train has waited 12m0s for Kueue to admit it from LocalQueue burst, and its ClusterQueue kd-burst is inactive (AdmissionCheckNotFound): it names AdmissionCheck kd-capacity-check, which the cluster does not have, and a ClusterQueue whose check is missing admits nothing; the cluster's AdmissionChecks are kd-budget-check",
+      "evidence": [
+        {
+          "object": {
+            "kind": "Job",
+            "namespace": "kd-kueue-admission-check-missing",
+            "name": "train"
+          },
+          "what": "Job has spec.suspend: true",
+          "command": "kubectl get job train -n kd-kueue-admission-check-missing -o jsonpath='{.spec.suspend}{\" \"}{.status.conditions}'"
+        },
+        {
+          "object": {
+            "kind": "Workload",
+            "namespace": "kd-kueue-admission-check-missing",
+            "name": "job-train-0c343"
+          },
+          "what": "Kueue's Workload for the Job has no quota reserved",
+          "detail": "ClusterQueue kd-burst is inactive",
+          "command": "kubectl get workloads.kueue.x-k8s.io job-train-0c343 -n kd-kueue-admission-check-missing -o jsonpath='{.status.conditions[?(@.type==\"QuotaReserved\")]}'"
+        },
+        {
+          "object": {
+            "kind": "LocalQueue",
+            "namespace": "kd-kueue-admission-check-missing",
+            "name": "burst"
+          },
+          "what": "LocalQueue burst feeds ClusterQueue kd-burst",
+          "command": "kubectl get localqueues.kueue.x-k8s.io burst -n kd-kueue-admission-check-missing -o jsonpath='{.spec.clusterQueue}'"
+        },
+        {
+          "object": {
+            "kind": "ClusterQueue",
+            "name": "kd-burst"
+          },
+          "what": "ClusterQueue kd-burst is not active: AdmissionCheckNotFound",
+          "detail": "Can't admit new workloads: references missing AdmissionCheck(s): kd-capacity-check.",
+          "command": "kubectl get clusterqueues.kueue.x-k8s.io kd-burst -o jsonpath='{.status.conditions[?(@.type==\"Active\")]}'"
+        },
+        {
+          "object": {
+            "kind": "AdmissionCheck",
+            "name": "*"
+          },
+          "what": "the cluster's AdmissionChecks: kd-budget-check",
+          "command": "kubectl get admissionchecks.kueue.x-k8s.io"
+        }
+      ],
+      "fix": "Create the AdmissionCheck, or remove it from ClusterQueue kd-burst's admission checks (spec.admissionChecksStrategy, or spec.admissionChecks in older releases): kubectl get admissionchecks.kueue.x-k8s.io lists the checks there are."
+    }
+  ],
+  "checked": {
+    "pods": 0,
+    "services": 0,
+    "persistentVolumeClaims": 0,
+    "nodes": 1
+  }
+}

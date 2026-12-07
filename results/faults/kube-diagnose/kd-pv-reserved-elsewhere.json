@@ -4,7 +4,7 @@
   "namespaces": [
     "kd-pv-reserved-elsewhere"
   ],
-  "collectedAt": "2026-12-06 08:11 UTC",
+  "collectedAt": "2026-12-07 07:06 UTC",
   "findings": [
     {
       "rule": "KD157",
@@ -49,7 +49,7 @@
         {
           "kind": "Pod",
           "namespace": "kd-pv-reserved-elsewhere",
-          "name": "db-56f8666648-5nxvl"
+          "name": "db-56f8666648-v6mpq"
         }
       ]
     }

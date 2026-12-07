@@ -1,0 +1,75 @@
+{
+  "context": "kind-kd-faults",
+  "serverVersion": "v1.37.0",
+  "namespaces": [
+    "kd-kueue-quota-in-use"
+  ],
+  "collectedAt": "2026-12-07 07:01 UTC",
+  "findings": [
+    {
+      "rule": "KD477",
+      "title": "ClusterQueue's quota is in use",
+      "severity": "warning",
+      "object": {
+        "kind": "Job",
+        "namespace": "kd-kueue-quota-in-use",
+        "name": "train"
+      },
+      "cause": "Job train has waited 13m0s for Kueue to admit it from LocalQueue shared, and ClusterQueue kd-shared has no unused quota for it: it needs 200m more cpu in flavor kd-shared-nodes, which workloads admitted earlier hold; the queue has 1 workload admitted; of the namespaces read, it has admitted Job finetune (kd-kueue-quota-in-use)",
+      "evidence": [
+        {
+          "object": {
+            "kind": "Job",
+            "namespace": "kd-kueue-quota-in-use",
+            "name": "train"
+          },
+          "what": "Job has spec.suspend: true",
+          "command": "kubectl get job train -n kd-kueue-quota-in-use -o jsonpath='{.spec.suspend}{\" \"}{.status.conditions}'"
+        },
+        {
+          "object": {
+            "kind": "Workload",
+            "namespace": "kd-kueue-quota-in-use",
+            "name": "job-train-ffc21"
+          },
+          "what": "Kueue's Workload for the Job has no quota reserved",
+          "detail": "couldn't assign flavors to pod set main: insufficient unused quota for cpu in flavor kd-shared-nodes, 200m more needed",
+          "command": "kubectl get workloads.kueue.x-k8s.io job-train-ffc21 -n kd-kueue-quota-in-use -o jsonpath='{.status.conditions[?(@.type==\"QuotaReserved\")]}'"
+        },
+        {
+          "object": {
+            "kind": "LocalQueue",
+            "namespace": "kd-kueue-quota-in-use",
+            "name": "shared"
+          },
+          "what": "LocalQueue shared feeds ClusterQueue kd-shared",
+          "command": "kubectl get localqueues.kueue.x-k8s.io shared -n kd-kueue-quota-in-use -o jsonpath='{.spec.clusterQueue}'"
+        },
+        {
+          "object": {
+            "kind": "ClusterQueue",
+            "name": "kd-shared"
+          },
+          "what": "ClusterQueue kd-shared: 1 admitted, 1 pending",
+          "command": "kubectl get clusterqueues.kueue.x-k8s.io kd-shared -o jsonpath='{.status.admittedWorkloads}{\" admitted, \"}{.status.pendingWorkloads}{\" pending; usage: \"}{.status.flavorsUsage}'"
+        },
+        {
+          "object": {
+            "kind": "Workload",
+            "namespace": "kd-kueue-quota-in-use",
+            "name": "*"
+          },
+          "what": "the namespace's Workloads, with the ClusterQueue that admitted each",
+          "command": "kubectl get workloads.kueue.x-k8s.io -n kd-kueue-quota-in-use"
+        }
+      ],
+      "fix": "The Job starts when admitted workloads finish and free the quota. To run it sooner: delete Jobs that hold quota and are done with their work or stuck, raise ClusterQueue kd-shared's nominalQuota if the nodes have room, or give the Job a WorkloadPriorityClass (label kueue.x-k8s.io/priority-class) in a queue whose spec.preemption lets higher priority preempt."
+    }
+  ],
+  "checked": {
+    "pods": 1,
+    "services": 0,
+    "persistentVolumeClaims": 0,
+    "nodes": 1
+  }
+}

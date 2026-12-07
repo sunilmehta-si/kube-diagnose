@@ -14,11 +14,11 @@
           "Sensitive": [
             {
               "Unmasked": "kd-cache-size-above-limit",
-              "Masked": "LHpFKTU0dSo8bTV5VVhBMnBZbXU7UU4jbg=="
+              "Masked": "aytuJXdqYjhWYjpHMDhod2EqLyh5dT1PMw=="
             },
             {
               "Unmasked": "cache",
-              "Masked": "PWcxYmk="
+              "Masked": "ZGRLZGc="
             }
           ]
         }
@@ -28,10 +28,10 @@
     },
     {
       "kind": "Pod",
-      "name": "kd-cache-size-above-limit/cache-7cfcf9d74d-mx4jx",
+      "name": "kd-cache-size-above-limit/cache-7cfcf9d74d-vdz2m",
       "error": [
         {
-          "Text": "the last termination reason is OOMKilled container=cache pod=cache-7cfcf9d74d-mx4jx",
+          "Text": "the last termination reason is OOMKilled container=cache pod=cache-7cfcf9d74d-vdz2m",
           "KubernetesDoc": "",
           "Sensitive": []
         }

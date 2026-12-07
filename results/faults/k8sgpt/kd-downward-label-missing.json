@@ -14,11 +14,11 @@
           "Sensitive": [
             {
               "Unmasked": "kd-downward-label-missing",
-              "Masked": "bFh0R3NBaiQ+YV9KUjRMVD1JXSRHX25CZQ=="
+              "Masked": "cjhqZDMoMXtoajxIQlYyajhUcSpnNVdtNg=="
             },
             {
               "Unmasked": "api",
-              "Masked": "UHdS"
+              "Masked": "Jm5I"
             }
           ]
         }
@@ -28,10 +28,10 @@
     },
     {
       "kind": "Pod",
-      "name": "kd-downward-label-missing/api-8668bb5f87-njpcx",
+      "name": "kd-downward-label-missing/api-8668bb5f87-d29v8",
       "error": [
         {
-          "Text": "the termination reason is Error exitCode=1 container=api pod=api-8668bb5f87-njpcx",
+          "Text": "the last termination reason is Error container=api pod=api-8668bb5f87-d29v8",
           "KubernetesDoc": "",
           "Sensitive": []
         }

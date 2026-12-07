@@ -14,11 +14,11 @@
           "Sensitive": [
             {
               "Unmasked": "kd-kafka-advertises-localhost",
-              "Masked": "UV0oWiRZVHI4aCpjeSV4RSlOK0coTj4pJWlWdiI="
+              "Masked": "bVBYN1VPbSt9aTxWckF4U1JORDA5Ynk3SyV2UCc="
             },
             {
               "Unmasked": "api",
-              "Masked": "KkRp"
+              "Masked": "M3Fy"
             }
           ]
         }
@@ -28,10 +28,10 @@
     },
     {
       "kind": "Pod",
-      "name": "kd-kafka-advertises-localhost/api-6864d67695-rjgp7",
+      "name": "kd-kafka-advertises-localhost/api-6864d67695-xzvlj",
       "error": [
         {
-          "Text": "the last termination reason is Error container=api pod=api-6864d67695-rjgp7",
+          "Text": "the last termination reason is Error container=api pod=api-6864d67695-xzvlj",
           "KubernetesDoc": "",
           "Sensitive": []
         }

@@ -4,7 +4,7 @@
   "namespaces": [
     "kd-probe-port-differs-from-app"
   ],
-  "collectedAt": "2026-12-06 08:10 UTC",
+  "collectedAt": "2026-12-07 07:06 UTC",
   "findings": [
     {
       "rule": "KD403",
@@ -21,30 +21,30 @@
           "object": {
             "kind": "Pod",
             "namespace": "kd-probe-port-differs-from-app",
-            "name": "web-56cfbc5b48-qmbgv"
+            "name": "web-56cfbc5b48-p7v7m"
           },
-          "what": "event Unhealthy (185 times)",
+          "what": "event Unhealthy (188 times)",
           "detail": "Readiness probe failed: Get \"http://10.244.0.207:8080/\": dial tcp 10.244.0.207:8080: connect: connection refused",
-          "command": "kubectl get events -n kd-probe-port-differs-from-app --field-selector involvedObject.kind=Pod,involvedObject.name=web-56cfbc5b48-qmbgv"
+          "command": "kubectl get events -n kd-probe-port-differs-from-app --field-selector involvedObject.kind=Pod,involvedObject.name=web-56cfbc5b48-p7v7m"
         },
         {
           "object": {
             "kind": "Pod",
             "namespace": "kd-probe-port-differs-from-app",
-            "name": "web-56cfbc5b48-qmbgv"
+            "name": "web-56cfbc5b48-p7v7m"
           },
           "what": "container web's readiness probe",
-          "command": "kubectl get pod web-56cfbc5b48-qmbgv -n kd-probe-port-differs-from-app -o jsonpath='{.spec.containers[?(@.name==\"web\")].readinessProbe}'"
+          "command": "kubectl get pod web-56cfbc5b48-p7v7m -n kd-probe-port-differs-from-app -o jsonpath='{.spec.containers[?(@.name==\"web\")].readinessProbe}'"
         },
         {
           "object": {
             "kind": "Pod",
             "namespace": "kd-probe-port-differs-from-app",
-            "name": "web-56cfbc5b48-qmbgv"
+            "name": "web-56cfbc5b48-p7v7m"
           },
           "what": "container web's log says where it listens",
           "detail": "Serving HTTP on 0.0.0.0 port 8000 (http://0.0.0.0:8000/) ...",
-          "command": "kubectl logs web-56cfbc5b48-qmbgv -n kd-probe-port-differs-from-app -c web --tail=20"
+          "command": "kubectl logs web-56cfbc5b48-p7v7m -n kd-probe-port-differs-from-app -c web --tail=20"
         }
       ],
       "fix": "Point the probe at port 8000 (and the containerPort and any Service targetPort with it), or have the app listen on 8080: its port flag or variable.",
@@ -52,7 +52,7 @@
         {
           "kind": "Pod",
           "namespace": "kd-probe-port-differs-from-app",
-          "name": "web-56cfbc5b48-qmbgv"
+          "name": "web-56cfbc5b48-p7v7m"
         }
       ]
     }

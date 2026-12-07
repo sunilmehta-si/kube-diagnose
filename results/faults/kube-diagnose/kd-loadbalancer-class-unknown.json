@@ -4,7 +4,7 @@
   "namespaces": [
     "kd-loadbalancer-class-unknown"
   ],
-  "collectedAt": "2026-12-06 08:06 UTC",
+  "collectedAt": "2026-12-07 07:01 UTC",
   "findings": [
     {
       "rule": "KD168",
@@ -15,7 +15,7 @@
         "namespace": "kd-loadbalancer-class-unknown",
         "name": "web"
       },
-      "cause": "LoadBalancer Service web has had no external address for 12m0s: it asks for load balancer class example.com/internal-lb (spec.loadBalancerClass), so the cluster's default implementation leaves it alone, and no controller that implements that class has taken it",
+      "cause": "LoadBalancer Service web has had no external address for 14m0s: it asks for load balancer class example.com/internal-lb (spec.loadBalancerClass), so the cluster's default implementation leaves it alone, and no controller that implements that class has taken it",
       "evidence": [
         {
           "object": {
@@ -23,7 +23,7 @@
             "namespace": "kd-loadbalancer-class-unknown",
             "name": "web"
           },
-          "what": "Service web has type LoadBalancer and no external address after 12m0s",
+          "what": "Service web has type LoadBalancer and no external address after 14m0s",
           "command": "kubectl get service web -n kd-loadbalancer-class-unknown -o jsonpath='{.spec.type}{\" \"}{.status.loadBalancer}'"
         },
         {

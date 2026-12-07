@@ -53,6 +53,18 @@
 - KD187, a Job that waits for Kueue for a reason no rule here knows, now quotes what Kueue wrote on the Job's
   Workload and gives that Workload as evidence, in place of a list of the namespace's Workloads.
 
+### Fault suite
+- Kueue v0.20.7 is installed in the suite's cluster, pinned by the checksum of its manifests and the digest of its
+  image. New scenarios: kueue-clusterqueue-missing (KD470), kueue-flavor-missing (KD471), kueue-localqueue-stopped
+  and kueue-clusterqueue-stopped (KD472), kueue-admission-check-missing and kueue-admission-check-inactive (KD473),
+  kueue-namespace-not-selected (KD474), kueue-resource-not-covered (KD475), kueue-request-exceeds-quota (KD476),
+  kueue-quota-in-use (KD477), kueue-flavor-taint-untolerated (KD478), kueue-localqueue-missing (KD187),
+  kueue-deployment-queue-stopped and kueue-pod-exceeds-quota (KD146), kueue-flavor-labels-no-node (KD141).
+- k8sgpt runs on eight namespaces at a time, each run timed by itself: with Kueue's webhooks in the cluster one run
+  takes 16.6 s where it took 0.07 s, and in sequence the suite passed its 60 minutes. A full run takes 28 minutes.
+- The runner logs each scenario with the seconds each tool took and writes the timings as it goes, so a run that is
+  cut off shows where the time went. `FAULTS_ONLY`, the workflow's `only` input, runs a few scenarios.
+
 ### Fixed
 - `--redact` no longer rewrites the names Kubernetes projects define under k8s.io, x-k8s.io and kubernetes.io (a
   scheduling gate, an API group, a finalizer) when a label value in the snapshot is one of their words. A pod behind

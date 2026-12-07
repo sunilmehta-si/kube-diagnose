@@ -5,19 +5,6 @@
   "problems": 2,
   "results": [
     {
-      "kind": "ReplicaSet",
-      "name": "kd-admission-policy-denies/web-5478fd465b",
-      "error": [
-        {
-          "Text": "pods \"web-5478fd465b-v6d47\" is forbidden: ValidatingAdmissionPolicy 'kd-faults-require-team-label' with binding 'kd-faults-require-team-label' denied request: every pod needs a team label",
-          "KubernetesDoc": "",
-          "Sensitive": []
-        }
-      ],
-      "details": "",
-      "parentObject": "Deployment/web"
-    },
-    {
       "kind": "Deployment",
       "name": "kd-admission-policy-denies/web",
       "error": [
@@ -27,17 +14,30 @@
           "Sensitive": [
             {
               "Unmasked": "kd-admission-policy-denies",
-              "Masked": "c0tVTEA8TmFII3kqKE50YUUhM31lTklvQW0="
+              "Masked": "NEBNdlBuVlNuWFVETXNTfWtnXylsSnc4YkQ="
             },
             {
               "Unmasked": "web",
-              "Masked": "UzMt"
+              "Masked": "R2tC"
             }
           ]
         }
       ],
       "details": "",
       "parentObject": ""
+    },
+    {
+      "kind": "ReplicaSet",
+      "name": "kd-admission-policy-denies/web-5478fd465b",
+      "error": [
+        {
+          "Text": "pods \"web-5478fd465b-rlnwh\" is forbidden: ValidatingAdmissionPolicy 'kd-faults-require-team-label' with binding 'kd-faults-require-team-label' denied request: every pod needs a team label",
+          "KubernetesDoc": "",
+          "Sensitive": []
+        }
+      ],
+      "details": "",
+      "parentObject": "Deployment/web"
     }
   ]
 }

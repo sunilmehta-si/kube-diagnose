@@ -4,7 +4,7 @@
   "namespaces": [
     "kd-python-module-removed"
   ],
-  "collectedAt": "2026-12-06 08:11 UTC",
+  "collectedAt": "2026-12-07 07:07 UTC",
   "findings": [
     {
       "rule": "KD450",
@@ -21,29 +21,29 @@
           "object": {
             "kind": "Pod",
             "namespace": "kd-python-module-removed",
-            "name": "worker-7ccf694df4-r68jw"
+            "name": "worker-7ccf694df4-5jjj7"
           },
-          "what": "container worker exited with code 1 (Error), restarted 7 times",
-          "command": "kubectl get pod worker-7ccf694df4-r68jw -n kd-python-module-removed -o jsonpath='{.status.containerStatuses[?(@.name==\"worker\")].lastState.terminated}'"
+          "what": "container worker exited with code 1 (Error), restarted 8 times",
+          "command": "kubectl get pod worker-7ccf694df4-5jjj7 -n kd-python-module-removed -o jsonpath='{.status.containerStatuses[?(@.name==\"worker\")].lastState.terminated}'"
         },
         {
           "object": {
             "kind": "Pod",
             "namespace": "kd-python-module-removed",
-            "name": "worker-7ccf694df4-r68jw"
+            "name": "worker-7ccf694df4-5jjj7"
           },
           "what": "last lines of container worker's log (run that exited)",
           "detail": "Traceback (most recent call last):\n  File \"\u003cstring\u003e\", line 1, in \u003cmodule\u003e\n    import legacyver\n  File \"/usr/local/lib/python3.14/site-packages/legacyver/__init__.py\", line 1, in \u003cmodule\u003e\n    from distutils.version import LooseVersion\nModuleNotFoundError: No module named 'distutils'",
-          "command": "kubectl logs worker-7ccf694df4-r68jw -n kd-python-module-removed -c worker --tail=20 --previous"
+          "command": "kubectl logs worker-7ccf694df4-5jjj7 -n kd-python-module-removed -c worker --tail=20 --previous"
         },
         {
           "object": {
             "kind": "Pod",
             "namespace": "kd-python-module-removed",
-            "name": "worker-7ccf694df4-r68jw"
+            "name": "worker-7ccf694df4-5jjj7"
           },
           "what": "container worker's variables and where they come from",
-          "command": "kubectl get pod worker-7ccf694df4-r68jw -n kd-python-module-removed -o jsonpath='{.spec.containers[?(@.name==\"worker\")].env}'"
+          "command": "kubectl get pod worker-7ccf694df4-5jjj7 -n kd-python-module-removed -o jsonpath='{.spec.containers[?(@.name==\"worker\")].env}'"
         }
       ],
       "fix": "Upgrade legacyver to a release that supports Python 3.12, or run the app on a Python before 3.12 until it does; code of the app's own replaces distutils with setuptools (which ships a distutils of its own) or packaging and sysconfig. Pin the Python release in the image's tag (python:3.11-slim, not python:3-slim) so a rebuild does not move it.",
@@ -51,7 +51,7 @@
         {
           "kind": "Pod",
           "namespace": "kd-python-module-removed",
-          "name": "worker-7ccf694df4-r68jw"
+          "name": "worker-7ccf694df4-5jjj7"
         }
       ]
     }

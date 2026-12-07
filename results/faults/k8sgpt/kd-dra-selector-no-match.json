@@ -5,30 +5,8 @@
   "problems": 2,
   "results": [
     {
-      "kind": "Deployment",
-      "name": "kd-dra-selector-no-match/trainer",
-      "error": [
-        {
-          "Text": "Deployment kd-dra-selector-no-match/trainer has 1 replicas but 0 are available with status running",
-          "KubernetesDoc": "",
-          "Sensitive": [
-            {
-              "Unmasked": "kd-dra-selector-no-match",
-              "Masked": "JWJVfHAyUGpDUzpdcVdlVVVqJH0hUDxl"
-            },
-            {
-              "Unmasked": "trainer",
-              "Masked": "NDZYaDN6Kw=="
-            }
-          ]
-        }
-      ],
-      "details": "",
-      "parentObject": ""
-    },
-    {
       "kind": "Pod",
-      "name": "kd-dra-selector-no-match/trainer-7845ff4f5b-gc8r9",
+      "name": "kd-dra-selector-no-match/trainer-7845ff4f5b-cfsmf",
       "error": [
         {
           "Text": "0/1 nodes are available: 1 cannot allocate all claims. preemption: 0/1 nodes are available: 1 Preemption is not helpful for scheduling.",
@@ -38,6 +16,28 @@
       ],
       "details": "",
       "parentObject": "Deployment/trainer"
+    },
+    {
+      "kind": "Deployment",
+      "name": "kd-dra-selector-no-match/trainer",
+      "error": [
+        {
+          "Text": "Deployment kd-dra-selector-no-match/trainer has 1 replicas but 0 are available with status running",
+          "KubernetesDoc": "",
+          "Sensitive": [
+            {
+              "Unmasked": "kd-dra-selector-no-match",
+              "Masked": "Skc2cnxRNCVncz8pYnNTaHNSfW8xLUJP"
+            },
+            {
+              "Unmasked": "trainer",
+              "Masked": "WUwudW8zKQ=="
+            }
+          ]
+        }
+      ],
+      "details": "",
+      "parentObject": ""
     }
   ]
 }

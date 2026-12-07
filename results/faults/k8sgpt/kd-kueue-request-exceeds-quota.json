@@ -1,0 +1,43 @@
+{
+  "provider": "",
+  "errors": null,
+  "status": "ProblemDetected",
+  "problems": 2,
+  "results": [
+    {
+      "kind": "Job",
+      "name": "kd-kueue-request-exceeds-quota/sweep",
+      "error": [
+        {
+          "Text": "Job sweep is suspended",
+          "KubernetesDoc": "",
+          "Sensitive": [
+            {
+              "Unmasked": "kd-kueue-request-exceeds-quota",
+              "Masked": "SzZhJWM4Zlo/RiUzQzVnYSdOUF5sPHZ4WV00e0dV"
+            },
+            {
+              "Unmasked": "sweep",
+              "Masked": "RGc4PyM="
+            }
+          ]
+        }
+      ],
+      "details": "",
+      "parentObject": ""
+    },
+    {
+      "kind": "ConfigMap",
+      "name": "kd-kueue-request-exceeds-quota/kube-root-ca.crt",
+      "error": [
+        {
+          "Text": "ConfigMap kube-root-ca.crt is not used by any pods in the namespace",
+          "KubernetesDoc": "",
+          "Sensitive": []
+        }
+      ],
+      "details": "",
+      "parentObject": ""
+    }
+  ]
+}

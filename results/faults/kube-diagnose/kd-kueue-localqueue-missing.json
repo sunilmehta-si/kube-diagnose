@@ -1,0 +1,48 @@
+{
+  "context": "kind-kd-faults",
+  "serverVersion": "v1.37.0",
+  "namespaces": [
+    "kd-kueue-localqueue-missing"
+  ],
+  "collectedAt": "2026-12-07 07:01 UTC",
+  "findings": [
+    {
+      "rule": "KD187",
+      "title": "Job is suspended",
+      "severity": "critical",
+      "object": {
+        "kind": "Job",
+        "namespace": "kd-kueue-localqueue-missing",
+        "name": "train"
+      },
+      "cause": "Job train has waited 13m0s, suspended, for Kueue to admit it from LocalQueue team-a, and namespace kd-kueue-localqueue-missing has no LocalQueue team-a, so Kueue never admits it",
+      "evidence": [
+        {
+          "object": {
+            "kind": "Job",
+            "namespace": "kd-kueue-localqueue-missing",
+            "name": "train"
+          },
+          "what": "Job has spec.suspend: true",
+          "command": "kubectl get job train -n kd-kueue-localqueue-missing -o jsonpath='{.spec.suspend}{\" \"}{.status.conditions}'"
+        },
+        {
+          "object": {
+            "kind": "LocalQueue",
+            "namespace": "kd-kueue-localqueue-missing",
+            "name": "*"
+          },
+          "what": "the LocalQueues of namespace kd-kueue-localqueue-missing",
+          "command": "kubectl get localqueues.kueue.x-k8s.io -n kd-kueue-localqueue-missing"
+        }
+      ],
+      "fix": "Set the Job's kueue.x-k8s.io/queue-name label to a LocalQueue of namespace kd-kueue-localqueue-missing (a new Job: the label cannot be changed while Kueue manages it), or create LocalQueue team-a pointing at a ClusterQueue."
+    }
+  ],
+  "checked": {
+    "pods": 0,
+    "services": 0,
+    "persistentVolumeClaims": 0,
+    "nodes": 1
+  }
+}

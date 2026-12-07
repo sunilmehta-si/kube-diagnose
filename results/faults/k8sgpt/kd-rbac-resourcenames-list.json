@@ -14,30 +14,17 @@
           "Sensitive": [
             {
               "Unmasked": "kd-rbac-resourcenames-list",
-              "Masked": "WFBqU30uUXc7UkBoe1QzYiFJd0xRemUjW3c="
+              "Masked": "eTlsaSVEaVhsOHlnIWpiPGJOZWVFTng5YmQ="
             },
             {
               "Unmasked": "config-watcher",
-              "Masked": "Z04pZCg8KCp3Uig9VUQ="
+              "Masked": "NyQ2cUF1WChCckFuXjA="
             }
           ]
         }
       ],
       "details": "",
       "parentObject": ""
-    },
-    {
-      "kind": "Pod",
-      "name": "kd-rbac-resourcenames-list/config-watcher-64cf7557b8-b77sg",
-      "error": [
-        {
-          "Text": "the termination reason is Error exitCode=1 container=watcher pod=config-watcher-64cf7557b8-b77sg",
-          "KubernetesDoc": "",
-          "Sensitive": []
-        }
-      ],
-      "details": "",
-      "parentObject": "Deployment/config-watcher"
     },
     {
       "kind": "ConfigMap",
@@ -51,6 +38,19 @@
       ],
       "details": "",
       "parentObject": ""
+    },
+    {
+      "kind": "Pod",
+      "name": "kd-rbac-resourcenames-list/config-watcher-64cf7557b8-qbj7g",
+      "error": [
+        {
+          "Text": "the last termination reason is Error container=watcher pod=config-watcher-64cf7557b8-qbj7g",
+          "KubernetesDoc": "",
+          "Sensitive": []
+        }
+      ],
+      "details": "",
+      "parentObject": "Deployment/config-watcher"
     }
   ]
 }

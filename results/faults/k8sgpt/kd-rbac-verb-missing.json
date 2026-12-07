@@ -14,11 +14,11 @@
           "Sensitive": [
             {
               "Unmasked": "kd-rbac-verb-missing",
-              "Masked": "PFZlJ2FpMXNOITFOdDN6c1NzSyw="
+              "Masked": "QVZlYUs7KTtzczE/bXZtcUVwTUI="
             },
             {
               "Unmasked": "config-watcher",
-              "Masked": "ZzM3S3FPNWcsU21PZyY="
+              "Masked": "cF5WY2tlWW1kWipISHs="
             }
           ]
         }
@@ -28,10 +28,10 @@
     },
     {
       "kind": "Pod",
-      "name": "kd-rbac-verb-missing/config-watcher-64cf7557b8-s4mjk",
+      "name": "kd-rbac-verb-missing/config-watcher-64cf7557b8-n8rzc",
       "error": [
         {
-          "Text": "the termination reason is Error exitCode=1 container=watcher pod=config-watcher-64cf7557b8-s4mjk",
+          "Text": "the last termination reason is Error container=watcher pod=config-watcher-64cf7557b8-n8rzc",
           "KubernetesDoc": "",
           "Sensitive": []
         }

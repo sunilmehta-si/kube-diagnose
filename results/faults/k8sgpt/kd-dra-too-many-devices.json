@@ -14,11 +14,11 @@
           "Sensitive": [
             {
               "Unmasked": "kd-dra-too-many-devices",
-              "Masked": "KnkiTU84TUx1W0VuJj94NTwkLSxnL0M="
+              "Masked": "YTwqRVY5Pj0kL31fN1pFMnNGLCokYXA="
             },
             {
               "Unmasked": "trainer",
-              "Masked": "KnRtXzVHTA=="
+              "Masked": "SFkyRCVFfQ=="
             }
           ]
         }
@@ -28,7 +28,7 @@
     },
     {
       "kind": "Pod",
-      "name": "kd-dra-too-many-devices/trainer-7845ff4f5b-kvtbv",
+      "name": "kd-dra-too-many-devices/trainer-7845ff4f5b-g28j8",
       "error": [
         {
           "Text": "0/1 nodes are available: 1 cannot allocate all claims. preemption: 0/1 nodes are available: 1 Preemption is not helpful for scheduling.",

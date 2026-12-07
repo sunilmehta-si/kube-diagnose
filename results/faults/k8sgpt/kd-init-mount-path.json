@@ -14,11 +14,11 @@
           "Sensitive": [
             {
               "Unmasked": "kd-init-mount-path",
-              "Masked": "YW4rV2lNekdCb18hSF42VTdG"
+              "Masked": "XyQpc0NjeykzVEdYRWlWW3Va"
             },
             {
               "Unmasked": "web",
-              "Masked": "JVQ6"
+              "Masked": "Q0FF"
             }
           ]
         }
@@ -28,10 +28,10 @@
     },
     {
       "kind": "Pod",
-      "name": "kd-init-mount-path/web-75bb58bf7d-r4mw2",
+      "name": "kd-init-mount-path/web-75bb58bf7d-wp6k4",
       "error": [
         {
-          "Text": "the last termination reason is Error container=web pod=web-75bb58bf7d-r4mw2",
+          "Text": "the termination reason is Error exitCode=1 container=web pod=web-75bb58bf7d-wp6k4",
           "KubernetesDoc": "",
           "Sensitive": []
         }

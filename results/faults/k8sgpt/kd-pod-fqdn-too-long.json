@@ -5,28 +5,6 @@
   "problems": 3,
   "results": [
     {
-      "kind": "StatefulSet",
-      "name": "kd-pod-fqdn-too-long/reporting-analytics-worker",
-      "error": [
-        {
-          "Text": "Statefulset pod reporting-analytics-worker-0 in the namespace kd-pod-fqdn-too-long is not in running state.",
-          "KubernetesDoc": "",
-          "Sensitive": [
-            {
-              "Unmasked": "reporting-analytics-worker-0",
-              "Masked": "OmJedEZPZSp0LXlDPGZLVklpITIpfWlsLWprLw=="
-            },
-            {
-              "Unmasked": "kd-pod-fqdn-too-long",
-              "Masked": "cV18WWYsPmJ5Q0VzcF5aLXEyeF8="
-            }
-          ]
-        }
-      ],
-      "details": "",
-      "parentObject": ""
-    },
-    {
       "kind": "Pod",
       "name": "kd-pod-fqdn-too-long/reporting-analytics-worker-0",
       "error": [
@@ -49,11 +27,33 @@
           "Sensitive": [
             {
               "Unmasked": "app",
-              "Masked": "QCFE"
+              "Masked": "Xk1P"
             },
             {
               "Unmasked": "reporting-analytics",
-              "Masked": "J3lAV01HWzRdQSZKeTs+clFRbw=="
+              "Masked": "MlQoeyolS3pXc3pVajFKKy4lYQ=="
+            }
+          ]
+        }
+      ],
+      "details": "",
+      "parentObject": ""
+    },
+    {
+      "kind": "StatefulSet",
+      "name": "kd-pod-fqdn-too-long/reporting-analytics-worker",
+      "error": [
+        {
+          "Text": "Statefulset pod reporting-analytics-worker-0 in the namespace kd-pod-fqdn-too-long is not in running state.",
+          "KubernetesDoc": "",
+          "Sensitive": [
+            {
+              "Unmasked": "reporting-analytics-worker-0",
+              "Masked": "bW43VnhEeVFxVz42SiRhTVE5MSdsWG12U2JPcw=="
+            },
+            {
+              "Unmasked": "kd-pod-fqdn-too-long",
+              "Masked": "d1ZsRnEpcUhpQFEtS0Q2SGEpR14="
             }
           ]
         }

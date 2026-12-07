@@ -1,0 +1,66 @@
+{
+  "context": "kind-kd-faults",
+  "serverVersion": "v1.37.0",
+  "namespaces": [
+    "kd-kueue-clusterqueue-missing"
+  ],
+  "collectedAt": "2026-12-07 07:00 UTC",
+  "findings": [
+    {
+      "rule": "KD470",
+      "title": "LocalQueue feeds a ClusterQueue that does not exist",
+      "severity": "critical",
+      "object": {
+        "kind": "Job",
+        "namespace": "kd-kueue-clusterqueue-missing",
+        "name": "train"
+      },
+      "cause": "Job train has waited 12m0s for Kueue to admit it from LocalQueue research, which feeds ClusterQueue kd-research-gpu, and the cluster has no ClusterQueue kd-research-gpu: nothing holds quota for the queue, so Kueue admits nothing from it; there is a ClusterQueue kd-research-gpus, which is probably the one meant",
+      "evidence": [
+        {
+          "object": {
+            "kind": "Job",
+            "namespace": "kd-kueue-clusterqueue-missing",
+            "name": "train"
+          },
+          "what": "Job has spec.suspend: true",
+          "command": "kubectl get job train -n kd-kueue-clusterqueue-missing -o jsonpath='{.spec.suspend}{\" \"}{.status.conditions}'"
+        },
+        {
+          "object": {
+            "kind": "Workload",
+            "namespace": "kd-kueue-clusterqueue-missing",
+            "name": "job-train-b070a"
+          },
+          "what": "Kueue's Workload for the Job has no quota reserved",
+          "detail": "ClusterQueue kd-research-gpu doesn't exist",
+          "command": "kubectl get workloads.kueue.x-k8s.io job-train-b070a -n kd-kueue-clusterqueue-missing -o jsonpath='{.status.conditions[?(@.type==\"QuotaReserved\")]}'"
+        },
+        {
+          "object": {
+            "kind": "LocalQueue",
+            "namespace": "kd-kueue-clusterqueue-missing",
+            "name": "research"
+          },
+          "what": "LocalQueue research feeds ClusterQueue kd-research-gpu",
+          "command": "kubectl get localqueues.kueue.x-k8s.io research -n kd-kueue-clusterqueue-missing -o jsonpath='{.spec.clusterQueue}'"
+        },
+        {
+          "object": {
+            "kind": "ClusterQueue",
+            "name": "*"
+          },
+          "what": "the cluster's ClusterQueues: kd-batch, kd-budgeted, kd-burst, kd-cpu-only, kd-gpu-pool, kd-nightly, kd-render-farm, kd-research-gpus, kd-serving, kd-shared, kd-small, kd-spot-pool, kd-team-ml, kd-tiny",
+          "command": "kubectl get clusterqueues.kueue.x-k8s.io"
+        }
+      ],
+      "fix": "Delete LocalQueue research and create it again with spec.clusterQueue: kd-research-gpus (the field cannot be changed in place; what waits in the queue is queued again), or create ClusterQueue kd-research-gpu."
+    }
+  ],
+  "checked": {
+    "pods": 0,
+    "services": 0,
+    "persistentVolumeClaims": 0,
+    "nodes": 1
+  }
+}

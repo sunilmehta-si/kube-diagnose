@@ -1,0 +1,66 @@
+{
+  "context": "kind-kd-faults",
+  "serverVersion": "v1.37.0",
+  "namespaces": [
+    "kd-kueue-flavor-taint-untolerated"
+  ],
+  "collectedAt": "2026-12-07 07:00 UTC",
+  "findings": [
+    {
+      "rule": "KD478",
+      "title": "No flavor of the ClusterQueue fits the Job's pods",
+      "severity": "critical",
+      "object": {
+        "kind": "Job",
+        "namespace": "kd-kueue-flavor-taint-untolerated",
+        "name": "train"
+      },
+      "cause": "Job train has waited 13m0s for Kueue to admit it from LocalQueue gpu, and no flavor of ClusterQueue kd-gpu-pool takes its pods, whatever quota is free: flavor kd-a100 has taint kd-dedicated=gpu:NoSchedule, which the pods do not tolerate",
+      "evidence": [
+        {
+          "object": {
+            "kind": "Job",
+            "namespace": "kd-kueue-flavor-taint-untolerated",
+            "name": "train"
+          },
+          "what": "Job has spec.suspend: true",
+          "command": "kubectl get job train -n kd-kueue-flavor-taint-untolerated -o jsonpath='{.spec.suspend}{\" \"}{.status.conditions}'"
+        },
+        {
+          "object": {
+            "kind": "Workload",
+            "namespace": "kd-kueue-flavor-taint-untolerated",
+            "name": "job-train-159de"
+          },
+          "what": "Kueue's Workload for the Job has no quota reserved",
+          "detail": "couldn't assign flavors to pod set main: untolerated taint {kd-dedicated gpu NoSchedule \u003cnil\u003e} in flavor kd-a100",
+          "command": "kubectl get workloads.kueue.x-k8s.io job-train-159de -n kd-kueue-flavor-taint-untolerated -o jsonpath='{.status.conditions[?(@.type==\"QuotaReserved\")]}'"
+        },
+        {
+          "object": {
+            "kind": "LocalQueue",
+            "namespace": "kd-kueue-flavor-taint-untolerated",
+            "name": "gpu"
+          },
+          "what": "LocalQueue gpu feeds ClusterQueue kd-gpu-pool",
+          "command": "kubectl get localqueues.kueue.x-k8s.io gpu -n kd-kueue-flavor-taint-untolerated -o jsonpath='{.spec.clusterQueue}'"
+        },
+        {
+          "object": {
+            "kind": "ResourceFlavor",
+            "name": "kd-a100"
+          },
+          "what": "ResourceFlavor kd-a100's node taints",
+          "command": "kubectl get resourceflavors.kueue.x-k8s.io kd-a100 -o jsonpath='{.spec.nodeTaints}'"
+        }
+      ],
+      "fix": "Kueue admits the Job once a flavor fits its pods: to use flavor kd-a100, add to the pod template's tolerations {key: kd-dedicated, operator: Exists, effect: NoSchedule} (or put the toleration in the flavor's spec.tolerations, and Kueue adds it to what it admits). The Job's pod template cannot be changed while it waits, so delete the Job and create it again."
+    }
+  ],
+  "checked": {
+    "pods": 0,
+    "services": 0,
+    "persistentVolumeClaims": 0,
+    "nodes": 1
+  }
+}

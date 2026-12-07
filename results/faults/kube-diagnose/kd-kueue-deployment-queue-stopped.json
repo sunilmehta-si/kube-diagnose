@@ -1,0 +1,64 @@
+{
+  "context": "kind-kd-faults",
+  "serverVersion": "v1.37.0",
+  "namespaces": [
+    "kd-kueue-deployment-queue-stopped"
+  ],
+  "collectedAt": "2026-12-07 07:00 UTC",
+  "findings": [
+    {
+      "rule": "KD146",
+      "title": "Pod is held by a scheduling gate",
+      "severity": "critical",
+      "object": {
+        "kind": "Deployment",
+        "namespace": "kd-kueue-deployment-queue-stopped",
+        "name": "web"
+      },
+      "cause": "the pod has waited 12m0s behind Kueue's scheduling gate for Kueue to admit it from LocalQueue serving, and its ClusterQueue kd-serving is stopped: its spec.stopPolicy is Hold, so Kueue admits nothing from it until the policy is None; Deployment web has 0 of 1 replicas ready",
+      "evidence": [
+        {
+          "object": {
+            "kind": "Pod",
+            "namespace": "kd-kueue-deployment-queue-stopped",
+            "name": "web-fcd6cf4c5-cvvrt"
+          },
+          "what": "pod is not scheduled: SchedulingGated, with gates kueue.x-k8s.io/admission, kueue.x-k8s.io/topology",
+          "command": "kubectl get pod web-fcd6cf4c5-cvvrt -n kd-kueue-deployment-queue-stopped -o jsonpath='{.spec.schedulingGates}{\"\\n\"}{.status.conditions[?(@.type==\"PodScheduled\")]}'"
+        },
+        {
+          "object": {
+            "kind": "Workload",
+            "namespace": "kd-kueue-deployment-queue-stopped",
+            "name": "pod-web-fcd6cf4c5-cvvrt-df250"
+          },
+          "what": "Kueue's Workload for the pod has no quota reserved",
+          "detail": "ClusterQueue kd-serving is inactive",
+          "command": "kubectl get workloads.kueue.x-k8s.io pod-web-fcd6cf4c5-cvvrt-df250 -n kd-kueue-deployment-queue-stopped -o jsonpath='{.status.conditions[?(@.type==\"QuotaReserved\")]}'"
+        },
+        {
+          "object": {
+            "kind": "ClusterQueue",
+            "name": "kd-serving"
+          },
+          "what": "ClusterQueue kd-serving has spec.stopPolicy: Hold",
+          "command": "kubectl get clusterqueues.kueue.x-k8s.io kd-serving -o jsonpath='{.spec.stopPolicy}'"
+        }
+      ],
+      "fix": "When the queue should admit again, set the policy back: kubectl patch clusterqueues.kueue.x-k8s.io kd-serving --type=merge -p '{\"spec\":{\"stopPolicy\":\"None\"}}'. A stopPolicy is set by hand (for maintenance, or to drain a queue), so ask who set it before changing it.",
+      "affects": [
+        {
+          "kind": "Pod",
+          "namespace": "kd-kueue-deployment-queue-stopped",
+          "name": "web-fcd6cf4c5-cvvrt"
+        }
+      ]
+    }
+  ],
+  "checked": {
+    "pods": 1,
+    "services": 0,
+    "persistentVolumeClaims": 0,
+    "nodes": 1
+  }
+}
