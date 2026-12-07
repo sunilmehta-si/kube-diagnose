@@ -1,0 +1,17 @@
+{
+  "namespace": "kd-kueue-flavor-taint-untolerated",
+  "description": "Job train waits in LocalQueue gpu of ClusterQueue kd-gpu-pool, whose only flavor kd-a100 has node taint kd-dedicated=gpu:NoSchedule; the Job's pods do not tolerate it, so Kueue passes over the flavor whatever quota is free.",
+  "rule": "KD478",
+  "object": "Job/train",
+  "keywords": [
+    [
+      "taint"
+    ],
+    [
+      "kd-a100"
+    ],
+    [
+      "tolerat"
+    ]
+  ]
+}
