@@ -334,3 +334,26 @@ func TestKueueHasDeactivatedTheJobsWorkload(t *testing.T) {
 	w.Spec.Active = yes()
 	expect(t, only(t, Diagnose(s)), "KD187", "Job shop/train")
 }
+
+func TestKueueEvictsTheJobBeforeItsPodsAreReady(t *testing.T) {
+	s := kueueJob("")
+	w := &s.QueuedWorkloads[0]
+	w.Status.Conditions = []kube.Condition{
+		{Type: "QuotaReserved", Status: "False", Reason: "Pending", Message: "Exceeded the PodsReady timeout shop/job-train-0a1b2"},
+		{Type: "Evicted", Status: "True", Reason: "PodsReadyTimeout", Message: "Exceeded the PodsReady timeout shop/job-train-0a1b2"},
+		{Type: "Requeued", Status: "False", Reason: "PodsReadyTimeout"}}
+	if err := json.Unmarshal([]byte(`{"count":3}`), &w.Status.RequeueState); err != nil {
+		t.Fatal(err)
+	}
+	f := only(t, Diagnose(s))
+	expect(t, f, "KD480", "Job shop/train", "Job train is suspended again because Kueue evicted it", "its pods were not all ready within Kueue's waitForPodsReady timeout",
+		"this has happened 3 times", "Kueue says: Exceeded the PodsReady timeout shop/job-train-0a1b2")
+	if f.Severity != Warning || !strings.Contains(f.Fix, "waitForPodsReady.timeout") || !strings.Contains(f.Evidence[len(f.Evidence)-1].Command, "kubectl get events -n shop") {
+		t.Errorf("%s fix %q evidence %+v", f.Severity, f.Fix, f.Evidence)
+	}
+	// Admitted again since: the old eviction explains nothing.
+	w.Status.Conditions = append(w.Status.Conditions, kube.Condition{Type: "Admitted", Status: "True"})
+	if f = only(t, Diagnose(s)); f.Rule == "KD480" {
+		t.Errorf("an eviction before the last admission: %s", f.Cause)
+	}
+}

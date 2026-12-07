@@ -46,6 +46,7 @@ type kueueWait struct {
 // kueueRules are tried in order: what makes the queue unusable before what makes this Workload not fit.
 var kueueRules = []func(*kueueWait) *Finding{
 	deactivatedWorkload,
+	podsReadyTimeout,
 	missingClusterQueue,
 	stoppedQueue,
 	missingFlavor,
@@ -600,6 +601,56 @@ func deactivatedWorkload(k *kueueWait) *Finding {
 	ev = append(ev, Evidence{Object: k.w.Ref(), What: "Workload " + name + " has spec.active: false", Detail: c.Message,
 		Command: cmdGet(resWorkload, ns, name, `{.spec.active}{" "}{.status.conditions[?(@.type=="Evicted")]}`)})
 	return &Finding{Rule: "KD479", Title: "Kueue has deactivated the Job's Workload", Severity: Critical, Object: k.obj, Cause: cause, Evidence: ev, Fix: fix}
+}
+
+// evicted is the Workload's Evicted condition when it is True and the Workload has not been admitted since.
+func (k *kueueWait) evicted() (kube.Condition, bool) {
+	if !k.hasW {
+		return kube.Condition{}, false
+	}
+	c, ok := kube.FindCondition(k.w.Status.Conditions, "Evicted")
+	if !ok || c.Status != "True" {
+		return c, false
+	}
+	if a, ok := kube.FindCondition(k.w.Status.Conditions, "Admitted"); ok && a.Status == "True" {
+		return c, false
+	}
+	return c, true
+}
+
+// podsReadyTimeout is KD480: Kueue admitted the Job, its pods were not all ready within the waitForPodsReady
+// timeout, and Kueue evicted it and queued it again, with a growing wait between tries. The Job looks suspended;
+// in fact it starts and is stopped, over and over, until Kueue deactivates it.
+func podsReadyTimeout(k *kueueWait) *Finding {
+	c, ok := k.evicted()
+	if !ok || c.Reason != "PodsReadyTimeout" {
+		return nil
+	}
+	ns, name := k.w.Metadata.Namespace, k.w.Metadata.Name
+	cause := fmt.Sprintf("%s %s is suspended again because Kueue evicted it: after Kueue admitted it, its pods were not all ready within Kueue's waitForPodsReady timeout, so Kueue took the quota back and queued it again", k.obj.Kind, k.obj.Name)
+	if rs := k.w.Status.RequeueState; rs != nil && rs.Count != nil && *rs.Count > 0 {
+		cause += fmt.Sprintf("; this has happened %s, each with a longer wait before the next try, and once the configured limit is reached Kueue deactivates the Workload", times(int(*rs.Count)))
+	}
+	if c.Message != "" {
+		cause += ". Kueue says: " + strings.TrimSuffix(c.Message, ".")
+	}
+	fix := "Find why the pods are not ready in time, which the Job's pods showed while they ran: an image that takes long to pull, pods Pending for nodes that are not there (a flavor whose nodeLabels match no node, an autoscaler that is slow to add one), or a container that fails its readiness probe. If the pods are only slow, raise waitForPodsReady.timeout in Kueue's configuration."
+	ev := append([]Evidence{}, k.ev...)
+	ev = append(ev, Evidence{Object: k.w.Ref(), What: "Workload " + name + " was evicted: " + c.Reason, Detail: c.Message,
+		Command: cmdGet(resWorkload, ns, name, `{.status.requeueState}{" "}{.status.conditions[?(@.type=="Evicted")]}`)},
+		Evidence{Object: kube.Ref{Kind: "Event", Namespace: ns, Name: "*"}, What: "the events of the Job's pods from its last try", Command: "kubectl get events" + nsFlag(ns) + " --sort-by=.lastTimestamp"})
+	return &Finding{Rule: "KD480", Title: "Kueue evicts the Job before its pods are ready", Severity: Warning, Object: k.obj, Cause: cause, Evidence: ev, Fix: fix}
+}
+
+// times writes a count of occurrences: once, twice, 3 times.
+func times(n int) string {
+	switch n {
+	case 1:
+		return "once"
+	case 2:
+		return "twice"
+	}
+	return fmt.Sprintf("%d times", n)
 }
 
 func localQueue(ix *index, ns, name string) (kube.LocalQueue, bool) {
