@@ -52,6 +52,7 @@ var kueueRules = []func(*kueueWait) *Finding{
 	namespaceNotAdmitted,
 	resourceNotCovered,
 	exceedsMaxQuota,
+	flavorDoesNotFit,
 	quotaInUse,
 }
 
@@ -473,6 +474,98 @@ func quotaInUse(k *kueueWait) *Finding {
 			Command: cmdGet(resClusterQueue, "", cq, `{.status.admittedWorkloads}{" admitted, "}{.status.pendingWorkloads}{" pending; usage: "}{.status.flavorsUsage}`)},
 		Evidence{Object: kube.Ref{Kind: "Workload", Namespace: k.obj.Namespace, Name: "*"}, What: "the namespace's Workloads, with the ClusterQueue that admitted each",
 			Command: "kubectl get " + resWorkload + nsFlag(k.obj.Namespace)})
+}
+
+// reFlavorTaint and reFlavorAffinity are Kueue passing over a flavor for the pods themselves, whatever quota it
+// has: they do not tolerate a taint of the flavor, or their node selector or affinity contradicts its labels.
+var (
+	reFlavorTaint    = regexp.MustCompile(`untolerated taint .*? in flavor (\S+?)[,.]?(?: |$)`)
+	reFlavorAffinity = regexp.MustCompile(`flavor (\S+) doesn't match node affinity`)
+)
+
+func resourceFlavor(ix *index, name string) (kube.ResourceFlavor, bool) {
+	for _, f := range ix.s.ResourceFlavors {
+		if f.Metadata.Name == name {
+			return f, true
+		}
+	}
+	return kube.ResourceFlavor{}, false
+}
+
+// podTemplateOf is the pod template of the waiting object, when it is a Job that was read.
+func (k *kueueWait) podTemplateOf() (kube.PodSpec, bool) {
+	for _, j := range k.ix.s.Jobs {
+		if k.obj.Kind == "Job" && j.Metadata.Namespace == k.obj.Namespace && j.Metadata.Name == k.obj.Name {
+			return j.Spec.Template.Spec, true
+		}
+	}
+	return kube.PodSpec{}, false
+}
+
+// flavorDoesNotFit is KD478: no flavor of the ClusterQueue takes the Job's pods, and not for lack of quota: the
+// pods do not tolerate a flavor's taint, or select nodes its labels rule out. Waiting changes nothing.
+func flavorDoesNotFit(k *kueueWait) *Finding {
+	taints, affinity := reFlavorTaint.FindAllStringSubmatch(k.said, -1), reFlavorAffinity.FindAllStringSubmatch(k.said, -1)
+	if len(taints)+len(affinity) == 0 || !k.hasCQ || strings.Contains(k.said, "insufficient unused quota") {
+		return nil // a flavor that only lacks quota will take the Job later
+	}
+	cq := k.cq.Metadata.Name
+	pod, hasPod := k.podTemplateOf()
+	var parts, fixes []string
+	ev := []Evidence{k.lqEvidence()}
+	for _, m := range taints {
+		name := m[1]
+		part := "flavor " + name + " has a taint the pods do not tolerate"
+		if f, ok := resourceFlavor(k.ix, name); ok && len(f.Spec.NodeTaints) > 0 {
+			var ts, tol []string
+			for _, t := range f.Spec.NodeTaints {
+				ts = append(ts, taintString(t))
+				tol = append(tol, fmt.Sprintf("{key: %s, operator: Exists, effect: %s}", t.Key, t.Effect))
+			}
+			part = fmt.Sprintf("flavor %s has %s %s, which the pods do not tolerate", name, pluralWord(len(ts), "taint"), strings.Join(ts, ", "))
+			fixes = append(fixes, fmt.Sprintf("to use flavor %s, add to the pod template's tolerations %s (or put the toleration in the flavor's spec.tolerations, and Kueue adds it to what it admits)", name, strings.Join(tol, ", ")))
+		}
+		parts = append(parts, part)
+		ev = append(ev, Evidence{Object: kube.Ref{Kind: "ResourceFlavor", Name: name}, What: "ResourceFlavor " + name + "'s node taints", Command: cmdGet(resFlavor, "", name, `{.spec.nodeTaints}`)})
+	}
+	for _, m := range affinity {
+		name := m[1]
+		part := "flavor " + name + "'s node labels contradict the pods' node selector or affinity"
+		if f, ok := resourceFlavor(k.ix, name); ok && hasPod {
+			var clash []string
+			for key, v := range pod.NodeSelector {
+				if fv, set := f.Spec.NodeLabels[key]; set && fv != v {
+					clash = append(clash, fmt.Sprintf("%s=%s where the flavor's nodes have %s=%s", key, v, key, fv))
+				}
+			}
+			sort.Strings(clash)
+			if len(clash) > 0 {
+				part = fmt.Sprintf("flavor %s is for other nodes than the pods select: their nodeSelector has %s", name, strings.Join(clash, ", "))
+			}
+		}
+		parts = append(parts, part)
+		fixes = append(fixes, fmt.Sprintf("to use flavor %s, drop the node selector or affinity on the labels the flavor sets: Kueue adds the flavor's own nodeLabels to the pods it admits", name))
+		ev = append(ev, Evidence{Object: kube.Ref{Kind: "ResourceFlavor", Name: name}, What: "ResourceFlavor " + name + "'s node labels", Command: cmdGet(resFlavor, "", name, `{.spec.nodeLabels}`)})
+	}
+	cause := fmt.Sprintf("%s, and no flavor of ClusterQueue %s takes its pods, whatever quota is free: %s", k.waits(), cq, strings.Join(parts, "; "))
+	fix := "Kueue admits the Job once a flavor fits its pods: " + strings.Join(fixes, "; ") + ". The Job's pod template cannot be changed while it waits, so delete the Job and create it again."
+	return k.finding("KD478", "No flavor of the ClusterQueue fits the Job's pods", Critical, cause, fix, ev...)
+}
+
+// taintString writes a taint as kubectl does: key=value:effect.
+func taintString(t kube.Taint) string {
+	if t.Value == "" {
+		return t.Key + ":" + t.Effect
+	}
+	return t.Key + "=" + t.Value + ":" + t.Effect
+}
+
+// pluralWord is the word, with an s for more than one.
+func pluralWord(n int, word string) string {
+	if n == 1 {
+		return word
+	}
+	return word + "s"
 }
 
 func localQueue(ix *index, ns, name string) (kube.LocalQueue, bool) {

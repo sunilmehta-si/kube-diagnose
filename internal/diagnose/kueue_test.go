@@ -275,3 +275,31 @@ func TestClusterQueuesQuotaIsInUse(t *testing.T) {
 	s.QueuedWorkloads[0].Status.Conditions[0].Message = "couldn't assign flavors to pod set main: insufficient unused quota for cpu in flavor on-demand, 4 more needed, insufficient unused quota for cpu in flavor spot, 1 more needed"
 	expect(t, only(t, Diagnose(s)), "KD477", "Job shop/train", "it needs 4 more cpu in flavor on-demand, or 1 more cpu in flavor spot")
 }
+
+func TestNoFlavorOfTheClusterQueueFitsTheJobsPods(t *testing.T) {
+	s := kueueJob("couldn't assign flavors to pod set main: untolerated taint {nvidia.com/gpu present NoSchedule <nil>} in flavor a100")
+	var a100, spot kube.ResourceFlavor
+	a100.Metadata.Name, spot.Metadata.Name = "a100", "spot"
+	a100.Spec.NodeTaints = []kube.Taint{{Key: "nvidia.com/gpu", Value: "present", Effect: "NoSchedule"}}
+	spot.Spec.NodeLabels = map[string]string{"cloud.google.com/gke-spot": "true", "pool": "spot"}
+	s.ResourceFlavors = []kube.ResourceFlavor{a100, spot}
+	f := only(t, Diagnose(s))
+	expect(t, f, "KD478", "Job shop/train", "no flavor of ClusterQueue gpus takes its pods, whatever quota is free: flavor a100 has taint nvidia.com/gpu=present:NoSchedule, which the pods do not tolerate")
+	if f.Severity != Critical || !strings.Contains(f.Fix, "{key: nvidia.com/gpu, operator: Exists, effect: NoSchedule}") || !strings.Contains(f.Fix, "spec.tolerations") || !strings.Contains(f.Fix, "delete the Job and create it again") {
+		t.Errorf("%s fix %q", f.Severity, f.Fix)
+	}
+	if e := f.Evidence[len(f.Evidence)-1]; !strings.Contains(e.Command, "kubectl get resourceflavors.kueue.x-k8s.io a100 -o jsonpath") {
+		t.Errorf("evidence %+v", e)
+	}
+	// A second flavor, ruled out by the pods' node selector.
+	s.Jobs[0].Spec.Template.Spec.NodeSelector = map[string]string{"pool": "on-demand", "disk": "ssd"}
+	s.QueuedWorkloads[0].Status.Conditions[0].Message += ", flavor spot doesn't match node affinity"
+	f = only(t, Diagnose(s))
+	expect(t, f, "KD478", "Job shop/train", "which the pods do not tolerate; flavor spot is for other nodes than the pods select: their nodeSelector has pool=on-demand where the flavor's nodes have pool=spot")
+	if !strings.Contains(f.Fix, "Kueue adds the flavor's own nodeLabels to the pods it admits") {
+		t.Errorf("fix %q", f.Fix)
+	}
+	// One flavor fits the pods and only lacks quota: the Job waits for it (KD477).
+	s.QueuedWorkloads[0].Status.Conditions[0].Message = "couldn't assign flavors to pod set main: untolerated taint {nvidia.com/gpu present NoSchedule <nil>} in flavor a100, insufficient unused quota for cpu in flavor spot, 2 more needed"
+	expect(t, only(t, Diagnose(s)), "KD477", "Job shop/train")
+}

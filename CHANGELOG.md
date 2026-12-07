@@ -20,6 +20,8 @@
     the queue gives and its nominal quota (KD476);
   - a Job that only waits for quota others hold: what is short in each flavor, how many workloads the queue has
     admitted and pending, and which objects hold the quota (KD477);
+  - a Job whose pods no flavor takes: a flavor taint they do not tolerate, with the toleration to add, or a node
+    selector that contradicts the flavor's labels (KD478);
 
 ### Changed
 
