@@ -22,6 +22,8 @@
     admitted and pending, and which objects hold the quota (KD477);
   - a Job whose pods no flavor takes: a flavor taint they do not tolerate, with the toleration to add, or a node
     selector that contradicts the flavor's labels (KD478);
+  - a Workload Kueue has deactivated, and for what: retries used up waiting for ready pods, the maximum execution
+    time, a rejecting admission check, or a hand (KD479);
 
 ### Changed
 

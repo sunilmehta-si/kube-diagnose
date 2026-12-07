@@ -303,3 +303,34 @@ func TestNoFlavorOfTheClusterQueueFitsTheJobsPods(t *testing.T) {
 	s.QueuedWorkloads[0].Status.Conditions[0].Message = "couldn't assign flavors to pod set main: untolerated taint {nvidia.com/gpu present NoSchedule <nil>} in flavor a100, insufficient unused quota for cpu in flavor spot, 2 more needed"
 	expect(t, only(t, Diagnose(s)), "KD477", "Job shop/train")
 }
+
+func TestKueueHasDeactivatedTheJobsWorkload(t *testing.T) {
+	s := kueueJob("")
+	w := &s.QueuedWorkloads[0]
+	inactive := false
+	w.Spec.Active = &inactive
+	w.Status.Conditions = []kube.Condition{{Type: "Evicted", Status: "True", Reason: "DeactivatedDueToRequeuingLimitExceeded", Message: "The workload is deactivated due to exceeding the maximum number of re-queuing retries"}}
+	f := only(t, Diagnose(s))
+	expect(t, f, "KD479", "Job shop/train", "Job train is suspended and will stay so: Kueue's Workload for it, job-train-0a1b2, is deactivated (spec.active: false)",
+		"its pods were not all ready within Kueue's waitForPodsReady timeout", "Kueue says: The workload is deactivated due to exceeding the maximum number of re-queuing retries")
+	if f.Severity != Critical || !strings.Contains(f.Fix, "First find why the pods did not become ready in time") ||
+		!strings.Contains(f.Fix, `kubectl patch workloads.kueue.x-k8s.io job-train-0a1b2 -n shop --type=merge -p '{"spec":{"active":true}}'`) {
+		t.Errorf("%s fix %q", f.Severity, f.Fix)
+	}
+	for reason, want := range map[string]string{
+		"DeactivatedDueToMaximumExecutionTimeExceeded": "it ran past its maximum execution time",
+		"DeactivatedDueToAdmissionCheck":               "an admission check rejected it",
+		"Deactivated":                                  "someone set spec.active: false on it",
+	} {
+		w.Status.Conditions[0].Reason = reason
+		expect(t, only(t, Diagnose(s)), "KD479", "Job shop/train", want)
+	}
+	// Deactivated by hand before Kueue wrote anything: nothing is quoted.
+	w.Status.Conditions = nil
+	if f = only(t, Diagnose(s)); f.Rule != "KD479" || strings.Contains(f.Cause, "Kueue says") {
+		t.Errorf("%s %q", f.Rule, f.Cause)
+	}
+	// An active Workload is not this rule's.
+	w.Spec.Active = yes()
+	expect(t, only(t, Diagnose(s)), "KD187", "Job shop/train")
+}

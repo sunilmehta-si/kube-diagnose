@@ -45,6 +45,7 @@ type kueueWait struct {
 
 // kueueRules are tried in order: what makes the queue unusable before what makes this Workload not fit.
 var kueueRules = []func(*kueueWait) *Finding{
+	deactivatedWorkload,
 	missingClusterQueue,
 	stoppedQueue,
 	missingFlavor,
@@ -566,6 +567,39 @@ func pluralWord(n int, word string) string {
 		return word
 	}
 	return word + "s"
+}
+
+// deactivatedWorkload is KD479: the Job's Workload has spec.active: false, so Kueue has evicted it and will not
+// admit it again until someone activates it. Kueue deactivates a Workload itself when it gives up on it; the
+// Evicted condition says for what.
+func deactivatedWorkload(k *kueueWait) *Finding {
+	if !k.hasW || k.w.Spec.Active == nil || *k.w.Spec.Active {
+		return nil
+	}
+	ns, name := k.w.Metadata.Namespace, k.w.Metadata.Name
+	c, _ := kube.FindCondition(k.w.Status.Conditions, "Evicted")
+	why := "someone set spec.active: false on it (Kueue gives no cause of its own)"
+	fix := "Activate it when the Job should queue again"
+	switch {
+	case strings.Contains(c.Reason, "RequeuingLimitExceeded"):
+		why = "Kueue gave up on it: each time it was admitted its pods were not all ready within Kueue's waitForPodsReady timeout, and it has used up the retries the configuration allows (requeuingStrategy.backoffLimitCount)"
+		fix = "First find why the pods did not become ready in time (an image that pulls slowly, pods that stay Pending, a failing start): running the Job outside Kueue once shows it. Then activate the Workload"
+	case strings.Contains(c.Reason, "MaximumExecutionTimeExceeded"):
+		why = "it ran past its maximum execution time (the Job's kueue.x-k8s.io/max-exec-time-seconds label), so Kueue stopped it"
+		fix = "Raise the label's value on a new Job if the work needs longer, or find why it ran long. To let this one queue again, activate the Workload"
+	case strings.Contains(c.Reason, "AdmissionCheck"):
+		why = "an admission check rejected it"
+		fix = "Read the check's message on the Workload (status.admissionChecks) and correct what it names. Then activate the Workload"
+	}
+	cause := fmt.Sprintf("%s %s is suspended and will stay so: Kueue's Workload for it, %s, is deactivated (spec.active: false), and Kueue admits no deactivated Workload; %s", k.obj.Kind, k.obj.Name, name, why)
+	if c.Message != "" && c.Reason != "" {
+		cause += fmt.Sprintf(". Kueue says: %s", strings.TrimSuffix(c.Message, "."))
+	}
+	fix += fmt.Sprintf(": kubectl patch %s %s%s --type=merge -p '{\"spec\":{\"active\":true}}'.", resWorkload, name, nsFlag(ns))
+	ev := append([]Evidence{}, k.ev...)
+	ev = append(ev, Evidence{Object: k.w.Ref(), What: "Workload " + name + " has spec.active: false", Detail: c.Message,
+		Command: cmdGet(resWorkload, ns, name, `{.spec.active}{" "}{.status.conditions[?(@.type=="Evicted")]}`)})
+	return &Finding{Rule: "KD479", Title: "Kueue has deactivated the Job's Workload", Severity: Critical, Object: k.obj, Cause: cause, Evidence: ev, Fix: fix}
 }
 
 func localQueue(ix *index, ns, name string) (kube.LocalQueue, bool) {
