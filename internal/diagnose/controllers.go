@@ -326,12 +326,15 @@ func suspendedJob(ix *index, j kube.Job) *Finding {
 	f := &Finding{Rule: "KD187", Title: "Job is suspended", Severity: Info, Object: j.Ref(), Evidence: ev,
 		Cause: fmt.Sprintf("Job %s has been suspended for %s, so it runs no pods until spec.suspend is set to false", name, held),
 		Fix:   fmt.Sprintf("Resume it if it should run: kubectl patch job %s -n %s --type=merge -p '{\"spec\":{\"suspend\":false}}'.", name, ns)}
-	if q := j.Metadata.Labels["kueue.x-k8s.io/queue-name"]; q != "" {
+	if q := j.Metadata.Labels[kueueQueueLabel]; q != "" {
 		f.Severity = Warning
 		f.Cause = fmt.Sprintf("Job %s has waited %s for Kueue to admit it from LocalQueue %s; Kueue keeps it suspended until the queue's ClusterQueue has quota for it", name, held, q)
 		f.Evidence = append(f.Evidence, Evidence{Object: kube.Ref{Kind: "Workload", Namespace: ns, Name: "*"}, What: "Kueue's Workloads in the namespace, with their admission status",
 			Command: "kubectl get workloads.kueue.x-k8s.io -n " + ns})
 		f.Fix = fmt.Sprintf("Read the Job's Workload (its QuotaReserved and Admitted conditions say why it waits): the ClusterQueue behind LocalQueue %s has no quota left for its flavor, or the LocalQueue does not exist. Do not unsuspend it by hand: Kueue would suspend it again.", q)
+		if kf := kueueHold(ix, j.Ref(), q, held, ev); kf != nil {
+			return kf
+		}
 		switch {
 		case ix.s.KueueAPI == "absent":
 			f.Severity = Critical
@@ -375,12 +378,8 @@ func managedElsewhere(ix *index, j kube.Job) *Finding {
 }
 
 func localQueueExists(ix *index, ns, name string) bool {
-	for _, q := range ix.s.LocalQueues {
-		if q.Metadata.Namespace == ns && q.Metadata.Name == name {
-			return true
-		}
-	}
-	return false
+	_, ok := localQueue(ix, ns, name)
+	return ok
 }
 
 // noParallelism finds a Job with parallelism 0 that has not finished: it starts no pods, so it never completes, and

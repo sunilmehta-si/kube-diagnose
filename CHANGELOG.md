@@ -1,5 +1,16 @@
 # Changelog
 
+## [Unreleased]
+
+### Added
+- Why Kueue has not admitted a Job. Where the cluster serves Kueue, the collector also reads the namespace's
+  Workloads and the cluster's ClusterQueues and ResourceFlavors, and a suspended Job that waits for Kueue gets the
+  reason from them instead of "read the Job's Workload":
+  - a LocalQueue that feeds a ClusterQueue the cluster does not have, with the ClusterQueue of a near name that
+    was probably meant (KD470);
+
+### Changed
+
 ## [0.24.0] - 2026-12-06
 
 - The fault suite's committed run (47625014557): kube-diagnose names the root cause in its first finding, with the

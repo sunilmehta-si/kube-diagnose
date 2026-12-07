@@ -1,0 +1,160 @@
+package diagnose
+
+import (
+	"fmt"
+	"sort"
+	"strings"
+	"time"
+
+	"github.com/sunilmehta-si/kube-diagnose/internal/kube"
+)
+
+// Why Kueue has not admitted a Job. Kueue keeps a Job it manages suspended until the Job's ClusterQueue has quota
+// for it, and writes its reason on the Job's Workload; the Job says only that it is suspended. These rules read the
+// Workload, the LocalQueue the Job names, the ClusterQueue behind it and its ResourceFlavors, and name what is in
+// the way.
+
+const (
+	kueueQueueLabel = "kueue.x-k8s.io/queue-name"
+	resWorkload     = "workloads.kueue.x-k8s.io"
+	resLocalQueue   = "localqueues.kueue.x-k8s.io"
+	resClusterQueue = "clusterqueues.kueue.x-k8s.io"
+)
+
+// kueueWait is an object that waits for Kueue to admit it: the object, the queues behind it, and what Kueue wrote on
+// its Workload.
+type kueueWait struct {
+	ix   *index
+	obj  kube.Ref
+	held time.Duration
+	lq   kube.LocalQueue
+	// cq is the ClusterQueue the LocalQueue feeds, when the cluster has it.
+	cq    kube.ClusterQueue
+	hasCQ bool
+	// w is the object's Workload, when Kueue has made one.
+	w    kube.QueuedWorkload
+	hasW bool
+	// said is the message of the Workload's QuotaReserved condition while it is False: Kueue's own reason.
+	said string
+	// ev is the evidence that the object waits.
+	ev []Evidence
+}
+
+// kueueRules are tried in order: what makes the queue unusable before what makes this Workload not fit.
+var kueueRules = []func(*kueueWait) *Finding{
+	missingClusterQueue,
+}
+
+// kueueHold says why Kueue has not admitted the object that names LocalQueue queue, from the queues and the
+// object's Workload; nil when they give no reason more precise than "it waits".
+func kueueHold(ix *index, obj kube.Ref, queue string, held time.Duration, ev []Evidence) *Finding {
+	lq, ok := localQueue(ix, obj.Namespace, queue)
+	if !ok {
+		return nil
+	}
+	k := &kueueWait{ix: ix, obj: obj, held: held, lq: lq, ev: ev}
+	k.cq, k.hasCQ = clusterQueue(ix, lq.Spec.ClusterQueue)
+	if k.w, k.hasW = workloadOf(ix, obj); k.hasW {
+		if c, ok := kube.FindCondition(k.w.Status.Conditions, "QuotaReserved"); ok && c.Status == "False" {
+			k.said = c.Message
+		}
+	}
+	for _, rule := range kueueRules {
+		if f := rule(k); f != nil {
+			return f
+		}
+	}
+	return nil
+}
+
+// waits is how a cause begins: what waits, for how long, and in which queue.
+func (k *kueueWait) waits() string {
+	return fmt.Sprintf("%s %s has waited %s for Kueue to admit it from LocalQueue %s", k.obj.Kind, k.obj.Name, k.held, k.lq.Metadata.Name)
+}
+
+// finding is a finding on the waiting object, with the evidence that it waits, what Kueue said on its Workload,
+// and the rule's own evidence.
+func (k *kueueWait) finding(rule, title string, sev Severity, cause, fix string, more ...Evidence) *Finding {
+	ev := append([]Evidence{}, k.ev...)
+	if k.hasW && k.said != "" {
+		ev = append(ev, Evidence{Object: k.w.Ref(), What: "Kueue's Workload for the " + k.obj.Kind + " has no quota reserved", Detail: k.said,
+			Command: cmdGet(resWorkload, k.w.Metadata.Namespace, k.w.Metadata.Name, `{.status.conditions[?(@.type=="QuotaReserved")]}`)})
+	}
+	return &Finding{Rule: rule, Title: title, Severity: sev, Object: k.obj, Cause: cause, Evidence: append(ev, more...), Fix: fix}
+}
+
+// lqEvidence is the LocalQueue and the ClusterQueue it names.
+func (k *kueueWait) lqEvidence() Evidence {
+	return Evidence{Object: kube.Ref{Kind: "LocalQueue", Namespace: k.lq.Metadata.Namespace, Name: k.lq.Metadata.Name},
+		What:    "LocalQueue " + k.lq.Metadata.Name + " feeds ClusterQueue " + k.lq.Spec.ClusterQueue,
+		Command: cmdGet(resLocalQueue, k.lq.Metadata.Namespace, k.lq.Metadata.Name, `{.spec.clusterQueue}`)}
+}
+
+// missingClusterQueue is KD470: the LocalQueue feeds a ClusterQueue the cluster does not have, so nothing holds
+// quota for it and Kueue admits nothing from it.
+func missingClusterQueue(k *kueueWait) *Finding {
+	name := k.lq.Spec.ClusterQueue
+	if k.hasCQ {
+		return nil
+	}
+	// The absence is known when the ClusterQueues were read, or when Kueue says so itself.
+	said := strings.Contains(k.said, "ClusterQueue "+name+" doesn't exist") || strings.Contains(k.said, "ClusterQueue "+name+" not found")
+	listed := k.ix.s.KueueAPI == "served" && k.ix.read(resClusterQueue) && (len(k.ix.s.ClusterQueues) > 0 || k.hasW)
+	if !said && !listed {
+		return nil
+	}
+	cause := fmt.Sprintf("%s, which feeds ClusterQueue %s, and the cluster has no ClusterQueue %s: nothing holds quota for the queue, so Kueue admits nothing from it", k.waits(), name, name)
+	fix := fmt.Sprintf("Create ClusterQueue %s with the quota the queue should have, or point the LocalQueue at an existing ClusterQueue; a LocalQueue's spec.clusterQueue cannot be changed, so delete LocalQueue %s and create it again (what waits in it is queued again).", name, k.lq.Metadata.Name)
+	var have []string
+	for _, cq := range k.ix.s.ClusterQueues {
+		have = append(have, cq.Metadata.Name)
+	}
+	sort.Strings(have)
+	what := "the cluster has no ClusterQueues"
+	if len(have) > 0 {
+		what = "the cluster's ClusterQueues: " + strings.Join(have, ", ")
+	}
+	listEv := Evidence{Object: kube.Ref{Kind: "ClusterQueue", Name: "*"}, What: what, Command: "kubectl get " + resClusterQueue}
+	if near := nearestName(name, have); near != "" {
+		cause += fmt.Sprintf("; there is a ClusterQueue %s, which is probably the one meant", near)
+		fix = fmt.Sprintf("Delete LocalQueue %s and create it again with spec.clusterQueue: %s (the field cannot be changed in place; what waits in the queue is queued again), or create ClusterQueue %s.", k.lq.Metadata.Name, near, name)
+	} else if len(have) > 0 && k.ix.read(resClusterQueue) {
+		cause += "; the cluster's ClusterQueues are " + strings.Join(have, ", ")
+	}
+	return k.finding("KD470", "LocalQueue feeds a ClusterQueue that does not exist", Critical, cause, fix, k.lqEvidence(), listEv)
+}
+
+func localQueue(ix *index, ns, name string) (kube.LocalQueue, bool) {
+	for _, q := range ix.s.LocalQueues {
+		if q.Metadata.Namespace == ns && q.Metadata.Name == name {
+			return q, true
+		}
+	}
+	return kube.LocalQueue{}, false
+}
+
+func clusterQueue(ix *index, name string) (kube.ClusterQueue, bool) {
+	for _, q := range ix.s.ClusterQueues {
+		if q.Metadata.Name == name {
+			return q, true
+		}
+	}
+	return kube.ClusterQueue{}, false
+}
+
+// workloadOf is Kueue's Workload for the object: the one it owns that has not finished.
+func workloadOf(ix *index, obj kube.Ref) (kube.QueuedWorkload, bool) {
+	for _, w := range ix.s.QueuedWorkloads {
+		if w.Metadata.Namespace != obj.Namespace {
+			continue
+		}
+		if o, ok := w.Owner(); !ok || o.Kind != obj.Kind || o.Name != obj.Name {
+			continue
+		}
+		if c, ok := kube.FindCondition(w.Status.Conditions, "Finished"); ok && c.Status == "True" {
+			continue
+		}
+		return w, true
+	}
+	return kube.QueuedWorkload{}, false
+}
