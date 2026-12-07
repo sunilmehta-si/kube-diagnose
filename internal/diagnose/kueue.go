@@ -47,6 +47,7 @@ var kueueRules = []func(*kueueWait) *Finding{
 	missingClusterQueue,
 	stoppedQueue,
 	missingFlavor,
+	inactiveClusterQueue,
 }
 
 // kueueHold says why Kueue has not admitted the object that names LocalQueue queue, from the queues and the
@@ -230,6 +231,44 @@ func missingFlavor(k *kueueWait) *Finding {
 	}
 	ev = append(ev, Evidence{Object: kube.Ref{Kind: "ResourceFlavor", Name: "*"}, What: what, Command: "kubectl get " + resFlavor})
 	return k.finding("KD471", "ClusterQueue names a ResourceFlavor that does not exist", Critical, cause, fix, ev...)
+}
+
+// inactiveClusterQueue is KD473: the ClusterQueue is inactive for a reason other than a stopPolicy or a missing
+// flavor (those have their own rules): an AdmissionCheck it names is missing or not ready, its topology is
+// missing, its cohort has a cycle, or it is being deleted. An inactive ClusterQueue admits nothing.
+func inactiveClusterQueue(k *kueueWait) *Finding {
+	c, ok := k.inactive()
+	if !ok {
+		return nil
+	}
+	cq := k.cq.Metadata.Name
+	_, detail, _ := strings.Cut(strings.TrimSuffix(c.Message, "."), "Can't admit new workloads: ")
+	var why, fix string
+	switch c.Reason {
+	case "AdmissionCheckNotFound":
+		why = "it names an AdmissionCheck the cluster does not have (" + detail + "), and a ClusterQueue whose check is missing admits nothing"
+		fix = fmt.Sprintf("Create the AdmissionCheck, or remove it from ClusterQueue %s's admission checks (spec.admissionChecksStrategy, or spec.admissionChecks in older releases): kubectl get admissionchecks.kueue.x-k8s.io lists the checks there are.", cq)
+	case "AdmissionCheckInactive":
+		why = "an AdmissionCheck it names is not active (" + detail + "): the check's controller is not running, or the check's parameters object is missing"
+		fix = "Read the check's Active condition (kubectl get admissionchecks.kueue.x-k8s.io -o yaml): install or start the controller its spec.controllerName names, and create the object its spec.parameters points at."
+	case "TopologyNotFound":
+		why = "a flavor of it uses topology-aware scheduling with a Topology the cluster does not have (" + detail + ")"
+		fix = "Create the Topology the ResourceFlavor's spec.topologyName names, or remove topologyName from the flavor."
+	case "CohortCycleDetected":
+		why = "its cohort's parents form a cycle (" + detail + "), so Kueue cannot work out what the queue may borrow"
+		fix = "Break the cycle: read each Cohort's parent (spec.parentName, or spec.parent in older releases) and remove the one that points back."
+	case "Terminating":
+		why = "it is being deleted, and stays, inactive, until the workloads it admitted have finished"
+		fix = fmt.Sprintf("Point LocalQueue %s at another ClusterQueue (delete and recreate it: spec.clusterQueue cannot be changed), or create ClusterQueue %s again once it is gone.", k.lq.Metadata.Name, cq)
+	default:
+		why = "Kueue says " + orNone(strings.TrimSuffix(c.Message, "."))
+		fix = fmt.Sprintf("Correct what the condition names in ClusterQueue %s; it admits what waits as soon as its Active condition is True.", cq)
+	}
+	cause := fmt.Sprintf("%s, and its ClusterQueue %s is inactive (%s): %s", k.waits(), cq, c.Reason, why)
+	if n := k.cq.Status.PendingWorkloads; n > 1 {
+		cause += fmt.Sprintf("; %d workloads wait in it", n)
+	}
+	return k.finding("KD473", "ClusterQueue is inactive", Critical, cause, fix, k.lqEvidence(), k.cqEvidence(c))
 }
 
 func localQueue(ix *index, ns, name string) (kube.LocalQueue, bool) {

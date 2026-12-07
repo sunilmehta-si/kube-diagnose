@@ -11,6 +11,8 @@
   - a ClusterQueue made inactive by a ResourceFlavor it names and the cluster does not have, with the flavor of a
     near name (KD471);
   - a LocalQueue or ClusterQueue stopped by its stopPolicy, and what HoldAndDrain does to Jobs that ran (KD472);
+  - a ClusterQueue inactive for an AdmissionCheck that is missing or not active, a missing Topology, a cohort cycle,
+    or because it is being deleted (KD473);
 
 ### Changed
 

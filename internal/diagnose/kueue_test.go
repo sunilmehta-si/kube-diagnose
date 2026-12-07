@@ -131,3 +131,35 @@ func TestKueueQueueIsStopped(t *testing.T) {
 	s.ClusterQueues[0].Spec.StopPolicy = "None"
 	expect(t, only(t, Diagnose(s)), "KD187", "Job shop/train", "waited 20m0s for Kueue to admit it")
 }
+
+func TestClusterQueueIsInactive(t *testing.T) {
+	s := kueueJob("ClusterQueue gpus is inactive")
+	cq := &s.ClusterQueues[0]
+	cq.Status.PendingWorkloads = 4
+	cq.Status.Conditions = []kube.Condition{{Type: "Active", Status: "False", Reason: "AdmissionCheckNotFound", Message: "Can't admit new workloads: references missing AdmissionCheck(s): capacity."}}
+	f := only(t, Diagnose(s))
+	expect(t, f, "KD473", "Job shop/train", "its ClusterQueue gpus is inactive (AdmissionCheckNotFound): it names an AdmissionCheck the cluster does not have (references missing AdmissionCheck(s): capacity)",
+		"4 workloads wait in it")
+	if f.Severity != Critical || !strings.Contains(f.Fix, "kubectl get admissionchecks.kueue.x-k8s.io") {
+		t.Errorf("%s fix %q", f.Severity, f.Fix)
+	}
+	if e := f.Evidence[len(f.Evidence)-1]; e.What != "ClusterQueue gpus is not active: AdmissionCheckNotFound" || e.Detail != cq.Status.Conditions[0].Message {
+		t.Errorf("evidence %+v", e)
+	}
+	for reason, c := range map[string]struct{ message, want string }{
+		"AdmissionCheckInactive": {"Can't admit new workloads: references inactive AdmissionCheck(s): capacity.", "an AdmissionCheck it names is not active (references inactive AdmissionCheck(s): capacity): the check's controller is not running"},
+		"TopologyNotFound":       {`Can't admit new workloads: there is no Topology "racks" for TAS flavor "a100".`, `a Topology the cluster does not have (there is no Topology "racks" for TAS flavor "a100")`},
+		"CohortCycleDetected":    {`Can't admit new workloads: Cohort "research" has a cycle in hierarchy.`, "its cohort's parents form a cycle"},
+		"Terminating":            {"Can't admit new workloads; clusterQueue is terminating", "it is being deleted"},
+		"Unknown":                {"Can't admit new workloads.", "is inactive (Unknown): Kueue says Can't admit new workloads"},
+	} {
+		cq.Status.Conditions[0].Reason, cq.Status.Conditions[0].Message = reason, c.message
+		expect(t, only(t, Diagnose(s)), "KD473", "Job shop/train", c.want)
+	}
+	// A missing flavor and a stopped queue keep their own rules.
+	cq.Status.Conditions[0].Reason, cq.Status.Conditions[0].Message = "FlavorNotFound", "Can't admit new workloads: references missing ResourceFlavor(s): a100."
+	expect(t, only(t, Diagnose(s)), "KD471", "Job shop/train")
+	cq.Spec.StopPolicy = "Hold"
+	cq.Status.Conditions[0].Reason, cq.Status.Conditions[0].Message = "Stopped", "Can't admit new workloads: is stopped."
+	expect(t, only(t, Diagnose(s)), "KD472", "Job shop/train")
+}
