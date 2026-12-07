@@ -49,7 +49,7 @@ wrong port, on kind ([`testdata/faults`](testdata/faults)). A test keeps this bl
   that refuses anything but `get`, `logs`, `version` and two `config` reads, and the tests hold every command the
   tool prints as evidence to the same allowlist. Secrets are read as key names only, through a kubectl template, so
   their values never reach the process.
-- **Measured against real broken clusters.** The [fault suite](#the-fault-suite) breaks a kind cluster in 337 ways on
+- **Measured against real broken clusters.** The [fault suite](#the-fault-suite) breaks a kind cluster in 336 ways on
   every push and scores kube-diagnose, k8sgpt and HolmesGPT by the same test.
 
 It knows 360 rules ([docs/rules.md](docs/rules.md)): images that do not exist, cannot be pulled, are rate-limited, have
@@ -273,7 +273,7 @@ shows are lost with the logs).
 
 ## The fault suite
 
-[`faults/`](faults) holds 337 broken namespaces and one healthy one. Each broken one is a manifest that breaks it in a
+[`faults/`](faults) holds 336 broken namespaces and one healthy one. Each broken one is a manifest that breaks it in a
 known way (an image tag that does not exist, a liveness probe on the wrong port, a Service selector that matches no
 pod, a claim for a StorageClass that does not exist, a quota that is used up, an image built for another CPU
 architecture, and more) and an `expect.json` with the words that name its root cause. On every push,
@@ -298,8 +298,8 @@ The run committed in [`results/faults`](results/faults) ([run 47625014557](https
 
 | Tool | Named the root cause | In its first finding | False alarms on the healthy namespace | Other findings on the faults |
 |---|---|---|---|---|
-| kube-diagnose | 320 of 322 (exact rule and object: 320) | 320 | 0 | 1 |
-| k8sgpt | 36 of 322 | 12 | 0 | 533 |
+| kube-diagnose | 319 of 321 (exact rule and object: 319) | 319 | 0 | 1 |
+| k8sgpt | 36 of 321 | 12 | 0 | 531 |
 | holmesgpt | not run | | | |
 
 | Scenario | Fault | kube-diagnose | k8sgpt | holmesgpt |
@@ -436,7 +436,6 @@ The run committed in [`results/faults`](results/faults) ([run 47625014557](https
 | job-suspended | A Job was created suspended and never resumed, so it runs no pods and reports no error. | ✅ | ✅ | – |
 | kafka-advertises-localhost | The broker runs the apache/kafka image with its defaults, which advertise PLAINTEXT://localhost:9092; the api Deployment reaches it at broker:9092, is told to send to localhost:9092, which in its own pod is nothing, and exits. | ✅ | ❌ | – |
 | kafka-topic-missing | The broker does not create topics on first use (KAFKA_AUTO_CREATE_TOPICS_ENABLE=false), and nothing created topic orders, so the api Deployment's producer finds no such topic and exits. | ✅ | ❌ | – |
-| kueue-not-installed | Job train is created suspended with label kueue.x-k8s.io/queue-name: team-a, as Kueue's docs say, on a cluster where Kueue is not installed, so nothing ever admits or unsuspends it. | ✅ | ❌ | – |
 | limitrange-claim-too-small | The namespace's LimitRange sets a 1Gi minimum per PersistentVolumeClaim, and StatefulSet db's volumeClaimTemplates ask for 100Mi, so the claim of db-0 is refused and the pod is never created. | ✅ | ❌ | – |
 | limitrange-default-below-request | A container requests 256Mi of memory and sets no limit; the namespace LimitRange gives it a default limit of 128Mi, below the request, so the API server calls every pod invalid and none is created. | ✅ | ❌ | – |
 | limitrange-default-memory-oom | The namespace's LimitRange gives every container a default memory limit of 16Mi, and a worker that sets no limit of its own needs more, so it is OOMKilled again and again. | ✅ | ❌ | – |

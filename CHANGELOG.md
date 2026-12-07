@@ -37,6 +37,9 @@
     reported on the owner, with the reason a Job would get or Kueue's own sentence (KD484).
 
 ### Changed
+- The fault suite's cluster now runs Kueue (v0.20.7, pinned by checksum and image digest), so the scenario of a Job
+  queued on a cluster without Kueue, kueue-not-installed, is retired: it cannot be staged beside the others. The
+  rule keeps its unit test. kueue-localqueue-missing takes its place in the suite.
 - KD141, a pod no node's labels match: when the labels are the nodeLabels of the ResourceFlavor that Kueue assigned
   on admission, the finding says so and names the flavor. Kueue admitted the Job, its pods stay Pending, and the
   selector is nowhere in the Job's template.
