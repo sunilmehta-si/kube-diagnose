@@ -1,0 +1,22 @@
+{
+  "namespace": "kd-kueue-pod-exceeds-quota",
+  "description": "Pod solver requests 3 cpu and is queued in LocalQueue tiny of ClusterQueue kd-tiny, whose whole quota is 2 cpu. Kueue holds the pod behind its scheduling gate and can never admit it: it would not fit in an empty queue.",
+  "rule": "KD146",
+  "object": "Pod/solver",
+  "keywords": [
+    [
+      "gate"
+    ],
+    [
+      "cpu"
+    ],
+    [
+      "more than",
+      "at most",
+      "maximum"
+    ],
+    [
+      "kd-tiny"
+    ]
+  ]
+}
