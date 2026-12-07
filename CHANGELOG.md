@@ -35,6 +35,10 @@
     without managing the kind (KD483);
 
 ### Changed
+- KD146, a pod held by Kueue's scheduling gate (a plain pod, or the pods of a Deployment or StatefulSet that Kueue
+  manages), now gets the same reasons as a suspended Job, read from its queues and its own Workload: a missing or
+  stopped queue, a missing flavor, an inactive ClusterQueue, a namespace the queue does not admit, a resource
+  without quota, a request above the quota, a flavor that does not fit, or quota others hold.
 - KD187, a Job that waits for Kueue for a reason no rule here knows, now quotes what Kueue wrote on the Job's
   Workload and gives that Workload as evidence, in place of a list of the namespace's Workloads.
 

@@ -526,3 +526,70 @@ func TestInactiveClusterQueueNamesTheCheckAndItsController(t *testing.T) {
 	f = only(t, Diagnose(s))
 	expect(t, f, "KD473", "Job shop/train", "it names an AdmissionCheck the cluster does not have (references missing AdmissionCheck(s): scale-up)")
 }
+
+// kueuePod is a Deployment's pod that Kueue holds behind its gate, queued in team-a, with its own Workload.
+func kueuePod(said string) *snapshot.Snapshot {
+	s := kueueJob("")
+	s.Jobs = nil
+	deployment(s, "web", 1, 0)
+	p := pod("web-rs-a", "web")
+	p.Spec.NodeName = ""
+	p.Spec.SchedulingGates = []kube.SchedulingGate{{Name: "kueue.x-k8s.io/admission"}}
+	p.Status.Phase, p.Status.ContainerStatuses = "Pending", nil
+	p.Status.Conditions = []kube.Condition{{Type: "PodScheduled", Status: "False", Reason: "SchedulingGated"}}
+	p.Metadata.CreationTimestamp = t0.Add(-12 * time.Minute)
+	p.Metadata.Labels["kueue.x-k8s.io/queue-name"] = "team-a"
+	s.Pods = []kube.Pod{p}
+	w := &s.QueuedWorkloads[0]
+	w.Metadata.Name = "pod-web-rs-a-51f0c"
+	w.Metadata.OwnerReferences = []kube.OwnerReference{{Kind: "Pod", Name: "other"}, {Kind: "Pod", Name: "web-rs-a"}}
+	if said != "" {
+		w.Status.Conditions = []kube.Condition{{Type: "QuotaReserved", Status: "False", Reason: "Pending", Message: said}}
+	}
+	return s
+}
+
+func TestAGatedPodGetsKueuesReason(t *testing.T) {
+	// Quota in use: the pod of a Deployment waits like any Job, and the advice is for a pod.
+	s := kueuePod("couldn't assign flavors to pod set main: insufficient unused quota for cpu in flavor default, 1 more needed")
+	s.ClusterQueues[0].Status.AdmittedWorkloads = 3
+	f := only(t, Diagnose(s))
+	expect(t, f, "KD146", "Deployment shop/web", "the pod has waited 12m0s behind Kueue's scheduling gate for Kueue to admit it from LocalQueue team-a",
+		"ClusterQueue gpus has no unused quota for it: it needs 1 more cpu in flavor default", "the queue has 3 workloads admitted")
+	if !strings.Contains(f.Fix, "The pod starts when admitted workloads finish") || strings.Contains(f.Fix, "Job") {
+		t.Errorf("fix should speak of the pod: %s", f.Fix)
+	}
+	var workload bool
+	for _, e := range f.Evidence {
+		workload = workload || (e.Object.Kind == "Workload" && e.Object.Name == "pod-web-rs-a-51f0c" && strings.Contains(e.What, "Kueue's Workload for the pod"))
+	}
+	if !workload {
+		t.Errorf("evidence should include the pod's own Workload: %+v", f.Evidence)
+	}
+
+	// The queue itself is broken: its ClusterQueue does not exist.
+	s = kueuePod("ClusterQueue gpus doesn't exist")
+	s.ClusterQueues[0].Metadata.Name = "gpu"
+	f = only(t, Diagnose(s))
+	expect(t, f, "KD146", "Deployment shop/web", "which feeds ClusterQueue gpus, and the cluster has no ClusterQueue gpus", "there is a ClusterQueue gpu, which is probably the one meant")
+
+	// A flavor taint the pod does not tolerate: the fix is in the owner's template.
+	s = kueuePod("couldn't assign flavors to pod set main: untolerated taint {dedicated gpu NoSchedule <nil>} in flavor a100")
+	f = only(t, Diagnose(s))
+	expect(t, f, "KD146", "Deployment shop/web", "no flavor of ClusterQueue gpus takes it, whatever quota is free")
+	if !strings.Contains(f.Fix, "Change the pod template of the pod's owner") {
+		t.Errorf("fix %q", f.Fix)
+	}
+
+	// Nothing more precise known: the general finding, as before.
+	f = only(t, Diagnose(kueuePod("")))
+	expect(t, f, "KD146", "Deployment shop/web", "Kueue has not admitted it", "LocalQueue team-a")
+
+	// What holds only for Jobs is not said of a pod: a deactivated Workload falls back to the general finding.
+	s = kueuePod("")
+	off := false
+	s.QueuedWorkloads[0].Spec.Active = &off
+	if f = only(t, Diagnose(s)); f.Rule != "KD146" || strings.Contains(f.Cause, "suspended") {
+		t.Errorf("%s: %s", f.Rule, f.Cause)
+	}
+}

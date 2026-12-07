@@ -538,6 +538,12 @@ func gated(ix *index, p kube.Pod) *problem {
 		if queue != "" {
 			cause += fmt.Sprintf("; it is queued in LocalQueue %s", queue)
 		}
+		if queue != "" {
+			// The queues and the pod's Workload often say exactly why: then that is the cause, on the same rule.
+			if kf := kueueGateHold(ix, p, queue, age.Round(time.Minute), ev); kf != nil {
+				return newProblem(p, "", "KD146", "Pod is held by a scheduling gate", Critical, kf.Cause, "gate|"+gates+"|"+kf.Rule+"|"+queue, kf.Fix, kf.Evidence...)
+			}
+		}
 		ev = append(ev, Evidence{Object: kube.Ref{Kind: "Workload", Namespace: ns, Name: "*"}, What: "Kueue's Workloads in the namespace, with their admission status",
 			Command: "kubectl get workloads.kueue.x-k8s.io -n " + ns})
 	}

@@ -44,6 +44,8 @@ type kueueWait struct {
 	said string
 	// ev is the evidence that the object waits.
 	ev []Evidence
+	// pod is set when the object is a pod Kueue holds behind its scheduling gate, not a suspended Job.
+	pod *kube.Pod
 }
 
 // kueueRules are tried in order: what makes the queue unusable before what makes this Workload not fit.
@@ -67,18 +69,42 @@ var kueueRules = []func(*kueueWait) *Finding{
 // kueueHold says why Kueue has not admitted the object that names LocalQueue queue, from the queues and the
 // object's Workload; nil when they give no reason more precise than "it waits".
 func kueueHold(ix *index, obj kube.Ref, queue string, held time.Duration, ev []Evidence) *Finding {
+	return kueueReason(ix, obj, nil, queue, held, ev, kueueRules)
+}
+
+// kueuePodRules are the rules that hold for a pod behind Kueue's gate: those about the queue and about what the pod
+// asks for. A pod is not suspended and queued again as a Job is, so the rules on eviction do not apply to it.
+var kueuePodRules = []func(*kueueWait) *Finding{
+	missingClusterQueue,
+	stoppedQueue,
+	missingFlavor,
+	inactiveClusterQueue,
+	namespaceNotAdmitted,
+	resourceNotCovered,
+	exceedsMaxQuota,
+	flavorDoesNotFit,
+	quotaInUse,
+}
+
+// kueueGateHold says why Kueue has not admitted the gated pod that names LocalQueue queue; nil when the queues and
+// the pod's Workload give no reason.
+func kueueGateHold(ix *index, p kube.Pod, queue string, held time.Duration, ev []Evidence) *Finding {
+	return kueueReason(ix, p.Ref(), &p, queue, held, ev, kueuePodRules)
+}
+
+func kueueReason(ix *index, obj kube.Ref, pod *kube.Pod, queue string, held time.Duration, ev []Evidence, rules []func(*kueueWait) *Finding) *Finding {
 	lq, ok := localQueue(ix, obj.Namespace, queue)
 	if !ok {
 		return nil
 	}
-	k := &kueueWait{ix: ix, obj: obj, held: held, lq: lq, ev: ev}
+	k := &kueueWait{ix: ix, obj: obj, held: held, lq: lq, ev: ev, pod: pod}
 	k.cq, k.hasCQ = clusterQueue(ix, lq.Spec.ClusterQueue)
 	if k.w, k.hasW = workloadOf(ix, obj); k.hasW {
 		if c, ok := kube.FindCondition(k.w.Status.Conditions, "QuotaReserved"); ok && c.Status == "False" {
 			k.said = c.Message
 		}
 	}
-	for _, rule := range kueueRules {
+	for _, rule := range rules {
 		if f := rule(k); f != nil {
 			return f
 		}
@@ -88,6 +114,9 @@ func kueueHold(ix *index, obj kube.Ref, queue string, held time.Duration, ev []E
 
 // waits is how a cause begins: what waits, for how long, and in which queue.
 func (k *kueueWait) waits() string {
+	if k.pod != nil {
+		return fmt.Sprintf("the pod has waited %s behind Kueue's scheduling gate for Kueue to admit it from LocalQueue %s", k.held, k.lq.Metadata.Name)
+	}
 	return fmt.Sprintf("%s %s has waited %s for Kueue to admit it from LocalQueue %s", k.obj.Kind, k.obj.Name, k.held, k.lq.Metadata.Name)
 }
 
@@ -96,10 +125,42 @@ func (k *kueueWait) waits() string {
 func (k *kueueWait) finding(rule, title string, sev Severity, cause, fix string, more ...Evidence) *Finding {
 	ev := append([]Evidence{}, k.ev...)
 	if k.hasW && k.said != "" {
-		ev = append(ev, Evidence{Object: k.w.Ref(), What: "Kueue's Workload for the " + k.obj.Kind + " has no quota reserved", Detail: k.said,
+		ev = append(ev, Evidence{Object: k.w.Ref(), What: "Kueue's Workload for " + k.it() + " has no quota reserved", Detail: k.said,
 			Command: cmdGet(resWorkload, k.w.Metadata.Namespace, k.w.Metadata.Name, `{.status.conditions[?(@.type=="QuotaReserved")]}`)})
 	}
 	return &Finding{Rule: rule, Title: title, Severity: sev, Object: k.obj, Cause: cause, Evidence: append(ev, more...), Fix: fix}
+}
+
+// it names the waiting object in a sentence: the Job, the pod.
+func (k *kueueWait) it() string {
+	if k.pod != nil {
+		return "the pod"
+	}
+	return "the " + k.obj.Kind
+}
+
+// itsPods names the pods that would run: the Job's pods, or the pod itself.
+func (k *kueueWait) itsPods() string {
+	if k.pod != nil {
+		return "the pod"
+	}
+	return "the " + k.obj.Kind + "'s pods"
+}
+
+// takes is the object of "no flavor takes ...": its pods for a Job, it for a pod.
+func (k *kueueWait) takes() string {
+	if k.pod != nil {
+		return "it"
+	}
+	return "its pods"
+}
+
+// requests is the subject and verb of what is asked for: its pods request, it requests.
+func (k *kueueWait) requests() string {
+	if k.pod != nil {
+		return "it requests"
+	}
+	return "its pods request"
 }
 
 // lqEvidence is the LocalQueue and the ClusterQueue it names.
@@ -415,13 +476,13 @@ func resourceNotCovered(k *kueueWait) *Finding {
 	if slices.Contains(have, res) {
 		return nil // the queue was changed since Kueue last looked
 	}
-	cause := fmt.Sprintf("%s, and its pods request %s, which ClusterQueue %s has no quota for: Kueue counts every resource a pod requests, and admits a workload only when each is covered", k.waits(), res, cq)
+	cause := fmt.Sprintf("%s, and %s %s, which ClusterQueue %s has no quota for: Kueue counts every resource a pod requests, and admits a workload only when each is covered", k.waits(), k.requests(), res, cq)
 	if len(have) > 0 {
 		cause += fmt.Sprintf("; the queue covers %s", strings.Join(have, ", "))
 	} else if k.ix.read(resClusterQueue) {
 		cause += "; the queue has no resource groups at all"
 	}
-	fix := fmt.Sprintf("Add %s to a resource group of ClusterQueue %s: to spec.resourceGroups[].coveredResources, with a nominalQuota for it in every flavor of that group. Or drop the request from the Job's pods if it is not meant. A resource Kueue should never count (a device plugin's by-product, say) goes in the Kueue configuration's resources.excludeResourcePrefixes.", res, cq)
+	fix := fmt.Sprintf("Add %s to a resource group of ClusterQueue %s: to spec.resourceGroups[].coveredResources, with a nominalQuota for it in every flavor of that group. Or drop the request from %s if it is not meant. A resource Kueue should never count (a device plugin's by-product, say) goes in the Kueue configuration's resources.excludeResourcePrefixes.", res, cq, k.itsPods())
 	return k.finding("KD475", "Job requests a resource its ClusterQueue has no quota for", Critical, cause, fix, k.lqEvidence(),
 		Evidence{Object: kube.Ref{Kind: "ClusterQueue", Name: cq}, What: "the resources ClusterQueue " + cq + " covers: " + orNone(strings.Join(have, ", ")),
 			Command: cmdGet(resClusterQueue, "", cq, `{.spec.resourceGroups[*].coveredResources}`)})
@@ -477,14 +538,21 @@ func exceedsMaxQuota(k *kueueWait) *Finding {
 		}
 		parts = append(parts, part)
 	}
-	cause := fmt.Sprintf("%s, and it asks for more than ClusterQueue %s can ever give: %s. This is not a wait for others to finish: the Job would not fit in an empty queue", k.waits(), cq, strings.Join(parts, "; "))
+	cause := fmt.Sprintf("%s, and it asks for more than ClusterQueue %s can ever give: %s. This is not a wait for others to finish: %s would not fit in an empty queue", k.waits(), cq, strings.Join(parts, "; "), k.it())
 	fix := fmt.Sprintf("Make the Job smaller (its pods' requests times its parallelism is what Kueue counts), or raise ClusterQueue %s's nominalQuota for the resource", cq)
+	if k.pod != nil {
+		fix = fmt.Sprintf("Lower the pod's requests in its owner's pod template, or raise ClusterQueue %s's nominalQuota for the resource", cq)
+	}
 	if cohort(k.cq) != "" {
 		fix += ", or its borrowingLimit"
 	} else {
 		fix += "; a queue in a cohort can also borrow what the cohort's other queues leave unused"
 	}
-	fix += ". For a Job that may run with fewer pods, partial admission (the kueue.x-k8s.io/job-min-parallelism annotation) lets Kueue admit it at a lower parallelism."
+	if k.pod != nil {
+		fix += "."
+	} else {
+		fix += ". For a Job that may run with fewer pods, partial admission (the kueue.x-k8s.io/job-min-parallelism annotation) lets Kueue admit it at a lower parallelism."
+	}
 	return k.finding("KD476", "Job asks for more than its ClusterQueue can ever give", Critical, cause, fix, k.lqEvidence(),
 		Evidence{Object: kube.Ref{Kind: "ClusterQueue", Name: cq}, What: "ClusterQueue " + cq + "'s quota per flavor and resource",
 			Command: cmdGet(resClusterQueue, "", cq, `{range .spec.resourceGroups[*].flavors[*]}{.name}{": "}{.resources}{"\n"}{end}`)})
@@ -541,6 +609,9 @@ func quotaInUse(k *kueueWait) *Finding {
 		cause += fmt.Sprintf("; %d workloads wait in it", n)
 	}
 	fix := fmt.Sprintf("The Job starts when admitted workloads finish and free the quota. To run it sooner: delete Jobs that hold quota and are done with their work or stuck, raise ClusterQueue %s's nominalQuota if the nodes have room, or give the Job a WorkloadPriorityClass (label kueue.x-k8s.io/priority-class) in a queue whose spec.preemption lets higher priority preempt.", cq)
+	if k.pod != nil {
+		fix = fmt.Sprintf("The pod starts when admitted workloads finish and free the quota. To run it sooner: delete workloads that hold quota and are done or stuck, raise ClusterQueue %s's nominalQuota if the nodes have room, or give the pod a WorkloadPriorityClass (label kueue.x-k8s.io/priority-class on its template) in a queue whose spec.preemption lets higher priority preempt. A Deployment or StatefulSet that should always run belongs in a queue with quota set aside for it.", cq)
+	}
 	return k.finding("KD477", "ClusterQueue's quota is in use", Warning, cause, fix, k.lqEvidence(),
 		Evidence{Object: kube.Ref{Kind: "ClusterQueue", Name: cq}, What: fmt.Sprintf("ClusterQueue %s: %d admitted, %d pending", cq, k.cq.Status.AdmittedWorkloads, k.cq.Status.PendingWorkloads),
 			Command: cmdGet(resClusterQueue, "", cq, `{.status.admittedWorkloads}{" admitted, "}{.status.pendingWorkloads}{" pending; usage: "}{.status.flavorsUsage}`)},
@@ -566,6 +637,9 @@ func resourceFlavor(ix *index, name string) (kube.ResourceFlavor, bool) {
 
 // podTemplateOf is the pod template of the waiting object, when it is a Job that was read.
 func (k *kueueWait) podTemplateOf() (kube.PodSpec, bool) {
+	if k.pod != nil {
+		return k.pod.Spec, true
+	}
 	for _, j := range k.ix.s.Jobs {
 		if k.obj.Kind == "Job" && j.Metadata.Namespace == k.obj.Namespace && j.Metadata.Name == k.obj.Name {
 			return j.Spec.Template.Spec, true
@@ -619,8 +693,11 @@ func flavorDoesNotFit(k *kueueWait) *Finding {
 		fixes = append(fixes, fmt.Sprintf("to use flavor %s, drop the node selector or affinity on the labels the flavor sets: Kueue adds the flavor's own nodeLabels to the pods it admits", name))
 		ev = append(ev, Evidence{Object: kube.Ref{Kind: "ResourceFlavor", Name: name}, What: "ResourceFlavor " + name + "'s node labels", Command: cmdGet(resFlavor, "", name, `{.spec.nodeLabels}`)})
 	}
-	cause := fmt.Sprintf("%s, and no flavor of ClusterQueue %s takes its pods, whatever quota is free: %s", k.waits(), cq, strings.Join(parts, "; "))
+	cause := fmt.Sprintf("%s, and no flavor of ClusterQueue %s takes %s, whatever quota is free: %s", k.waits(), cq, k.takes(), strings.Join(parts, "; "))
 	fix := "Kueue admits the Job once a flavor fits its pods: " + strings.Join(fixes, "; ") + ". The Job's pod template cannot be changed while it waits, so delete the Job and create it again."
+	if k.pod != nil {
+		fix = "Kueue admits the pod once a flavor fits it: " + strings.Join(fixes, "; ") + ". Change the pod template of the pod's owner (its Deployment or StatefulSet); a pod made on its own must be deleted and created again."
+	}
 	return k.finding("KD478", "No flavor of the ClusterQueue fits the Job's pods", Critical, cause, fix, ev...)
 }
 
@@ -928,7 +1005,8 @@ func workloadOf(ix *index, obj kube.Ref) (kube.QueuedWorkload, bool) {
 		if w.Metadata.Namespace != obj.Namespace {
 			continue
 		}
-		if o, ok := w.Owner(); !ok || o.Kind != obj.Kind || o.Name != obj.Name {
+		// A pod group's Workload is owned by each of its pods, so any owner counts.
+		if !slices.ContainsFunc(w.Metadata.OwnerReferences, func(o kube.OwnerReference) bool { return o.Kind == obj.Kind && o.Name == obj.Name }) {
 			continue
 		}
 		if c, ok := kube.FindCondition(w.Status.Conditions, "Finished"); ok && c.Status == "True" {
