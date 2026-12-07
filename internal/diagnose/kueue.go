@@ -2,6 +2,7 @@ package diagnose
 
 import (
 	"fmt"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -19,6 +20,7 @@ const (
 	resWorkload     = "workloads.kueue.x-k8s.io"
 	resLocalQueue   = "localqueues.kueue.x-k8s.io"
 	resClusterQueue = "clusterqueues.kueue.x-k8s.io"
+	resFlavor       = "resourceflavors.kueue.x-k8s.io"
 )
 
 // kueueWait is an object that waits for Kueue to admit it: the object, the queues behind it, and what Kueue wrote on
@@ -43,6 +45,7 @@ type kueueWait struct {
 // kueueRules are tried in order: what makes the queue unusable before what makes this Workload not fit.
 var kueueRules = []func(*kueueWait) *Finding{
 	missingClusterQueue,
+	missingFlavor,
 }
 
 // kueueHold says why Kueue has not admitted the object that names LocalQueue queue, from the queues and the
@@ -122,6 +125,80 @@ func missingClusterQueue(k *kueueWait) *Finding {
 		cause += "; the cluster's ClusterQueues are " + strings.Join(have, ", ")
 	}
 	return k.finding("KD470", "LocalQueue feeds a ClusterQueue that does not exist", Critical, cause, fix, k.lqEvidence(), listEv)
+}
+
+// inactive is the ClusterQueue's Active condition when it says the queue admits nothing.
+func (k *kueueWait) inactive() (kube.Condition, bool) {
+	if !k.hasCQ {
+		return kube.Condition{}, false
+	}
+	c, ok := kube.FindCondition(k.cq.Status.Conditions, "Active")
+	return c, ok && c.Status == "False"
+}
+
+// cqEvidence is the ClusterQueue's Active condition.
+func (k *kueueWait) cqEvidence(c kube.Condition) Evidence {
+	return Evidence{Object: kube.Ref{Kind: "ClusterQueue", Name: k.cq.Metadata.Name}, What: "ClusterQueue " + k.cq.Metadata.Name + " is not active: " + c.Reason, Detail: c.Message,
+		Command: cmdGet(resClusterQueue, "", k.cq.Metadata.Name, `{.status.conditions[?(@.type=="Active")]}`)}
+}
+
+// missingFlavor is KD471: the ClusterQueue counts its quota in a ResourceFlavor the cluster does not have, which
+// makes the whole queue inactive: it admits nothing, whatever quota it lists.
+func missingFlavor(k *kueueWait) *Finding {
+	if !k.hasCQ {
+		return nil
+	}
+	c, inactive := k.inactive()
+	var have, missing []string
+	for _, f := range k.ix.s.ResourceFlavors {
+		have = append(have, f.Metadata.Name)
+	}
+	sort.Strings(have)
+	if k.ix.read(resFlavor) && (len(have) > 0 || inactive) {
+		seen := map[string]bool{}
+		for _, g := range k.cq.Spec.ResourceGroups {
+			for _, f := range g.Flavors {
+				if !seen[f.Name] && !slices.Contains(have, f.Name) {
+					missing = append(missing, f.Name)
+				}
+				seen[f.Name] = true
+			}
+		}
+	}
+	// Kueue's own word, when the flavors could not be read: "references missing ResourceFlavor(s): a,b".
+	if len(missing) == 0 && inactive && c.Reason == "FlavorNotFound" {
+		if _, list, ok := strings.Cut(c.Message, "ResourceFlavor(s): "); ok {
+			list, _, _ = strings.Cut(list, " ")
+			missing = strings.Split(strings.TrimRight(list, ".,"), ",")
+		}
+	}
+	if len(missing) == 0 || (!inactive && len(k.cq.Status.Conditions) > 0) {
+		return nil
+	}
+	cq, flavors := k.cq.Metadata.Name, "ResourceFlavor"
+	if len(missing) > 1 {
+		flavors = "ResourceFlavors"
+	}
+	cause := fmt.Sprintf("%s, and its ClusterQueue %s is inactive: it counts quota in %s %s, which the cluster does not have, and a ClusterQueue with a flavor missing admits nothing", k.waits(), cq,
+		flavors, strings.Join(missing, ", "))
+	fix := fmt.Sprintf("Create %s %s (an empty spec is a flavor for any node; nodeLabels pin it to a kind of node), or name an existing flavor in ClusterQueue %s's spec.resourceGroups. The queue becomes active, and admits what waits, as soon as every flavor it names exists.",
+		flavors, strings.Join(missing, ", "), cq)
+	if near := nearestName(missing[0], have); near != "" && len(missing) == 1 {
+		cause += fmt.Sprintf("; there is a ResourceFlavor %s, which is probably the one meant", near)
+		fix = fmt.Sprintf("Name flavor %s in ClusterQueue %s's spec.resourceGroups in place of %s, or create ResourceFlavor %s. The queue becomes active, and admits what waits, as soon as every flavor it names exists.", near, cq, missing[0], missing[0])
+	} else if len(have) > 0 {
+		cause += "; the cluster's ResourceFlavors are " + strings.Join(have, ", ")
+	}
+	ev := []Evidence{k.lqEvidence()}
+	if inactive {
+		ev = append(ev, k.cqEvidence(c))
+	}
+	what := "the cluster has no ResourceFlavors"
+	if len(have) > 0 {
+		what = "the cluster's ResourceFlavors: " + strings.Join(have, ", ")
+	}
+	ev = append(ev, Evidence{Object: kube.Ref{Kind: "ResourceFlavor", Name: "*"}, What: what, Command: "kubectl get " + resFlavor})
+	return k.finding("KD471", "ClusterQueue names a ResourceFlavor that does not exist", Critical, cause, fix, ev...)
 }
 
 func localQueue(ix *index, ns, name string) (kube.LocalQueue, bool) {

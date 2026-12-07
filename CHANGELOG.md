@@ -8,6 +8,8 @@
   reason from them instead of "read the Job's Workload":
   - a LocalQueue that feeds a ClusterQueue the cluster does not have, with the ClusterQueue of a near name that
     was probably meant (KD470);
+  - a ClusterQueue made inactive by a ResourceFlavor it names and the cluster does not have, with the flavor of a
+    near name (KD471);
 
 ### Changed
 

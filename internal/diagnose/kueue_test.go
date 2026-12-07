@@ -69,3 +69,40 @@ func TestLocalQueueFeedsAClusterQueueThatDoesNotExist(t *testing.T) {
 	// The ClusterQueue exists: the Job only waits.
 	expect(t, only(t, Diagnose(kueueJob(""))), "KD187", "Job shop/train", "waited 20m0s for Kueue to admit it")
 }
+
+func TestClusterQueueNamesAResourceFlavorThatDoesNotExist(t *testing.T) {
+	s := kueueJob("ClusterQueue gpus is inactive")
+	cq := &s.ClusterQueues[0]
+	cq.Spec.ResourceGroups = []kube.ResourceGroup{{CoveredResources: []string{"cpu", "nvidia.com/gpu"}, Flavors: []kube.FlavorQuotas{{Name: "a100"}, {Name: "spot"}}}}
+	cq.Status.Conditions = []kube.Condition{{Type: "Active", Status: "False", Reason: "FlavorNotFound", Message: "Can't admit new workloads: references missing ResourceFlavor(s): a100."}}
+	var spot, a10 kube.ResourceFlavor
+	spot.Metadata.Name, a10.Metadata.Name = "spot", "a10"
+	s.ResourceFlavors = []kube.ResourceFlavor{spot, a10}
+	f := only(t, Diagnose(s))
+	expect(t, f, "KD471", "Job shop/train", "its ClusterQueue gpus is inactive: it counts quota in ResourceFlavor a100, which the cluster does not have",
+		"a ClusterQueue with a flavor missing admits nothing", "there is a ResourceFlavor a10, which is probably the one meant")
+	if !strings.Contains(f.Fix, "Name flavor a10 in ClusterQueue gpus's spec.resourceGroups in place of a100") {
+		t.Errorf("fix %q", f.Fix)
+	}
+	if len(f.Evidence) != 5 || f.Evidence[3].Detail != cq.Status.Conditions[0].Message || !strings.Contains(f.Evidence[3].Command, "kubectl get clusterqueues.kueue.x-k8s.io gpus -o jsonpath") ||
+		f.Evidence[4].What != "the cluster's ResourceFlavors: a10, spot" {
+		t.Errorf("evidence %+v", f.Evidence)
+	}
+	// Two missing, and none near: both are named, and the flavors there are.
+	cq.Spec.ResourceGroups[0].Flavors = []kube.FlavorQuotas{{Name: "h100"}, {Name: "on-demand"}, {Name: "spot"}}
+	s.ResourceFlavors = s.ResourceFlavors[:1]
+	f = only(t, Diagnose(s))
+	expect(t, f, "KD471", "Job shop/train", "ResourceFlavors h100, on-demand, which the cluster does not have", "the cluster's ResourceFlavors are spot")
+	if !strings.Contains(f.Fix, "Create ResourceFlavors h100, on-demand") {
+		t.Errorf("fix %q", f.Fix)
+	}
+	// Flavors that could not be read: Kueue's condition names them.
+	s.ResourceFlavors = nil
+	s.Gaps = []snapshot.Gap{{Resource: "resourceflavors.kueue.x-k8s.io", Error: "forbidden"}}
+	expect(t, only(t, Diagnose(s)), "KD471", "Job shop/train", "it counts quota in ResourceFlavor a100, which the cluster does not have")
+	// Every flavor exists and the queue is active: the Job only waits.
+	s = kueueJob("")
+	s.ClusterQueues[0].Spec.ResourceGroups = []kube.ResourceGroup{{Flavors: []kube.FlavorQuotas{{Name: "spot"}}}}
+	s.ResourceFlavors = []kube.ResourceFlavor{spot}
+	expect(t, only(t, Diagnose(s)), "KD187", "Job shop/train", "waited 20m0s for Kueue to admit it")
+}

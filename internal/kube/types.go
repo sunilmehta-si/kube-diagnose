@@ -1447,17 +1447,7 @@ func (w QueuedWorkload) Owner() (OwnerReference, bool) {
 type ClusterQueue struct {
 	Metadata ObjectMeta `json:"metadata"`
 	Spec     struct {
-		ResourceGroups []struct {
-			CoveredResources []string `json:"coveredResources,omitempty"`
-			Flavors          []struct {
-				Name      string `json:"name"`
-				Resources []struct {
-					Name           string  `json:"name"`
-					NominalQuota   string  `json:"nominalQuota,omitempty"`
-					BorrowingLimit *string `json:"borrowingLimit,omitempty"`
-				} `json:"resources,omitempty"`
-			} `json:"flavors,omitempty"`
-		} `json:"resourceGroups,omitempty"`
+		ResourceGroups []ResourceGroup `json:"resourceGroups,omitempty"`
 		// NamespaceSelector nil admits from no namespace; the empty selector admits from all.
 		NamespaceSelector *LabelSelector `json:"namespaceSelector,omitempty"`
 		StopPolicy        string         `json:"stopPolicy,omitempty"`
@@ -1471,6 +1461,22 @@ type ClusterQueue struct {
 		PendingWorkloads  int32       `json:"pendingWorkloads,omitempty"`
 		AdmittedWorkloads int32       `json:"admittedWorkloads,omitempty"`
 	} `json:"status"`
+}
+
+// ResourceGroup is a set of resources a ClusterQueue gives quota for together, in each of its flavors in turn.
+type ResourceGroup struct {
+	CoveredResources []string       `json:"coveredResources,omitempty"`
+	Flavors          []FlavorQuotas `json:"flavors,omitempty"`
+}
+
+// FlavorQuotas is a ClusterQueue's quota in one ResourceFlavor.
+type FlavorQuotas struct {
+	Name      string `json:"name"`
+	Resources []struct {
+		Name           string  `json:"name"`
+		NominalQuota   string  `json:"nominalQuota,omitempty"`
+		BorrowingLimit *string `json:"borrowingLimit,omitempty"`
+	} `json:"resources,omitempty"`
 }
 
 // ResourceFlavor is a kind of node Kueue's quota is counted in: the labels its nodes carry, which Kueue adds to an
