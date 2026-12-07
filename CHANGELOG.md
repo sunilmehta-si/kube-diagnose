@@ -28,6 +28,8 @@
     how often it has happened (KD480);
   - a Job that Kueue preempted, with why (priority in the queue, quota reclaimed in the cohort, fair sharing) and
     which Job got the quota (KD481);
+  - a Job whose quota is reserved and which an admission check still holds, with each check, its state and its
+    message (KD482);
 
 ### Changed
 

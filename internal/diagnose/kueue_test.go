@@ -383,3 +383,29 @@ func TestKueuePreemptedTheJob(t *testing.T) {
 		t.Errorf("names a preemptor it did not read: %s", f.Cause)
 	}
 }
+
+func TestAnAdmissionCheckHoldsTheJob(t *testing.T) {
+	s := kueueJob("")
+	w := &s.QueuedWorkloads[0]
+	w.Status.Conditions = []kube.Condition{{Type: "QuotaReserved", Status: "True", Reason: "QuotaReserved"}, {Type: "Admitted", Status: "False", Reason: "UnsatisfiedChecks"}}
+	if err := json.Unmarshal([]byte(`[{"name":"scale-up","state":"Pending","message":"Waiting for resources. Additional information: Provisioning Request wasn't provisioned."},{"name":"budget","state":"Ready"}]`), &w.Status.AdmissionChecks); err != nil {
+		t.Fatal(err)
+	}
+	f := only(t, Diagnose(s))
+	expect(t, f, "KD482", "Job shop/train", "Job train has its quota: Kueue reserved it in ClusterQueue gpus", "every admission check of the ClusterQueue is Ready, and one is not: scale-up is Pending (Waiting for resources. Additional information: Provisioning Request wasn't provisioned)")
+	if strings.Contains(f.Cause, "budget") || !strings.Contains(f.Fix, "kubectl get provisioningrequests -n shop") {
+		t.Errorf("cause %q fix %q", f.Cause, f.Fix)
+	}
+	// The check asked for a retry: the quota is gone again.
+	w.Status.Conditions = []kube.Condition{{Type: "QuotaReserved", Status: "False", Reason: "Pending"},
+		{Type: "Evicted", Status: "True", Reason: "AdmissionCheck", Message: "Evicted due to At least one admission check is false"}}
+	w.Status.AdmissionChecks[0].State = "Retry"
+	f = only(t, Diagnose(s))
+	expect(t, f, "KD482", "Job shop/train", "had its quota reserved and lost it again", "Kueue says: Evicted due to At least one admission check is false", "scale-up is Retry")
+	// Every check Ready and the Workload admitted: nothing to say here.
+	w.Status.Conditions = []kube.Condition{{Type: "QuotaReserved", Status: "True"}, {Type: "Admitted", Status: "True"}}
+	w.Status.AdmissionChecks[0].State = "Ready"
+	if f = only(t, Diagnose(s)); f.Rule == "KD482" {
+		t.Errorf("an admitted Workload: %s", f.Cause)
+	}
+}

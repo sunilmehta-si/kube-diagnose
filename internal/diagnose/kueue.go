@@ -47,6 +47,7 @@ type kueueWait struct {
 var kueueRules = []func(*kueueWait) *Finding{
 	deactivatedWorkload,
 	podsReadyTimeout,
+	admissionCheckHolds,
 	missingClusterQueue,
 	stoppedQueue,
 	missingFlavor,
@@ -688,6 +689,65 @@ func preemptedWorkload(k *kueueWait) *Finding {
 		Command: cmdGet(resWorkload, ns, name, `{.status.conditions[?(@.type=="Preempted")]}{" "}{.status.conditions[?(@.type=="Evicted")].message}`)},
 		k.lqEvidence())
 	return &Finding{Rule: "KD481", Title: "Kueue preempted the Job", Severity: Warning, Object: k.obj, Cause: cause, Evidence: ev, Fix: fix}
+}
+
+// admissionCheckHolds is KD482: Kueue has reserved quota for the Job and still does not start it, because an
+// admission check of the ClusterQueue has not said Ready. The check's controller (a ProvisioningRequest waiting for
+// the cluster autoscaler, MultiKueue waiting for a worker cluster) is where the Job is held, not the quota.
+func admissionCheckHolds(k *kueueWait) *Finding {
+	if !k.hasW {
+		return nil
+	}
+	ns, name := k.w.Metadata.Namespace, k.w.Metadata.Name
+	if a, ok := kube.FindCondition(k.w.Status.Conditions, "Admitted"); ok && a.Status == "True" {
+		return nil
+	}
+	var waiting []string
+	for _, c := range k.w.Status.AdmissionChecks {
+		if c.State == "Ready" || c.State == "" {
+			continue
+		}
+		one := fmt.Sprintf("%s is %s", c.Name, c.State)
+		if c.Message != "" {
+			one += " (" + strings.TrimSuffix(c.Message, ".") + ")"
+		}
+		waiting = append(waiting, one)
+	}
+	sort.Strings(waiting)
+	q, reserved := kube.FindCondition(k.w.Status.Conditions, "QuotaReserved")
+	reserved = reserved && q.Status == "True"
+	ev, retried := k.evicted()
+	retried = retried && ev.Reason == "AdmissionCheck"
+	var cause string
+	switch {
+	case reserved && len(waiting) > 0:
+		cause = fmt.Sprintf("%s %s has its quota: Kueue reserved it in ClusterQueue %s. It stays suspended because Kueue admits a workload only when every admission check of the ClusterQueue is Ready, and %s: %s", k.obj.Kind, k.obj.Name, k.lq.Spec.ClusterQueue,
+			checksNotReady(len(waiting)), strings.Join(waiting, "; "))
+	case retried:
+		cause = fmt.Sprintf("%s %s had its quota reserved and lost it again: an admission check of ClusterQueue %s asked Kueue to retry, so Kueue evicted the Workload and queued it again", k.obj.Kind, k.obj.Name, k.lq.Spec.ClusterQueue)
+		if ev.Message != "" {
+			cause += ". Kueue says: " + strings.TrimSuffix(ev.Message, ".")
+		}
+		if len(waiting) > 0 {
+			cause += "; " + strings.Join(waiting, "; ")
+		}
+	default:
+		return nil
+	}
+	fix := fmt.Sprintf("The quota is not what holds the Job; the check is. Read the check's message above and the check's own objects: for a ProvisioningRequest check, kubectl get provisioningrequests%s shows whether the cluster autoscaler can add the nodes (a Failed request names why: no node group fits, a cloud quota); for MultiKueue, the worker cluster must be reachable and have the same queue. The AdmissionCheck names its controller: kubectl get admissionchecks.kueue.x-k8s.io.", nsFlag(ns))
+	out := append([]Evidence{}, k.ev...)
+	out = append(out, Evidence{Object: k.w.Ref(), What: "Workload " + name + ": " + strings.Join(waiting, "; "), Detail: ev.Message,
+		Command: cmdGet(resWorkload, ns, name, `{range .status.admissionChecks[*]}{.name}{" "}{.state}{" "}{.message}{"\n"}{end}`)},
+		k.lqEvidence())
+	return &Finding{Rule: "KD482", Title: "An admission check holds the Job", Severity: Warning, Object: k.obj, Cause: cause, Evidence: out, Fix: fix}
+}
+
+// checksNotReady counts the checks that hold a workload: "one is not", "2 are not".
+func checksNotReady(n int) string {
+	if n == 1 {
+		return "one is not"
+	}
+	return fmt.Sprintf("%d are not", n)
 }
 
 // times writes a count of occurrences: once, twice, 3 times.
