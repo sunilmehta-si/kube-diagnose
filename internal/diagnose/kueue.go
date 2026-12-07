@@ -46,6 +46,9 @@ type kueueWait struct {
 	ev []Evidence
 	// pod is set when the object is a pod Kueue holds behind its scheduling gate, not a suspended Job.
 	pod *kube.Pod
+	// cqUnread is set when the ClusterQueues could not be read, as for a user with rights in one namespace only: cq
+	// then has the queue's name alone, and what Kueue wrote on the Workload and the LocalQueue is all there is.
+	cqUnread bool
 }
 
 // kueueRules are tried in order: what makes the queue unusable before what makes this Workload not fit.
@@ -56,6 +59,7 @@ var kueueRules = []func(*kueueWait) *Finding{
 	admissionCheckHolds,
 	missingClusterQueue,
 	stoppedQueue,
+	unreadClusterQueue,
 	missingFlavor,
 	inactiveClusterQueue,
 	namespaceNotAdmitted,
@@ -77,6 +81,7 @@ func kueueHold(ix *index, obj kube.Ref, queue string, held time.Duration, ev []E
 var kueuePodRules = []func(*kueueWait) *Finding{
 	missingClusterQueue,
 	stoppedQueue,
+	unreadClusterQueue,
 	missingFlavor,
 	inactiveClusterQueue,
 	namespaceNotAdmitted,
@@ -99,6 +104,10 @@ func kueueReason(ix *index, obj kube.Ref, pod *kube.Pod, queue string, held time
 	}
 	k := &kueueWait{ix: ix, obj: obj, held: held, lq: lq, ev: ev, pod: pod}
 	k.cq, k.hasCQ = clusterQueue(ix, lq.Spec.ClusterQueue)
+	if !k.hasCQ && ix.s.KueueAPI == "served" && !ix.read(resClusterQueue) {
+		k.cqUnread = true
+		k.cq.Metadata.Name = lq.Spec.ClusterQueue
+	}
 	if k.w, k.hasW = workloadOf(ix, obj); k.hasW {
 		if c, ok := kube.FindCondition(k.w.Status.Conditions, "QuotaReserved"); ok && c.Status == "False" {
 			k.said = c.Message
@@ -163,6 +172,18 @@ func (k *kueueWait) requests() string {
 	return "its pods request"
 }
 
+// hasQueue reports whether the ClusterQueue is known at least by name: read, or named by the LocalQueue while the
+// ClusterQueues could not be read.
+func (k *kueueWait) hasQueue() bool { return k.hasCQ || k.cqUnread }
+
+// unreadOr is what the ClusterQueue shows, or, when it could not be read, that it could not.
+func (k *kueueWait) unreadOr(what string) string {
+	if k.cqUnread {
+		return "ClusterQueue " + k.cq.Metadata.Name + " could not be read here (reading ClusterQueues takes a cluster-wide right); someone who can read it sees"
+	}
+	return what
+}
+
 // lqEvidence is the LocalQueue and the ClusterQueue it names.
 func (k *kueueWait) lqEvidence() Evidence {
 	return Evidence{Object: kube.Ref{Kind: "LocalQueue", Namespace: k.lq.Metadata.Namespace, Name: k.lq.Metadata.Name},
@@ -193,6 +214,8 @@ func missingClusterQueue(k *kueueWait) *Finding {
 	what := "the cluster has no ClusterQueues"
 	if len(have) > 0 {
 		what = "the cluster's ClusterQueues: " + strings.Join(have, ", ")
+	} else if k.cqUnread {
+		what = "the ClusterQueues could not be read here; Kueue itself says the queue does not exist"
 	}
 	listEv := Evidence{Object: kube.Ref{Kind: "ClusterQueue", Name: "*"}, What: what, Command: "kubectl get " + resClusterQueue}
 	if near := nearestName(name, have); near != "" {
@@ -469,7 +492,7 @@ func covered(cq kube.ClusterQueue) []string {
 // up for cpu or GPUs alone) keeps the Job out for ever, however much of the rest is free.
 func resourceNotCovered(k *kueueWait) *Finding {
 	m := reNotCovered.FindStringSubmatch(k.said)
-	if m == nil || !k.hasCQ {
+	if m == nil || !k.hasQueue() {
 		return nil
 	}
 	res, cq, have := m[1], k.cq.Metadata.Name, covered(k.cq)
@@ -484,7 +507,7 @@ func resourceNotCovered(k *kueueWait) *Finding {
 	}
 	fix := fmt.Sprintf("Add %s to a resource group of ClusterQueue %s: to spec.resourceGroups[].coveredResources, with a nominalQuota for it in every flavor of that group. Or drop the request from %s if it is not meant. A resource Kueue should never count (a device plugin's by-product, say) goes in the Kueue configuration's resources.excludeResourcePrefixes.", res, cq, k.itsPods())
 	return k.finding("KD475", "Job requests a resource its ClusterQueue has no quota for", Critical, cause, fix, k.lqEvidence(),
-		Evidence{Object: kube.Ref{Kind: "ClusterQueue", Name: cq}, What: "the resources ClusterQueue " + cq + " covers: " + orNone(strings.Join(have, ", ")),
+		Evidence{Object: kube.Ref{Kind: "ClusterQueue", Name: cq}, What: k.unreadOr("the resources ClusterQueue " + cq + " covers: " + orNone(strings.Join(have, ", "))),
 			Command: cmdGet(resClusterQueue, "", cq, `{.spec.resourceGroups[*].coveredResources}`)})
 }
 
@@ -518,7 +541,7 @@ func cohort(cq kube.ClusterQueue) string {
 // else running, its own quota and what it may borrow together, in every flavor. No waiting helps: it never fits.
 func exceedsMaxQuota(k *kueueWait) *Finding {
 	all := reExceedsMax.FindAllStringSubmatch(k.said, -1)
-	if len(all) == 0 || !k.hasCQ || strings.Contains(k.said, "insufficient unused quota") {
+	if len(all) == 0 || !k.hasQueue() || strings.Contains(k.said, "insufficient unused quota") {
 		return nil // an "unused quota" part means some flavor could fit once others finish
 	}
 	cq := k.cq.Metadata.Name
@@ -586,7 +609,7 @@ func holders(ix *index, cq string) []string {
 // is the ordinary wait, said with what is short and what holds it.
 func quotaInUse(k *kueueWait) *Finding {
 	all := reQuotaInUse.FindAllStringSubmatch(k.said, -1)
-	if len(all) == 0 || !k.hasCQ {
+	if len(all) == 0 || !k.hasQueue() {
 		return nil
 	}
 	cq := k.cq.Metadata.Name
@@ -613,7 +636,7 @@ func quotaInUse(k *kueueWait) *Finding {
 		fix = fmt.Sprintf("The pod starts when admitted workloads finish and free the quota. To run it sooner: delete workloads that hold quota and are done or stuck, raise ClusterQueue %s's nominalQuota if the nodes have room, or give the pod a WorkloadPriorityClass (label kueue.x-k8s.io/priority-class on its template) in a queue whose spec.preemption lets higher priority preempt. A Deployment or StatefulSet that should always run belongs in a queue with quota set aside for it.", cq)
 	}
 	return k.finding("KD477", "ClusterQueue's quota is in use", Warning, cause, fix, k.lqEvidence(),
-		Evidence{Object: kube.Ref{Kind: "ClusterQueue", Name: cq}, What: fmt.Sprintf("ClusterQueue %s: %d admitted, %d pending", cq, k.cq.Status.AdmittedWorkloads, k.cq.Status.PendingWorkloads),
+		Evidence{Object: kube.Ref{Kind: "ClusterQueue", Name: cq}, What: k.unreadOr(fmt.Sprintf("ClusterQueue %s: %d admitted, %d pending", cq, k.cq.Status.AdmittedWorkloads, k.cq.Status.PendingWorkloads)),
 			Command: cmdGet(resClusterQueue, "", cq, `{.status.admittedWorkloads}{" admitted, "}{.status.pendingWorkloads}{" pending; usage: "}{.status.flavorsUsage}`)},
 		Evidence{Object: kube.Ref{Kind: "Workload", Namespace: k.obj.Namespace, Name: "*"}, What: "the namespace's Workloads, with the ClusterQueue that admitted each",
 			Command: "kubectl get " + resWorkload + nsFlag(k.obj.Namespace)})
@@ -652,7 +675,7 @@ func (k *kueueWait) podTemplateOf() (kube.PodSpec, bool) {
 // pods do not tolerate a flavor's taint, or select nodes its labels rule out. Waiting changes nothing.
 func flavorDoesNotFit(k *kueueWait) *Finding {
 	taints, affinity := reFlavorTaint.FindAllStringSubmatch(k.said, -1), reFlavorAffinity.FindAllStringSubmatch(k.said, -1)
-	if len(taints)+len(affinity) == 0 || !k.hasCQ || strings.Contains(k.said, "insufficient unused quota") {
+	if len(taints)+len(affinity) == 0 || !k.hasQueue() || strings.Contains(k.said, "insufficient unused quota") {
 		return nil // a flavor that only lacks quota will take the Job later
 	}
 	cq := k.cq.Metadata.Name
@@ -1009,6 +1032,35 @@ func waitingWorkload(ix *index, w kube.QueuedWorkload) *Finding {
 	return &Finding{Rule: "KD484", Title: "Kueue has not admitted the workload", Severity: Warning, Object: obj, Evidence: ev,
 		Cause: fmt.Sprintf("%s %s has waited %s for Kueue to admit it from LocalQueue %s, and stays suspended until then. Kueue says, on Workload %s: %s", owner.Kind, owner.Name, held, w.Spec.QueueName, name, strings.TrimSuffix(c.Message, ".")),
 		Fix:   fmt.Sprintf("Correct what Kueue's message names. kubectl describe %s %s%s shows the Workload's events, and the LocalQueue and its ClusterQueue (kubectl get %s%s, kubectl get %s) show whether the queue is active and has quota.", resWorkload, name, nsFlag(ns), resLocalQueue, nsFlag(ns), resClusterQueue)}
+}
+
+// unreadClusterQueue covers the two states of a ClusterQueue that only the ClusterQueue explains, for a run that
+// could not read ClusterQueues: Kueue says on the Workload and the LocalQueue that the queue is inactive, or that it
+// does not take the namespace, and the finding says who can see why.
+func unreadClusterQueue(k *kueueWait) *Finding {
+	if !k.cqUnread {
+		return nil
+	}
+	cq, lq := k.cq.Metadata.Name, k.lq.Metadata.Name
+	lqActive, _ := kube.FindCondition(k.lq.Status.Conditions, "Active")
+	ask := fmt.Sprintf("This run could not read ClusterQueues, which are cluster-wide. Someone who can should run: kubectl get %s %s -o yaml.", resClusterQueue, cq)
+	switch {
+	case strings.Contains(k.said, "namespace doesn't match"):
+		cause := fmt.Sprintf("%s, and its ClusterQueue %s does not admit from namespace %s: the queue's namespaceSelector does not match the namespace's labels", k.waits(), cq, k.obj.Namespace)
+		fix := fmt.Sprintf("%s Its spec.namespaceSelector says which labels namespace %s needs; label the namespace to match, or point LocalQueue %s at a ClusterQueue that admits from it.", ask, k.obj.Namespace, lq)
+		return k.finding("KD474", "ClusterQueue does not admit from the namespace", Critical, cause, fix, k.lqEvidence(),
+			Evidence{Object: kube.Ref{Kind: "Namespace", Name: k.obj.Namespace}, What: "the labels of namespace " + k.obj.Namespace, Command: cmdGet("namespace", "", k.obj.Namespace, `{.metadata.labels}`)})
+	case strings.Contains(k.said, "ClusterQueue "+cq+" is inactive") || lqActive.Status == "False" && lqActive.Reason == "ClusterQueueIsInactive":
+		cause := fmt.Sprintf("%s, and its ClusterQueue %s is inactive, so Kueue admits nothing from it; the reason is on the ClusterQueue's Active condition (a ResourceFlavor or AdmissionCheck it names is missing, or it is stopped)", k.waits(), cq)
+		fix := ask + " Its Active condition names what to correct; the queue admits what waits as soon as the condition is True."
+		ev := []Evidence{k.lqEvidence()}
+		if lqActive.Status == "False" {
+			ev = append(ev, Evidence{Object: kube.Ref{Kind: "LocalQueue", Namespace: k.lq.Metadata.Namespace, Name: lq}, What: "LocalQueue " + lq + " is not active: " + lqActive.Reason, Detail: lqActive.Message,
+				Command: cmdGet(resLocalQueue, k.lq.Metadata.Namespace, lq, `{.status.conditions[?(@.type=="Active")]}`)})
+		}
+		return k.finding("KD473", "ClusterQueue is inactive", Critical, cause, fix, ev...)
+	}
+	return nil
 }
 
 // times writes a count of occurrences: once, twice, 3 times.

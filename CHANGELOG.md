@@ -35,6 +35,9 @@
     without managing the kind (KD483);
   - a JobSet, RayJob or other job of a kind the tool does not read that waits for Kueue: found from its Workload and
     reported on the owner, with the reason a Job would get or Kueue's own sentence (KD484).
+  With rights in one namespace only, where ClusterQueues, ResourceFlavors and AdmissionChecks cannot be read, the
+  same rules work from what Kueue wrote on the Workload and the LocalQueue, claim nothing about the queue they did
+  not see, and say what someone with cluster-wide read access should look at.
 
 ### Changed
 - The fault suite's cluster now runs Kueue (v0.20.7, pinned by checksum and image digest), so the scenario of a Job

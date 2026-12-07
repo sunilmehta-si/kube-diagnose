@@ -686,3 +686,49 @@ func TestNodeSelectorFromAKueueFlavor(t *testing.T) {
 		t.Errorf("%s: %s", f.Rule, f.Cause)
 	}
 }
+
+// With rights in one namespace only, the ClusterQueues cannot be read. What Kueue wrote in the namespace still says
+// which case it is. The messages are those Kueue v0.20.7 wrote in the fault suite's cluster.
+func TestKueueReasonsWithoutReadingClusterQueues(t *testing.T) {
+	unread := func(said string) *snapshot.Snapshot {
+		s := kueueJob(said)
+		s.ClusterQueues, s.ResourceFlavors = nil, nil
+		s.Gaps = []snapshot.Gap{{Resource: "clusterqueues.kueue.x-k8s.io", Error: "forbidden"}, {Resource: "resourceflavors.kueue.x-k8s.io", Error: "forbidden"}}
+		return s
+	}
+	// Inactive: said on the Workload, and on the LocalQueue.
+	s := unread("ClusterQueue gpus is inactive")
+	s.LocalQueues[0].Status.Conditions = []kube.Condition{{Type: "Active", Status: "False", Reason: "ClusterQueueIsInactive", Message: "Can't submit new workloads to clusterQueue"}}
+	f := only(t, Diagnose(s))
+	expect(t, f, "KD473", "Job shop/train", "its ClusterQueue gpus is inactive, so Kueue admits nothing from it", "the reason is on the ClusterQueue's Active condition")
+	if !strings.Contains(f.Fix, "This run could not read ClusterQueues") || !strings.Contains(f.Fix, "kubectl get clusterqueues.kueue.x-k8s.io gpus -o yaml") {
+		t.Errorf("fix %q", f.Fix)
+	}
+	// The namespace is not selected.
+	f = only(t, Diagnose(unread("workload namespace doesn't match ClusterQueue selector")))
+	expect(t, f, "KD474", "Job shop/train", "its ClusterQueue gpus does not admit from namespace shop")
+	// Quota in use: the Workload's message has the numbers; the queue's counts are not claimed.
+	f = only(t, Diagnose(unread("couldn't assign flavors to pod set main: insufficient unused quota for cpu in flavor default, 200m more needed")))
+	expect(t, f, "KD477", "Job shop/train", "ClusterQueue gpus has no unused quota for it: it needs 200m more cpu in flavor default")
+	for _, e := range f.Evidence {
+		if strings.Contains(e.What, "0 admitted") {
+			t.Errorf("counts of a queue that was not read: %+v", e)
+		}
+	}
+	// More than the queue can give, a resource without quota, a taint: each from the message alone.
+	f = only(t, Diagnose(unread("couldn't assign flavors to pod set main: insufficient quota for cpu in flavor default, previously considered podsets requests (0) + current podset request (4) > maximum capacity (2)")))
+	expect(t, f, "KD476", "Job shop/train", "4 of cpu in flavor default, where the queue can give at most 2")
+	f = only(t, Diagnose(unread("couldn't assign flavors to pod set main: resource memory unavailable in ClusterQueue")))
+	expect(t, f, "KD475", "Job shop/train", "its pods request memory, which ClusterQueue gpus has no quota for")
+	if strings.Contains(f.Cause, "no resource groups") || strings.Contains(f.Evidence[len(f.Evidence)-1].What, "covers: none") {
+		t.Errorf("says what an unread queue covers: %s %+v", f.Cause, f.Evidence)
+	}
+	f = only(t, Diagnose(unread("couldn't assign flavors to pod set main: untolerated taint {dedicated gpu NoSchedule <nil>} in flavor a100")))
+	expect(t, f, "KD478", "Job shop/train", "flavor a100 has a taint the pods do not tolerate")
+	// The queue does not exist: Kueue says so, and no list of queues is claimed.
+	f = only(t, Diagnose(unread("ClusterQueue gpus doesn't exist")))
+	expect(t, f, "KD470", "Job shop/train", "the cluster has no ClusterQueue gpus")
+	if last := f.Evidence[len(f.Evidence)-1]; !strings.Contains(last.What, "could not be read here") {
+		t.Errorf("evidence %+v", last)
+	}
+}
