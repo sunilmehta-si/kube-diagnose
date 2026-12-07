@@ -2,6 +2,7 @@ package diagnose
 
 import (
 	"fmt"
+	"regexp"
 	"slices"
 	"sort"
 	"strings"
@@ -49,6 +50,7 @@ var kueueRules = []func(*kueueWait) *Finding{
 	missingFlavor,
 	inactiveClusterQueue,
 	namespaceNotAdmitted,
+	resourceNotCovered,
 }
 
 // kueueHold says why Kueue has not admitted the object that names LocalQueue queue, from the queues and the
@@ -308,6 +310,46 @@ func namespaceNotAdmitted(k *kueueWait) *Finding {
 	return k.finding("KD474", "ClusterQueue does not admit from the namespace", Critical, cause, fix, k.lqEvidence(),
 		Evidence{Object: kube.Ref{Kind: "ClusterQueue", Name: cq}, What: "ClusterQueue " + cq + "'s namespaceSelector", Command: cmdGet(resClusterQueue, "", cq, `{.spec.namespaceSelector}`)},
 		Evidence{Object: kube.Ref{Kind: "Namespace", Name: ns}, What: "the labels of namespace " + ns, Command: cmdGet("namespace", "", ns, `{.metadata.labels}`)})
+}
+
+// reNotCovered is Kueue finding no resource group of the ClusterQueue for a resource the Workload requests.
+var reNotCovered = regexp.MustCompile(`resource (\S+) unavailable in ClusterQueue`)
+
+// covered lists the resources the ClusterQueue has quota for, in the order it lists them.
+func covered(cq kube.ClusterQueue) []string {
+	var out []string
+	for _, g := range cq.Spec.ResourceGroups {
+		for _, r := range g.CoveredResources {
+			if !slices.Contains(out, r) {
+				out = append(out, r)
+			}
+		}
+	}
+	return out
+}
+
+// resourceNotCovered is KD475: the Job requests a resource the ClusterQueue gives no quota for. Kueue counts every
+// resource a pod requests, so one request outside the queue's coveredResources (memory, most often, in a queue set
+// up for cpu or GPUs alone) keeps the Job out for ever, however much of the rest is free.
+func resourceNotCovered(k *kueueWait) *Finding {
+	m := reNotCovered.FindStringSubmatch(k.said)
+	if m == nil || !k.hasCQ {
+		return nil
+	}
+	res, cq, have := m[1], k.cq.Metadata.Name, covered(k.cq)
+	if slices.Contains(have, res) {
+		return nil // the queue was changed since Kueue last looked
+	}
+	cause := fmt.Sprintf("%s, and its pods request %s, which ClusterQueue %s has no quota for: Kueue counts every resource a pod requests, and admits a workload only when each is covered", k.waits(), res, cq)
+	if len(have) > 0 {
+		cause += fmt.Sprintf("; the queue covers %s", strings.Join(have, ", "))
+	} else if k.ix.read(resClusterQueue) {
+		cause += "; the queue has no resource groups at all"
+	}
+	fix := fmt.Sprintf("Add %s to a resource group of ClusterQueue %s: to spec.resourceGroups[].coveredResources, with a nominalQuota for it in every flavor of that group. Or drop the request from the Job's pods if it is not meant. A resource Kueue should never count (a device plugin's by-product, say) goes in the Kueue configuration's resources.excludeResourcePrefixes.", res, cq)
+	return k.finding("KD475", "Job requests a resource its ClusterQueue has no quota for", Critical, cause, fix, k.lqEvidence(),
+		Evidence{Object: kube.Ref{Kind: "ClusterQueue", Name: cq}, What: "the resources ClusterQueue " + cq + " covers: " + orNone(strings.Join(have, ", ")),
+			Command: cmdGet(resClusterQueue, "", cq, `{.spec.resourceGroups[*].coveredResources}`)})
 }
 
 func localQueue(ix *index, ns, name string) (kube.LocalQueue, bool) {

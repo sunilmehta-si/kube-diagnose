@@ -197,3 +197,19 @@ func TestClusterQueueDoesNotAdmitFromTheNamespace(t *testing.T) {
 		t.Errorf("fix %q", f.Fix)
 	}
 }
+
+func TestJobRequestsAResourceItsClusterQueueHasNoQuotaFor(t *testing.T) {
+	s := kueueJob("couldn't assign flavors to pod set main: resource memory unavailable in ClusterQueue")
+	s.ClusterQueues[0].Spec.ResourceGroups = []kube.ResourceGroup{{CoveredResources: []string{"cpu", "nvidia.com/gpu"}, Flavors: []kube.FlavorQuotas{{Name: "a100"}}}}
+	f := only(t, Diagnose(s))
+	expect(t, f, "KD475", "Job shop/train", "its pods request memory, which ClusterQueue gpus has no quota for", "admits a workload only when each is covered", "the queue covers cpu, nvidia.com/gpu")
+	if f.Severity != Critical || !strings.Contains(f.Fix, "Add memory to a resource group of ClusterQueue gpus") || !strings.Contains(f.Fix, "excludeResourcePrefixes") {
+		t.Errorf("%s fix %q", f.Severity, f.Fix)
+	}
+	if e := f.Evidence[len(f.Evidence)-1]; e.What != "the resources ClusterQueue gpus covers: cpu, nvidia.com/gpu" || !strings.Contains(e.Command, "coveredResources") {
+		t.Errorf("evidence %+v", e)
+	}
+	// The queue covers it by now: Kueue's message is stale, and the Job only waits.
+	s.ClusterQueues[0].Spec.ResourceGroups[0].CoveredResources = []string{"cpu", "memory", "nvidia.com/gpu"}
+	expect(t, only(t, Diagnose(s)), "KD187", "Job shop/train")
+}

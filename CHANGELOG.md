@@ -15,6 +15,7 @@
     or because it is being deleted (KD473);
   - a ClusterQueue whose namespaceSelector does not select the namespace, or that has none and so selects no
     namespace, with the label to add (KD474);
+  - a Job whose pods request a resource the ClusterQueue has no quota for, with what the queue covers (KD475);
 
 ### Changed
 
