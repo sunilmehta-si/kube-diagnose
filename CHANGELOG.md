@@ -32,6 +32,8 @@
     message (KD482);
 
 ### Changed
+- KD187, a Job that waits for Kueue for a reason no rule here knows, now quotes what Kueue wrote on the Job's
+  Workload and gives that Workload as evidence, in place of a list of the namespace's Workloads.
 
 ## [0.24.0] - 2026-12-06
 

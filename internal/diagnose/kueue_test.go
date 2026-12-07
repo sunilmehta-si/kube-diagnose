@@ -409,3 +409,18 @@ func TestAnAdmissionCheckHoldsTheJob(t *testing.T) {
 		t.Errorf("an admitted Workload: %s", f.Cause)
 	}
 }
+
+func TestASuspendedJobQuotesWhatKueueSaidWhenNoRuleKnowsTheReason(t *testing.T) {
+	s := kueueJob("Workload no longer fits after processing another workload")
+	f := only(t, Diagnose(s))
+	expect(t, f, "KD187", "Job shop/train", "has waited 20m0s for Kueue to admit it from LocalQueue team-a", "Kueue says, on Workload job-train-0a1b2: Workload no longer fits after processing another workload")
+	last := f.Evidence[len(f.Evidence)-1]
+	if last.Object.Name != "job-train-0a1b2" || !strings.Contains(last.Command, "job-train-0a1b2") || last.Detail == "" {
+		t.Errorf("evidence should be the Workload itself: %+v", last)
+	}
+	// Nothing written yet: the general finding stands as it was.
+	f = only(t, Diagnose(kueueJob("")))
+	if f.Rule != "KD187" || strings.Contains(f.Cause, "Kueue says") {
+		t.Errorf("%s: %s", f.Rule, f.Cause)
+	}
+}

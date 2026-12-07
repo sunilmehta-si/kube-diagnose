@@ -750,6 +750,26 @@ func checksNotReady(n int) string {
 	return fmt.Sprintf("%d are not", n)
 }
 
+// kueueSaid adds to a finding on a waiting object what Kueue wrote on its Workload, when no rule here knew the
+// reason: Kueue's own sentence is better than "read the Workload".
+func kueueSaid(ix *index, obj kube.Ref, f *Finding) {
+	w, ok := workloadOf(ix, obj)
+	if !ok {
+		return
+	}
+	c, ok := kube.FindCondition(w.Status.Conditions, "QuotaReserved")
+	if !ok || c.Status != "False" || c.Message == "" {
+		return
+	}
+	f.Cause += fmt.Sprintf(". Kueue says, on Workload %s: %s", w.Metadata.Name, strings.TrimSuffix(c.Message, "."))
+	for i, e := range f.Evidence {
+		if e.Object.Kind == "Workload" && e.Object.Name == "*" {
+			f.Evidence[i] = Evidence{Object: w.Ref(), What: "Workload " + w.Metadata.Name + " has no quota reserved: " + c.Reason, Detail: c.Message,
+				Command: cmdGet(resWorkload, w.Metadata.Namespace, w.Metadata.Name, `{.status.conditions}`)}
+		}
+	}
+}
+
 // times writes a count of occurrences: once, twice, 3 times.
 func times(n int) string {
 	switch n {

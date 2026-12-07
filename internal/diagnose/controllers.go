@@ -335,6 +335,7 @@ func suspendedJob(ix *index, j kube.Job) *Finding {
 		if kf := kueueHold(ix, j.Ref(), q, held, ev); kf != nil {
 			return kf
 		}
+		kueueSaid(ix, j.Ref(), f)
 		switch {
 		case ix.s.KueueAPI == "absent":
 			f.Severity = Critical
