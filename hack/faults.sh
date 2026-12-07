@@ -65,6 +65,25 @@ kubectl --kubeconfig "$work/kubeconfig" apply --server-side -f "$work/gateway-ap
 kubectl --kubeconfig "$work/kubeconfig" wait --for condition=Established --timeout 120s \
   crd/gatewayclasses.gateway.networking.k8s.io crd/gateways.gateway.networking.k8s.io crd/httproutes.gateway.networking.k8s.io crd/grpcroutes.gateway.networking.k8s.io
 
+# Kueue goes in before the scenarios too, for those with a Job that waits in one of its queues. Its webhooks answer
+# for every pod and Job of the cluster from then on, so the suite waits until they do: a scenario applied earlier
+# would have its objects refused.
+[ -f "$work/kueue-$KUEUE_VERSION.yaml" ] || fetch "https://github.com/kubernetes-sigs/kueue/releases/download/$KUEUE_VERSION/manifests.yaml" "$KUEUE_SHA256" "$work/kueue-$KUEUE_VERSION.yaml"
+sed "s#image: registry.k8s.io/kueue/kueue:$KUEUE_VERSION\$#image: $KUEUE_IMAGE#" "$work/kueue-$KUEUE_VERSION.yaml" > "$work/kueue-pinned.yaml"
+grep -q "image: $KUEUE_IMAGE\$" "$work/kueue-pinned.yaml" || { echo "faults.sh: Kueue's manifest does not name the image $KUEUE_VERSION is pinned to" >&2; exit 1; }
+kubectl --kubeconfig "$work/kubeconfig" apply --server-side -f "$work/kueue-pinned.yaml" >/dev/null
+kubectl --kubeconfig "$work/kubeconfig" -n kueue-system rollout status deployment/kueue-controller-manager --timeout 300s >/dev/null
+kueue_ready=""
+for _ in $(seq 1 60); do
+  if printf 'apiVersion: kueue.x-k8s.io/v1beta2\nkind: ResourceFlavor\nmetadata:\n  name: kd-faults-probe\n' |
+    kubectl --kubeconfig "$work/kubeconfig" apply --dry-run=server -f - >/dev/null 2>&1; then
+    kueue_ready=yes
+    break
+  fi
+  sleep 2
+done
+[ -n "$kueue_ready" ] || { echo "faults.sh: Kueue's webhook did not answer within two minutes" >&2; exit 1; }
+
 make build
 gpt_args=()
 [ -n "$k8sgpt" ] && gpt_args=(--k8sgpt "$k8sgpt")
