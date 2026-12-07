@@ -1,0 +1,18 @@
+{
+  "namespace": "kd-kueue-clusterqueue-missing",
+  "description": "Job train waits in LocalQueue research, whose spec.clusterQueue is kd-research-gpu; the cluster's ClusterQueue is kd-research-gpus, so nothing holds quota for the queue and Kueue never admits the Job.",
+  "rule": "KD470",
+  "object": "Job/train",
+  "keywords": [
+    [
+      "ClusterQueue"
+    ],
+    [
+      "kd-research-gpu"
+    ],
+    [
+      "does not exist",
+      "no ClusterQueue"
+    ]
+  ]
+}
