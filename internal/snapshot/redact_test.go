@@ -561,3 +561,52 @@ func TestRedactRenamesWhatAClaimIsFilledFromAndALoadBalancerClass(t *testing.T) 
 		t.Errorf("%+v %+v", c.DataSource, red.Services[0].Spec.LoadBalancerClass)
 	}
 }
+
+// TestRedactCoversKueuesObjects: the names of queues, flavors, cohorts and Workloads go, in the objects and in what
+// Kueue wrote about them, and a message still names the queue by the pseudonym the queue itself got.
+func TestRedactCoversKueuesObjects(t *testing.T) {
+	var lq kube.LocalQueue
+	lq.Metadata = kube.ObjectMeta{Name: "team-payments", Namespace: "shop"}
+	lq.Spec.ClusterQueue = "payments-gpus"
+	var w kube.QueuedWorkload
+	w.Metadata = kube.ObjectMeta{Name: "job-fraud-model-7c2d1", Namespace: "shop", OwnerReferences: []kube.OwnerReference{{Kind: "Job", Name: "fraud-model"}}}
+	w.Spec.QueueName = "team-payments"
+	w.Status.Conditions = []kube.Condition{{Type: "QuotaReserved", Status: "False", Reason: "Inadmissible",
+		Message: "couldn't assign flavors to pod set main: insufficient unused quota for nvidia.com/gpu in flavor acme-a100, 2 more needed"}}
+	var cq kube.ClusterQueue
+	cq.Metadata.Name = "payments-gpus"
+	cq.Spec.CohortName = "acme-research"
+	cq.Spec.ResourceGroups = []kube.ResourceGroup{{CoveredResources: []string{"nvidia.com/gpu"}, Flavors: []kube.FlavorQuotas{{Name: "acme-a100"}, {Name: "acme-spot"}}}}
+	cq.Status.Conditions = []kube.Condition{{Type: "Active", Status: "False", Reason: "FlavorNotFound", Message: "Can't admit new workloads: references missing ResourceFlavor(s): acme-spot."}}
+	var rf kube.ResourceFlavor
+	rf.Metadata.Name = "acme-a100"
+	rf.Spec.NodeLabels = map[string]string{"pool": "acme-gpu-west"}
+	var job kube.Job
+	job.Metadata = kube.ObjectMeta{Name: "fraud-model", Namespace: "shop", Labels: map[string]string{"kueue.x-k8s.io/queue-name": "team-payments"}}
+	s := &Snapshot{SchemaVersion: SchemaVersion, Namespaces: []string{"shop"}, KueueAPI: "served", Jobs: []kube.Job{job},
+		LocalQueues: []kube.LocalQueue{lq}, QueuedWorkloads: []kube.QueuedWorkload{w}, ClusterQueues: []kube.ClusterQueue{cq}, ResourceFlavors: []kube.ResourceFlavor{rf}}
+	red, err := redactWithKey(s, []byte("k"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, _ := json.Marshal(red)
+	for _, name := range []string{"team-payments", "payments-gpus", "fraud-model", "acme-a100", "acme-spot", "acme-research", "acme-gpu-west"} {
+		if strings.Contains(string(b), name) {
+			t.Errorf("redacted snapshot still contains %q", name)
+		}
+	}
+	// What the rules join on still joins: the Workload's queue is the LocalQueue, its owner the Job, and Kueue's
+	// messages name the flavors by the names the flavors now have. The resource's name is no secret and stays.
+	rw, rcq := red.QueuedWorkloads[0], red.ClusterQueues[0]
+	flavor, missing := red.ResourceFlavors[0].Metadata.Name, rcq.Spec.ResourceGroups[0].Flavors[1].Name
+	if rw.Spec.QueueName != red.LocalQueues[0].Metadata.Name || rw.Metadata.OwnerReferences[0].Name != red.Jobs[0].Metadata.Name ||
+		red.LocalQueues[0].Spec.ClusterQueue != rcq.Metadata.Name || rcq.Spec.ResourceGroups[0].Flavors[0].Name != flavor {
+		t.Errorf("names no longer join: %s", b)
+	}
+	if m := rw.Status.Conditions[0].Message; !strings.Contains(m, "insufficient unused quota for nvidia.com/gpu in flavor "+flavor+", 2 more needed") {
+		t.Errorf("workload message %q", m)
+	}
+	if m := rcq.Status.Conditions[0].Message; !strings.Contains(m, "ResourceFlavor(s): "+missing+".") {
+		t.Errorf("cluster queue message %q", m)
+	}
+}

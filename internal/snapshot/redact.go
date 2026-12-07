@@ -360,6 +360,30 @@ func (r *redactor) collect(s *Snapshot) {
 		r.addName("lq", x.Metadata.Name)
 		r.addName("cq", x.Spec.ClusterQueue)
 	}
+	// Kueue's other objects: a Workload's name carries its Job's, and Kueue's messages on it name queues and flavors.
+	for _, x := range s.QueuedWorkloads {
+		r.addName("wl", x.Metadata.Name)
+		r.addName("lq", x.Spec.QueueName)
+		if x.Status.Admission != nil {
+			r.addName("cq", x.Status.Admission.ClusterQueue)
+		}
+		for _, c := range x.Status.AdmissionChecks {
+			r.addName("check", c.Name)
+		}
+	}
+	for _, x := range s.ClusterQueues {
+		r.addName("cq", x.Metadata.Name)
+		r.addName("cohort", x.Spec.CohortName)
+		r.addName("cohort", x.Spec.Cohort)
+		for _, g := range x.Spec.ResourceGroups {
+			for _, f := range g.Flavors {
+				r.addName("flavor", f.Name)
+			}
+		}
+	}
+	for _, x := range s.ResourceFlavors {
+		r.addName("flavor", x.Metadata.Name)
+	}
 	for _, x := range s.BackendTLSPolicies {
 		r.addName("btls", x.Metadata.Name)
 		for _, t := range x.Spec.TargetRefs {
@@ -560,7 +584,7 @@ func toContainers(cs []kube.Container) []kubeContainer {
 	return out
 }
 
-var labelMaps = map[string]bool{"labels": true, "selector": true, "matchLabels": true, "nodeSelector": true}
+var labelMaps = map[string]bool{"labels": true, "selector": true, "matchLabels": true, "nodeSelector": true, "nodeLabels": true}
 
 // gatherLabels pseudonymises every label value before any text is rewritten, so a value is replaced the same way
 // in labels, selectors and free text.
