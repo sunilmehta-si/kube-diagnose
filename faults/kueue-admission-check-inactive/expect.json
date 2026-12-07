@@ -1,0 +1,18 @@
+{
+  "namespace": "kd-kueue-admission-check-inactive",
+  "description": "Job train waits in LocalQueue budgeted of ClusterQueue kd-budgeted, which names AdmissionCheck kd-budget-check. The check exists, and the controller it names, kd.example.com/budget-controller, is not installed, so the check never becomes active and the ClusterQueue admits nothing.",
+  "rule": "KD473",
+  "object": "Job/train",
+  "keywords": [
+    [
+      "inactive",
+      "not active"
+    ],
+    [
+      "kd-budget-check"
+    ],
+    [
+      "kd.example.com/budget-controller"
+    ]
+  ]
+}

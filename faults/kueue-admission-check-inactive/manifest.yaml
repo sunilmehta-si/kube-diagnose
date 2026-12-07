@@ -1,0 +1,66 @@
+# Job train waits in LocalQueue budgeted of ClusterQueue kd-budgeted, which names AdmissionCheck kd-budget-check. The check exists, and the controller it names, kd.example.com/budget-controller, is not installed, so the check never becomes active and the ClusterQueue admits nothing.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: kd-kueue-admission-check-inactive
+
+---
+apiVersion: kueue.x-k8s.io/v1beta2
+kind: ResourceFlavor
+metadata:
+  name: kd-budgeted-nodes
+---
+apiVersion: kueue.x-k8s.io/v1beta2
+kind: AdmissionCheck
+metadata:
+  name: kd-budget-check
+spec:
+  # Nothing in the cluster answers for this controller name.
+  controllerName: kd.example.com/budget-controller
+---
+apiVersion: kueue.x-k8s.io/v1beta2
+kind: ClusterQueue
+metadata:
+  name: kd-budgeted
+spec:
+  namespaceSelector: {}
+  admissionChecksStrategy:
+    admissionChecks:
+      - name: kd-budget-check
+  resourceGroups:
+    - coveredResources: ["cpu", "memory"]
+      flavors:
+        - name: kd-budgeted-nodes
+          resources:
+            - name: "cpu"
+              nominalQuota: "4"
+            - name: "memory"
+              nominalQuota: "8Gi"
+---
+apiVersion: kueue.x-k8s.io/v1beta2
+kind: LocalQueue
+metadata:
+  name: budgeted
+  namespace: kd-kueue-admission-check-inactive
+spec:
+  clusterQueue: kd-budgeted
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: train
+  namespace: kd-kueue-admission-check-inactive
+  labels:
+    kueue.x-k8s.io/queue-name: budgeted
+spec:
+  suspend: true
+  backoffLimit: 1
+  template:
+    spec:
+      restartPolicy: Never
+      containers:
+        - name: train
+          image: docker.io/library/busybox:1.37.0@sha256:a7dbc319b1438115a207e11930dc4bb3e643dcb3ec0bdd694bb36cd8fad289ec
+          command: ["sh", "-c", "echo train runs; sleep 3600"]
+          resources:
+            requests: {cpu: 100m, memory: 64Mi}
