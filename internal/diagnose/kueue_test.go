@@ -424,3 +424,58 @@ func TestASuspendedJobQuotesWhatKueueSaidWhenNoRuleKnowsTheReason(t *testing.T) 
 		t.Errorf("%s: %s", f.Rule, f.Cause)
 	}
 }
+
+func TestKueueHasMadeNoWorkloadForTheJob(t *testing.T) {
+	s := kueueJob("")
+	s.QueuedWorkloads = nil
+	s.Namespaces = []string{"shop"}
+	f := only(t, Diagnose(s))
+	expect(t, f, "KD483", "Job shop/train", "Job train has been suspended for 20m0s with the label that queues it in LocalQueue team-a, and Kueue has made no Workload for it")
+	if f.Severity != Critical || strings.Contains(f.Cause, "controller is") || !strings.Contains(f.Fix, "integrations.frameworks") {
+		t.Errorf("only namespace shop was read: %s; %s", f.Cause, f.Fix)
+	}
+
+	// Every namespace read, and Kueue's controller pod is not ready.
+	s.Namespaces = nil
+	var p kube.Pod
+	p.Metadata = kube.ObjectMeta{Name: "kueue-controller-manager-7d9f-x2x", Namespace: "kueue-system", Labels: map[string]string{"control-plane": "controller-manager"}, CreationTimestamp: t0.Add(-time.Hour)}
+	p.Status.Phase = "Pending"
+	s.Pods = []kube.Pod{p}
+	var found bool
+	for _, f := range Diagnose(s).Findings {
+		if f.Rule == "KD483" {
+			found = true
+			expect(t, f, "KD483", "Job shop/train", "Kueue's controller is not running: kueue-controller-manager-7d9f-x2x (Pending, not ready)")
+			if !strings.Contains(f.Fix, "Get Kueue's controller running") {
+				t.Errorf("fix %q", f.Fix)
+			}
+		}
+	}
+	if !found {
+		t.Fatal("no KD483 with the controller down")
+	}
+
+	// The controller runs and still made no Workload.
+	s.Pods[0].Status.Phase = "Running"
+	s.Pods[0].Status.Conditions = []kube.Condition{{Type: "Ready", Status: "True"}}
+	f = only(t, Diagnose(s))
+	expect(t, f, "KD483", "Job shop/train", "Kueue's controller is running, so it does not manage this kind")
+
+	// No controller pod at all.
+	s.Pods = nil
+	f = only(t, Diagnose(s))
+	expect(t, f, "KD483", "Job shop/train", "namespace kueue-system has no Kueue controller pod")
+
+	// A snapshot from before Workloads were read has the LocalQueue alone.
+	old := kueueJob("")
+	old.QueuedWorkloads, old.ClusterQueues = nil, nil
+	if f = only(t, Diagnose(old)); f.Rule != "KD187" {
+		t.Errorf("a snapshot without Kueue's other objects: %s %s", f.Rule, f.Cause)
+	}
+
+	// The Workloads could not be read: their absence is not known.
+	s.Gaps = []snapshot.Gap{{Resource: "workloads.kueue.x-k8s.io", Error: "forbidden"}}
+	if f = only(t, Diagnose(s)); f.Rule == "KD483" {
+		t.Errorf("Workloads were not read: %s", f.Cause)
+	}
+}

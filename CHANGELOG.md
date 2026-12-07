@@ -30,6 +30,8 @@
     which Job got the quota (KD481);
   - a Job whose quota is reserved and which an admission check still holds, with each check, its state and its
     message (KD482);
+  - a queued Job that Kueue has made no Workload for, and whether Kueue's controller is down, absent, or running
+    without managing the kind (KD483);
 
 ### Changed
 - KD187, a Job that waits for Kueue for a reason no rule here knows, now quotes what Kueue wrote on the Job's

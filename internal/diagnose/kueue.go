@@ -22,6 +22,8 @@ const (
 	resLocalQueue   = "localqueues.kueue.x-k8s.io"
 	resClusterQueue = "clusterqueues.kueue.x-k8s.io"
 	resFlavor       = "resourceflavors.kueue.x-k8s.io"
+	// kueueNamespace is where Kueue's manifests install its controller.
+	kueueNamespace = "kueue-system"
 )
 
 // kueueWait is an object that waits for Kueue to admit it: the object, the queues behind it, and what Kueue wrote on
@@ -45,6 +47,7 @@ type kueueWait struct {
 
 // kueueRules are tried in order: what makes the queue unusable before what makes this Workload not fit.
 var kueueRules = []func(*kueueWait) *Finding{
+	noWorkload,
 	deactivatedWorkload,
 	podsReadyTimeout,
 	admissionCheckHolds,
@@ -768,6 +771,56 @@ func kueueSaid(ix *index, obj kube.Ref, f *Finding) {
 				Command: cmdGet(resWorkload, w.Metadata.Namespace, w.Metadata.Name, `{.status.conditions}`)}
 		}
 	}
+}
+
+// noWorkload is KD483: the Job names a LocalQueue that exists and Kueue has made no Workload for it. Kueue's
+// controller makes one within seconds, so after minutes the controller is not running or does not manage the kind.
+// Until there is a Workload nothing is queued, whatever quota the queue has.
+func noWorkload(k *kueueWait) *Finding {
+	if k.hasW || k.ix.s.KueueAPI != "served" || !k.ix.read(resWorkload) || !k.ix.nsRead(k.obj.Namespace) {
+		return nil
+	}
+	// A snapshot taken before 0.25.0 has LocalQueues and never read Workloads. The ClusterQueue the LocalQueue
+	// feeds, or any Workload, shows that this one did.
+	if !k.hasCQ && len(k.ix.s.QueuedWorkloads) == 0 {
+		return nil
+	}
+	cause := fmt.Sprintf("%s %s has been suspended for %s with the label that queues it in LocalQueue %s, and Kueue has made no Workload for it. Kueue queues and admits Workloads, and its controller makes one within seconds of the %s's creation, so the %s is not in the queue at all",
+		k.obj.Kind, k.obj.Name, k.held, k.lq.Metadata.Name, k.obj.Kind, k.obj.Kind)
+	fix := "Check that Kueue's controller runs: kubectl get pods -n " + kueueNamespace + ". If it does, read its log for this " + k.obj.Kind + ", and its configuration (ConfigMap kueue-manager-config in " + kueueNamespace + "): the kind must be listed under integrations.frameworks (batch/job for a Job)."
+	ev := append([]Evidence{}, k.ev...)
+	ev = append(ev, Evidence{Object: kube.Ref{Kind: "Workload", Namespace: k.obj.Namespace, Name: "*"}, What: "no Workload in the namespace is owned by " + k.obj.Kind + " " + k.obj.Name,
+		Command: "kubectl get " + resWorkload + nsFlag(k.obj.Namespace)})
+	if k.ix.nsRead(kueueNamespace) {
+		var ready, not []string
+		for _, p := range k.ix.s.Pods {
+			if p.Metadata.Namespace != kueueNamespace || p.Metadata.Labels["control-plane"] != "controller-manager" {
+				continue
+			}
+			if p.Ready() {
+				ready = append(ready, p.Metadata.Name)
+			} else {
+				not = append(not, p.Metadata.Name+" ("+p.Status.Phase+", not ready)")
+			}
+		}
+		sort.Strings(not)
+		podsEv := Evidence{Object: kube.Ref{Kind: "Pod", Namespace: kueueNamespace, Name: "*"}, Command: "kubectl get pods -n " + kueueNamespace + " -l control-plane=controller-manager"}
+		switch {
+		case len(ready) > 0:
+			cause += "; Kueue's controller is running, so it does not manage this kind: its integrations.frameworks does not list it, or its log says why it skips the " + k.obj.Kind
+			podsEv.What = "Kueue's controller is ready: " + strings.Join(ready, ", ")
+		case len(not) > 0:
+			cause += "; Kueue's controller is not running: " + strings.Join(not, ", ")
+			fix = "Get Kueue's controller running: the finding on its pod says what stops it (kubectl describe pod -n " + kueueNamespace + " -l control-plane=controller-manager). Kueue makes the Workload, and admits the " + k.obj.Kind + ", once it is back."
+			podsEv.What = "Kueue's controller has no ready pod: " + strings.Join(not, ", ")
+		default:
+			cause += "; namespace " + kueueNamespace + " has no Kueue controller pod, though the cluster serves Kueue's API: the CustomResourceDefinitions are installed and the controller is not"
+			fix = "Install Kueue's controller (its manifests put Deployment kueue-controller-manager in " + kueueNamespace + "), or, if it runs in another namespace, check its pods there."
+			podsEv.What = "no pod labelled control-plane=controller-manager in " + kueueNamespace
+		}
+		ev = append(ev, podsEv)
+	}
+	return &Finding{Rule: "KD483", Title: "Kueue has made no Workload for the Job", Severity: Critical, Object: k.obj, Cause: cause, Evidence: ev, Fix: fix}
 }
 
 // times writes a count of occurrences: once, twice, 3 times.
