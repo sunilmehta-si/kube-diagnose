@@ -618,3 +618,39 @@ func TestRedactCoversKueuesObjects(t *testing.T) {
 		t.Errorf("cluster queue message %q", m)
 	}
 }
+
+// A label value that is also the first word of a Kubernetes project's domain must not rewrite the names under that
+// domain: the recording of a pod behind Kueue's gate lost the gate this way, with Kueue's own pods labelled
+// app.kubernetes.io/name: kueue in the same snapshot.
+func TestRedactKeepsNamesUnderKubernetesDomains(t *testing.T) {
+	var p kube.Pod
+	p.Metadata = kube.ObjectMeta{Name: "solver", Namespace: "shop", Labels: map[string]string{"app.kubernetes.io/name": "kueue", "team": "gateway", "kueue.x-k8s.io/queue-name": "tiny"},
+		Finalizers: []string{"kueue.x-k8s.io/managed"}}
+	p.Spec.SchedulingGates = []kube.SchedulingGate{{Name: "kueue.x-k8s.io/admission"}, {Name: "kueue.x-k8s.io/topology"}}
+	p.Status.Conditions = []kube.Condition{{Type: "PodScheduled", Status: "False", Reason: "SchedulingGated",
+		Message: "gated by kueue.x-k8s.io/admission; see httproutes.gateway.networking.k8s.io and node.kubernetes.io/not-ready; team gateway of kueue"}}
+	var lq kube.LocalQueue
+	lq.Metadata = kube.ObjectMeta{Name: "tiny", Namespace: "shop"}
+	s := &Snapshot{SchemaVersion: SchemaVersion, Namespaces: []string{"shop"}, Pods: []kube.Pod{p}, LocalQueues: []kube.LocalQueue{lq}}
+	red, err := redactWithKey(s, []byte("k"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	rp := red.Pods[0]
+	if rp.Spec.SchedulingGates[0].Name != "kueue.x-k8s.io/admission" || rp.Spec.SchedulingGates[1].Name != "kueue.x-k8s.io/topology" {
+		t.Errorf("gates %+v", rp.Spec.SchedulingGates)
+	}
+	m := rp.Status.Conditions[0].Message
+	for _, keep := range []string{"gated by kueue.x-k8s.io/admission;", "httproutes.gateway.networking.k8s.io", "node.kubernetes.io/not-ready"} {
+		if !strings.Contains(m, keep) {
+			t.Errorf("message lost %q: %s", keep, m)
+		}
+	}
+	// The label values themselves are still replaced, in the labels and where they stand alone in text.
+	if strings.HasSuffix(m, "team gateway of kueue") || rp.Metadata.Labels["app.kubernetes.io/name"] == "kueue" || rp.Metadata.Labels["team"] == "gateway" {
+		t.Errorf("label values left in place: %s %v", m, rp.Metadata.Labels)
+	}
+	if rp.Metadata.Labels["kueue.x-k8s.io/queue-name"] != red.LocalQueues[0].Metadata.Name {
+		t.Errorf("the queue label no longer names the LocalQueue: %v %s", rp.Metadata.Labels, red.LocalQueues[0].Metadata.Name)
+	}
+}

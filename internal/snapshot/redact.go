@@ -769,6 +769,14 @@ func (r *redactor) text(s string) string {
 	for i, image := range r.kept {
 		s = strings.ReplaceAll(s, image, keptToken(i))
 	}
+	// So are the names Kubernetes projects define under their own domains (a scheduling gate, an API group, a label
+	// key or a finalizer such as kueue.x-k8s.io/admission): a workload labelled app.kubernetes.io/name: kueue makes
+	// "kueue" a name to replace, and the gate would no longer be the gate.
+	var own []string
+	s = reProjectName.ReplaceAllStringFunc(s, func(m string) string {
+		own = append(own, m)
+		return ownToken(len(own) - 1)
+	})
 	// A match consumes its delimiters, so run until nothing changes to catch adjacent names.
 	for i := 0; i < 4; i++ {
 		next := r.nameRe.ReplaceAllStringFunc(s, func(m string) string {
@@ -787,8 +795,18 @@ func (r *redactor) text(s string) string {
 	for i, image := range r.kept {
 		s = strings.ReplaceAll(s, keptToken(i), image)
 	}
+	for i, name := range own {
+		s = strings.ReplaceAll(s, ownToken(i), name)
+	}
 	return s
 }
+
+// reProjectName is a name under a domain of the Kubernetes project: k8s.io, x-k8s.io, kubernetes.io and their
+// subdomains, with the one path segment a label key, gate or finalizer adds.
+var reProjectName = regexp.MustCompile(`\b(?:[a-z0-9-]+\.)*(?:x-k8s\.io|k8s\.io|kubernetes\.io)(?:/[A-Za-z0-9][A-Za-z0-9._-]*)?`)
+
+// ownToken stands in for such a name while names are replaced, as keptToken does for an image.
+func ownToken(i int) string { return "\x00" + strings.Repeat("\x02", i+1) + "\x00" }
 
 // keptToken stands in for a kept image while names are replaced: control characters only, which no name or label
 // value holds.

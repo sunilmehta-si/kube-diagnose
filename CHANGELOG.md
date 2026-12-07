@@ -53,6 +53,12 @@
 - KD187, a Job that waits for Kueue for a reason no rule here knows, now quotes what Kueue wrote on the Job's
   Workload and gives that Workload as evidence, in place of a list of the namespace's Workloads.
 
+### Fixed
+- `--redact` no longer rewrites the names Kubernetes projects define under k8s.io, x-k8s.io and kubernetes.io (a
+  scheduling gate, an API group, a finalizer) when a label value in the snapshot is one of their words. A pod behind
+  Kueue's gate, recorded beside pods labelled app.kubernetes.io/name: kueue, lost the gate's name and was diagnosed
+  as held by an unknown gate. Replaying the fault suite's recordings through redaction caught it.
+
 ## [0.24.0] - 2026-12-06
 
 - The fault suite's committed run (47625014557): kube-diagnose names the root cause in its first finding, with the
