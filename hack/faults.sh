@@ -85,7 +85,11 @@ for _ in $(seq 1 60); do
 done
 [ -n "$kueue_ready" ] || { echo "faults.sh: Kueue's webhook did not answer within two minutes" >&2; exit 1; }
 # An aggregated API that is not available makes every kubectl call slow, and Kueue installs one (its visibility
-# API). Say so here rather than leave a slow run unexplained.
+# API), which answers a little after the webhook does. Wait for it, and say how each stands rather than leave a slow
+# run unexplained.
+kubectl --kubeconfig "$work/kubeconfig" wait --for condition=Available --timeout 120s \
+  apiservices.apiregistration.k8s.io -l app.kubernetes.io/name=kueue >/dev/null 2>&1 ||
+  echo "faults.sh: Kueue's aggregated API is not available after two minutes; going on" >&2
 kubectl --kubeconfig "$work/kubeconfig" get apiservices.apiregistration.k8s.io \
   -o jsonpath='{range .items[?(@.spec.service)]}{.metadata.name}{" Available="}{.status.conditions[?(@.type=="Available")].status}{" "}{.status.conditions[?(@.type=="Available")].reason}{"\n"}{end}' |
   sed 's/^/faults.sh: aggregated API /' >&2
