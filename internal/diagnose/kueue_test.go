@@ -163,3 +163,37 @@ func TestClusterQueueIsInactive(t *testing.T) {
 	cq.Status.Conditions[0].Reason, cq.Status.Conditions[0].Message = "Stopped", "Can't admit new workloads: is stopped."
 	expect(t, only(t, Diagnose(s)), "KD472", "Job shop/train")
 }
+
+func TestClusterQueueDoesNotAdmitFromTheNamespace(t *testing.T) {
+	s := kueueJob("Workload namespace doesn't match ClusterQueue selector")
+	s.ClusterQueues[0].Spec.NamespaceSelector = &kube.LabelSelector{MatchLabels: map[string]string{"kueue": "enabled", "team": "ml"}}
+	var ns kube.Namespace
+	ns.Metadata = kube.ObjectMeta{Name: "shop", Labels: map[string]string{"kubernetes.io/metadata.name": "shop", "team": "ml"}}
+	s.NamespaceObjects = []kube.Namespace{ns}
+	f := only(t, Diagnose(s))
+	expect(t, f, "KD474", "Job shop/train", "its ClusterQueue gpus admits only from namespaces that match its namespaceSelector (kueue=enabled,team=ml), which namespace shop does not",
+		"its labels are kubernetes.io/metadata.name=shop,team=ml")
+	if f.Severity != Critical || !strings.Contains(f.Fix, "kubectl label namespace shop kueue=enabled.") {
+		t.Errorf("%s fix %q", f.Severity, f.Fix)
+	}
+	if n := len(f.Evidence); n != 5 || !strings.Contains(f.Evidence[n-2].Command, "{.spec.namespaceSelector}") || !strings.Contains(f.Evidence[n-1].Command, "kubectl get namespace shop") {
+		t.Errorf("evidence %+v", f.Evidence)
+	}
+	// The namespace carries the labels: no finding of this rule.
+	s.NamespaceObjects[0].Metadata.Labels["kueue"] = "enabled"
+	expect(t, only(t, Diagnose(s)), "KD187", "Job shop/train")
+	// Namespaces that could not be read: Kueue's word is taken, and no labels are claimed.
+	s.NamespaceObjects = nil
+	f = only(t, Diagnose(s))
+	expect(t, f, "KD474", "Job shop/train", "which namespace shop does not")
+	if strings.Contains(f.Cause, "its labels are") {
+		t.Errorf("cause %q", f.Cause)
+	}
+	// No selector at all selects nothing.
+	s.ClusterQueues[0].Spec.NamespaceSelector = nil
+	f = only(t, Diagnose(s))
+	expect(t, f, "KD474", "Job shop/train", "has no spec.namespaceSelector, which selects no namespace at all")
+	if !strings.Contains(f.Fix, "{} admits from every namespace") {
+		t.Errorf("fix %q", f.Fix)
+	}
+}

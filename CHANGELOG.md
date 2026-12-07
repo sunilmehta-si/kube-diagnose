@@ -13,6 +13,8 @@
   - a LocalQueue or ClusterQueue stopped by its stopPolicy, and what HoldAndDrain does to Jobs that ran (KD472);
   - a ClusterQueue inactive for an AdmissionCheck that is missing or not active, a missing Topology, a cohort cycle,
     or because it is being deleted (KD473);
+  - a ClusterQueue whose namespaceSelector does not select the namespace, or that has none and so selects no
+    namespace, with the label to add (KD474);
 
 ### Changed
 

@@ -48,6 +48,7 @@ var kueueRules = []func(*kueueWait) *Finding{
 	stoppedQueue,
 	missingFlavor,
 	inactiveClusterQueue,
+	namespaceNotAdmitted,
 }
 
 // kueueHold says why Kueue has not admitted the object that names LocalQueue queue, from the queues and the
@@ -269,6 +270,44 @@ func inactiveClusterQueue(k *kueueWait) *Finding {
 		cause += fmt.Sprintf("; %d workloads wait in it", n)
 	}
 	return k.finding("KD473", "ClusterQueue is inactive", Critical, cause, fix, k.lqEvidence(), k.cqEvidence(c))
+}
+
+// namespaceNotAdmitted is KD474: the ClusterQueue's namespaceSelector does not select the Job's namespace, so the
+// queue takes nothing from it; a ClusterQueue with no namespaceSelector at all takes from no namespace.
+func namespaceNotAdmitted(k *kueueWait) *Finding {
+	if !k.hasCQ {
+		return nil
+	}
+	ns, cq, sel := k.obj.Namespace, k.cq.Metadata.Name, k.cq.Spec.NamespaceSelector
+	labels, known := namespaceLabels(k.ix, ns)
+	said := strings.Contains(k.said, "namespace doesn't match") || strings.Contains(k.said, "namespaceSelector")
+	var cause, fix string
+	switch {
+	case sel == nil && (said || len(k.cq.Status.Conditions) > 0):
+		cause = fmt.Sprintf("%s, and its ClusterQueue %s has no spec.namespaceSelector, which selects no namespace at all: the queue admits nothing from namespace %s, or from any other", k.waits(), cq, ns)
+		fix = fmt.Sprintf("Give ClusterQueue %s a namespaceSelector: {} admits from every namespace, and matchLabels admits from the namespaces that carry the labels.", cq)
+	case sel != nil && (known && !sel.Matches(labels) || !known && said):
+		cause = fmt.Sprintf("%s, and its ClusterQueue %s admits only from namespaces that match its namespaceSelector (%s), which namespace %s does not", k.waits(), cq, selectorString(*sel), ns)
+		if known {
+			cause += fmt.Sprintf(": its labels are %s", orNone(kube.FormatMap(labels)))
+		}
+		fix = fmt.Sprintf("Label namespace %s so the selector matches it, or widen ClusterQueue %s's spec.namespaceSelector; Kueue admits what waits once the namespace matches.", ns, cq)
+		if len(sel.MatchExpressions) == 0 && len(sel.MatchLabels) > 0 {
+			var set []string
+			for key, v := range sel.MatchLabels {
+				if labels[key] != v {
+					set = append(set, key+"="+v)
+				}
+			}
+			sort.Strings(set)
+			fix = fmt.Sprintf("If namespace %s should use this queue, label it: kubectl label namespace %s %s. Otherwise point LocalQueue %s at a ClusterQueue that admits from it.", ns, ns, strings.Join(set, " "), k.lq.Metadata.Name)
+		}
+	default:
+		return nil
+	}
+	return k.finding("KD474", "ClusterQueue does not admit from the namespace", Critical, cause, fix, k.lqEvidence(),
+		Evidence{Object: kube.Ref{Kind: "ClusterQueue", Name: cq}, What: "ClusterQueue " + cq + "'s namespaceSelector", Command: cmdGet(resClusterQueue, "", cq, `{.spec.namespaceSelector}`)},
+		Evidence{Object: kube.Ref{Kind: "Namespace", Name: ns}, What: "the labels of namespace " + ns, Command: cmdGet("namespace", "", ns, `{.metadata.labels}`)})
 }
 
 func localQueue(ix *index, ns, name string) (kube.LocalQueue, bool) {
