@@ -357,3 +357,29 @@ func TestKueueEvictsTheJobBeforeItsPodsAreReady(t *testing.T) {
 		t.Errorf("an eviction before the last admission: %s", f.Cause)
 	}
 }
+
+func TestKueuePreemptedTheJob(t *testing.T) {
+	said := "Preempted to accommodate a workload (UID: 7f3c, JobUID: 91aa) due to prioritization in the ClusterQueue; preemptor path: /gpus; preemptee path: /gpus"
+	s := kueueJob("couldn't assign flavors to pod set main: insufficient unused quota for cpu in flavor default, 1 more needed")
+	w := &s.QueuedWorkloads[0]
+	w.Status.Conditions = append(w.Status.Conditions,
+		kube.Condition{Type: "Evicted", Status: "True", Reason: "Preempted", Message: said},
+		kube.Condition{Type: "Preempted", Status: "True", Reason: "InClusterQueue", Message: said})
+	var by kube.QueuedWorkload
+	by.Metadata = kube.ObjectMeta{Name: "job-serve-9c1d0", Namespace: "prod", UID: "7f3c", OwnerReferences: []kube.OwnerReference{{Kind: "Job", Name: "serve", Controller: yes()}}}
+	s.QueuedWorkloads = append(s.QueuedWorkloads, by)
+	f := only(t, Diagnose(s))
+	expect(t, f, "KD481", "Job shop/train", "Job train had been admitted and Kueue preempted it: a workload of higher priority in the same ClusterQueue needed the quota",
+		"it waits in LocalQueue team-a to be admitted again", "the quota went to Job serve in namespace prod", "Kueue now says: couldn't assign flavors to pod set main: insufficient unused quota")
+	if f.Severity != Warning || !strings.Contains(f.Fix, "kueue.x-k8s.io/priority-class") {
+		t.Errorf("%s fix %q", f.Severity, f.Fix)
+	}
+	// Reclaimed by the queue that lent the quota; the preemptor is in a namespace that was not read.
+	s.QueuedWorkloads = s.QueuedWorkloads[:1]
+	s.QueuedWorkloads[0].Status.Conditions[2].Reason = "InCohortReclamation"
+	f = only(t, Diagnose(s))
+	expect(t, f, "KD481", "Job shop/train", "ran on quota borrowed from the cohort, and the ClusterQueue that owns the quota took it back")
+	if strings.Contains(f.Cause, "the quota went to") {
+		t.Errorf("names a preemptor it did not read: %s", f.Cause)
+	}
+}

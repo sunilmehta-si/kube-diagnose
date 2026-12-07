@@ -26,6 +26,8 @@
     time, a rejecting admission check, or a hand (KD479);
   - a Job that Kueue admits and evicts again because its pods are not ready within the waitForPodsReady timeout, with
     how often it has happened (KD480);
+  - a Job that Kueue preempted, with why (priority in the queue, quota reclaimed in the cohort, fair sharing) and
+    which Job got the quota (KD481);
 
 ### Changed
 

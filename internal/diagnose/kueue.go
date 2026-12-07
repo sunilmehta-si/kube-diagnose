@@ -55,6 +55,7 @@ var kueueRules = []func(*kueueWait) *Finding{
 	resourceNotCovered,
 	exceedsMaxQuota,
 	flavorDoesNotFit,
+	preemptedWorkload,
 	quotaInUse,
 }
 
@@ -640,6 +641,53 @@ func podsReadyTimeout(k *kueueWait) *Finding {
 		Command: cmdGet(resWorkload, ns, name, `{.status.requeueState}{" "}{.status.conditions[?(@.type=="Evicted")]}`)},
 		Evidence{Object: kube.Ref{Kind: "Event", Namespace: ns, Name: "*"}, What: "the events of the Job's pods from its last try", Command: "kubectl get events" + nsFlag(ns) + " --sort-by=.lastTimestamp"})
 	return &Finding{Rule: "KD480", Title: "Kueue evicts the Job before its pods are ready", Severity: Warning, Object: k.obj, Cause: cause, Evidence: ev, Fix: fix}
+}
+
+var rePreemptor = regexp.MustCompile(`Preempted to accommodate a workload \(UID: ([^,)]+)(?:, JobUID: ([^)]+))?\) due to ([^;]+)`)
+
+// preemptionWhy puts the reason of the Workload's Preempted condition in words.
+var preemptionWhy = map[string]string{
+	"InClusterQueue":                "a workload of higher priority in the same ClusterQueue needed the quota",
+	"InCohortReclamation":           "this Job ran on quota borrowed from the cohort, and the ClusterQueue that owns the quota took it back for a workload of its own",
+	"InCohortFairSharing":           "the cohort uses fair sharing, and this Job's ClusterQueue held more than its share when another queue's workload needed quota",
+	"InCohortReclaimWhileBorrowing": "this Job ran on quota borrowed from the cohort, and a workload of higher priority in another ClusterQueue of the cohort needed it",
+}
+
+// preemptedWorkload is KD481: the Job had started, and Kueue stopped it to give its quota to another workload. It
+// waits to be admitted again; nothing is wrong with it or its queue.
+func preemptedWorkload(k *kueueWait) *Finding {
+	c, ok := k.evicted()
+	if !ok || c.Reason != "Preempted" {
+		return nil
+	}
+	ns, name := k.w.Metadata.Namespace, k.w.Metadata.Name
+	why := "another workload needed the quota"
+	if p, ok := kube.FindCondition(k.w.Status.Conditions, "Preempted"); ok && preemptionWhy[p.Reason] != "" {
+		why = preemptionWhy[p.Reason]
+	}
+	cause := fmt.Sprintf("%s %s had been admitted and Kueue preempted it: %s. Kueue suspended it, which deleted its pods, and it waits in LocalQueue %s to be admitted again", k.obj.Kind, k.obj.Name, why, k.lq.Metadata.Name)
+	if m := rePreemptor.FindStringSubmatch(c.Message); m != nil {
+		for _, o := range k.ix.s.QueuedWorkloads {
+			if o.Metadata.UID == "" || o.Metadata.UID != m[1] {
+				continue
+			}
+			who := "Workload " + o.Metadata.Name
+			if owner, ok := o.Owner(); ok {
+				who = owner.Kind + " " + owner.Name
+			}
+			cause += fmt.Sprintf("; the quota went to %s in namespace %s", who, o.Metadata.Namespace)
+			break
+		}
+	}
+	if k.said != "" && k.said != c.Message {
+		cause += ". Kueue now says: " + strings.TrimSuffix(k.said, ".")
+	}
+	fix := "Nothing is broken: the Job starts again, from the beginning unless it checkpoints, when quota is free. If it should not have been preempted, give it a WorkloadPriorityClass at least as high as the workloads that displace it (label kueue.x-k8s.io/priority-class), keep its requests within its own ClusterQueue's nominalQuota so that it does not run on borrowed quota, or change the ClusterQueue's spec.preemption policy."
+	ev := append([]Evidence{}, k.ev...)
+	ev = append(ev, Evidence{Object: k.w.Ref(), What: "Workload " + name + " was preempted", Detail: c.Message,
+		Command: cmdGet(resWorkload, ns, name, `{.status.conditions[?(@.type=="Preempted")]}{" "}{.status.conditions[?(@.type=="Evicted")].message}`)},
+		k.lqEvidence())
+	return &Finding{Rule: "KD481", Title: "Kueue preempted the Job", Severity: Warning, Object: k.obj, Cause: cause, Evidence: ev, Fix: fix}
 }
 
 // times writes a count of occurrences: once, twice, 3 times.
