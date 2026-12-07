@@ -131,7 +131,11 @@ them), failed Jobs and CronJobs (a podFailurePolicy that failed the Job at once 
 activeDeadlineSeconds are named), replicas sharing a ReadWriteOnce claim, CronJobs that skip runs, are suspended,
 replace each run before it finishes pile up runs, are scheduled for a date that never comes or miss every start for a
 startingDeadlineSeconds too short, Jobs left by spec.managedBy to a controller that never runs them or queued for Kueue
-where it is not installed or their LocalQueue does not exist, DaemonSets that match no node, StatefulSets and DaemonSets whose OnDelete strategy,
+where it is not installed or their LocalQueue does not exist, Jobs and pods that Kueue has not admitted (the reason is
+read from the Workload, its queues, their flavors and admission checks: a ClusterQueue or ResourceFlavor that does not
+exist, a stopped or inactive queue, a namespace the queue does not admit, a resource without quota, a request above
+the quota, quota others hold, a flavor's taint, a pending admission check, preemption, eviction for pods that were
+not ready in time, a deactivated Workload, no Workload at all), DaemonSets that match no node, StatefulSets and DaemonSets whose OnDelete strategy,
 or a StatefulSet partition, leaves a template change on no pod, CronJobs whose failed runs are deleted at once, Jobs
 with parallelism 0 or held open by a sidecar that never exits, and nodes that are not ready.
 
