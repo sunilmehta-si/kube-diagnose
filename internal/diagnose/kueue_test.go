@@ -593,3 +593,60 @@ func TestAGatedPodGetsKueuesReason(t *testing.T) {
 		t.Errorf("%s: %s", f.Rule, f.Cause)
 	}
 }
+
+// kueueJobSet is a JobSet, which the collector does not read, known only by the Workload Kueue made for it.
+func kueueJobSet(said string) *snapshot.Snapshot {
+	s := kueueJob(said)
+	s.Jobs = nil
+	w := &s.QueuedWorkloads[0]
+	w.Metadata.Name = "jobset-sweep-77aa1"
+	w.Metadata.CreationTimestamp = t0.Add(-25 * time.Minute)
+	w.Metadata.OwnerReferences = []kube.OwnerReference{{Kind: "JobSet", Name: "sweep", Controller: yes()}}
+	return s
+}
+
+func TestAWorkloadOfAKindNotReadIsReportedOnItsOwner(t *testing.T) {
+	// The reason a Job would get, on the JobSet, in the JobSet's name.
+	s := kueueJobSet("couldn't assign flavors to pod set main: insufficient unused quota for cpu in flavor default, 1 more needed")
+	f := only(t, Diagnose(s))
+	expect(t, f, "KD477", "JobSet shop/sweep", "JobSet sweep has waited 25m0s for Kueue to admit it from LocalQueue team-a", "ClusterQueue gpus has no unused quota for it")
+	if !strings.Contains(f.Fix, "The JobSet starts when admitted workloads finish") || !strings.Contains(f.Fix, "give the JobSet a WorkloadPriorityClass") {
+		t.Errorf("fix should speak of the JobSet: %s", f.Fix)
+	}
+	if f.Evidence[0].Object.Name != "jobset-sweep-77aa1" || !strings.Contains(f.Evidence[0].What, "which Kueue made for JobSet sweep") {
+		t.Errorf("evidence %+v", f.Evidence[0])
+	}
+
+	// Preempted: the conditions say so whatever the kind.
+	s = kueueJobSet("")
+	s.QueuedWorkloads[0].Status.Conditions = []kube.Condition{{Type: "Evicted", Status: "True", Reason: "Preempted"}, {Type: "Preempted", Status: "True", Reason: "InCohortReclamation"}}
+	f = only(t, Diagnose(s))
+	expect(t, f, "KD481", "JobSet shop/sweep", "JobSet sweep had been admitted and Kueue preempted it: this JobSet ran on quota borrowed from the cohort")
+
+	// A reason no rule knows: Kueue's sentence, as KD484.
+	s = kueueJobSet("Workload no longer fits after processing another workload")
+	f = only(t, Diagnose(s))
+	expect(t, f, "KD484", "JobSet shop/sweep", "JobSet sweep has waited 25m0s for Kueue to admit it from LocalQueue team-a", "Kueue says, on Workload jobset-sweep-77aa1: Workload no longer fits after processing another workload")
+	// The LocalQueue is not there: Kueue says so, and it is quoted.
+	s = kueueJobSet("LocalQueue team-a doesn't exist")
+	s.LocalQueues = nil
+	expect(t, only(t, Diagnose(s)), "KD484", "JobSet shop/sweep", "Kueue says, on Workload jobset-sweep-77aa1: LocalQueue team-a doesn't exist")
+
+	// Admitted, finished, young, or with nothing said yet: no finding.
+	for name, change := range map[string]func(w *kube.QueuedWorkload){
+		"admitted": func(w *kube.QueuedWorkload) {
+			w.Status.Conditions = append(w.Status.Conditions, kube.Condition{Type: "Admitted", Status: "True"})
+		},
+		"finished": func(w *kube.QueuedWorkload) {
+			w.Status.Conditions = append(w.Status.Conditions, kube.Condition{Type: "Finished", Status: "True"})
+		},
+		"young":  func(w *kube.QueuedWorkload) { w.Metadata.CreationTimestamp = t0.Add(-30 * time.Second) },
+		"silent": func(w *kube.QueuedWorkload) { w.Status.Conditions = nil },
+	} {
+		s = kueueJobSet("Workload no longer fits after processing another workload")
+		change(&s.QueuedWorkloads[0])
+		if r := Diagnose(s); len(r.Findings) != 0 {
+			t.Errorf("%s: %+v", name, r.Findings)
+		}
+	}
+}

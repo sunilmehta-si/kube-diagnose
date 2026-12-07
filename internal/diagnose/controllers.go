@@ -243,6 +243,11 @@ func rolloutFindings(ix *index, explained map[kube.Ref]bool) []Finding {
 			out = append(out, *f)
 		}
 	}
+	for _, w := range ix.s.QueuedWorkloads {
+		if f := waitingWorkload(ix, w); f != nil && !explained[f.Object] {
+			out = append(out, *f)
+		}
+	}
 	for _, w := range ix.s.Workloads {
 		if f := daemonSetNoNodes(ix, w); f != nil && !explained[w.Ref()] {
 			out = append(out, *f)

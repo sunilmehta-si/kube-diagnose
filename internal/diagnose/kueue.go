@@ -970,6 +970,47 @@ func noWorkload(k *kueueWait) *Finding {
 	return &Finding{Rule: "KD483", Title: "Kueue has made no Workload for the Job", Severity: Critical, Object: k.obj, Cause: cause, Evidence: ev, Fix: fix}
 }
 
+// reTheJob finds the Job a sentence speaks of, to name another kind in its place.
+var reTheJob = regexp.MustCompile(`\b(the|The|this|a new) Job\b`)
+
+// waitingWorkload is a Workload Kueue has not admitted whose owner is of a kind this tool does not read: a JobSet,
+// a RayJob, a Kubeflow job. The owner is suspended as a Job would be, and nothing else here sees it wait, so the
+// finding is made from the Workload and put on the owner: the reason a Job would get, or, as KD484, Kueue's own
+// sentence.
+func waitingWorkload(ix *index, w kube.QueuedWorkload) *Finding {
+	owner, ok := w.Owner()
+	if !ok || owner.Kind == "Job" || owner.Kind == "Pod" || w.Metadata.CreationTimestamp.IsZero() {
+		return nil // a Job and a gated pod are found from their own side
+	}
+	for _, t := range []string{"Finished", "Admitted"} {
+		if c, ok := kube.FindCondition(w.Status.Conditions, t); ok && c.Status == "True" {
+			return nil
+		}
+	}
+	held := ix.s.CollectedAt.Sub(w.Metadata.CreationTimestamp)
+	if held < suspendedAfter {
+		return nil
+	}
+	held = held.Round(time.Minute)
+	ns, name := w.Metadata.Namespace, w.Metadata.Name
+	obj := kube.Ref{Kind: owner.Kind, Namespace: ns, Name: owner.Name}
+	ev := []Evidence{{Object: w.Ref(), What: fmt.Sprintf("Workload %s, which Kueue made for %s %s, is not admitted", name, owner.Kind, owner.Name),
+		Command: cmdGet(resWorkload, ns, name, `{.status.conditions}`)}}
+	if f := kueueReason(ix, obj, nil, w.Spec.QueueName, held, ev, kueueRules); f != nil {
+		f.Cause = reTheJob.ReplaceAllString(f.Cause, "$1 "+owner.Kind)
+		f.Fix = reTheJob.ReplaceAllString(f.Fix, "$1 "+owner.Kind)
+		return f
+	}
+	c, ok := kube.FindCondition(w.Status.Conditions, "QuotaReserved")
+	if !ok || c.Status != "False" || c.Message == "" {
+		return nil
+	}
+	ev[0].Detail = c.Message
+	return &Finding{Rule: "KD484", Title: "Kueue has not admitted the workload", Severity: Warning, Object: obj, Evidence: ev,
+		Cause: fmt.Sprintf("%s %s has waited %s for Kueue to admit it from LocalQueue %s, and stays suspended until then. Kueue says, on Workload %s: %s", owner.Kind, owner.Name, held, w.Spec.QueueName, name, strings.TrimSuffix(c.Message, ".")),
+		Fix:   fmt.Sprintf("Correct what Kueue's message names. kubectl describe %s %s%s shows the Workload's events, and the LocalQueue and its ClusterQueue (kubectl get %s%s, kubectl get %s) show whether the queue is active and has quota.", resWorkload, name, nsFlag(ns), resLocalQueue, nsFlag(ns), resClusterQueue)}
+}
+
 // times writes a count of occurrences: once, twice, 3 times.
 func times(n int) string {
 	switch n {

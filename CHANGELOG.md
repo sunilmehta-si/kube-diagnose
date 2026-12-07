@@ -33,6 +33,8 @@
     state and its message (KD482);
   - a queued Job that Kueue has made no Workload for, and whether Kueue's controller is down, absent, or running
     without managing the kind (KD483);
+  - a JobSet, RayJob or other job of a kind the tool does not read that waits for Kueue: found from its Workload and
+    reported on the owner, with the reason a Job would get or Kueue's own sentence (KD484).
 
 ### Changed
 - KD146, a pod held by Kueue's scheduling gate (a plain pod, or the pods of a Deployment or StatefulSet that Kueue
