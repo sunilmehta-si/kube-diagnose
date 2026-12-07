@@ -1,6 +1,7 @@
 package diagnose
 
 import (
+	"encoding/json"
 	"strings"
 	"testing"
 	"time"
@@ -212,4 +213,32 @@ func TestJobRequestsAResourceItsClusterQueueHasNoQuotaFor(t *testing.T) {
 	// The queue covers it by now: Kueue's message is stale, and the Job only waits.
 	s.ClusterQueues[0].Spec.ResourceGroups[0].CoveredResources = []string{"cpu", "memory", "nvidia.com/gpu"}
 	expect(t, only(t, Diagnose(s)), "KD187", "Job shop/train")
+}
+
+func TestJobAsksForMoreThanItsClusterQueueCanEverGive(t *testing.T) {
+	s := kueueJob("couldn't assign flavors to pod set main: insufficient quota for nvidia.com/gpu in flavor a100, previously considered podsets requests (0) + current podset request (16) > maximum capacity (8)")
+	cq := &s.ClusterQueues[0]
+	cq.Spec.ResourceGroups = []kube.ResourceGroup{{CoveredResources: []string{"nvidia.com/gpu"}, Flavors: []kube.FlavorQuotas{{Name: "a100"}}}}
+	if err := json.Unmarshal([]byte(`[{"name":"nvidia.com/gpu","nominalQuota":"8"}]`), &cq.Spec.ResourceGroups[0].Flavors[0].Resources); err != nil {
+		t.Fatal(err)
+	}
+	f := only(t, Diagnose(s))
+	expect(t, f, "KD476", "Job shop/train", "it asks for more than ClusterQueue gpus can ever give: 16 of nvidia.com/gpu in flavor a100, where the queue can give at most 8 (nominalQuota 8)",
+		"the Job would not fit in an empty queue")
+	if f.Severity != Critical || !strings.Contains(f.Fix, "requests times its parallelism") || !strings.Contains(f.Fix, "a queue in a cohort can also borrow") || !strings.Contains(f.Fix, "job-min-parallelism") {
+		t.Errorf("%s fix %q", f.Severity, f.Fix)
+	}
+	// In a cohort, with another pod set counted first.
+	cq.Spec.CohortName = "research"
+	s.QueuedWorkloads[0].Status.Conditions[0].Message = "couldn't assign flavors to pod set workers: insufficient quota for cpu in flavor default, previously considered podsets requests (2) + current podset request (40) > maximum capacity (32)"
+	f = only(t, Diagnose(s))
+	expect(t, f, "KD476", "Job shop/train", "40 of cpu in flavor default on top of 2 for its other pod sets, where the queue can give at most 32")
+	if !strings.Contains(f.Fix, "or its borrowingLimit") {
+		t.Errorf("fix %q", f.Fix)
+	}
+	// Another flavor has room once others finish: that is a wait, not this rule.
+	s.QueuedWorkloads[0].Status.Conditions[0].Message += ", insufficient unused quota for cpu in flavor spot, 8 more needed"
+	if f = only(t, Diagnose(s)); f.Rule == "KD476" {
+		t.Errorf("a flavor that fits later is a wait: %s", f.Cause)
+	}
 }

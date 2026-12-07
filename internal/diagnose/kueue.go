@@ -51,6 +51,7 @@ var kueueRules = []func(*kueueWait) *Finding{
 	inactiveClusterQueue,
 	namespaceNotAdmitted,
 	resourceNotCovered,
+	exceedsMaxQuota,
 }
 
 // kueueHold says why Kueue has not admitted the object that names LocalQueue queue, from the queues and the
@@ -350,6 +351,69 @@ func resourceNotCovered(k *kueueWait) *Finding {
 	return k.finding("KD475", "Job requests a resource its ClusterQueue has no quota for", Critical, cause, fix, k.lqEvidence(),
 		Evidence{Object: kube.Ref{Kind: "ClusterQueue", Name: cq}, What: "the resources ClusterQueue " + cq + " covers: " + orNone(strings.Join(have, ", ")),
 			Command: cmdGet(resClusterQueue, "", cq, `{.spec.resourceGroups[*].coveredResources}`)})
+}
+
+// reExceedsMax is Kueue finding that a Workload asks for more of a resource than the ClusterQueue can ever give it
+// in a flavor: its own quota and all it may borrow.
+var reExceedsMax = regexp.MustCompile(`insufficient quota for (\S+) in flavor (\S+), previously considered podsets requests \(([^)]*)\) \+ current podset request \(([^)]*)\) > maximum capacity \(([^)]*)\)`)
+
+// nominal is the ClusterQueue's own quota for a resource in a flavor, as written.
+func nominal(cq kube.ClusterQueue, flavor, resource string) (string, bool) {
+	for _, g := range cq.Spec.ResourceGroups {
+		for _, f := range g.Flavors {
+			for _, r := range f.Resources {
+				if f.Name == flavor && r.Name == resource {
+					return r.NominalQuota, true
+				}
+			}
+		}
+	}
+	return "", false
+}
+
+// cohort is the cohort the ClusterQueue borrows from, if any.
+func cohort(cq kube.ClusterQueue) string {
+	if cq.Spec.CohortName != "" {
+		return cq.Spec.CohortName
+	}
+	return cq.Spec.Cohort
+}
+
+// exceedsMaxQuota is KD476: the Job asks for more of a resource than its ClusterQueue could give it with nothing
+// else running, its own quota and what it may borrow together, in every flavor. No waiting helps: it never fits.
+func exceedsMaxQuota(k *kueueWait) *Finding {
+	all := reExceedsMax.FindAllStringSubmatch(k.said, -1)
+	if len(all) == 0 || !k.hasCQ || strings.Contains(k.said, "insufficient unused quota") {
+		return nil // an "unused quota" part means some flavor could fit once others finish
+	}
+	cq := k.cq.Metadata.Name
+	var parts []string
+	for _, m := range all {
+		res, flavor, earlier, request, max := m[1], m[2], m[3], m[4], m[5]
+		part := fmt.Sprintf("%s of %s in flavor %s, where the queue can give at most %s", request, res, flavor, max)
+		if earlier != "0" && earlier != "" {
+			part = fmt.Sprintf("%s of %s in flavor %s on top of %s for its other pod sets, where the queue can give at most %s", request, res, flavor, earlier, max)
+		}
+		if q, ok := nominal(k.cq, flavor, res); ok {
+			part += fmt.Sprintf(" (nominalQuota %s", q)
+			if c := cohort(k.cq); c != "" {
+				part += ", and what it may borrow from cohort " + c
+			}
+			part += ")"
+		}
+		parts = append(parts, part)
+	}
+	cause := fmt.Sprintf("%s, and it asks for more than ClusterQueue %s can ever give: %s. This is not a wait for others to finish: the Job would not fit in an empty queue", k.waits(), cq, strings.Join(parts, "; "))
+	fix := fmt.Sprintf("Make the Job smaller (its pods' requests times its parallelism is what Kueue counts), or raise ClusterQueue %s's nominalQuota for the resource", cq)
+	if cohort(k.cq) != "" {
+		fix += ", or its borrowingLimit"
+	} else {
+		fix += "; a queue in a cohort can also borrow what the cohort's other queues leave unused"
+	}
+	fix += ". For a Job that may run with fewer pods, partial admission (the kueue.x-k8s.io/job-min-parallelism annotation) lets Kueue admit it at a lower parallelism."
+	return k.finding("KD476", "Job asks for more than its ClusterQueue can ever give", Critical, cause, fix, k.lqEvidence(),
+		Evidence{Object: kube.Ref{Kind: "ClusterQueue", Name: cq}, What: "ClusterQueue " + cq + "'s quota per flavor and resource",
+			Command: cmdGet(resClusterQueue, "", cq, `{range .spec.resourceGroups[*].flavors[*]}{.name}{": "}{.resources}{"\n"}{end}`)})
 }
 
 func localQueue(ix *index, ns, name string) (kube.LocalQueue, bool) {
