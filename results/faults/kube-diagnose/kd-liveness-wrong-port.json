@@ -4,7 +4,7 @@
   "namespaces": [
     "kd-liveness-wrong-port"
   ],
-  "collectedAt": "2026-12-06 08:06 UTC",
+  "collectedAt": "2026-12-07 07:01 UTC",
   "findings": [
     {
       "rule": "KD112",
@@ -21,21 +21,21 @@
           "object": {
             "kind": "Pod",
             "namespace": "kd-liveness-wrong-port",
-            "name": "web-67fbcb44db-vkx4q"
+            "name": "web-67fbcb44db-k446s"
           },
           "what": "event Unhealthy (8 times)",
-          "detail": "Liveness probe failed: Get \"http://10.244.0.133:9090/\": dial tcp 10.244.0.133:9090: connect: connection refused",
-          "command": "kubectl get events -n kd-liveness-wrong-port --field-selector involvedObject.kind=Pod,involvedObject.name=web-67fbcb44db-vkx4q"
+          "detail": "Liveness probe failed: Get \"http://10.244.0.137:9090/\": dial tcp 10.244.0.137:9090: connect: connection refused",
+          "command": "kubectl get events -n kd-liveness-wrong-port --field-selector involvedObject.kind=Pod,involvedObject.name=web-67fbcb44db-k446s"
         },
         {
           "object": {
             "kind": "Pod",
             "namespace": "kd-liveness-wrong-port",
-            "name": "web-67fbcb44db-vkx4q"
+            "name": "web-67fbcb44db-k446s"
           },
           "what": "event Killing (6 times)",
           "detail": "Container web failed liveness probe, will be restarted",
-          "command": "kubectl get events -n kd-liveness-wrong-port --field-selector involvedObject.kind=Pod,involvedObject.name=web-67fbcb44db-vkx4q"
+          "command": "kubectl get events -n kd-liveness-wrong-port --field-selector involvedObject.kind=Pod,involvedObject.name=web-67fbcb44db-k446s"
         }
       ],
       "fix": "Point the probe at a port and path the app serves, or give it a startupProbe or longer initialDelaySeconds if it starts slowly.",
@@ -43,7 +43,7 @@
         {
           "kind": "Pod",
           "namespace": "kd-liveness-wrong-port",
-          "name": "web-67fbcb44db-vkx4q"
+          "name": "web-67fbcb44db-k446s"
         }
       ]
     }

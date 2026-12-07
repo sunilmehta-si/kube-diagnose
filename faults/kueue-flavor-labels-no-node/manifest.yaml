@@ -1,0 +1,58 @@
+# Job train is queued in LocalQueue spot of ClusterQueue kd-spot-pool, whose flavor kd-spot has nodeLabels kd-pool: spot. Kueue admits the Job and adds the flavor's labels to its pod's node selector; no node carries kd-pool=spot, so the pod stays Pending for a selector that is not in the Job's template.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: kd-kueue-flavor-labels-no-node
+
+---
+apiVersion: kueue.x-k8s.io/v1beta2
+kind: ResourceFlavor
+metadata:
+  name: kd-spot
+spec:
+  nodeLabels:
+    kd-pool: spot
+---
+apiVersion: kueue.x-k8s.io/v1beta2
+kind: ClusterQueue
+metadata:
+  name: kd-spot-pool
+spec:
+  namespaceSelector: {}
+  resourceGroups:
+    - coveredResources: ["cpu", "memory"]
+      flavors:
+        - name: kd-spot
+          resources:
+            - name: "cpu"
+              nominalQuota: "4"
+            - name: "memory"
+              nominalQuota: "8Gi"
+---
+apiVersion: kueue.x-k8s.io/v1beta2
+kind: LocalQueue
+metadata:
+  name: spot
+  namespace: kd-kueue-flavor-labels-no-node
+spec:
+  clusterQueue: kd-spot-pool
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: train
+  namespace: kd-kueue-flavor-labels-no-node
+  labels:
+    kueue.x-k8s.io/queue-name: spot
+spec:
+  suspend: true
+  backoffLimit: 1
+  template:
+    spec:
+      restartPolicy: Never
+      containers:
+        - name: train
+          image: docker.io/library/busybox:1.37.0@sha256:a7dbc319b1438115a207e11930dc4bb3e643dcb3ec0bdd694bb36cd8fad289ec
+          command: ["sh", "-c", "echo train runs; sleep 3600"]
+          resources:
+            requests: {cpu: 100m, memory: 64Mi}

@@ -1,5 +1,81 @@
 # Changelog
 
+## [0.25.0] - 2026-12-07
+
+- The fault suite's committed run (47766359648): kube-diagnose names the root cause in its first finding, with the
+  exact rule and object, for 334 of 336 faults and raises no false alarm; k8sgpt v0.4.41 names 36, 9 of them first.
+  The two misses are the MongoDB scenarios, whose server refuses the runner's kernel (KD446).
+
+### Added
+- 15 rules, 360 in all (`docs/rules.md`).
+- Why Kueue has not admitted a Job. Where the cluster serves Kueue, the collector also reads the namespace's
+  Workloads and the cluster's ClusterQueues, ResourceFlavors and AdmissionChecks, and a suspended Job that waits
+  for Kueue gets the reason from them instead of "read the Job's Workload":
+  - a LocalQueue that feeds a ClusterQueue the cluster does not have, with the ClusterQueue of a near name that
+    was probably meant (KD470);
+  - a ClusterQueue made inactive by a ResourceFlavor it names and the cluster does not have, with the flavor of a
+    near name (KD471);
+  - a LocalQueue or ClusterQueue stopped by its stopPolicy, and what HoldAndDrain does to Jobs that ran (KD472);
+  - a ClusterQueue inactive for an AdmissionCheck that is missing (with the check of a near name) or not active
+    (with the controller that should answer it and what that controller says), a missing Topology, a cohort cycle,
+    or because it is being deleted (KD473);
+  - a ClusterQueue whose namespaceSelector does not select the namespace, or that has none and so selects no
+    namespace, with the label to add (KD474);
+  - a Job whose pods request a resource the ClusterQueue has no quota for, with what the queue covers (KD475);
+  - a Job that asks for more than the ClusterQueue could give with nothing else running, with the request, the most
+    the queue gives and its nominal quota (KD476);
+  - a Job that only waits for quota others hold: what is short in each flavor, how many workloads the queue has
+    admitted and pending, and which objects hold the quota (KD477);
+  - a Job whose pods no flavor takes: a flavor taint they do not tolerate, with the toleration to add, or a node
+    selector that contradicts the flavor's labels (KD478);
+  - a Workload Kueue has deactivated, and for what: retries used up waiting for ready pods, the maximum execution
+    time, a rejecting admission check, or a hand (KD479);
+  - a Job that Kueue admits and evicts again because its pods are not ready within the waitForPodsReady timeout, with
+    how often it has happened (KD480);
+  - a Job that Kueue preempted, with why (priority in the queue, quota reclaimed in the cohort, fair sharing) and
+    which Job got the quota (KD481);
+  - a Job whose quota is reserved and which an admission check still holds, with each check, its controller, its
+    state and its message (KD482);
+  - a queued Job that Kueue has made no Workload for, and whether Kueue's controller is down, absent, or running
+    without managing the kind (KD483);
+  - a JobSet, RayJob or other job of a kind the tool does not read that waits for Kueue: found from its Workload and
+    reported on the owner, with the reason a Job would get or Kueue's own sentence (KD484).
+  With rights in one namespace only, where ClusterQueues, ResourceFlavors and AdmissionChecks cannot be read, the
+  same rules work from what Kueue wrote on the Workload and the LocalQueue, claim nothing about the queue they did
+  not see, and say what someone with cluster-wide read access should look at.
+
+### Changed
+- The fault suite's cluster now runs Kueue (v0.20.7, pinned by checksum and image digest), so the scenario of a Job
+  queued on a cluster without Kueue, kueue-not-installed, is retired: it cannot be staged beside the others. The
+  rule keeps its unit test. kueue-localqueue-missing takes its place in the suite.
+- KD141, a pod no node's labels match: when the labels are the nodeLabels of the ResourceFlavor that Kueue assigned
+  on admission, the finding says so and names the flavor. Kueue admitted the Job, its pods stay Pending, and the
+  selector is nowhere in the Job's template.
+- KD146, a pod held by Kueue's scheduling gate (a plain pod, or the pods of a Deployment or StatefulSet that Kueue
+  manages), now gets the same reasons as a suspended Job, read from its queues and its own Workload: a missing or
+  stopped queue, a missing flavor, an inactive ClusterQueue, a namespace the queue does not admit, a resource
+  without quota, a request above the quota, a flavor that does not fit, or quota others hold.
+- KD187, a Job that waits for Kueue for a reason no rule here knows, now quotes what Kueue wrote on the Job's
+  Workload and gives that Workload as evidence, in place of a list of the namespace's Workloads.
+
+### Fault suite
+- Kueue v0.20.7 is installed in the suite's cluster, pinned by the checksum of its manifests and the digest of its
+  image. New scenarios: kueue-clusterqueue-missing (KD470), kueue-flavor-missing (KD471), kueue-localqueue-stopped
+  and kueue-clusterqueue-stopped (KD472), kueue-admission-check-missing and kueue-admission-check-inactive (KD473),
+  kueue-namespace-not-selected (KD474), kueue-resource-not-covered (KD475), kueue-request-exceeds-quota (KD476),
+  kueue-quota-in-use (KD477), kueue-flavor-taint-untolerated (KD478), kueue-localqueue-missing (KD187),
+  kueue-deployment-queue-stopped and kueue-pod-exceeds-quota (KD146), kueue-flavor-labels-no-node (KD141).
+- k8sgpt runs on eight namespaces at a time, each run timed by itself: with Kueue's webhooks in the cluster one run
+  takes 16.6 s where it took 0.07 s, and in sequence the suite passed its 60 minutes. A full run takes 28 minutes.
+- The runner logs each scenario with the seconds each tool took and writes the timings as it goes, so a run that is
+  cut off shows where the time went. `FAULTS_ONLY`, the workflow's `only` input, runs a few scenarios.
+
+### Fixed
+- `--redact` no longer rewrites the names Kubernetes projects define under k8s.io, x-k8s.io and kubernetes.io (a
+  scheduling gate, an API group, a finalizer) when a label value in the snapshot is one of their words. A pod behind
+  Kueue's gate, recorded beside pods labelled app.kubernetes.io/name: kueue, lost the gate's name and was diagnosed
+  as held by an unknown gate. Replaying the fault suite's recordings through redaction caught it.
+
 ## [0.24.0] - 2026-12-06
 
 - The fault suite's committed run (47625014557): kube-diagnose names the root cause in its first finding, with the

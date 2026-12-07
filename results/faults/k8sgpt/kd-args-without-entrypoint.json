@@ -14,11 +14,11 @@
           "Sensitive": [
             {
               "Unmasked": "kd-args-without-entrypoint",
-              "Masked": "SSlIQGFIQDJ8LmshSyh4Rz14NV45VSFYZlE="
+              "Masked": "ZSM0MEZIa1AseCVGUistPzJMaXMtb0BmNkY="
             },
             {
               "Unmasked": "web",
-              "Masked": "SnMh"
+              "Masked": "LXxn"
             }
           ]
         }
@@ -28,7 +28,7 @@
     },
     {
       "kind": "Pod",
-      "name": "kd-args-without-entrypoint/web-66b468996-sq49p",
+      "name": "kd-args-without-entrypoint/web-66b468996-mff9q",
       "error": [
         {
           "Text": "failed to create containerd task: failed to create shim task: OCI runtime create failed: runc create failed: unable to start container process: error during container init: exec: \"-m\": executable file not found in $PATH",

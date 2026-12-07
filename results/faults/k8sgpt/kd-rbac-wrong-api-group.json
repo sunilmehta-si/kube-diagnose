@@ -14,11 +14,11 @@
           "Sensitive": [
             {
               "Unmasked": "kd-rbac-wrong-api-group",
-              "Masked": "N3hkNC9nVSo1TnlTSWd0bH0jZChBKXM="
+              "Masked": "fDEyREFJZGR6LX1Wd0pAYWNfIiN7TXc="
             },
             {
               "Unmasked": "rollout-watcher",
-              "Masked": "UyUkJzdTe0h8I25lV1Js"
+              "Masked": "NUdTZWdkS0RAQHVLWnJX"
             }
           ]
         }
@@ -28,10 +28,10 @@
     },
     {
       "kind": "Pod",
-      "name": "kd-rbac-wrong-api-group/rollout-watcher-868db6486d-ltgx4",
+      "name": "kd-rbac-wrong-api-group/rollout-watcher-868db6486d-62ms6",
       "error": [
         {
-          "Text": "the termination reason is Error exitCode=1 container=watcher pod=rollout-watcher-868db6486d-ltgx4",
+          "Text": "the last termination reason is Error container=watcher pod=rollout-watcher-868db6486d-62ms6",
           "KubernetesDoc": "",
           "Sensitive": []
         }

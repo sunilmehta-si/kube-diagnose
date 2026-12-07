@@ -1,0 +1,43 @@
+{
+  "provider": "",
+  "errors": null,
+  "status": "ProblemDetected",
+  "problems": 2,
+  "results": [
+    {
+      "kind": "ConfigMap",
+      "name": "kd-kueue-admission-check-inactive/kube-root-ca.crt",
+      "error": [
+        {
+          "Text": "ConfigMap kube-root-ca.crt is not used by any pods in the namespace",
+          "KubernetesDoc": "",
+          "Sensitive": []
+        }
+      ],
+      "details": "",
+      "parentObject": ""
+    },
+    {
+      "kind": "Job",
+      "name": "kd-kueue-admission-check-inactive/train",
+      "error": [
+        {
+          "Text": "Job train is suspended",
+          "KubernetesDoc": "",
+          "Sensitive": [
+            {
+              "Unmasked": "kd-kueue-admission-check-inactive",
+              "Masked": "JVNTTVJNckB3U1N2fTJaK244MChQeHdnWEkmKENjXjxp"
+            },
+            {
+              "Unmasked": "train",
+              "Masked": "SWF2Xn0="
+            }
+          ]
+        }
+      ],
+      "details": "",
+      "parentObject": ""
+    }
+  ]
+}

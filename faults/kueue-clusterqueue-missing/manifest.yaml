@@ -1,0 +1,56 @@
+# Job train waits in LocalQueue research, whose spec.clusterQueue is kd-research-gpu; the cluster's ClusterQueue is kd-research-gpus, so nothing holds quota for the queue and Kueue never admits the Job.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: kd-kueue-clusterqueue-missing
+
+---
+apiVersion: kueue.x-k8s.io/v1beta2
+kind: ResourceFlavor
+metadata:
+  name: kd-research-nodes
+---
+apiVersion: kueue.x-k8s.io/v1beta2
+kind: ClusterQueue
+metadata:
+  name: kd-research-gpus
+spec:
+  namespaceSelector: {}
+  resourceGroups:
+    - coveredResources: ["cpu", "memory"]
+      flavors:
+        - name: kd-research-nodes
+          resources:
+            - name: "cpu"
+              nominalQuota: "4"
+            - name: "memory"
+              nominalQuota: "8Gi"
+---
+apiVersion: kueue.x-k8s.io/v1beta2
+kind: LocalQueue
+metadata:
+  name: research
+  namespace: kd-kueue-clusterqueue-missing
+spec:
+  # The ClusterQueue is kd-research-gpus.
+  clusterQueue: kd-research-gpu
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: train
+  namespace: kd-kueue-clusterqueue-missing
+  labels:
+    kueue.x-k8s.io/queue-name: research
+spec:
+  suspend: true
+  backoffLimit: 1
+  template:
+    spec:
+      restartPolicy: Never
+      containers:
+        - name: train
+          image: docker.io/library/busybox:1.37.0@sha256:a7dbc319b1438115a207e11930dc4bb3e643dcb3ec0bdd694bb36cd8fad289ec
+          command: ["sh", "-c", "echo train runs; sleep 3600"]
+          resources:
+            requests: {cpu: 100m, memory: 64Mi}

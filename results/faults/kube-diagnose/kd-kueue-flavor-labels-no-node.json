@@ -1,0 +1,72 @@
+{
+  "context": "kind-kd-faults",
+  "serverVersion": "v1.37.0",
+  "namespaces": [
+    "kd-kueue-flavor-labels-no-node"
+  ],
+  "collectedAt": "2026-12-07 07:00 UTC",
+  "findings": [
+    {
+      "rule": "KD141",
+      "title": "No node matches the pod's node selector",
+      "severity": "critical",
+      "object": {
+        "kind": "Job",
+        "namespace": "kd-kueue-flavor-labels-no-node",
+        "name": "train"
+      },
+      "cause": "no node has the labels kd-pool=spot that the pod's nodeSelector requires; kd-pool=spot comes from Kueue's ResourceFlavor kd-spot, which Kueue assigned when it admitted the workload: Kueue adds a flavor's spec.nodeLabels to the node selector of the pods it admits, so this is not in the pod's own template, and no node carries the flavor's labels",
+      "evidence": [
+        {
+          "object": {
+            "kind": "Pod",
+            "namespace": "kd-kueue-flavor-labels-no-node",
+            "name": "train-22mlp"
+          },
+          "what": "pod is not scheduled: Unschedulable",
+          "detail": "0/1 nodes are available: 1 node(s) didn't match Pod's node affinity/selector. preemption: 0/1 nodes are available: 1 Preemption is not helpful for scheduling.",
+          "command": "kubectl get pod train-22mlp -n kd-kueue-flavor-labels-no-node -o jsonpath='{.status.conditions[?(@.type==\"PodScheduled\")].message}'"
+        },
+        {
+          "object": {
+            "kind": "Pod",
+            "namespace": "kd-kueue-flavor-labels-no-node",
+            "name": "train-22mlp"
+          },
+          "what": "pod requires node labels kd-pool=spot",
+          "command": "kubectl get pod train-22mlp -n kd-kueue-flavor-labels-no-node -o jsonpath='{.spec.nodeSelector}'"
+        },
+        {
+          "object": {
+            "kind": "Node",
+            "name": "*"
+          },
+          "what": "none of the 1 nodes has kd-pool=spot",
+          "command": "kubectl get nodes -l kd-pool=spot"
+        },
+        {
+          "object": {
+            "kind": "ResourceFlavor",
+            "name": "kd-spot"
+          },
+          "what": "ResourceFlavor kd-spot's nodeLabels are kd-pool=spot",
+          "command": "kubectl get resourceflavors.kueue.x-k8s.io kd-spot -o jsonpath='{.spec.nodeLabels}'"
+        }
+      ],
+      "fix": "Make the flavor and the nodes agree: label the nodes the flavor stands for with kd-pool=spot (kubectl label node), or correct ResourceFlavor kd-spot's spec.nodeLabels to labels the nodes have. A workload already admitted keeps the selector it was given, so after correcting the flavor delete these pods' Job, or its Workload, to have it admitted again.",
+      "affects": [
+        {
+          "kind": "Pod",
+          "namespace": "kd-kueue-flavor-labels-no-node",
+          "name": "train-22mlp"
+        }
+      ]
+    }
+  ],
+  "checked": {
+    "pods": 1,
+    "services": 0,
+    "persistentVolumeClaims": 0,
+    "nodes": 1
+  }
+}

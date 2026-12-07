@@ -15,6 +15,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/sunilmehta-si/kube-diagnose/internal/faults"
@@ -48,10 +49,14 @@ func run(args []string) error {
 	settle := fs.Duration("settle", 150*time.Second, "how long the faults run before any tool looks")
 	kd := fs.String("kube-diagnose", "bin/kube-diagnose", "kube-diagnose binary")
 	k8sgpt := fs.String("k8sgpt", "", "k8sgpt binary; empty skips it")
+	k8sgptParallel := fs.Int("k8sgpt-parallel", 8, "how many namespaces k8sgpt analyzes at once")
 	holmes := fs.String("holmes", "", "HolmesGPT CLI; empty skips it")
 	holmesModel := fs.String("holmes-model", "", "model for HolmesGPT (its --model flag)")
 	only := fs.String("only", "", "comma-separated scenario names to run (default: all)")
 	fs.Parse(args)
+	if *k8sgptParallel < 1 {
+		return fmt.Errorf("--k8sgpt-parallel must be at least 1")
+	}
 	if *kubeconfig == "" {
 		return fmt.Errorf("--kubeconfig is required: faultsuite never uses the default kubeconfig")
 	}
@@ -93,25 +98,49 @@ func run(args []string) error {
 
 	env := append(os.Environ(), "KUBECONFIG="+kc, "NO_COLOR=1")
 	timings := map[string]map[string]float64{}
+	var mu sync.Mutex // guards timings: k8sgpt's runs finish on their own goroutines
 	record := func(tool, ns string, d time.Duration) {
+		mu.Lock()
+		defer mu.Unlock()
 		if timings[tool] == nil {
 			timings[tool] = map[string]float64{}
 		}
 		timings[tool][ns] = d.Seconds()
 	}
-	for _, s := range scenarios {
+	// The timings are written after every scenario, and each scenario is a line in the log, so a run that is cut off
+	// still shows how far it got and where the time went.
+	saveTimings := func() error {
+		mu.Lock()
+		b, _ := json.MarshalIndent(timings, "", "  ")
+		mu.Unlock()
+		return os.WriteFile(filepath.Join(*out, "results", "timings.json"), append(b, '\n'), 0o644)
+	}
+	// k8sgpt runs beside the loop, a few namespaces at a time. On a cluster with many admission webhooks (Kueue
+	// brings dozens) one run takes over 16 seconds, nearly all of it waiting on its own client's rate limit, and one
+	// after another the suite would take two hours. Each run is still timed by itself.
+	var gpt sync.WaitGroup
+	gptSlots := make(chan struct{}, *k8sgptParallel)
+	started := time.Now()
+	for i, s := range scenarios {
 		ns := s.Namespace
 		d, err := capture(env, filepath.Join(*out, "results", "kube-diagnose", ns+".json"), *kd, "-n", ns, "-o", "json")
 		record("kube-diagnose", ns, d)
 		report("kube-diagnose", ns, err)
 		os.MkdirAll(filepath.Join(*out, "snapshots"), 0o755)
-		_, err = capture(env, "", *kd, "record", "-n", ns, "-o", filepath.Join(*out, "snapshots", ns+".snapshot.json.gz"))
+		rd, err := capture(env, "", *kd, "record", "-n", ns, "-o", filepath.Join(*out, "snapshots", ns+".snapshot.json.gz"))
 		report("kube-diagnose record", ns, err)
+		line := fmt.Sprintf("%d/%d %s: kube-diagnose %.1fs, record %.1fs", i+1, len(scenarios), s.Name, d.Seconds(), rd.Seconds())
 		if *k8sgpt != "" {
-			d, err := capture(env, filepath.Join(*out, "results", "k8sgpt", ns+".json"), *k8sgpt,
-				"analyze", "--namespace", ns, "--output", "json", "--kubeconfig", kc)
-			record("k8sgpt", ns, d)
-			report("k8sgpt", ns, err)
+			gptSlots <- struct{}{} // waits here when k8sgpt has fallen that far behind, so the two tools look at a namespace close together
+			gpt.Add(1)
+			go func() {
+				defer gpt.Done()
+				defer func() { <-gptSlots }()
+				d, err := capture(env, filepath.Join(*out, "results", "k8sgpt", ns+".json"), *k8sgpt,
+					"analyze", "--namespace", ns, "--output", "json", "--kubeconfig", kc)
+				record("k8sgpt", ns, d)
+				report("k8sgpt", ns, err)
+			}()
 		}
 		if *holmes != "" {
 			q := fmt.Sprintf("Something is broken in Kubernetes namespace %s. Investigate it and state the root cause.", ns)
@@ -122,10 +151,27 @@ func run(args []string) error {
 			d, err := capture(env, filepath.Join(*out, "results", "holmesgpt", ns+".txt"), *holmes, a...)
 			record("holmesgpt", ns, d)
 			report("holmesgpt", ns, err)
+			line += fmt.Sprintf(", holmesgpt %.1fs", d.Seconds())
+		}
+		fmt.Fprintf(os.Stderr, "%s (%s elapsed)\n", line, time.Since(started).Round(time.Second))
+		if err := saveTimings(); err != nil {
+			return err
 		}
 	}
-	b, _ := json.MarshalIndent(timings, "", "  ")
-	return os.WriteFile(filepath.Join(*out, "results", "timings.json"), append(b, '\n'), 0o644)
+	gpt.Wait()
+	if *k8sgpt != "" {
+		mu.Lock()
+		var total float64
+		for _, d := range timings["k8sgpt"] {
+			total += d
+		}
+		n := len(timings["k8sgpt"])
+		mu.Unlock()
+		if n > 0 {
+			fmt.Fprintf(os.Stderr, "k8sgpt: %d runs, %.1fs each on average, %d at a time (%s elapsed)\n", n, total/float64(n), *k8sgptParallel, time.Since(started).Round(time.Second))
+		}
+	}
+	return saveTimings()
 }
 
 // capture runs a tool and writes its stdout to path; on failure it writes path's .err twin instead, which the

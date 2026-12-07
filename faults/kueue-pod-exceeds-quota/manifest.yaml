@@ -1,0 +1,51 @@
+# Pod solver requests 3 cpu and is queued in LocalQueue tiny of ClusterQueue kd-tiny, whose whole quota is 2 cpu. Kueue holds the pod behind its scheduling gate and can never admit it: it would not fit in an empty queue.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: kd-kueue-pod-exceeds-quota
+
+---
+apiVersion: kueue.x-k8s.io/v1beta2
+kind: ResourceFlavor
+metadata:
+  name: kd-tiny-nodes
+---
+apiVersion: kueue.x-k8s.io/v1beta2
+kind: ClusterQueue
+metadata:
+  name: kd-tiny
+spec:
+  namespaceSelector: {}
+  resourceGroups:
+    - coveredResources: ["cpu", "memory"]
+      flavors:
+        - name: kd-tiny-nodes
+          resources:
+            - name: "cpu"
+              nominalQuota: "2"
+            - name: "memory"
+              nominalQuota: "8Gi"
+---
+apiVersion: kueue.x-k8s.io/v1beta2
+kind: LocalQueue
+metadata:
+  name: tiny
+  namespace: kd-kueue-pod-exceeds-quota
+spec:
+  clusterQueue: kd-tiny
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: solver
+  namespace: kd-kueue-pod-exceeds-quota
+  labels:
+    kueue.x-k8s.io/queue-name: tiny
+spec:
+  restartPolicy: Never
+  containers:
+    - name: solver
+      image: docker.io/library/busybox:1.37.0@sha256:a7dbc319b1438115a207e11930dc4bb3e643dcb3ec0bdd694bb36cd8fad289ec
+      command: ["sh", "-c", "echo solver runs; sleep 3600"]
+      resources:
+        requests: {cpu: "3", memory: 64Mi}

@@ -61,7 +61,8 @@ func TestManifestsUseThePinnedImages(t *testing.T) {
 	}
 	pins := map[string]bool{}
 	for _, line := range strings.Split(string(env), "\n") {
-		if k, v, ok := strings.Cut(line, "="); ok && strings.HasSuffix(k, "_IMAGE") && !strings.HasPrefix(k, "KIND") {
+		// The kind node's image and Kueue's are the cluster's, not a scenario's.
+		if k, v, ok := strings.Cut(line, "="); ok && strings.HasSuffix(k, "_IMAGE") && !strings.HasPrefix(k, "KIND") && !strings.HasPrefix(k, "KUEUE") {
 			pins[v] = true
 		}
 	}

@@ -1,0 +1,75 @@
+{
+  "context": "kind-kd-faults",
+  "serverVersion": "v1.37.0",
+  "namespaces": [
+    "kd-kueue-flavor-missing"
+  ],
+  "collectedAt": "2026-12-07 07:00 UTC",
+  "findings": [
+    {
+      "rule": "KD471",
+      "title": "ClusterQueue names a ResourceFlavor that does not exist",
+      "severity": "critical",
+      "object": {
+        "kind": "Job",
+        "namespace": "kd-kueue-flavor-missing",
+        "name": "train"
+      },
+      "cause": "Job train has waited 13m0s for Kueue to admit it from LocalQueue batch, and its ClusterQueue kd-batch is inactive: it counts quota in ResourceFlavor kd-on-demand, which the cluster does not have, and a ClusterQueue with a flavor missing admits nothing; there is a ResourceFlavor kd-ondemand, which is probably the one meant",
+      "evidence": [
+        {
+          "object": {
+            "kind": "Job",
+            "namespace": "kd-kueue-flavor-missing",
+            "name": "train"
+          },
+          "what": "Job has spec.suspend: true",
+          "command": "kubectl get job train -n kd-kueue-flavor-missing -o jsonpath='{.spec.suspend}{\" \"}{.status.conditions}'"
+        },
+        {
+          "object": {
+            "kind": "Workload",
+            "namespace": "kd-kueue-flavor-missing",
+            "name": "job-train-40f58"
+          },
+          "what": "Kueue's Workload for the Job has no quota reserved",
+          "detail": "ClusterQueue kd-batch is inactive",
+          "command": "kubectl get workloads.kueue.x-k8s.io job-train-40f58 -n kd-kueue-flavor-missing -o jsonpath='{.status.conditions[?(@.type==\"QuotaReserved\")]}'"
+        },
+        {
+          "object": {
+            "kind": "LocalQueue",
+            "namespace": "kd-kueue-flavor-missing",
+            "name": "batch"
+          },
+          "what": "LocalQueue batch feeds ClusterQueue kd-batch",
+          "command": "kubectl get localqueues.kueue.x-k8s.io batch -n kd-kueue-flavor-missing -o jsonpath='{.spec.clusterQueue}'"
+        },
+        {
+          "object": {
+            "kind": "ClusterQueue",
+            "name": "kd-batch"
+          },
+          "what": "ClusterQueue kd-batch is not active: FlavorNotFound",
+          "detail": "Can't admit new workloads: references missing ResourceFlavor(s): kd-on-demand.",
+          "command": "kubectl get clusterqueues.kueue.x-k8s.io kd-batch -o jsonpath='{.status.conditions[?(@.type==\"Active\")]}'"
+        },
+        {
+          "object": {
+            "kind": "ResourceFlavor",
+            "name": "*"
+          },
+          "what": "the cluster's ResourceFlavors: kd-a100, kd-budgeted-nodes, kd-burst-nodes, kd-cpu-only-nodes, kd-nightly-nodes, kd-ondemand, kd-render-nodes, kd-research-nodes, kd-serving-nodes, kd-shared-nodes, kd-small-nodes, kd-spot, kd-team-ml-nodes, kd-tiny-nodes",
+          "command": "kubectl get resourceflavors.kueue.x-k8s.io"
+        }
+      ],
+      "fix": "Name flavor kd-ondemand in ClusterQueue kd-batch's spec.resourceGroups in place of kd-on-demand, or create ResourceFlavor kd-on-demand. The queue becomes active, and admits what waits, as soon as every flavor it names exists."
+    }
+  ],
+  "checked": {
+    "pods": 0,
+    "services": 0,
+    "persistentVolumeClaims": 0,
+    "nodes": 1
+  }
+}

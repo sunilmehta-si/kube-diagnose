@@ -1,0 +1,19 @@
+{
+  "namespace": "kd-kueue-localqueue-stopped",
+  "description": "Job train waits in LocalQueue nightly, which someone stopped for maintenance with spec.stopPolicy: Hold and never started again, so Kueue admits nothing from it.",
+  "rule": "KD472",
+  "object": "Job/train",
+  "keywords": [
+    [
+      "stopPolicy",
+      "stopped"
+    ],
+    [
+      "Hold"
+    ],
+    [
+      "LocalQueue",
+      "queue"
+    ]
+  ]
+}

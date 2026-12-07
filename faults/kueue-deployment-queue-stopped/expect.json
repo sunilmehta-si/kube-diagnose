@@ -1,0 +1,18 @@
+{
+  "namespace": "kd-kueue-deployment-queue-stopped",
+  "description": "Deployment web is queued in LocalQueue serving of ClusterQueue kd-serving, which was stopped with spec.stopPolicy: Hold and left that way. Kueue holds the Deployment's pod behind its scheduling gate and admits nothing from the queue, so web has no running pod and no event says why.",
+  "rule": "KD146",
+  "object": "Deployment/web",
+  "keywords": [
+    [
+      "gate"
+    ],
+    [
+      "stopPolicy",
+      "stopped"
+    ],
+    [
+      "kd-serving"
+    ]
+  ]
+}

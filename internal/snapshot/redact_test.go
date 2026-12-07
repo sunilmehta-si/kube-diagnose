@@ -561,3 +561,96 @@ func TestRedactRenamesWhatAClaimIsFilledFromAndALoadBalancerClass(t *testing.T) 
 		t.Errorf("%+v %+v", c.DataSource, red.Services[0].Spec.LoadBalancerClass)
 	}
 }
+
+// TestRedactCoversKueuesObjects: the names of queues, flavors, cohorts and Workloads go, in the objects and in what
+// Kueue wrote about them, and a message still names the queue by the pseudonym the queue itself got.
+func TestRedactCoversKueuesObjects(t *testing.T) {
+	var lq kube.LocalQueue
+	lq.Metadata = kube.ObjectMeta{Name: "team-payments", Namespace: "shop"}
+	lq.Spec.ClusterQueue = "payments-gpus"
+	var w kube.QueuedWorkload
+	w.Metadata = kube.ObjectMeta{Name: "job-fraud-model-7c2d1", Namespace: "shop", OwnerReferences: []kube.OwnerReference{{Kind: "Job", Name: "fraud-model"}}}
+	w.Spec.QueueName = "team-payments"
+	w.Status.Conditions = []kube.Condition{{Type: "QuotaReserved", Status: "False", Reason: "Inadmissible",
+		Message: "couldn't assign flavors to pod set main: insufficient unused quota for nvidia.com/gpu in flavor acme-a100, 2 more needed"}}
+	var cq kube.ClusterQueue
+	cq.Metadata.Name = "payments-gpus"
+	cq.Spec.CohortName = "acme-research"
+	cq.Spec.ResourceGroups = []kube.ResourceGroup{{CoveredResources: []string{"nvidia.com/gpu"}, Flavors: []kube.FlavorQuotas{{Name: "acme-a100"}, {Name: "acme-spot"}}}}
+	cq.Status.Conditions = []kube.Condition{{Type: "Active", Status: "False", Reason: "FlavorNotFound", Message: "Can't admit new workloads: references missing ResourceFlavor(s): acme-spot."}}
+	var rf kube.ResourceFlavor
+	rf.Metadata.Name = "acme-a100"
+	rf.Spec.NodeLabels = map[string]string{"pool": "acme-gpu-west"}
+	cq.Spec.AdmissionChecks = []string{"acme-scale-up"}
+	var ac kube.AdmissionCheck
+	if err := json.Unmarshal([]byte(`{"metadata":{"name":"acme-scale-up"},"spec":{"controllerName":"kueue.x-k8s.io/provisioning-request","parameters":{"kind":"ProvisioningRequestConfig","name":"acme-west-nodes"}}}`), &ac); err != nil {
+		t.Fatal(err)
+	}
+	var job kube.Job
+	job.Metadata = kube.ObjectMeta{Name: "fraud-model", Namespace: "shop", Labels: map[string]string{"kueue.x-k8s.io/queue-name": "team-payments"}}
+	s := &Snapshot{SchemaVersion: SchemaVersion, Namespaces: []string{"shop"}, KueueAPI: "served", Jobs: []kube.Job{job},
+		LocalQueues: []kube.LocalQueue{lq}, QueuedWorkloads: []kube.QueuedWorkload{w}, ClusterQueues: []kube.ClusterQueue{cq}, ResourceFlavors: []kube.ResourceFlavor{rf}, AdmissionChecks: []kube.AdmissionCheck{ac}}
+	red, err := redactWithKey(s, []byte("k"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, _ := json.Marshal(red)
+	for _, name := range []string{"team-payments", "payments-gpus", "fraud-model", "acme-a100", "acme-spot", "acme-research", "acme-gpu-west", "acme-scale-up", "acme-west-nodes"} {
+		if strings.Contains(string(b), name) {
+			t.Errorf("redacted snapshot still contains %q", name)
+		}
+	}
+	// What the rules join on still joins: the Workload's queue is the LocalQueue, its owner the Job, and Kueue's
+	// messages name the flavors by the names the flavors now have. The resource's name is no secret and stays.
+	rw, rcq := red.QueuedWorkloads[0], red.ClusterQueues[0]
+	flavor, missing := red.ResourceFlavors[0].Metadata.Name, rcq.Spec.ResourceGroups[0].Flavors[1].Name
+	if rw.Spec.QueueName != red.LocalQueues[0].Metadata.Name || rw.Metadata.OwnerReferences[0].Name != red.Jobs[0].Metadata.Name ||
+		red.LocalQueues[0].Spec.ClusterQueue != rcq.Metadata.Name || rcq.Spec.ResourceGroups[0].Flavors[0].Name != flavor {
+		t.Errorf("names no longer join: %s", b)
+	}
+	if rac := red.AdmissionChecks[0]; rac.Metadata.Name != rcq.Spec.AdmissionChecks[0] || rac.Spec.ControllerName != "kueue.x-k8s.io/provisioning-request" {
+		t.Errorf("check no longer joins its queue, or lost its controller: %+v", rac)
+	}
+	if m := rw.Status.Conditions[0].Message; !strings.Contains(m, "insufficient unused quota for nvidia.com/gpu in flavor "+flavor+", 2 more needed") {
+		t.Errorf("workload message %q", m)
+	}
+	if m := rcq.Status.Conditions[0].Message; !strings.Contains(m, "ResourceFlavor(s): "+missing+".") {
+		t.Errorf("cluster queue message %q", m)
+	}
+}
+
+// A label value that is also the first word of a Kubernetes project's domain must not rewrite the names under that
+// domain: the recording of a pod behind Kueue's gate lost the gate this way, with Kueue's own pods labelled
+// app.kubernetes.io/name: kueue in the same snapshot.
+func TestRedactKeepsNamesUnderKubernetesDomains(t *testing.T) {
+	var p kube.Pod
+	p.Metadata = kube.ObjectMeta{Name: "solver", Namespace: "shop", Labels: map[string]string{"app.kubernetes.io/name": "kueue", "team": "gateway", "kueue.x-k8s.io/queue-name": "tiny"},
+		Finalizers: []string{"kueue.x-k8s.io/managed"}}
+	p.Spec.SchedulingGates = []kube.SchedulingGate{{Name: "kueue.x-k8s.io/admission"}, {Name: "kueue.x-k8s.io/topology"}}
+	p.Status.Conditions = []kube.Condition{{Type: "PodScheduled", Status: "False", Reason: "SchedulingGated",
+		Message: "gated by kueue.x-k8s.io/admission; see httproutes.gateway.networking.k8s.io and node.kubernetes.io/not-ready; team gateway of kueue"}}
+	var lq kube.LocalQueue
+	lq.Metadata = kube.ObjectMeta{Name: "tiny", Namespace: "shop"}
+	s := &Snapshot{SchemaVersion: SchemaVersion, Namespaces: []string{"shop"}, Pods: []kube.Pod{p}, LocalQueues: []kube.LocalQueue{lq}}
+	red, err := redactWithKey(s, []byte("k"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	rp := red.Pods[0]
+	if rp.Spec.SchedulingGates[0].Name != "kueue.x-k8s.io/admission" || rp.Spec.SchedulingGates[1].Name != "kueue.x-k8s.io/topology" {
+		t.Errorf("gates %+v", rp.Spec.SchedulingGates)
+	}
+	m := rp.Status.Conditions[0].Message
+	for _, keep := range []string{"gated by kueue.x-k8s.io/admission;", "httproutes.gateway.networking.k8s.io", "node.kubernetes.io/not-ready"} {
+		if !strings.Contains(m, keep) {
+			t.Errorf("message lost %q: %s", keep, m)
+		}
+	}
+	// The label values themselves are still replaced, in the labels and where they stand alone in text.
+	if strings.HasSuffix(m, "team gateway of kueue") || rp.Metadata.Labels["app.kubernetes.io/name"] == "kueue" || rp.Metadata.Labels["team"] == "gateway" {
+		t.Errorf("label values left in place: %s %v", m, rp.Metadata.Labels)
+	}
+	if rp.Metadata.Labels["kueue.x-k8s.io/queue-name"] != red.LocalQueues[0].Metadata.Name {
+		t.Errorf("the queue label no longer names the LocalQueue: %v %s", rp.Metadata.Labels, red.LocalQueues[0].Metadata.Name)
+	}
+}

@@ -8,7 +8,7 @@ that shows it to you. It never changes anything: every kubectl command it runs i
 
 ```text
 $ kubectl diagnose -n kd-liveness-wrong-port
-kube-diagnose · context kind-kd-faults · namespace kd-liveness-wrong-port · 2026-12-06 08:06 UTC
+kube-diagnose · context kind-kd-faults · namespace kd-liveness-wrong-port · 2026-12-07 07:01 UTC
 1 problem: 1 critical.
 
 1. CRITICAL  Liveness probe kills the container  KD112
@@ -17,15 +17,15 @@ kube-diagnose · context kind-kd-faults · namespace kd-liveness-wrong-port · 2
           port 8080), so the kubelet restarts it (7 restarts); Deployment web has 0 of 1 replicas
           ready
    Evidence:
-     [1] Pod kd-liveness-wrong-port/web-67fbcb44db-vkx4q: event Unhealthy (8 times)
-         │ Liveness probe failed: Get "http://10.244.0.133:9090/": dial tcp 10.244.0.133:9090: connect: connection refused
-         $ kubectl get events -n kd-liveness-wrong-port --field-selector involvedObject.kind=Pod,involvedObject.name=web-67fbcb44db-vkx4q
-     [2] Pod kd-liveness-wrong-port/web-67fbcb44db-vkx4q: event Killing (6 times)
+     [1] Pod kd-liveness-wrong-port/web-67fbcb44db-k446s: event Unhealthy (8 times)
+         │ Liveness probe failed: Get "http://10.244.0.137:9090/": dial tcp 10.244.0.137:9090: connect: connection refused
+         $ kubectl get events -n kd-liveness-wrong-port --field-selector involvedObject.kind=Pod,involvedObject.name=web-67fbcb44db-k446s
+     [2] Pod kd-liveness-wrong-port/web-67fbcb44db-k446s: event Killing (6 times)
          │ Container web failed liveness probe, will be restarted
-         $ kubectl get events -n kd-liveness-wrong-port --field-selector involvedObject.kind=Pod,involvedObject.name=web-67fbcb44db-vkx4q
+         $ kubectl get events -n kd-liveness-wrong-port --field-selector involvedObject.kind=Pod,involvedObject.name=web-67fbcb44db-k446s
    Fix: Point the probe at a port and path the app serves, or give it a startupProbe or longer
         initialDelaySeconds if it starts slowly.
-   Affects: Pod web-67fbcb44db-vkx4q
+   Affects: Pod web-67fbcb44db-k446s
 ```
 
 That is a real run: the [fault suite](#the-fault-suite)'s recording of a Deployment whose liveness probe checks the
@@ -49,10 +49,10 @@ wrong port, on kind ([`testdata/faults`](testdata/faults)). A test keeps this bl
   that refuses anything but `get`, `logs`, `version` and two `config` reads, and the tests hold every command the
   tool prints as evidence to the same allowlist. Secrets are read as key names only, through a kubectl template, so
   their values never reach the process.
-- **Measured against real broken clusters.** The [fault suite](#the-fault-suite) breaks a kind cluster in 322 ways on
+- **Measured against real broken clusters.** The [fault suite](#the-fault-suite) breaks a kind cluster in 336 ways on
   every push and scores kube-diagnose, k8sgpt and HolmesGPT by the same test.
 
-It knows 345 rules ([docs/rules.md](docs/rules.md)): images that do not exist, cannot be pulled, are rate-limited, have
+It knows 360 rules ([docs/rules.md](docs/rules.md)): images that do not exist, cannot be pulled, are rate-limited, have
 no build for the node's platform or are not on the node with pull policy Never, pull secrets that are missing (one a ServiceAccount adds to every pod among them) or of
 the wrong type, images named for registry localhost, which on a node is the node itself, commands written as one string, a flag and its value written as one argument, flags written under command
 where args is meant, scripts whose interpreter the image does not have or that were saved with Windows line endings,
@@ -131,7 +131,11 @@ them), failed Jobs and CronJobs (a podFailurePolicy that failed the Job at once 
 activeDeadlineSeconds are named), replicas sharing a ReadWriteOnce claim, CronJobs that skip runs, are suspended,
 replace each run before it finishes pile up runs, are scheduled for a date that never comes or miss every start for a
 startingDeadlineSeconds too short, Jobs left by spec.managedBy to a controller that never runs them or queued for Kueue
-where it is not installed or their LocalQueue does not exist, DaemonSets that match no node, StatefulSets and DaemonSets whose OnDelete strategy,
+where it is not installed or their LocalQueue does not exist, Jobs and pods that Kueue has not admitted (the reason is
+read from the Workload, its queues, their flavors and admission checks: a ClusterQueue or ResourceFlavor that does not
+exist, a stopped or inactive queue, a namespace the queue does not admit, a resource without quota, a request above
+the quota, quota others hold, a flavor's taint, a pending admission check, preemption, eviction for pods that were
+not ready in time, a deactivated Workload, no Workload at all), DaemonSets that match no node, StatefulSets and DaemonSets whose OnDelete strategy,
 or a StatefulSet partition, leaves a template change on no pod, CronJobs whose failed runs are deleted at once, Jobs
 with parallelism 0 or held open by a sidecar that never exits, and nodes that are not ready.
 
@@ -253,7 +257,9 @@ logs. Where the cluster serves the Gateway API, it also reads Gateways, HTTPRout
 BackendTLSPolicies in the namespace and GatewayClasses in the cluster; a cluster without it is no gap. Where it serves dynamic resource
 allocation (resource.k8s.io), it reads ResourceClaims and ResourceClaimTemplates in the namespace and DeviceClasses and
 ResourceSlices in the cluster, keeping of each slice its driver, nodes and device names. It reads Kueue's LocalQueues
-in the namespace, and notes when the cluster does not serve Kueue at all. Where cert-manager runs, it reads
+in the namespace, and notes when the cluster does not serve Kueue at all; where it does, it also reads Kueue's
+Workloads in the namespace and its ClusterQueues, ResourceFlavors and AdmissionChecks in the cluster. Where
+cert-manager runs, it reads
 Certificates and Issuers in the namespace and ClusterIssuers; where External Secrets Operator does, ExternalSecrets and
 SecretStores in the namespace and ClusterSecretStores (of an issuer or a store, only its name and whether it is ready). With less, it diagnoses from
 the rest and lists what it could not read.
@@ -267,11 +273,12 @@ shows are lost with the logs).
 
 ## The fault suite
 
-[`faults/`](faults) holds 322 broken namespaces and one healthy one. Each broken one is a manifest that breaks it in a
+[`faults/`](faults) holds 336 broken namespaces and one healthy one. Each broken one is a manifest that breaks it in a
 known way (an image tag that does not exist, a liveness probe on the wrong port, a Service selector that matches no
 pod, a claim for a StorageClass that does not exist, a quota that is used up, an image built for another CPU
 architecture, and more) and an `expect.json` with the words that name its root cause. On every push,
-[`faults.yml`](.github/workflows/faults.yml) applies them all to a kind cluster, lets them run for two and a half
+[`faults.yml`](.github/workflows/faults.yml) applies them all to a kind cluster, which also runs Kueue for the
+scenarios that queue their work with it, lets them run for two and a half
 minutes, and runs each tool on each namespace:
 
 - **kube-diagnose** as above, and it records each namespace's snapshot;
@@ -287,18 +294,18 @@ count as false alarms. The workflow's summary shows the table for each run; `hac
 machine with Docker and Go, on its own kind cluster, and `cmd/faultsuite` refuses any kubeconfig context that is not
 kind-*.
 
-The run committed in [`results/faults`](results/faults) ([run 47625014557](https://github.com/sunilmehta-si/kube-diagnose/actions/runs/47625014557),
-6 December 2026, Kubernetes v1.37.0 on kind v0.33.0, k8sgpt v0.4.41):
+The run committed in [`results/faults`](results/faults) ([run 47766359648](https://github.com/sunilmehta-si/kube-diagnose/actions/runs/47766359648),
+7 December 2026, Kubernetes v1.37.0 on kind v0.33.0 with Kueue v0.20.7, k8sgpt v0.4.41):
 
 | Tool | Named the root cause | In its first finding | False alarms on the healthy namespace | Other findings on the faults |
 |---|---|---|---|---|
-| kube-diagnose | 320 of 322 (exact rule and object: 320) | 320 | 0 | 1 |
-| k8sgpt | 36 of 322 | 12 | 0 | 533 |
+| kube-diagnose | 334 of 336 (exact rule and object: 334) | 334 | 0 | 1 |
+| k8sgpt | 36 of 336 | 9 | 0 | 560 |
 | holmesgpt | not run | | | |
 
 | Scenario | Fault | kube-diagnose | k8sgpt | holmesgpt |
 |---|---|---|---|---|
-| admission-policy-denies | ValidatingAdmissionPolicy kd-faults-require-team-label, bound to the namespace, denies every pod without a team label, and the web pods have none, so none is created. | ✅ | ✅ | – |
+| admission-policy-denies | ValidatingAdmissionPolicy kd-faults-require-team-label, bound to the namespace, denies every pod without a team label, and the web pods have none, so none is created. | ✅ | ☑️ | – |
 | app-listens-on-localhost | A web server is started with -p 127.0.0.1:8080, as on a laptop; in a pod that address is reachable only from the pod itself, so the kubelet's readiness probe is refused and the pod never becomes ready. | ✅ | ❌ | – |
 | apparmor-profile-missing | The pod runs under the Localhost AppArmor profile k8s-kd-faults-hardened, which no node has loaded, so its container cannot be created. | ✅ | ❌ | – |
 | arg-trailing-newline | Deployment web passes its config path as an args item written as a YAML literal block (- |), which keeps a newline at its end, so cat looks for /etc/app/app.conf with a line break in its name and the container exits. | ✅ | ❌ | – |
@@ -430,7 +437,21 @@ The run committed in [`results/faults`](results/faults) ([run 47625014557](https
 | job-suspended | A Job was created suspended and never resumed, so it runs no pods and reports no error. | ✅ | ✅ | – |
 | kafka-advertises-localhost | The broker runs the apache/kafka image with its defaults, which advertise PLAINTEXT://localhost:9092; the api Deployment reaches it at broker:9092, is told to send to localhost:9092, which in its own pod is nothing, and exits. | ✅ | ❌ | – |
 | kafka-topic-missing | The broker does not create topics on first use (KAFKA_AUTO_CREATE_TOPICS_ENABLE=false), and nothing created topic orders, so the api Deployment's producer finds no such topic and exits. | ✅ | ❌ | – |
-| kueue-not-installed | Job train is created suspended with label kueue.x-k8s.io/queue-name: team-a, as Kueue's docs say, on a cluster where Kueue is not installed, so nothing ever admits or unsuspends it. | ✅ | ❌ | – |
+| kueue-admission-check-inactive | Job train waits in LocalQueue budgeted of ClusterQueue kd-budgeted, which names AdmissionCheck kd-budget-check. The check exists, and the controller it names, kd.example.com/budget-controller, is not installed, so the check never becomes active and the ClusterQueue admits nothing. | ✅ | ❌ | – |
+| kueue-admission-check-missing | Job train waits in LocalQueue burst of ClusterQueue kd-burst, which names AdmissionCheck kd-capacity-check; the cluster has no such check, so Kueue marks the ClusterQueue inactive and it admits nothing. | ✅ | ❌ | – |
+| kueue-clusterqueue-missing | Job train waits in LocalQueue research, whose spec.clusterQueue is kd-research-gpu; the cluster's ClusterQueue is kd-research-gpus, so nothing holds quota for the queue and Kueue never admits the Job. | ✅ | ❌ | – |
+| kueue-clusterqueue-stopped | Job render waits in LocalQueue farm of ClusterQueue kd-render-farm, which was drained with spec.stopPolicy: HoldAndDrain and left that way, so Kueue admits nothing from it. | ✅ | ❌ | – |
+| kueue-deployment-queue-stopped | Deployment web is queued in LocalQueue serving of ClusterQueue kd-serving, which was stopped with spec.stopPolicy: Hold and left that way. Kueue holds the Deployment's pod behind its scheduling gate and admits nothing from the queue, so web has no running pod and no event says why. | ✅ | ❌ | – |
+| kueue-flavor-labels-no-node | Job train is queued in LocalQueue spot of ClusterQueue kd-spot-pool, whose flavor kd-spot has nodeLabels kd-pool: spot. Kueue admits the Job and adds the flavor's labels to its pod's node selector; no node carries kd-pool=spot, so the pod stays Pending for a selector that is not in the Job's template. | ✅ | ❌ | – |
+| kueue-flavor-missing | Job train waits in LocalQueue batch of ClusterQueue kd-batch, which counts its quota in ResourceFlavor kd-on-demand; the cluster's flavor is kd-ondemand, so Kueue marks the ClusterQueue inactive and it admits nothing. | ✅ | ❌ | – |
+| kueue-flavor-taint-untolerated | Job train waits in LocalQueue gpu of ClusterQueue kd-gpu-pool, whose only flavor kd-a100 has node taint kd-dedicated=gpu:NoSchedule; the Job's pods do not tolerate it, so Kueue passes over the flavor whatever quota is free. | ✅ | ❌ | – |
+| kueue-localqueue-missing | Job train carries label kueue.x-k8s.io/queue-name: team-a, written for another namespace's queue; this namespace has no LocalQueue team-a, so Kueue keeps the Job suspended and never admits it. | ✅ | ❌ | – |
+| kueue-localqueue-stopped | Job train waits in LocalQueue nightly, which someone stopped for maintenance with spec.stopPolicy: Hold and never started again, so Kueue admits nothing from it. | ✅ | ❌ | – |
+| kueue-namespace-not-selected | Job train waits in LocalQueue team-ml of ClusterQueue kd-team-ml, whose namespaceSelector admits only namespaces labelled kd-kueue=enabled; the Job's namespace has no such label, so the queue takes nothing from it. | ✅ | ❌ | – |
+| kueue-pod-exceeds-quota | Pod solver requests 3 cpu and is queued in LocalQueue tiny of ClusterQueue kd-tiny, whose whole quota is 2 cpu. Kueue holds the pod behind its scheduling gate and can never admit it: it would not fit in an empty queue. | ✅ | ❌ | – |
+| kueue-quota-in-use | ClusterQueue kd-shared has 200m of cpu. Job finetune, of higher priority, holds all of it, and Job train, which asks for 200m too, waits in LocalQueue shared until finetune finishes. | ✅ | ❌ | – |
+| kueue-request-exceeds-quota | Job sweep runs 4 pods at once, each requesting 1 cpu, and waits in LocalQueue small of ClusterQueue kd-small, whose whole quota is 2 cpu: the Job would not fit in an empty queue, so Kueue never admits it. | ✅ | ❌ | – |
+| kueue-resource-not-covered | Job train requests cpu and memory and waits in LocalQueue cpu-only of ClusterQueue kd-cpu-only, which has quota for cpu alone; Kueue counts every resource a pod requests, so the Job is never admitted. | ✅ | ❌ | – |
 | limitrange-claim-too-small | The namespace's LimitRange sets a 1Gi minimum per PersistentVolumeClaim, and StatefulSet db's volumeClaimTemplates ask for 100Mi, so the claim of db-0 is refused and the pod is never created. | ✅ | ❌ | – |
 | limitrange-default-below-request | A container requests 256Mi of memory and sets no limit; the namespace LimitRange gives it a default limit of 128Mi, below the request, so the API server calls every pod invalid and none is created. | ✅ | ❌ | – |
 | limitrange-default-memory-oom | The namespace's LimitRange gives every container a default memory limit of 16Mi, and a worker that sets no limit of its own needs more, so it is OOMKilled again and again. | ✅ | ❌ | – |
@@ -490,7 +511,7 @@ The run committed in [`results/faults`](results/faults) ([run 47625014557](https
 | plain-http-to-tls-port | The app calls http://api:8443, and Service api's port 8443 (https) serves TLS, so the server drops the plain-text request and the app exits. | ✅ | ❌ | – |
 | pod-active-deadline | A Job's pod template sets activeDeadlineSeconds: 10 for work that takes a minute; the kubelet stops each attempt at 10 seconds (DeadlineExceeded) until the Job gives up. | ✅ | ❌ | – |
 | pod-affinity-no-match | The web pods require podAffinity to pods labelled app=cache, and the cache pods are labelled app=redis, so no node qualifies and the web pods stay Pending. | ✅ | ❌ | – |
-| pod-anti-affinity | Two replicas require different nodes (pod anti-affinity) on a one-node cluster, so the second is never scheduled. | ✅ | ✅ | – |
+| pod-anti-affinity | Two replicas require different nodes (pod anti-affinity) on a one-node cluster, so the second is never scheduled. | ✅ | ☑️ | – |
 | pod-fqdn-too-long | StatefulSet reporting-analytics-worker sets setHostnameAsFQDN, and its pods' full names (pod, serviceName reporting-analytics, namespace, cluster domain) run past 64 characters, so the kubelet cannot make them the hostname and no pod starts. | ✅ | ❌ | – |
 | pod-os-mismatch | A log agent's Pod sets spec.os.name: windows and no nodeSelector; the scheduler does not compare spec.os with nodes, so it lands on the Linux node, and the kubelet rejects it with PodOSNotSupported. | ✅ | ❌ | – |
 | pod-security-restricted | The namespace enforces the restricted Pod Security level and the pods do not meet it. | ✅ | ☑️ | – |
@@ -557,7 +578,7 @@ The run committed in [`results/faults`](results/faults) ([run 47625014557](https
 | run-as-unknown-uid | The pod runs as user 10001, which busybox has no /etc/passwd entry for, and the app looks up its user name and exits. | ✅ | ❌ | – |
 | runasnonroot-root-image | The pod requires a non-root user and the image runs as root, so the container is never created. | ✅ | ☑️ | – |
 | runtimeclass-handler-missing | A Deployment runs with RuntimeClass kd-nvidia, whose handler nvidia exists on GPU nodes only; the kind node's containerd has no such runtime, so the pod's sandbox is never created. | ✅ | ☑️ | – |
-| runtimeclass-missing | A Deployment's pods name a RuntimeClass the cluster does not have, so admission rejects every pod and none is created. | ✅ | ✅ | – |
+| runtimeclass-missing | A Deployment's pods name a RuntimeClass the cluster does not have, so admission rejects every pod and none is created. | ✅ | ☑️ | – |
 | runtimeclass-name-near | The web pods name runtimeClassName kd-faults-kata-container; the cluster's RuntimeClass is kd-faults-kata-containers, so admission refuses every pod and the ReplicaSet creates none. | ✅ | ❌ | – |
 | runtimeclass-node-selector | The scanner runs under RuntimeClass kd-faults-sandboxed, whose scheduling.nodeSelector sandbox.example.com/runtime=gvisor is merged into its pods, and no node has that label. | ✅ | ❌ | – |
 | rwo-claim-shared | A Deployment scaled to two replicas mounts one ReadWriteOnce claim for uploads; on kind's single node both start, but on a cluster with more nodes the replica placed elsewhere cannot attach the volume (Multi-Attach) and never starts. | ✅ | ❌ | – |
@@ -754,6 +775,17 @@ The 6 added for 0.24.0 were named on their first run, and the run caught an earl
 tls-client-certificate-required's app logged a connection reset, not the TLS alert, because the scenario's server
 closed with the client's request unread and the kernel's reset can overtake the alert. Its server reads what the client
 sent before closing now, as nginx and Go do.
+The 15 added for 0.25.0, on a cluster that now runs Kueue, were named first, with the exact rule and object, on their
+first run; k8sgpt named none of them. Installing Kueue showed two other things. k8sgpt, which had taken 0.07 seconds a
+namespace, took 16.6 on every namespace once Kueue's admission webhooks were in the cluster, and the first full run was
+cut off at 60 minutes with 131 scenarios done; the suite now runs k8sgpt on eight namespaces at a time, each run timed
+by itself, and logs every scenario as it goes. And replaying the recordings through `--redact` showed a pod behind
+Kueue's scheduling gate diagnosed as held by an unknown gate: Kueue's own pods are labelled app.kubernetes.io/name:
+kueue, so "kueue" was replaced as a label value everywhere, the gate's name included. Names under the Kubernetes
+project's domains are kept now. The scenario of a Job queued on a cluster without Kueue was retired, since the suite's
+cluster has it. The rules for what happens after admission (KD479 to KD483: a deactivated Workload, eviction for pods
+that are not ready, preemption, a pending admission check, a controller that is down) and KD484 need a second step, a
+Kueue configuration that would change every other scenario, or a broken Kueue, and are held by unit tests.
 The TLS scenarios issue their certificates when they start (an init container runs openssl), so the repository holds
 no private key; the one certificate it does hold, a throwaway encoded twice for KD337, is public. The seven model-server
 rules (KD340 to KD346) have no scenario: a kind cluster has no GPU, and their tests are the servers' own messages.

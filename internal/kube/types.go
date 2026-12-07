@@ -4,6 +4,7 @@ package kube
 
 import (
 	"encoding/json"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -1386,6 +1387,175 @@ type LocalQueue struct {
 	Metadata ObjectMeta `json:"metadata"`
 	Spec     struct {
 		ClusterQueue string `json:"clusterQueue"`
+		// StopPolicy Hold or HoldAndDrain stops the queue admitting workloads; None, or nothing, lets it.
+		StopPolicy string `json:"stopPolicy,omitempty"`
+	} `json:"spec"`
+	Status struct {
+		Conditions []Condition `json:"conditions,omitempty"`
+	} `json:"status"`
+}
+
+// QueuedWorkload is Kueue's Workload (workloads.kueue.x-k8s.io): the unit Kueue admits. Kueue makes one for each Job
+// (or JobSet, RayJob, pod group...) it manages, owned by that object, and writes on it why the Job is not admitted.
+type QueuedWorkload struct {
+	Metadata ObjectMeta `json:"metadata"`
+	Spec     struct {
+		QueueName string `json:"queueName,omitempty"`
+		// Active false deactivates the workload: Kueue evicts it and does not admit it again.
+		Active  *bool `json:"active,omitempty"`
+		PodSets []struct {
+			Name  string `json:"name"`
+			Count int32  `json:"count"`
+		} `json:"podSets,omitempty"`
+	} `json:"spec"`
+	Status struct {
+		// Conditions: QuotaReserved, Admitted, Evicted, Preempted, Requeued, PodsReady, Finished.
+		Conditions []Condition `json:"conditions,omitempty"`
+		Admission  *struct {
+			ClusterQueue string `json:"clusterQueue"`
+			// PodSetAssignments say which flavor each pod set got for each resource; Kueue adds that flavor's
+			// nodeLabels to the pods' node selector.
+			PodSetAssignments []struct {
+				Name    string            `json:"name"`
+				Flavors map[string]string `json:"flavors,omitempty"`
+			} `json:"podSetAssignments,omitempty"`
+		} `json:"admission,omitempty"`
+		AdmissionChecks []struct {
+			Name    string `json:"name"`
+			State   string `json:"state"`
+			Message string `json:"message,omitempty"`
+		} `json:"admissionChecks,omitempty"`
+		RequeueState *struct {
+			Count *int32 `json:"count,omitempty"`
+		} `json:"requeueState,omitempty"`
+	} `json:"status"`
+}
+
+// Ref names the Workload by its API resource, as kubectl needs it: "workload" alone is not a core kind.
+func (w QueuedWorkload) Ref() Ref {
+	return Ref{Kind: "Workload", Namespace: w.Metadata.Namespace, Name: w.Metadata.Name}
+}
+
+// Flavors are the ResourceFlavors Kueue assigned the admitted Workload, without repeats, sorted.
+func (w QueuedWorkload) Flavors() []string {
+	var out []string
+	if w.Status.Admission == nil {
+		return nil
+	}
+	for _, a := range w.Status.Admission.PodSetAssignments {
+		for _, f := range a.Flavors {
+			if !slices.Contains(out, f) {
+				out = append(out, f)
+			}
+		}
+	}
+	slices.Sort(out)
+	return out
+}
+
+// Owner is the object Kueue made the Workload for: its controller owner, or its first owner.
+func (w QueuedWorkload) Owner() (OwnerReference, bool) {
+	for _, o := range w.Metadata.OwnerReferences {
+		if o.Controller != nil && *o.Controller {
+			return o, true
+		}
+	}
+	if len(w.Metadata.OwnerReferences) > 0 {
+		return w.Metadata.OwnerReferences[0], true
+	}
+	return OwnerReference{}, false
+}
+
+// ClusterQueue is Kueue's cluster-wide queue: the quota, per resource and flavor, that the LocalQueues pointing at
+// it share, the namespaces it admits from, and whether it is active.
+type ClusterQueue struct {
+	Metadata ObjectMeta `json:"metadata"`
+	Spec     struct {
+		ResourceGroups []ResourceGroup `json:"resourceGroups,omitempty"`
+		// NamespaceSelector nil admits from no namespace; the empty selector admits from all.
+		NamespaceSelector *LabelSelector `json:"namespaceSelector,omitempty"`
+		StopPolicy        string         `json:"stopPolicy,omitempty"`
+		// The cohort the queue borrows from: cohortName in v1beta2, cohort before.
+		CohortName string `json:"cohortName,omitempty"`
+		Cohort     string `json:"cohort,omitempty"`
+		// The AdmissionChecks a workload must pass after it has quota: a strategy with rules, or, before v1beta2, a
+		// plain list of names.
+		AdmissionChecksStrategy *struct {
+			AdmissionChecks []struct {
+				Name string `json:"name"`
+			} `json:"admissionChecks,omitempty"`
+		} `json:"admissionChecksStrategy,omitempty"`
+		AdmissionChecks []string `json:"admissionChecks,omitempty"`
+	} `json:"spec"`
+	Status struct {
+		// Conditions: Active, whose reason and message say why the queue admits nothing.
+		Conditions        []Condition `json:"conditions,omitempty"`
+		PendingWorkloads  int32       `json:"pendingWorkloads,omitempty"`
+		AdmittedWorkloads int32       `json:"admittedWorkloads,omitempty"`
+	} `json:"status"`
+}
+
+// CheckNames are the AdmissionChecks the ClusterQueue names, in either form, without repeats.
+func (c ClusterQueue) CheckNames() []string {
+	var out []string
+	add := func(n string) {
+		if n != "" && !slices.Contains(out, n) {
+			out = append(out, n)
+		}
+	}
+	if c.Spec.AdmissionChecksStrategy != nil {
+		for _, r := range c.Spec.AdmissionChecksStrategy.AdmissionChecks {
+			add(r.Name)
+		}
+	}
+	for _, n := range c.Spec.AdmissionChecks {
+		add(n)
+	}
+	return out
+}
+
+// AdmissionCheck is a gate a ClusterQueue puts after quota: a controller outside Kueue's core (a ProvisioningRequest
+// for the cluster autoscaler, MultiKueue) must mark each Workload Ready before Kueue admits it.
+type AdmissionCheck struct {
+	Metadata ObjectMeta `json:"metadata"`
+	Spec     struct {
+		// ControllerName is the controller that answers the check, such as kueue.x-k8s.io/provisioning-request.
+		ControllerName string `json:"controllerName"`
+		Parameters     *struct {
+			APIGroup string `json:"apiGroup,omitempty"`
+			Kind     string `json:"kind"`
+			Name     string `json:"name"`
+		} `json:"parameters,omitempty"`
+	} `json:"spec"`
+	Status struct {
+		// Conditions: Active, False while the check's controller has not taken it or its parameters are wrong.
+		Conditions []Condition `json:"conditions,omitempty"`
+	} `json:"status"`
+}
+
+// ResourceGroup is a set of resources a ClusterQueue gives quota for together, in each of its flavors in turn.
+type ResourceGroup struct {
+	CoveredResources []string       `json:"coveredResources,omitempty"`
+	Flavors          []FlavorQuotas `json:"flavors,omitempty"`
+}
+
+// FlavorQuotas is a ClusterQueue's quota in one ResourceFlavor.
+type FlavorQuotas struct {
+	Name      string `json:"name"`
+	Resources []struct {
+		Name           string  `json:"name"`
+		NominalQuota   string  `json:"nominalQuota,omitempty"`
+		BorrowingLimit *string `json:"borrowingLimit,omitempty"`
+	} `json:"resources,omitempty"`
+}
+
+// ResourceFlavor is a kind of node Kueue's quota is counted in: the labels its nodes carry, which Kueue adds to an
+// admitted Job's node selector, and the taints the Job must tolerate to use it.
+type ResourceFlavor struct {
+	Metadata ObjectMeta `json:"metadata"`
+	Spec     struct {
+		NodeLabels map[string]string `json:"nodeLabels,omitempty"`
+		NodeTaints []Taint           `json:"nodeTaints,omitempty"`
 	} `json:"spec"`
 }
 

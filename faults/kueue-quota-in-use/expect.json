@@ -1,0 +1,22 @@
+{
+  "namespace": "kd-kueue-quota-in-use",
+  "description": "ClusterQueue kd-shared has 200m of cpu. Job finetune, of higher priority, holds all of it, and Job train, which asks for 200m too, waits in LocalQueue shared until finetune finishes.",
+  "rule": "KD477",
+  "object": "Job/train",
+  "keywords": [
+    [
+      "quota"
+    ],
+    [
+      "cpu"
+    ],
+    [
+      "kd-shared"
+    ],
+    [
+      "in use",
+      "unused",
+      "hold"
+    ]
+  ]
+}

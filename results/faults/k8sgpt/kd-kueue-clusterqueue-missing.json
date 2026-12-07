@@ -1,0 +1,43 @@
+{
+  "provider": "",
+  "errors": null,
+  "status": "ProblemDetected",
+  "problems": 2,
+  "results": [
+    {
+      "kind": "Job",
+      "name": "kd-kueue-clusterqueue-missing/train",
+      "error": [
+        {
+          "Text": "Job train is suspended",
+          "KubernetesDoc": "",
+          "Sensitive": [
+            {
+              "Unmasked": "kd-kueue-clusterqueue-missing",
+              "Masked": "NEZVdERuQi1ET0xrSENbLWZRbS1kQ10xYmlULWc="
+            },
+            {
+              "Unmasked": "train",
+              "Masked": "SEBdL3Q="
+            }
+          ]
+        }
+      ],
+      "details": "",
+      "parentObject": ""
+    },
+    {
+      "kind": "ConfigMap",
+      "name": "kd-kueue-clusterqueue-missing/kube-root-ca.crt",
+      "error": [
+        {
+          "Text": "ConfigMap kube-root-ca.crt is not used by any pods in the namespace",
+          "KubernetesDoc": "",
+          "Sensitive": []
+        }
+      ],
+      "details": "",
+      "parentObject": ""
+    }
+  ]
+}

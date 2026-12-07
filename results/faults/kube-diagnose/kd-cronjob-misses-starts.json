@@ -4,7 +4,7 @@
   "namespaces": [
     "kd-cronjob-misses-starts"
   ],
-  "collectedAt": "2026-12-06 07:59 UTC",
+  "collectedAt": "2026-12-07 06:53 UTC",
   "findings": [
     {
       "rule": "KD285",

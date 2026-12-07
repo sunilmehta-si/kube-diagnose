@@ -1,0 +1,57 @@
+{
+  "provider": "",
+  "errors": null,
+  "status": "ProblemDetected",
+  "problems": 3,
+  "results": [
+    {
+      "kind": "Deployment",
+      "name": "kd-kueue-deployment-queue-stopped/web",
+      "error": [
+        {
+          "Text": "Deployment kd-kueue-deployment-queue-stopped/web has 1 replicas but 0 are available with status running",
+          "KubernetesDoc": "",
+          "Sensitive": [
+            {
+              "Unmasked": "kd-kueue-deployment-queue-stopped",
+              "Masked": "ZHckY2gzOTUmRy1EbHVDcyNGakotK0NROnFdS2E9Xjso"
+            },
+            {
+              "Unmasked": "web",
+              "Masked": "Xi0+"
+            }
+          ]
+        },
+        {
+          "Text": "Deployment kd-kueue-deployment-queue-stopped/web has condition Progressing=False, reason ProgressDeadlineExceeded: ReplicaSet \"web-fcd6cf4c5\" has timed out progressing.",
+          "KubernetesDoc": "",
+          "Sensitive": [
+            {
+              "Unmasked": "kd-kueue-deployment-queue-stopped",
+              "Masked": "PyRbdF4hbz5DfSVAUF8pbkxyJXhecnlCTEhdXSd2b2Qs"
+            },
+            {
+              "Unmasked": "web",
+              "Masked": "Qzs8"
+            }
+          ]
+        }
+      ],
+      "details": "",
+      "parentObject": ""
+    },
+    {
+      "kind": "Pod",
+      "name": "kd-kueue-deployment-queue-stopped/web-fcd6cf4c5-cvvrt",
+      "error": [
+        {
+          "Text": "Scheduling is blocked due to non-empty scheduling gates",
+          "KubernetesDoc": "",
+          "Sensitive": []
+        }
+      ],
+      "details": "",
+      "parentObject": "Deployment/web"
+    }
+  ]
+}

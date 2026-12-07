@@ -1,0 +1,20 @@
+{
+  "namespace": "kd-kueue-flavor-missing",
+  "description": "Job train waits in LocalQueue batch of ClusterQueue kd-batch, which counts its quota in ResourceFlavor kd-on-demand; the cluster's flavor is kd-ondemand, so Kueue marks the ClusterQueue inactive and it admits nothing.",
+  "rule": "KD471",
+  "object": "Job/train",
+  "keywords": [
+    [
+      "ResourceFlavor",
+      "flavor"
+    ],
+    [
+      "kd-on-demand"
+    ],
+    [
+      "does not have",
+      "does not exist",
+      "missing"
+    ]
+  ]
+}

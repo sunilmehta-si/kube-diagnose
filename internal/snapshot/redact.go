@@ -360,6 +360,39 @@ func (r *redactor) collect(s *Snapshot) {
 		r.addName("lq", x.Metadata.Name)
 		r.addName("cq", x.Spec.ClusterQueue)
 	}
+	// Kueue's other objects: a Workload's name carries its Job's, and Kueue's messages on it name queues and flavors.
+	for _, x := range s.QueuedWorkloads {
+		r.addName("wl", x.Metadata.Name)
+		r.addName("lq", x.Spec.QueueName)
+		if x.Status.Admission != nil {
+			r.addName("cq", x.Status.Admission.ClusterQueue)
+		}
+		for _, c := range x.Status.AdmissionChecks {
+			r.addName("check", c.Name)
+		}
+	}
+	for _, x := range s.ClusterQueues {
+		r.addName("cq", x.Metadata.Name)
+		r.addName("cohort", x.Spec.CohortName)
+		r.addName("cohort", x.Spec.Cohort)
+		for _, g := range x.Spec.ResourceGroups {
+			for _, f := range g.Flavors {
+				r.addName("flavor", f.Name)
+			}
+		}
+		for _, c := range x.CheckNames() {
+			r.addName("check", c)
+		}
+	}
+	for _, x := range s.ResourceFlavors {
+		r.addName("flavor", x.Metadata.Name)
+	}
+	for _, x := range s.AdmissionChecks {
+		r.addName("check", x.Metadata.Name)
+		if x.Spec.Parameters != nil {
+			r.addName("params", x.Spec.Parameters.Name)
+		}
+	}
 	for _, x := range s.BackendTLSPolicies {
 		r.addName("btls", x.Metadata.Name)
 		for _, t := range x.Spec.TargetRefs {
@@ -560,7 +593,7 @@ func toContainers(cs []kube.Container) []kubeContainer {
 	return out
 }
 
-var labelMaps = map[string]bool{"labels": true, "selector": true, "matchLabels": true, "nodeSelector": true}
+var labelMaps = map[string]bool{"labels": true, "selector": true, "matchLabels": true, "nodeSelector": true, "nodeLabels": true}
 
 // gatherLabels pseudonymises every label value before any text is rewritten, so a value is replaced the same way
 // in labels, selectors and free text.
@@ -736,6 +769,14 @@ func (r *redactor) text(s string) string {
 	for i, image := range r.kept {
 		s = strings.ReplaceAll(s, image, keptToken(i))
 	}
+	// So are the names Kubernetes projects define under their own domains (a scheduling gate, an API group, a label
+	// key or a finalizer such as kueue.x-k8s.io/admission): a workload labelled app.kubernetes.io/name: kueue makes
+	// "kueue" a name to replace, and the gate would no longer be the gate.
+	var own []string
+	s = reProjectName.ReplaceAllStringFunc(s, func(m string) string {
+		own = append(own, m)
+		return ownToken(len(own) - 1)
+	})
 	// A match consumes its delimiters, so run until nothing changes to catch adjacent names.
 	for i := 0; i < 4; i++ {
 		next := r.nameRe.ReplaceAllStringFunc(s, func(m string) string {
@@ -754,8 +795,18 @@ func (r *redactor) text(s string) string {
 	for i, image := range r.kept {
 		s = strings.ReplaceAll(s, keptToken(i), image)
 	}
+	for i, name := range own {
+		s = strings.ReplaceAll(s, ownToken(i), name)
+	}
 	return s
 }
+
+// reProjectName is a name under a domain of the Kubernetes project: k8s.io, x-k8s.io, kubernetes.io and their
+// subdomains, with the one path segment a label key, gate or finalizer adds.
+var reProjectName = regexp.MustCompile(`\b(?:[a-z0-9-]+\.)*(?:x-k8s\.io|k8s\.io|kubernetes\.io)(?:/[A-Za-z0-9][A-Za-z0-9._-]*)?`)
+
+// ownToken stands in for such a name while names are replaced, as keptToken does for an image.
+func ownToken(i int) string { return "\x00" + strings.Repeat("\x02", i+1) + "\x00" }
 
 // keptToken stands in for a kept image while names are replaced: control characters only, which no name or label
 // value holds.

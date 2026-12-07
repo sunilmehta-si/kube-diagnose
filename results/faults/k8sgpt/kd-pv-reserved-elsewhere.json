@@ -5,6 +5,42 @@
   "problems": 4,
   "results": [
     {
+      "kind": "Deployment",
+      "name": "kd-pv-reserved-elsewhere/db",
+      "error": [
+        {
+          "Text": "Deployment kd-pv-reserved-elsewhere/db has 1 replicas but 0 are available with status running",
+          "KubernetesDoc": "",
+          "Sensitive": [
+            {
+              "Unmasked": "kd-pv-reserved-elsewhere",
+              "Masked": "Jk90KjJ5KXJnSjckP1Vsd2VpKTdTazhq"
+            },
+            {
+              "Unmasked": "db",
+              "Masked": "Nmo="
+            }
+          ]
+        },
+        {
+          "Text": "Deployment kd-pv-reserved-elsewhere/db has condition Progressing=False, reason ProgressDeadlineExceeded: ReplicaSet \"db-56f8666648\" has timed out progressing.",
+          "KubernetesDoc": "",
+          "Sensitive": [
+            {
+              "Unmasked": "kd-pv-reserved-elsewhere",
+              "Masked": "WWZ2bzJNTXVNVkRlUllPRT5BUkUzaS1E"
+            },
+            {
+              "Unmasked": "db",
+              "Masked": "fGo="
+            }
+          ]
+        }
+      ],
+      "details": "",
+      "parentObject": ""
+    },
+    {
       "kind": "PersistentVolumeClaim",
       "name": "kd-pv-reserved-elsewhere/data",
       "error": [
@@ -18,44 +54,8 @@
       "parentObject": ""
     },
     {
-      "kind": "Deployment",
-      "name": "kd-pv-reserved-elsewhere/db",
-      "error": [
-        {
-          "Text": "Deployment kd-pv-reserved-elsewhere/db has 1 replicas but 0 are available with status running",
-          "KubernetesDoc": "",
-          "Sensitive": [
-            {
-              "Unmasked": "kd-pv-reserved-elsewhere",
-              "Masked": "d2JvZXU5NjE4WVoiPEVueF5BdzV2Y08o"
-            },
-            {
-              "Unmasked": "db",
-              "Masked": "LU8="
-            }
-          ]
-        },
-        {
-          "Text": "Deployment kd-pv-reserved-elsewhere/db has condition Progressing=False, reason ProgressDeadlineExceeded: ReplicaSet \"db-56f8666648\" has timed out progressing.",
-          "KubernetesDoc": "",
-          "Sensitive": [
-            {
-              "Unmasked": "kd-pv-reserved-elsewhere",
-              "Masked": "VWNzNWNnJHlnQDQ4UHEwaVpHVHM0Pyw2"
-            },
-            {
-              "Unmasked": "db",
-              "Masked": "U0w="
-            }
-          ]
-        }
-      ],
-      "details": "",
-      "parentObject": ""
-    },
-    {
       "kind": "Pod",
-      "name": "kd-pv-reserved-elsewhere/db-56f8666648-5nxvl",
+      "name": "kd-pv-reserved-elsewhere/db-56f8666648-v6mpq",
       "error": [
         {
           "Text": "0/1 nodes are available: pod has unbound immediate PersistentVolumeClaims. not found",

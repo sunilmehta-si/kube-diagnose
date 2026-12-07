@@ -1,0 +1,74 @@
+{
+  "context": "kind-kd-faults",
+  "serverVersion": "v1.37.0",
+  "namespaces": [
+    "kd-kueue-namespace-not-selected"
+  ],
+  "collectedAt": "2026-12-07 07:01 UTC",
+  "findings": [
+    {
+      "rule": "KD474",
+      "title": "ClusterQueue does not admit from the namespace",
+      "severity": "critical",
+      "object": {
+        "kind": "Job",
+        "namespace": "kd-kueue-namespace-not-selected",
+        "name": "train"
+      },
+      "cause": "Job train has waited 13m0s for Kueue to admit it from LocalQueue team-ml, and its ClusterQueue kd-team-ml admits only from namespaces that match its namespaceSelector (kd-kueue=enabled), which namespace kd-kueue-namespace-not-selected does not: its labels are kubernetes.io/metadata.name=kd-kueue-namespace-not-selected",
+      "evidence": [
+        {
+          "object": {
+            "kind": "Job",
+            "namespace": "kd-kueue-namespace-not-selected",
+            "name": "train"
+          },
+          "what": "Job has spec.suspend: true",
+          "command": "kubectl get job train -n kd-kueue-namespace-not-selected -o jsonpath='{.spec.suspend}{\" \"}{.status.conditions}'"
+        },
+        {
+          "object": {
+            "kind": "Workload",
+            "namespace": "kd-kueue-namespace-not-selected",
+            "name": "job-train-aa8d5"
+          },
+          "what": "Kueue's Workload for the Job has no quota reserved",
+          "detail": "workload namespace doesn't match ClusterQueue selector",
+          "command": "kubectl get workloads.kueue.x-k8s.io job-train-aa8d5 -n kd-kueue-namespace-not-selected -o jsonpath='{.status.conditions[?(@.type==\"QuotaReserved\")]}'"
+        },
+        {
+          "object": {
+            "kind": "LocalQueue",
+            "namespace": "kd-kueue-namespace-not-selected",
+            "name": "team-ml"
+          },
+          "what": "LocalQueue team-ml feeds ClusterQueue kd-team-ml",
+          "command": "kubectl get localqueues.kueue.x-k8s.io team-ml -n kd-kueue-namespace-not-selected -o jsonpath='{.spec.clusterQueue}'"
+        },
+        {
+          "object": {
+            "kind": "ClusterQueue",
+            "name": "kd-team-ml"
+          },
+          "what": "ClusterQueue kd-team-ml's namespaceSelector",
+          "command": "kubectl get clusterqueues.kueue.x-k8s.io kd-team-ml -o jsonpath='{.spec.namespaceSelector}'"
+        },
+        {
+          "object": {
+            "kind": "Namespace",
+            "name": "kd-kueue-namespace-not-selected"
+          },
+          "what": "the labels of namespace kd-kueue-namespace-not-selected",
+          "command": "kubectl get namespace kd-kueue-namespace-not-selected -o jsonpath='{.metadata.labels}'"
+        }
+      ],
+      "fix": "If namespace kd-kueue-namespace-not-selected should use this queue, label it: kubectl label namespace kd-kueue-namespace-not-selected kd-kueue=enabled. Otherwise point LocalQueue team-ml at a ClusterQueue that admits from it."
+    }
+  ],
+  "checked": {
+    "pods": 0,
+    "services": 0,
+    "persistentVolumeClaims": 0,
+    "nodes": 1
+  }
+}

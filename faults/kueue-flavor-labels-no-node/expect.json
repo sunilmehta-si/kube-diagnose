@@ -1,0 +1,18 @@
+{
+  "namespace": "kd-kueue-flavor-labels-no-node",
+  "description": "Job train is queued in LocalQueue spot of ClusterQueue kd-spot-pool, whose flavor kd-spot has nodeLabels kd-pool: spot. Kueue admits the Job and adds the flavor's labels to its pod's node selector; no node carries kd-pool=spot, so the pod stays Pending for a selector that is not in the Job's template.",
+  "rule": "KD141",
+  "object": "Job/train",
+  "keywords": [
+    [
+      "kd-pool"
+    ],
+    [
+      "ResourceFlavor",
+      "flavor"
+    ],
+    [
+      "kd-spot"
+    ]
+  ]
+}

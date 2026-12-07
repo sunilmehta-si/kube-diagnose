@@ -14,30 +14,17 @@
           "Sensitive": [
             {
               "Unmasked": "kd-service-refused",
-              "Masked": "MFpxemM/OUp8LU1XbzVDJF9Y"
+              "Masked": "Z291SD51S0RZVF88Ll9zTEI9"
             },
             {
               "Unmasked": "web",
-              "Masked": "TjJv"
+              "Masked": "RiJy"
             }
           ]
         }
       ],
       "details": "",
       "parentObject": ""
-    },
-    {
-      "kind": "Pod",
-      "name": "kd-service-refused/web-bc988964d-4h2bl",
-      "error": [
-        {
-          "Text": "the last termination reason is Error container=web pod=web-bc988964d-4h2bl",
-          "KubernetesDoc": "",
-          "Sensitive": []
-        }
-      ],
-      "details": "",
-      "parentObject": "Deployment/web"
     },
     {
       "kind": "Service",
@@ -49,17 +36,30 @@
           "Sensitive": [
             {
               "Unmasked": "app",
-              "Masked": "VjNE"
+              "Masked": "K3xm"
             },
             {
               "Unmasked": "db",
-              "Masked": "Vko="
+              "Masked": "KFc="
             }
           ]
         }
       ],
       "details": "",
       "parentObject": ""
+    },
+    {
+      "kind": "Pod",
+      "name": "kd-service-refused/web-bc988964d-nzxpz",
+      "error": [
+        {
+          "Text": "the last termination reason is Error container=web pod=web-bc988964d-nzxpz",
+          "KubernetesDoc": "",
+          "Sensitive": []
+        }
+      ],
+      "details": "",
+      "parentObject": "Deployment/web"
     }
   ]
 }

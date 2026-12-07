@@ -1,0 +1,57 @@
+{
+  "context": "kind-kd-faults",
+  "serverVersion": "v1.37.0",
+  "namespaces": [
+    "kd-kueue-clusterqueue-stopped"
+  ],
+  "collectedAt": "2026-12-07 07:00 UTC",
+  "findings": [
+    {
+      "rule": "KD472",
+      "title": "Kueue queue is stopped",
+      "severity": "warning",
+      "object": {
+        "kind": "Job",
+        "namespace": "kd-kueue-clusterqueue-stopped",
+        "name": "render"
+      },
+      "cause": "Job render has waited 12m0s for Kueue to admit it from LocalQueue farm, and its ClusterQueue kd-render-farm is stopped: its spec.stopPolicy is HoldAndDrain, so Kueue admits nothing from it until the policy is None; HoldAndDrain also evicts what the queue had admitted, so Jobs that ran are suspended again",
+      "evidence": [
+        {
+          "object": {
+            "kind": "Job",
+            "namespace": "kd-kueue-clusterqueue-stopped",
+            "name": "render"
+          },
+          "what": "Job has spec.suspend: true",
+          "command": "kubectl get job render -n kd-kueue-clusterqueue-stopped -o jsonpath='{.spec.suspend}{\" \"}{.status.conditions}'"
+        },
+        {
+          "object": {
+            "kind": "Workload",
+            "namespace": "kd-kueue-clusterqueue-stopped",
+            "name": "job-render-7dcaf"
+          },
+          "what": "Kueue's Workload for the Job has no quota reserved",
+          "detail": "ClusterQueue kd-render-farm is inactive",
+          "command": "kubectl get workloads.kueue.x-k8s.io job-render-7dcaf -n kd-kueue-clusterqueue-stopped -o jsonpath='{.status.conditions[?(@.type==\"QuotaReserved\")]}'"
+        },
+        {
+          "object": {
+            "kind": "ClusterQueue",
+            "name": "kd-render-farm"
+          },
+          "what": "ClusterQueue kd-render-farm has spec.stopPolicy: HoldAndDrain",
+          "command": "kubectl get clusterqueues.kueue.x-k8s.io kd-render-farm -o jsonpath='{.spec.stopPolicy}'"
+        }
+      ],
+      "fix": "When the queue should admit again, set the policy back: kubectl patch clusterqueues.kueue.x-k8s.io kd-render-farm --type=merge -p '{\"spec\":{\"stopPolicy\":\"None\"}}'. A stopPolicy is set by hand (for maintenance, or to drain a queue), so ask who set it before changing it."
+    }
+  ],
+  "checked": {
+    "pods": 0,
+    "services": 0,
+    "persistentVolumeClaims": 0,
+    "nodes": 1
+  }
+}

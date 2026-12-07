@@ -2,7 +2,7 @@
   "provider": "",
   "errors": null,
   "status": "ProblemDetected",
-  "problems": 3,
+  "problems": 2,
   "results": [
     {
       "kind": "Deployment",
@@ -14,25 +14,11 @@
           "Sensitive": [
             {
               "Unmasked": "kd-postgres-init-script-default-role",
-              "Masked": "RnA6T05rLVtmQWNed3MwJ0ZCam1XazBvY3UtcFVRQy1HVVR5"
+              "Masked": "Zz9jOWdsekZKNnwpWE53eURXaFEmXVRNSXdbNGF4M2J2TUl2"
             },
             {
               "Unmasked": "db",
-              "Masked": "RyQ="
-            }
-          ]
-        },
-        {
-          "Text": "Deployment kd-postgres-init-script-default-role/db has condition Progressing=False, reason ProgressDeadlineExceeded: ReplicaSet \"db-7b987fb895\" has timed out progressing.",
-          "KubernetesDoc": "",
-          "Sensitive": [
-            {
-              "Unmasked": "kd-postgres-init-script-default-role",
-              "Masked": "QSF4cyQwO1VzKSF8XU58NXAwZG05R3MyIm97Xkhpc2N4ekx4"
-            },
-            {
-              "Unmasked": "db",
-              "Masked": "Mlo="
+              "Masked": "emc="
             }
           ]
         }
@@ -42,10 +28,10 @@
     },
     {
       "kind": "Pod",
-      "name": "kd-postgres-init-script-default-role/db-7b987fb895-bxvzx",
+      "name": "kd-postgres-init-script-default-role/db-7b987fb895-hptbc",
       "error": [
         {
-          "Text": "the last termination reason is Error container=postgres pod=db-7b987fb895-bxvzx",
+          "Text": "the last termination reason is Error container=postgres pod=db-7b987fb895-hptbc",
           "KubernetesDoc": "",
           "Sensitive": []
         }

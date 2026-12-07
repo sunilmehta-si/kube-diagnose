@@ -1,0 +1,18 @@
+{
+  "namespace": "kd-kueue-clusterqueue-stopped",
+  "description": "Job render waits in LocalQueue farm of ClusterQueue kd-render-farm, which was drained with spec.stopPolicy: HoldAndDrain and left that way, so Kueue admits nothing from it.",
+  "rule": "KD472",
+  "object": "Job/render",
+  "keywords": [
+    [
+      "stopPolicy",
+      "stopped"
+    ],
+    [
+      "HoldAndDrain"
+    ],
+    [
+      "kd-render-farm"
+    ]
+  ]
+}

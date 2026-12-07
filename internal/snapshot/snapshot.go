@@ -60,6 +60,13 @@ type Snapshot struct {
 	// not serve it, and empty when that is not known (snapshots recorded before 0.17.0, or a read that failed).
 	KueueAPI    string            `json:"kueueAPI,omitempty"`
 	LocalQueues []kube.LocalQueue `json:"localQueues,omitempty"`
+	// Kueue's Workloads in the namespace and its ClusterQueues and ResourceFlavors in the cluster, where Kueue is
+	// served: empty in snapshots recorded before 0.25.0.
+	QueuedWorkloads []kube.QueuedWorkload `json:"queuedWorkloads,omitempty"`
+	ClusterQueues   []kube.ClusterQueue   `json:"clusterQueues,omitempty"`
+	ResourceFlavors []kube.ResourceFlavor `json:"resourceFlavors,omitempty"`
+	// AdmissionChecks are the cluster's Kueue AdmissionChecks: the gates a ClusterQueue adds after quota.
+	AdmissionChecks []kube.AdmissionCheck `json:"admissionChecks,omitempty"`
 	// BackendTLSPolicies: empty in snapshots recorded before 0.17.0.
 	BackendTLSPolicies []kube.BackendTLSPolicy `json:"backendTLSPolicies,omitempty"`
 	// cert-manager's and External Secrets Operator's objects: empty when the cluster does not serve them, and in

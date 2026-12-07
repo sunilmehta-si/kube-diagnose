@@ -1,0 +1,83 @@
+# ClusterQueue kd-shared has 200m of cpu. Job finetune, of higher priority, holds all of it, and Job train, which asks for 200m too, waits in LocalQueue shared until finetune finishes.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: kd-kueue-quota-in-use
+
+---
+apiVersion: kueue.x-k8s.io/v1beta2
+kind: ResourceFlavor
+metadata:
+  name: kd-shared-nodes
+---
+apiVersion: kueue.x-k8s.io/v1beta2
+kind: ClusterQueue
+metadata:
+  name: kd-shared
+spec:
+  namespaceSelector: {}
+  resourceGroups:
+    - coveredResources: ["cpu", "memory"]
+      flavors:
+        - name: kd-shared-nodes
+          resources:
+            - name: "cpu"
+              nominalQuota: "200m"
+            - name: "memory"
+              nominalQuota: "8Gi"
+---
+apiVersion: kueue.x-k8s.io/v1beta2
+kind: LocalQueue
+metadata:
+  name: shared
+  namespace: kd-kueue-quota-in-use
+spec:
+  clusterQueue: kd-shared
+---
+apiVersion: kueue.x-k8s.io/v1beta2
+kind: WorkloadPriorityClass
+metadata:
+  name: kd-shared-first
+value: 1000
+description: The Job that holds the quota in this scenario.
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: finetune
+  namespace: kd-kueue-quota-in-use
+  labels:
+    kueue.x-k8s.io/queue-name: shared
+    kueue.x-k8s.io/priority-class: kd-shared-first
+spec:
+  suspend: true
+  backoffLimit: 1
+  template:
+    spec:
+      restartPolicy: Never
+      containers:
+        - name: finetune
+          image: docker.io/library/busybox:1.37.0@sha256:a7dbc319b1438115a207e11930dc4bb3e643dcb3ec0bdd694bb36cd8fad289ec
+          command: ["sh", "-c", "echo finetune runs; sleep 3600"]
+          resources:
+            requests: {cpu: 200m, memory: 64Mi}
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: train
+  namespace: kd-kueue-quota-in-use
+  labels:
+    kueue.x-k8s.io/queue-name: shared
+spec:
+  suspend: true
+  backoffLimit: 1
+  template:
+    spec:
+      restartPolicy: Never
+      containers:
+        - name: train
+          image: docker.io/library/busybox:1.37.0@sha256:a7dbc319b1438115a207e11930dc4bb3e643dcb3ec0bdd694bb36cd8fad289ec
+          command: ["sh", "-c", "echo train runs; sleep 3600"]
+          resources:
+            requests: {cpu: 200m, memory: 64Mi}

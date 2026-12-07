@@ -1,16 +1,16 @@
-# Job train is created suspended with label kueue.x-k8s.io/queue-name: team-a, as Kueue's docs say, on a cluster where Kueue is not installed, so nothing ever admits or unsuspends it.
+# Job train carries label kueue.x-k8s.io/queue-name: team-a, written for another namespace's queue; this namespace has no LocalQueue team-a, so Kueue keeps the Job suspended and never admits it.
 apiVersion: v1
 kind: Namespace
 metadata:
-  name: kd-kueue-not-installed
+  name: kd-kueue-localqueue-missing
 
 ---
 apiVersion: batch/v1
 kind: Job
 metadata:
   name: train
-  namespace: kd-kueue-not-installed
-  # Written for the GPU cluster, where Kueue admits Jobs from LocalQueue team-a; this cluster has no Kueue.
+  namespace: kd-kueue-localqueue-missing
+  # Copied from the team-a namespace, where LocalQueue team-a exists; this namespace has no LocalQueue.
   labels:
     kueue.x-k8s.io/queue-name: team-a
 spec:
