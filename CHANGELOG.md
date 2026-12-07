@@ -4,8 +4,8 @@
 
 ### Added
 - Why Kueue has not admitted a Job. Where the cluster serves Kueue, the collector also reads the namespace's
-  Workloads and the cluster's ClusterQueues and ResourceFlavors, and a suspended Job that waits for Kueue gets the
-  reason from them instead of "read the Job's Workload":
+  Workloads and the cluster's ClusterQueues, ResourceFlavors and AdmissionChecks, and a suspended Job that waits
+  for Kueue gets the reason from them instead of "read the Job's Workload":
   - a LocalQueue that feeds a ClusterQueue the cluster does not have, with the ClusterQueue of a near name that
     was probably meant (KD470);
   - a ClusterQueue made inactive by a ResourceFlavor it names and the cluster does not have, with the flavor of a

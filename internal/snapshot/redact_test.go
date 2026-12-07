@@ -581,16 +581,21 @@ func TestRedactCoversKueuesObjects(t *testing.T) {
 	var rf kube.ResourceFlavor
 	rf.Metadata.Name = "acme-a100"
 	rf.Spec.NodeLabels = map[string]string{"pool": "acme-gpu-west"}
+	cq.Spec.AdmissionChecks = []string{"acme-scale-up"}
+	var ac kube.AdmissionCheck
+	if err := json.Unmarshal([]byte(`{"metadata":{"name":"acme-scale-up"},"spec":{"controllerName":"kueue.x-k8s.io/provisioning-request","parameters":{"kind":"ProvisioningRequestConfig","name":"acme-west-nodes"}}}`), &ac); err != nil {
+		t.Fatal(err)
+	}
 	var job kube.Job
 	job.Metadata = kube.ObjectMeta{Name: "fraud-model", Namespace: "shop", Labels: map[string]string{"kueue.x-k8s.io/queue-name": "team-payments"}}
 	s := &Snapshot{SchemaVersion: SchemaVersion, Namespaces: []string{"shop"}, KueueAPI: "served", Jobs: []kube.Job{job},
-		LocalQueues: []kube.LocalQueue{lq}, QueuedWorkloads: []kube.QueuedWorkload{w}, ClusterQueues: []kube.ClusterQueue{cq}, ResourceFlavors: []kube.ResourceFlavor{rf}}
+		LocalQueues: []kube.LocalQueue{lq}, QueuedWorkloads: []kube.QueuedWorkload{w}, ClusterQueues: []kube.ClusterQueue{cq}, ResourceFlavors: []kube.ResourceFlavor{rf}, AdmissionChecks: []kube.AdmissionCheck{ac}}
 	red, err := redactWithKey(s, []byte("k"))
 	if err != nil {
 		t.Fatal(err)
 	}
 	b, _ := json.Marshal(red)
-	for _, name := range []string{"team-payments", "payments-gpus", "fraud-model", "acme-a100", "acme-spot", "acme-research", "acme-gpu-west"} {
+	for _, name := range []string{"team-payments", "payments-gpus", "fraud-model", "acme-a100", "acme-spot", "acme-research", "acme-gpu-west", "acme-scale-up", "acme-west-nodes"} {
 		if strings.Contains(string(b), name) {
 			t.Errorf("redacted snapshot still contains %q", name)
 		}
@@ -602,6 +607,9 @@ func TestRedactCoversKueuesObjects(t *testing.T) {
 	if rw.Spec.QueueName != red.LocalQueues[0].Metadata.Name || rw.Metadata.OwnerReferences[0].Name != red.Jobs[0].Metadata.Name ||
 		red.LocalQueues[0].Spec.ClusterQueue != rcq.Metadata.Name || rcq.Spec.ResourceGroups[0].Flavors[0].Name != flavor {
 		t.Errorf("names no longer join: %s", b)
+	}
+	if rac := red.AdmissionChecks[0]; rac.Metadata.Name != rcq.Spec.AdmissionChecks[0] || rac.Spec.ControllerName != "kueue.x-k8s.io/provisioning-request" {
+		t.Errorf("check no longer joins its queue, or lost its controller: %+v", rac)
 	}
 	if m := rw.Status.Conditions[0].Message; !strings.Contains(m, "insufficient unused quota for nvidia.com/gpu in flavor "+flavor+", 2 more needed") {
 		t.Errorf("workload message %q", m)

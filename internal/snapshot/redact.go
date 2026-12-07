@@ -380,9 +380,18 @@ func (r *redactor) collect(s *Snapshot) {
 				r.addName("flavor", f.Name)
 			}
 		}
+		for _, c := range x.CheckNames() {
+			r.addName("check", c)
+		}
 	}
 	for _, x := range s.ResourceFlavors {
 		r.addName("flavor", x.Metadata.Name)
+	}
+	for _, x := range s.AdmissionChecks {
+		r.addName("check", x.Metadata.Name)
+		if x.Spec.Parameters != nil {
+			r.addName("params", x.Spec.Parameters.Name)
+		}
 	}
 	for _, x := range s.BackendTLSPolicies {
 		r.addName("btls", x.Metadata.Name)

@@ -167,7 +167,7 @@ func TestCollect(t *testing.T) {
 		if c[0] == "get" && c[1] != "nodes" && c[1] != "storageclasses.storage.k8s.io" && c[1] != "persistentvolumes" && c[1] != "ingressclasses.networking.k8s.io" && c[1] != "namespaces" && c[1] != "clusterroles.rbac.authorization.k8s.io" && c[1] != "gatewayclasses.gateway.networking.k8s.io" &&
 			c[1] != "deviceclasses.resource.k8s.io" && c[1] != "resourceslices.resource.k8s.io" && c[1] != "runtimeclasses.node.k8s.io" && c[1] != "priorityclasses.scheduling.k8s.io" &&
 			c[1] != "clusterissuers.cert-manager.io" && c[1] != "clustersecretstores.external-secrets.io" &&
-			c[1] != "clusterqueues.kueue.x-k8s.io" && c[1] != "resourceflavors.kueue.x-k8s.io" &&
+			c[1] != "clusterqueues.kueue.x-k8s.io" && c[1] != "resourceflavors.kueue.x-k8s.io" && c[1] != "admissionchecks.kueue.x-k8s.io" &&
 			!(c[len(c)-2] == "-n" && c[len(c)-1] == "shop") {
 			t.Errorf("namespaced read not scoped to the namespace: %v", c)
 		}
@@ -568,11 +568,16 @@ func TestCollectReadsKueuesLocalQueuesAndWhetherKueueIsServed(t *testing.T) {
 		"spec":{"queueName":"team-a","podSets":[{"name":"main","count":2}]},
 		"status":{"conditions":[{"type":"QuotaReserved","status":"False","reason":"Misconfigured","message":"ClusterQueue gpus doesn't exist"}]}}]}`
 	f.answers["get clusterqueues.kueue.x-k8s.io"] = `{"items":[{"metadata":{"name":"cpus"},
-		"spec":{"namespaceSelector":{},"stopPolicy":"Hold","cohortName":"all","resourceGroups":[{"coveredResources":["cpu"],"flavors":[{"name":"default","resources":[{"name":"cpu","nominalQuota":"8"}]}]}]},
+		"spec":{"namespaceSelector":{},"stopPolicy":"Hold","cohortName":"all","admissionChecksStrategy":{"admissionChecks":[{"name":"scale-up"}]},"admissionChecks":["scale-up","budget"],"resourceGroups":[{"coveredResources":["cpu"],"flavors":[{"name":"default","resources":[{"name":"cpu","nominalQuota":"8"}]}]}]},
 		"status":{"conditions":[{"type":"Active","status":"False","reason":"Stopped","message":"Can't admit new workloads: is stopped."}],"pendingWorkloads":3}}]}`
 	f.answers["get resourceflavors.kueue.x-k8s.io"] = `{"items":[{"metadata":{"name":"default"},"spec":{"nodeLabels":{"pool":"gpu"},"nodeTaints":[{"key":"gpu","value":"true","effect":"NoSchedule"}]}}]}`
+	f.answers["get admissionchecks.kueue.x-k8s.io"] = `{"items":[{"metadata":{"name":"scale-up"},"spec":{"controllerName":"kueue.x-k8s.io/provisioning-request","parameters":{"apiGroup":"kueue.x-k8s.io","kind":"ProvisioningRequestConfig","name":"gpu-nodes"}},
+		"status":{"conditions":[{"type":"Active","status":"False","reason":"BadParametersRef","message":"missing parameters"}]}}]}`
 	if s, err = Collect(context.Background(), f, Options{Namespace: "shop"}); err != nil {
 		t.Fatal(err)
+	}
+	if ac := s.AdmissionChecks; len(ac) != 1 || ac[0].Spec.ControllerName != "kueue.x-k8s.io/provisioning-request" || ac[0].Spec.Parameters.Name != "gpu-nodes" || ac[0].Status.Conditions[0].Status != "False" {
+		t.Errorf("admission checks %+v", ac)
 	}
 	if len(s.QueuedWorkloads) != 1 || len(s.ClusterQueues) != 1 || len(s.ResourceFlavors) != 1 || len(s.Gaps) != 0 {
 		t.Fatalf("%+v %+v %+v %+v", s.QueuedWorkloads, s.ClusterQueues, s.ResourceFlavors, s.Gaps)
@@ -583,6 +588,9 @@ func TestCollectReadsKueuesLocalQueuesAndWhetherKueueIsServed(t *testing.T) {
 	}
 	if cq.Spec.NamespaceSelector == nil || cq.Spec.StopPolicy != "Hold" || cq.Spec.CohortName != "all" || cq.Spec.ResourceGroups[0].Flavors[0].Resources[0].NominalQuota != "8" || cq.Status.PendingWorkloads != 3 {
 		t.Errorf("cluster queue %+v", cq)
+	}
+	if got := cq.CheckNames(); len(got) != 2 || got[0] != "scale-up" || got[1] != "budget" {
+		t.Errorf("check names %v", got)
 	}
 	if rf.Spec.NodeLabels["pool"] != "gpu" || rf.Spec.NodeTaints[0].Effect != "NoSchedule" {
 		t.Errorf("flavor %+v", rf)

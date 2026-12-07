@@ -304,7 +304,7 @@ func resourceAllocation(ctx context.Context, r Runner, g, s *snapshot.Snapshot, 
 
 // kueue reads Kueue's LocalQueues, and so learns whether the cluster serves Kueue's API at all: a Job that waits for
 // Kueue on a cluster without it waits for ever. Where Kueue is served it reads what says why a Job waits: the
-// namespace's Workloads, on which Kueue writes its reason, and the cluster's ClusterQueues and ResourceFlavors.
+// namespace's Workloads, on which Kueue writes its reason, and the cluster's ClusterQueues, ResourceFlavors and AdmissionChecks.
 func kueue(ctx context.Context, r Runner, g, s *snapshot.Snapshot, ns string, scope []string) error {
 	const resource = "localqueues.kueue.x-k8s.io"
 	b, err := r.Run(ctx, append([]string{"get", resource, "-o", "json"}, scope...)...)
@@ -329,7 +329,10 @@ func kueue(ctx context.Context, r Runner, g, s *snapshot.Snapshot, ns string, sc
 	if err := list(ctx, r, g, "clusterqueues.kueue.x-k8s.io", "", nil, &s.ClusterQueues); err != nil {
 		return err
 	}
-	return list(ctx, r, g, "resourceflavors.kueue.x-k8s.io", "", nil, &s.ResourceFlavors)
+	if err := list(ctx, r, g, "resourceflavors.kueue.x-k8s.io", "", nil, &s.ResourceFlavors); err != nil {
+		return err
+	}
+	return list(ctx, r, g, "admissionchecks.kueue.x-k8s.io", "", nil, &s.AdmissionChecks)
 }
 
 // notServed reports whether kubectl failed because the API server does not serve the resource at all: its CRD is

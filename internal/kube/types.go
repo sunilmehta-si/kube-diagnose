@@ -4,6 +4,7 @@ package kube
 
 import (
 	"encoding/json"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -1454,12 +1455,58 @@ type ClusterQueue struct {
 		// The cohort the queue borrows from: cohortName in v1beta2, cohort before.
 		CohortName string `json:"cohortName,omitempty"`
 		Cohort     string `json:"cohort,omitempty"`
+		// The AdmissionChecks a workload must pass after it has quota: a strategy with rules, or, before v1beta2, a
+		// plain list of names.
+		AdmissionChecksStrategy *struct {
+			AdmissionChecks []struct {
+				Name string `json:"name"`
+			} `json:"admissionChecks,omitempty"`
+		} `json:"admissionChecksStrategy,omitempty"`
+		AdmissionChecks []string `json:"admissionChecks,omitempty"`
 	} `json:"spec"`
 	Status struct {
 		// Conditions: Active, whose reason and message say why the queue admits nothing.
 		Conditions        []Condition `json:"conditions,omitempty"`
 		PendingWorkloads  int32       `json:"pendingWorkloads,omitempty"`
 		AdmittedWorkloads int32       `json:"admittedWorkloads,omitempty"`
+	} `json:"status"`
+}
+
+// CheckNames are the AdmissionChecks the ClusterQueue names, in either form, without repeats.
+func (c ClusterQueue) CheckNames() []string {
+	var out []string
+	add := func(n string) {
+		if n != "" && !slices.Contains(out, n) {
+			out = append(out, n)
+		}
+	}
+	if c.Spec.AdmissionChecksStrategy != nil {
+		for _, r := range c.Spec.AdmissionChecksStrategy.AdmissionChecks {
+			add(r.Name)
+		}
+	}
+	for _, n := range c.Spec.AdmissionChecks {
+		add(n)
+	}
+	return out
+}
+
+// AdmissionCheck is a gate a ClusterQueue puts after quota: a controller outside Kueue's core (a ProvisioningRequest
+// for the cluster autoscaler, MultiKueue) must mark each Workload Ready before Kueue admits it.
+type AdmissionCheck struct {
+	Metadata ObjectMeta `json:"metadata"`
+	Spec     struct {
+		// ControllerName is the controller that answers the check, such as kueue.x-k8s.io/provisioning-request.
+		ControllerName string `json:"controllerName"`
+		Parameters     *struct {
+			APIGroup string `json:"apiGroup,omitempty"`
+			Kind     string `json:"kind"`
+			Name     string `json:"name"`
+		} `json:"parameters,omitempty"`
+	} `json:"spec"`
+	Status struct {
+		// Conditions: Active, False while the check's controller has not taken it or its parameters are wrong.
+		Conditions []Condition `json:"conditions,omitempty"`
 	} `json:"status"`
 }
 
