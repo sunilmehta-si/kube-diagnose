@@ -1,0 +1,17 @@
+{
+  "namespace": "kd-kueue-admission-check-missing",
+  "description": "Job train waits in LocalQueue burst of ClusterQueue kd-burst, which names AdmissionCheck kd-capacity-check; the cluster has no such check, so Kueue marks the ClusterQueue inactive and it admits nothing.",
+  "rule": "KD473",
+  "object": "Job/train",
+  "keywords": [
+    [
+      "inactive"
+    ],
+    [
+      "AdmissionCheck"
+    ],
+    [
+      "kd-capacity-check"
+    ]
+  ]
+}
