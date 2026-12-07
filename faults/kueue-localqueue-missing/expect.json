@@ -1,0 +1,17 @@
+{
+  "namespace": "kd-kueue-localqueue-missing",
+  "description": "Job train carries label kueue.x-k8s.io/queue-name: team-a, written for another namespace's queue; this namespace has no LocalQueue team-a, so Kueue keeps the Job suspended and never admits it.",
+  "rule": "KD187",
+  "object": "Job/train",
+  "keywords": [
+    [
+      "Kueue"
+    ],
+    [
+      "no LocalQueue"
+    ],
+    [
+      "team-a"
+    ]
+  ]
+}
