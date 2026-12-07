@@ -1413,6 +1413,12 @@ type QueuedWorkload struct {
 		Conditions []Condition `json:"conditions,omitempty"`
 		Admission  *struct {
 			ClusterQueue string `json:"clusterQueue"`
+			// PodSetAssignments say which flavor each pod set got for each resource; Kueue adds that flavor's
+			// nodeLabels to the pods' node selector.
+			PodSetAssignments []struct {
+				Name    string            `json:"name"`
+				Flavors map[string]string `json:"flavors,omitempty"`
+			} `json:"podSetAssignments,omitempty"`
 		} `json:"admission,omitempty"`
 		AdmissionChecks []struct {
 			Name    string `json:"name"`
@@ -1428,6 +1434,23 @@ type QueuedWorkload struct {
 // Ref names the Workload by its API resource, as kubectl needs it: "workload" alone is not a core kind.
 func (w QueuedWorkload) Ref() Ref {
 	return Ref{Kind: "Workload", Namespace: w.Metadata.Namespace, Name: w.Metadata.Name}
+}
+
+// Flavors are the ResourceFlavors Kueue assigned the admitted Workload, without repeats, sorted.
+func (w QueuedWorkload) Flavors() []string {
+	var out []string
+	if w.Status.Admission == nil {
+		return nil
+	}
+	for _, a := range w.Status.Admission.PodSetAssignments {
+		for _, f := range a.Flavors {
+			if !slices.Contains(out, f) {
+				out = append(out, f)
+			}
+		}
+	}
+	slices.Sort(out)
+	return out
 }
 
 // Owner is the object Kueue made the Workload for: its controller owner, or its first owner.

@@ -173,6 +173,13 @@ func classifySched(ix *index, p kube.Pod, r schedReason) (*problem, string) {
 			ev = append(ev, Evidence{Object: kube.Ref{Kind: "RuntimeClass", Name: rc.Metadata.Name}, What: fmt.Sprintf("RuntimeClass %s's scheduling.nodeSelector is %s", rc.Metadata.Name, kube.FormatMap(sel)),
 				Command: cmdGet("runtimeclass", "", rc.Metadata.Name, `{.handler}{" "}{.scheduling}`)})
 		}
+		if fl, sel := flavorSelector(ix, p); fl != nil {
+			name := fl.Metadata.Name
+			cause += fmt.Sprintf("; %s comes from Kueue's ResourceFlavor %s, which Kueue assigned when it admitted the workload: Kueue adds a flavor's spec.nodeLabels to the node selector of the pods it admits, so this is not in the pod's own template, and no node carries the flavor's labels", kube.FormatMap(sel), name)
+			fix = fmt.Sprintf("Make the flavor and the nodes agree: label the nodes the flavor stands for with %s (kubectl label node), or correct ResourceFlavor %s's spec.nodeLabels to labels the nodes have. A workload already admitted keeps the selector it was given, so after correcting the flavor delete these pods' Job, or its Workload, to have it admitted again.", kube.FormatMap(sel), name)
+			ev = append(ev, Evidence{Object: kube.Ref{Kind: "ResourceFlavor", Name: name}, What: fmt.Sprintf("ResourceFlavor %s's nodeLabels are %s", name, kube.FormatMap(fl.Spec.NodeLabels)),
+				Command: cmdGet(resFlavor, "", name, `{.spec.nodeLabels}`)})
+		}
 		return newProblem(p, "", "KD141", "No node matches the pod's node selector", Critical, cause,
 			"selector|"+kube.FormatMap(p.Spec.NodeSelector), fix, ev...), phrase
 	case strings.Contains(r.text, "taint"):
@@ -610,6 +617,38 @@ func nodeExists(ix *index, name string) bool {
 		}
 	}
 	return false
+}
+
+// flavorSelector returns the Kueue ResourceFlavor whose nodeLabels are in the pod's nodeSelector, and those labels,
+// when Kueue admitted the pod's workload with that flavor: the selector then came from the flavor, not the template.
+func flavorSelector(ix *index, p kube.Pod) (*kube.ResourceFlavor, map[string]string) {
+	if len(p.Spec.NodeSelector) == 0 || len(ix.s.ResourceFlavors) == 0 {
+		return nil, nil
+	}
+	refs := []kube.Ref{p.Ref(), ix.owner(p)}
+	if o, ok := p.Metadata.Controller(); ok {
+		refs = append(refs, kube.Ref{Kind: o.Kind, Namespace: p.Metadata.Namespace, Name: o.Name})
+	}
+	var assigned []string
+	for _, ref := range refs {
+		if w, ok := workloadOf(ix, ref); ok {
+			assigned = append(assigned, w.Flavors()...)
+		}
+	}
+	for i := range ix.s.ResourceFlavors {
+		fl := &ix.s.ResourceFlavors[i]
+		if !slices.Contains(assigned, fl.Metadata.Name) || len(fl.Spec.NodeLabels) == 0 {
+			continue
+		}
+		all := true
+		for k, v := range fl.Spec.NodeLabels {
+			all = all && p.Spec.NodeSelector[k] == v
+		}
+		if all {
+			return fl, fl.Spec.NodeLabels
+		}
+	}
+	return nil, nil
 }
 
 // runtimeClassSelector returns the pod's RuntimeClass and the part of the pod's nodeSelector that came from it: the

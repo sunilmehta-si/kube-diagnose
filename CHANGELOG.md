@@ -37,6 +37,9 @@
     reported on the owner, with the reason a Job would get or Kueue's own sentence (KD484).
 
 ### Changed
+- KD141, a pod no node's labels match: when the labels are the nodeLabels of the ResourceFlavor that Kueue assigned
+  on admission, the finding says so and names the flavor. Kueue admitted the Job, its pods stay Pending, and the
+  selector is nowhere in the Job's template.
 - KD146, a pod held by Kueue's scheduling gate (a plain pod, or the pods of a Deployment or StatefulSet that Kueue
   manages), now gets the same reasons as a suspended Job, read from its queues and its own Workload: a missing or
   stopped queue, a missing flavor, an inactive ClusterQueue, a namespace the queue does not admit, a resource

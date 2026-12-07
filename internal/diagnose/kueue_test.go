@@ -650,3 +650,39 @@ func TestAWorkloadOfAKindNotReadIsReportedOnItsOwner(t *testing.T) {
 		}
 	}
 }
+
+func TestNodeSelectorFromAKueueFlavor(t *testing.T) {
+	s := kueueJob("")
+	s.Jobs[0].Spec.Suspend = nil
+	s.Jobs[0].Status.Conditions = nil
+	p := pod("train-x7k2p", "train")
+	p.Metadata.OwnerReferences = []kube.OwnerReference{{Kind: "Job", Name: "train", Controller: yes()}}
+	p.Spec.NodeName = ""
+	p.Spec.NodeSelector = map[string]string{"pool": "spot", "disk": "ssd"}
+	p.Status = kube.PodStatus{Phase: "Pending", Conditions: []kube.Condition{{Type: "PodScheduled", Status: "False", Reason: "Unschedulable",
+		Message: "0/1 nodes are available: 1 node(s) didn't match Pod's node affinity/selector. preemption: 0/1 nodes are available: 1 Preemption is not helpful for scheduling."}}}
+	s.Pods = []kube.Pod{p}
+	w := &s.QueuedWorkloads[0]
+	w.Status.Conditions = []kube.Condition{{Type: "QuotaReserved", Status: "True"}, {Type: "Admitted", Status: "True"}}
+	if err := json.Unmarshal([]byte(`{"clusterQueue":"gpus","podSetAssignments":[{"name":"main","flavors":{"cpu":"spot","memory":"spot"}}]}`), &w.Status.Admission); err != nil {
+		t.Fatal(err)
+	}
+	var spot, other kube.ResourceFlavor
+	spot.Metadata.Name, spot.Spec.NodeLabels = "spot", map[string]string{"pool": "spot"}
+	other.Metadata.Name, other.Spec.NodeLabels = "ssd", map[string]string{"disk": "ssd"}
+	s.ResourceFlavors = []kube.ResourceFlavor{other, spot}
+	f := only(t, Diagnose(s))
+	expect(t, f, "KD141", "Job shop/train", "pool=spot comes from Kueue's ResourceFlavor spot, which Kueue assigned when it admitted the workload", "not in the pod's own template")
+	if !strings.Contains(f.Fix, "correct ResourceFlavor spot's spec.nodeLabels") || strings.Contains(f.Cause, "ResourceFlavor ssd") {
+		t.Errorf("only the assigned flavor is the source: %s; %s", f.Cause, f.Fix)
+	}
+	if last := f.Evidence[len(f.Evidence)-1]; last.Object.Kind != "ResourceFlavor" || !strings.Contains(last.Command, "resourceflavors.kueue.x-k8s.io spot") {
+		t.Errorf("evidence %+v", last)
+	}
+
+	// The same selector with no admission by Kueue is the template's own.
+	w.Status.Admission = nil
+	if f = only(t, Diagnose(s)); f.Rule != "KD141" || strings.Contains(f.Cause, "ResourceFlavor") {
+		t.Errorf("%s: %s", f.Rule, f.Cause)
+	}
+}
