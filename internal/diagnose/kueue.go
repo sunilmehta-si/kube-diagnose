@@ -52,6 +52,7 @@ var kueueRules = []func(*kueueWait) *Finding{
 	namespaceNotAdmitted,
 	resourceNotCovered,
 	exceedsMaxQuota,
+	quotaInUse,
 }
 
 // kueueHold says why Kueue has not admitted the object that names LocalQueue queue, from the queues and the
@@ -414,6 +415,64 @@ func exceedsMaxQuota(k *kueueWait) *Finding {
 	return k.finding("KD476", "Job asks for more than its ClusterQueue can ever give", Critical, cause, fix, k.lqEvidence(),
 		Evidence{Object: kube.Ref{Kind: "ClusterQueue", Name: cq}, What: "ClusterQueue " + cq + "'s quota per flavor and resource",
 			Command: cmdGet(resClusterQueue, "", cq, `{range .spec.resourceGroups[*].flavors[*]}{.name}{": "}{.resources}{"\n"}{end}`)})
+}
+
+// reQuotaInUse is Kueue finding a flavor's quota taken by workloads it admitted earlier.
+var reQuotaInUse = regexp.MustCompile(`insufficient unused quota for (\S+) in flavor (\S+), (\S+) more needed`)
+
+// holders names the objects of the namespaces read whose Workloads the ClusterQueue has admitted and not finished:
+// what holds its quota, as far as the snapshot sees.
+func holders(ix *index, cq string) []string {
+	var out []string
+	for _, w := range ix.s.QueuedWorkloads {
+		if w.Status.Admission == nil || w.Status.Admission.ClusterQueue != cq {
+			continue
+		}
+		if c, ok := kube.FindCondition(w.Status.Conditions, "Finished"); ok && c.Status == "True" {
+			continue
+		}
+		name := "Workload " + w.Metadata.Name
+		if o, ok := w.Owner(); ok {
+			name = o.Kind + " " + o.Name
+		}
+		out = append(out, name+" ("+w.Metadata.Namespace+")")
+	}
+	sort.Strings(out)
+	return out
+}
+
+// quotaInUse is KD477: the queue is in order and the Job fits it, but workloads admitted earlier hold the quota. It
+// is the ordinary wait, said with what is short and what holds it.
+func quotaInUse(k *kueueWait) *Finding {
+	all := reQuotaInUse.FindAllStringSubmatch(k.said, -1)
+	if len(all) == 0 || !k.hasCQ {
+		return nil
+	}
+	cq := k.cq.Metadata.Name
+	var short []string
+	for _, m := range all {
+		short = append(short, fmt.Sprintf("%s more %s in flavor %s", strings.TrimRight(m[3], ",."), m[1], m[2]))
+	}
+	cause := fmt.Sprintf("%s, and ClusterQueue %s has no unused quota for it: it needs %s, which workloads admitted earlier hold", k.waits(), cq, strings.Join(short, ", or "))
+	held := holders(k.ix, cq)
+	if n := int(k.cq.Status.AdmittedWorkloads); n > 0 {
+		cause += fmt.Sprintf("; the queue has %s admitted", plural(n, "workload"))
+	}
+	if len(held) > 0 {
+		cause += "; of the namespaces read, it has admitted " + strings.Join(held[:min(len(held), 5)], ", ")
+		if len(held) > 5 {
+			cause += fmt.Sprintf(" and %d more", len(held)-5)
+		}
+	}
+	if n := int(k.cq.Status.PendingWorkloads); n > 1 {
+		cause += fmt.Sprintf("; %d workloads wait in it", n)
+	}
+	fix := fmt.Sprintf("The Job starts when admitted workloads finish and free the quota. To run it sooner: delete Jobs that hold quota and are done with their work or stuck, raise ClusterQueue %s's nominalQuota if the nodes have room, or give the Job a WorkloadPriorityClass (label kueue.x-k8s.io/priority-class) in a queue whose spec.preemption lets higher priority preempt.", cq)
+	return k.finding("KD477", "ClusterQueue's quota is in use", Warning, cause, fix, k.lqEvidence(),
+		Evidence{Object: kube.Ref{Kind: "ClusterQueue", Name: cq}, What: fmt.Sprintf("ClusterQueue %s: %d admitted, %d pending", cq, k.cq.Status.AdmittedWorkloads, k.cq.Status.PendingWorkloads),
+			Command: cmdGet(resClusterQueue, "", cq, `{.status.admittedWorkloads}{" admitted, "}{.status.pendingWorkloads}{" pending; usage: "}{.status.flavorsUsage}`)},
+		Evidence{Object: kube.Ref{Kind: "Workload", Namespace: k.obj.Namespace, Name: "*"}, What: "the namespace's Workloads, with the ClusterQueue that admitted each",
+			Command: "kubectl get " + resWorkload + nsFlag(k.obj.Namespace)})
 }
 
 func localQueue(ix *index, ns, name string) (kube.LocalQueue, bool) {

@@ -18,6 +18,8 @@
   - a Job whose pods request a resource the ClusterQueue has no quota for, with what the queue covers (KD475);
   - a Job that asks for more than the ClusterQueue could give with nothing else running, with the request, the most
     the queue gives and its nominal quota (KD476);
+  - a Job that only waits for quota others hold: what is short in each flavor, how many workloads the queue has
+    admitted and pending, and which objects hold the quota (KD477);
 
 ### Changed
 

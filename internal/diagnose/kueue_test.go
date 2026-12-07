@@ -242,3 +242,36 @@ func TestJobAsksForMoreThanItsClusterQueueCanEverGive(t *testing.T) {
 		t.Errorf("a flavor that fits later is a wait: %s", f.Cause)
 	}
 }
+
+func TestClusterQueuesQuotaIsInUse(t *testing.T) {
+	s := kueueJob("couldn't assign flavors to pod set main: insufficient unused quota for nvidia.com/gpu in flavor a100, 2 more needed")
+	s.ClusterQueues[0].Status.AdmittedWorkloads, s.ClusterQueues[0].Status.PendingWorkloads = 3, 2
+	// Two workloads the queue admitted, one of them finished, and one admitted by another queue.
+	for _, x := range []struct {
+		name, owner, cq string
+		finished        bool
+	}{{"job-finetune-1", "finetune", "gpus", false}, {"job-eval-2", "eval", "gpus", true}, {"job-etl-3", "etl", "cpus", false}} {
+		var w kube.QueuedWorkload
+		w.Metadata = kube.ObjectMeta{Name: x.name, Namespace: "shop", OwnerReferences: []kube.OwnerReference{{Kind: "Job", Name: x.owner, Controller: yes()}}}
+		if err := json.Unmarshal([]byte(`{"clusterQueue":"`+x.cq+`"}`), &w.Status.Admission); err != nil {
+			t.Fatal(err)
+		}
+		w.Status.Conditions = []kube.Condition{{Type: "Admitted", Status: "True"}}
+		if x.finished {
+			w.Status.Conditions = append(w.Status.Conditions, kube.Condition{Type: "Finished", Status: "True"})
+		}
+		s.QueuedWorkloads = append(s.QueuedWorkloads, w)
+	}
+	f := only(t, Diagnose(s))
+	expect(t, f, "KD477", "Job shop/train", "ClusterQueue gpus has no unused quota for it: it needs 2 more nvidia.com/gpu in flavor a100, which workloads admitted earlier hold",
+		"the queue has 3 workloads admitted", "of the namespaces read, it has admitted Job finetune (shop)", "2 workloads wait in it")
+	if strings.Contains(f.Cause, "eval") || strings.Contains(f.Cause, "etl") {
+		t.Errorf("a finished workload and another queue's hold none of this quota: %s", f.Cause)
+	}
+	if f.Severity != Warning || !strings.Contains(f.Fix, "kueue.x-k8s.io/priority-class") {
+		t.Errorf("%s fix %q", f.Severity, f.Fix)
+	}
+	// Two flavors tried, both full.
+	s.QueuedWorkloads[0].Status.Conditions[0].Message = "couldn't assign flavors to pod set main: insufficient unused quota for cpu in flavor on-demand, 4 more needed, insufficient unused quota for cpu in flavor spot, 1 more needed"
+	expect(t, only(t, Diagnose(s)), "KD477", "Job shop/train", "it needs 4 more cpu in flavor on-demand, or 1 more cpu in flavor spot")
+}
