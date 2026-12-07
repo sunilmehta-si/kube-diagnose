@@ -11,7 +11,8 @@
   - a ClusterQueue made inactive by a ResourceFlavor it names and the cluster does not have, with the flavor of a
     near name (KD471);
   - a LocalQueue or ClusterQueue stopped by its stopPolicy, and what HoldAndDrain does to Jobs that ran (KD472);
-  - a ClusterQueue inactive for an AdmissionCheck that is missing or not active, a missing Topology, a cohort cycle,
+  - a ClusterQueue inactive for an AdmissionCheck that is missing (with the check of a near name) or not active
+    (with the controller that should answer it and what that controller says), a missing Topology, a cohort cycle,
     or because it is being deleted (KD473);
   - a ClusterQueue whose namespaceSelector does not select the namespace, or that has none and so selects no
     namespace, with the label to add (KD474);
@@ -28,8 +29,8 @@
     how often it has happened (KD480);
   - a Job that Kueue preempted, with why (priority in the queue, quota reclaimed in the cohort, fair sharing) and
     which Job got the quota (KD481);
-  - a Job whose quota is reserved and which an admission check still holds, with each check, its state and its
-    message (KD482);
+  - a Job whose quota is reserved and which an admission check still holds, with each check, its controller, its
+    state and its message (KD482);
   - a queued Job that Kueue has made no Workload for, and whether Kueue's controller is down, absent, or running
     without managing the kind (KD483);
 

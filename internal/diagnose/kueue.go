@@ -22,6 +22,7 @@ const (
 	resLocalQueue   = "localqueues.kueue.x-k8s.io"
 	resClusterQueue = "clusterqueues.kueue.x-k8s.io"
 	resFlavor       = "resourceflavors.kueue.x-k8s.io"
+	resCheck        = "admissionchecks.kueue.x-k8s.io"
 	// kueueNamespace is where Kueue's manifests install its controller.
 	kueueNamespace = "kueue-system"
 )
@@ -257,13 +258,46 @@ func inactiveClusterQueue(k *kueueWait) *Finding {
 	cq := k.cq.Metadata.Name
 	_, detail, _ := strings.Cut(strings.TrimSuffix(c.Message, "."), "Can't admit new workloads: ")
 	var why, fix string
+	var more []Evidence
 	switch c.Reason {
 	case "AdmissionCheckNotFound":
 		why = "it names an AdmissionCheck the cluster does not have (" + detail + "), and a ClusterQueue whose check is missing admits nothing"
 		fix = fmt.Sprintf("Create the AdmissionCheck, or remove it from ClusterQueue %s's admission checks (spec.admissionChecksStrategy, or spec.admissionChecks in older releases): kubectl get admissionchecks.kueue.x-k8s.io lists the checks there are.", cq)
+		if missing, have := k.missingChecks(); len(missing) > 0 {
+			why = fmt.Sprintf("it names %s %s, which the cluster does not have, and a ClusterQueue whose check is missing admits nothing", pluralWord(len(missing), "AdmissionCheck"), strings.Join(missing, ", "))
+			if near := nearestName(missing[0], have); near != "" && len(missing) == 1 {
+				why += fmt.Sprintf("; there is an AdmissionCheck %s, which is probably the one meant", near)
+				fix = fmt.Sprintf("Name check %s in ClusterQueue %s's admission checks (spec.admissionChecksStrategy, or spec.admissionChecks in older releases) in place of %s, or create AdmissionCheck %s.", near, cq, missing[0], missing[0])
+			} else if len(have) > 0 {
+				why += "; the cluster's AdmissionChecks are " + strings.Join(have, ", ")
+			}
+			more = append(more, Evidence{Object: kube.Ref{Kind: "AdmissionCheck", Name: "*"}, What: "the cluster's AdmissionChecks: " + orNone(strings.Join(have, ", ")), Command: "kubectl get " + resCheck})
+		}
 	case "AdmissionCheckInactive":
 		why = "an AdmissionCheck it names is not active (" + detail + "): the check's controller is not running, or the check's parameters object is missing"
 		fix = "Read the check's Active condition (kubectl get admissionchecks.kueue.x-k8s.io -o yaml): install or start the controller its spec.controllerName names, and create the object its spec.parameters points at."
+		var parts []string
+		for _, ac := range k.checks() {
+			a, ok := kube.FindCondition(ac.Status.Conditions, "Active")
+			if ok && a.Status == "True" {
+				continue
+			}
+			one := fmt.Sprintf("AdmissionCheck %s, which controller %s answers, ", ac.Metadata.Name, orNone(ac.Spec.ControllerName))
+			if !ok {
+				one += "has no Active condition: no controller has taken it, so that controller is not running or not installed"
+			} else {
+				one += fmt.Sprintf("is not active (%s): %s", a.Reason, strings.TrimSuffix(a.Message, "."))
+			}
+			if pr := ac.Spec.Parameters; pr != nil {
+				one += fmt.Sprintf("; its parameters are %s %s", pr.Kind, pr.Name)
+			}
+			parts = append(parts, one)
+			more = append(more, Evidence{Object: kube.Ref{Kind: "AdmissionCheck", Name: ac.Metadata.Name}, What: "AdmissionCheck " + ac.Metadata.Name + " is not active", Detail: a.Message,
+				Command: cmdGet(resCheck, "", ac.Metadata.Name, `{.spec.controllerName}{" "}{.spec.parameters}{" "}{.status.conditions}`)})
+		}
+		if len(parts) > 0 {
+			why = "a check it names is not active, and Kueue admits nothing through an inactive check: " + strings.Join(parts, ". ")
+		}
 	case "TopologyNotFound":
 		why = "a flavor of it uses topology-aware scheduling with a Topology the cluster does not have (" + detail + ")"
 		fix = "Create the Topology the ResourceFlavor's spec.topologyName names, or remove topologyName from the flavor."
@@ -281,7 +315,38 @@ func inactiveClusterQueue(k *kueueWait) *Finding {
 	if n := k.cq.Status.PendingWorkloads; n > 1 {
 		cause += fmt.Sprintf("; %d workloads wait in it", n)
 	}
-	return k.finding("KD473", "ClusterQueue is inactive", Critical, cause, fix, k.lqEvidence(), k.cqEvidence(c))
+	return k.finding("KD473", "ClusterQueue is inactive", Critical, cause, fix, append([]Evidence{k.lqEvidence(), k.cqEvidence(c)}, more...)...)
+}
+
+// checks are the AdmissionChecks the ClusterQueue names that the cluster has, in the queue's order.
+func (k *kueueWait) checks() []kube.AdmissionCheck {
+	var out []kube.AdmissionCheck
+	for _, name := range k.cq.CheckNames() {
+		for _, ac := range k.ix.s.AdmissionChecks {
+			if ac.Metadata.Name == name {
+				out = append(out, ac)
+			}
+		}
+	}
+	return out
+}
+
+// missingChecks are the AdmissionChecks the ClusterQueue names and the cluster does not have, with the names of
+// those it has; nothing when the checks could not be read.
+func (k *kueueWait) missingChecks() (missing, have []string) {
+	if !k.ix.read(resCheck) {
+		return nil, nil
+	}
+	for _, ac := range k.ix.s.AdmissionChecks {
+		have = append(have, ac.Metadata.Name)
+	}
+	sort.Strings(have)
+	for _, name := range k.cq.CheckNames() {
+		if !slices.Contains(have, name) {
+			missing = append(missing, name)
+		}
+	}
+	return missing, have
 }
 
 // namespaceNotAdmitted is KD474: the ClusterQueue's namespaceSelector does not select the Job's namespace, so the
@@ -711,6 +776,11 @@ func admissionCheckHolds(k *kueueWait) *Finding {
 			continue
 		}
 		one := fmt.Sprintf("%s is %s", c.Name, c.State)
+		for _, ac := range k.ix.s.AdmissionChecks {
+			if ac.Metadata.Name == c.Name && ac.Spec.ControllerName != "" {
+				one = fmt.Sprintf("%s, which controller %s answers, is %s", c.Name, ac.Spec.ControllerName, c.State)
+			}
+		}
 		if c.Message != "" {
 			one += " (" + strings.TrimSuffix(c.Message, ".") + ")"
 		}

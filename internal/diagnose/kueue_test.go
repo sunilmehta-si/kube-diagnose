@@ -393,6 +393,11 @@ func TestAnAdmissionCheckHoldsTheJob(t *testing.T) {
 	}
 	f := only(t, Diagnose(s))
 	expect(t, f, "KD482", "Job shop/train", "Job train has its quota: Kueue reserved it in ClusterQueue gpus", "every admission check of the ClusterQueue is Ready, and one is not: scale-up is Pending (Waiting for resources. Additional information: Provisioning Request wasn't provisioned)")
+	// With the AdmissionCheck read, the controller that must answer is named.
+	var ac kube.AdmissionCheck
+	ac.Metadata.Name, ac.Spec.ControllerName = "scale-up", "kueue.x-k8s.io/provisioning-request"
+	s.AdmissionChecks = []kube.AdmissionCheck{ac}
+	expect(t, only(t, Diagnose(s)), "KD482", "Job shop/train", "scale-up, which controller kueue.x-k8s.io/provisioning-request answers, is Pending")
 	if strings.Contains(f.Cause, "budget") || !strings.Contains(f.Fix, "kubectl get provisioningrequests -n shop") {
 		t.Errorf("cause %q fix %q", f.Cause, f.Fix)
 	}
@@ -401,7 +406,7 @@ func TestAnAdmissionCheckHoldsTheJob(t *testing.T) {
 		{Type: "Evicted", Status: "True", Reason: "AdmissionCheck", Message: "Evicted due to At least one admission check is false"}}
 	w.Status.AdmissionChecks[0].State = "Retry"
 	f = only(t, Diagnose(s))
-	expect(t, f, "KD482", "Job shop/train", "had its quota reserved and lost it again", "Kueue says: Evicted due to At least one admission check is false", "scale-up is Retry")
+	expect(t, f, "KD482", "Job shop/train", "had its quota reserved and lost it again", "Kueue says: Evicted due to At least one admission check is false", "scale-up, which controller kueue.x-k8s.io/provisioning-request answers, is Retry")
 	// Every check Ready and the Workload admitted: nothing to say here.
 	w.Status.Conditions = []kube.Condition{{Type: "QuotaReserved", Status: "True"}, {Type: "Admitted", Status: "True"}}
 	w.Status.AdmissionChecks[0].State = "Ready"
@@ -478,4 +483,46 @@ func TestKueueHasMadeNoWorkloadForTheJob(t *testing.T) {
 	if f = only(t, Diagnose(s)); f.Rule == "KD483" {
 		t.Errorf("Workloads were not read: %s", f.Cause)
 	}
+}
+
+func TestInactiveClusterQueueNamesTheCheckAndItsController(t *testing.T) {
+	check := func(js string) kube.AdmissionCheck {
+		var ac kube.AdmissionCheck
+		if err := json.Unmarshal([]byte(js), &ac); err != nil {
+			t.Fatal(err)
+		}
+		return ac
+	}
+	// The queue names a check the cluster does not have; one of a near name exists.
+	s := kueueJob("ClusterQueue gpus is inactive")
+	cq := &s.ClusterQueues[0]
+	cq.Spec.AdmissionChecks = []string{"scale-up"}
+	cq.Status.Conditions = []kube.Condition{{Type: "Active", Status: "False", Reason: "AdmissionCheckNotFound", Message: "Can't admit new workloads: references missing AdmissionCheck(s): scale-up."}}
+	s.AdmissionChecks = []kube.AdmissionCheck{check(`{"metadata":{"name":"scaleup"},"spec":{"controllerName":"kueue.x-k8s.io/provisioning-request"}}`)}
+	f := only(t, Diagnose(s))
+	expect(t, f, "KD473", "Job shop/train", "it names AdmissionCheck scale-up, which the cluster does not have", "there is an AdmissionCheck scaleup, which is probably the one meant")
+	if !strings.Contains(f.Fix, "Name check scaleup in ClusterQueue gpus's admission checks") {
+		t.Errorf("fix %q", f.Fix)
+	}
+
+	// The check exists and no controller has taken it.
+	cq.Status.Conditions[0].Reason, cq.Status.Conditions[0].Message = "AdmissionCheckInactive", "Can't admit new workloads: references inactive AdmissionCheck(s): scale-up."
+	s.AdmissionChecks = []kube.AdmissionCheck{check(`{"metadata":{"name":"scale-up"},"spec":{"controllerName":"example.com/budget","parameters":{"kind":"BudgetConfig","name":"team-a"}}}`)}
+	f = only(t, Diagnose(s))
+	expect(t, f, "KD473", "Job shop/train", "AdmissionCheck scale-up, which controller example.com/budget answers, has no Active condition: no controller has taken it", "its parameters are BudgetConfig team-a")
+
+	// The controller took it and says what is wrong.
+	s.AdmissionChecks[0].Status.Conditions = []kube.Condition{{Type: "Active", Status: "False", Reason: "BadParametersRef", Message: "missing parameters reference."}}
+	f = only(t, Diagnose(s))
+	expect(t, f, "KD473", "Job shop/train", "is not active (BadParametersRef): missing parameters reference")
+	if last := f.Evidence[len(f.Evidence)-1]; last.Object.Kind != "AdmissionCheck" || !strings.Contains(last.Command, "kubectl get admissionchecks.kueue.x-k8s.io scale-up") {
+		t.Errorf("evidence %+v", last)
+	}
+
+	// The checks could not be read: Kueue's own sentence stands.
+	s.AdmissionChecks = nil
+	s.Gaps = []snapshot.Gap{{Resource: "admissionchecks.kueue.x-k8s.io", Error: "forbidden"}}
+	cq.Status.Conditions[0].Reason, cq.Status.Conditions[0].Message = "AdmissionCheckNotFound", "Can't admit new workloads: references missing AdmissionCheck(s): scale-up."
+	f = only(t, Diagnose(s))
+	expect(t, f, "KD473", "Job shop/train", "it names an AdmissionCheck the cluster does not have (references missing AdmissionCheck(s): scale-up)")
 }
