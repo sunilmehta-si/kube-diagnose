@@ -167,6 +167,7 @@ func TestCollect(t *testing.T) {
 		if c[0] == "get" && c[1] != "nodes" && c[1] != "storageclasses.storage.k8s.io" && c[1] != "persistentvolumes" && c[1] != "ingressclasses.networking.k8s.io" && c[1] != "namespaces" && c[1] != "clusterroles.rbac.authorization.k8s.io" && c[1] != "gatewayclasses.gateway.networking.k8s.io" &&
 			c[1] != "deviceclasses.resource.k8s.io" && c[1] != "resourceslices.resource.k8s.io" && c[1] != "runtimeclasses.node.k8s.io" && c[1] != "priorityclasses.scheduling.k8s.io" &&
 			c[1] != "clusterissuers.cert-manager.io" && c[1] != "clustersecretstores.external-secrets.io" &&
+			c[1] != "clusterqueues.kueue.x-k8s.io" && c[1] != "resourceflavors.kueue.x-k8s.io" &&
 			!(c[len(c)-2] == "-n" && c[len(c)-1] == "shop") {
 			t.Errorf("namespaced read not scoped to the namespace: %v", c)
 		}
@@ -561,6 +562,35 @@ func TestCollectReadsKueuesLocalQueuesAndWhetherKueueIsServed(t *testing.T) {
 	}
 	if s.KueueAPI != "served" || len(s.LocalQueues) != 1 || s.LocalQueues[0].Spec.ClusterQueue != "gpus" {
 		t.Errorf("%q %+v", s.KueueAPI, s.LocalQueues)
+	}
+	// Kueue's Workloads of the namespace, and the cluster's ClusterQueues and ResourceFlavors.
+	f.answers["get workloads.kueue.x-k8s.io"] = `{"items":[{"metadata":{"name":"job-train-0a1b2","namespace":"shop","ownerReferences":[{"kind":"Job","name":"train","controller":true}]},
+		"spec":{"queueName":"team-a","podSets":[{"name":"main","count":2}]},
+		"status":{"conditions":[{"type":"QuotaReserved","status":"False","reason":"Misconfigured","message":"ClusterQueue gpus doesn't exist"}]}}]}`
+	f.answers["get clusterqueues.kueue.x-k8s.io"] = `{"items":[{"metadata":{"name":"cpus"},
+		"spec":{"namespaceSelector":{},"stopPolicy":"Hold","cohortName":"all","resourceGroups":[{"coveredResources":["cpu"],"flavors":[{"name":"default","resources":[{"name":"cpu","nominalQuota":"8"}]}]}]},
+		"status":{"conditions":[{"type":"Active","status":"False","reason":"Stopped","message":"Can't admit new workloads: is stopped."}],"pendingWorkloads":3}}]}`
+	f.answers["get resourceflavors.kueue.x-k8s.io"] = `{"items":[{"metadata":{"name":"default"},"spec":{"nodeLabels":{"pool":"gpu"},"nodeTaints":[{"key":"gpu","value":"true","effect":"NoSchedule"}]}}]}`
+	if s, err = Collect(context.Background(), f, Options{Namespace: "shop"}); err != nil {
+		t.Fatal(err)
+	}
+	if len(s.QueuedWorkloads) != 1 || len(s.ClusterQueues) != 1 || len(s.ResourceFlavors) != 1 || len(s.Gaps) != 0 {
+		t.Fatalf("%+v %+v %+v %+v", s.QueuedWorkloads, s.ClusterQueues, s.ResourceFlavors, s.Gaps)
+	}
+	w, cq, rf := s.QueuedWorkloads[0], s.ClusterQueues[0], s.ResourceFlavors[0]
+	if o, ok := w.Owner(); !ok || o.Kind != "Job" || o.Name != "train" || w.Spec.QueueName != "team-a" || w.Spec.PodSets[0].Count != 2 || w.Status.Conditions[0].Reason != "Misconfigured" {
+		t.Errorf("workload %+v", w)
+	}
+	if cq.Spec.NamespaceSelector == nil || cq.Spec.StopPolicy != "Hold" || cq.Spec.CohortName != "all" || cq.Spec.ResourceGroups[0].Flavors[0].Resources[0].NominalQuota != "8" || cq.Status.PendingWorkloads != 3 {
+		t.Errorf("cluster queue %+v", cq)
+	}
+	if rf.Spec.NodeLabels["pool"] != "gpu" || rf.Spec.NodeTaints[0].Effect != "NoSchedule" {
+		t.Errorf("flavor %+v", rf)
+	}
+	// ClusterQueues the user may not read are a gap, and the rest is still read.
+	f.errs = map[string]error{"get clusterqueues.kueue.x-k8s.io": errors.New(`Error from server (Forbidden): clusterqueues.kueue.x-k8s.io is forbidden`)}
+	if s, _ = Collect(context.Background(), f, Options{Namespace: "shop"}); len(s.Gaps) != 1 || s.Gaps[0].Resource != "clusterqueues.kueue.x-k8s.io" || len(s.QueuedWorkloads) != 1 || len(s.ResourceFlavors) != 1 {
+		t.Errorf("%+v", s.Gaps)
 	}
 	// No Kueue: noted, and no gap.
 	f = &fake{errs: map[string]error{"get localqueues.kueue.x-k8s.io": errors.New(`kubectl: error: the server doesn't have a resource type "localqueues"`)}}

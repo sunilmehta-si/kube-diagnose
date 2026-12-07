@@ -1386,6 +1386,100 @@ type LocalQueue struct {
 	Metadata ObjectMeta `json:"metadata"`
 	Spec     struct {
 		ClusterQueue string `json:"clusterQueue"`
+		// StopPolicy Hold or HoldAndDrain stops the queue admitting workloads; None, or nothing, lets it.
+		StopPolicy string `json:"stopPolicy,omitempty"`
+	} `json:"spec"`
+	Status struct {
+		Conditions []Condition `json:"conditions,omitempty"`
+	} `json:"status"`
+}
+
+// QueuedWorkload is Kueue's Workload (workloads.kueue.x-k8s.io): the unit Kueue admits. Kueue makes one for each Job
+// (or JobSet, RayJob, pod group...) it manages, owned by that object, and writes on it why the Job is not admitted.
+type QueuedWorkload struct {
+	Metadata ObjectMeta `json:"metadata"`
+	Spec     struct {
+		QueueName string `json:"queueName,omitempty"`
+		// Active false deactivates the workload: Kueue evicts it and does not admit it again.
+		Active  *bool `json:"active,omitempty"`
+		PodSets []struct {
+			Name  string `json:"name"`
+			Count int32  `json:"count"`
+		} `json:"podSets,omitempty"`
+	} `json:"spec"`
+	Status struct {
+		// Conditions: QuotaReserved, Admitted, Evicted, Preempted, Requeued, PodsReady, Finished.
+		Conditions []Condition `json:"conditions,omitempty"`
+		Admission  *struct {
+			ClusterQueue string `json:"clusterQueue"`
+		} `json:"admission,omitempty"`
+		AdmissionChecks []struct {
+			Name    string `json:"name"`
+			State   string `json:"state"`
+			Message string `json:"message,omitempty"`
+		} `json:"admissionChecks,omitempty"`
+		RequeueState *struct {
+			Count *int32 `json:"count,omitempty"`
+		} `json:"requeueState,omitempty"`
+	} `json:"status"`
+}
+
+// Ref names the Workload by its API resource, as kubectl needs it: "workload" alone is not a core kind.
+func (w QueuedWorkload) Ref() Ref {
+	return Ref{Kind: "Workload", Namespace: w.Metadata.Namespace, Name: w.Metadata.Name}
+}
+
+// Owner is the object Kueue made the Workload for: its controller owner, or its first owner.
+func (w QueuedWorkload) Owner() (OwnerReference, bool) {
+	for _, o := range w.Metadata.OwnerReferences {
+		if o.Controller != nil && *o.Controller {
+			return o, true
+		}
+	}
+	if len(w.Metadata.OwnerReferences) > 0 {
+		return w.Metadata.OwnerReferences[0], true
+	}
+	return OwnerReference{}, false
+}
+
+// ClusterQueue is Kueue's cluster-wide queue: the quota, per resource and flavor, that the LocalQueues pointing at
+// it share, the namespaces it admits from, and whether it is active.
+type ClusterQueue struct {
+	Metadata ObjectMeta `json:"metadata"`
+	Spec     struct {
+		ResourceGroups []struct {
+			CoveredResources []string `json:"coveredResources,omitempty"`
+			Flavors          []struct {
+				Name      string `json:"name"`
+				Resources []struct {
+					Name           string  `json:"name"`
+					NominalQuota   string  `json:"nominalQuota,omitempty"`
+					BorrowingLimit *string `json:"borrowingLimit,omitempty"`
+				} `json:"resources,omitempty"`
+			} `json:"flavors,omitempty"`
+		} `json:"resourceGroups,omitempty"`
+		// NamespaceSelector nil admits from no namespace; the empty selector admits from all.
+		NamespaceSelector *LabelSelector `json:"namespaceSelector,omitempty"`
+		StopPolicy        string         `json:"stopPolicy,omitempty"`
+		// The cohort the queue borrows from: cohortName in v1beta2, cohort before.
+		CohortName string `json:"cohortName,omitempty"`
+		Cohort     string `json:"cohort,omitempty"`
+	} `json:"spec"`
+	Status struct {
+		// Conditions: Active, whose reason and message say why the queue admits nothing.
+		Conditions        []Condition `json:"conditions,omitempty"`
+		PendingWorkloads  int32       `json:"pendingWorkloads,omitempty"`
+		AdmittedWorkloads int32       `json:"admittedWorkloads,omitempty"`
+	} `json:"status"`
+}
+
+// ResourceFlavor is a kind of node Kueue's quota is counted in: the labels its nodes carry, which Kueue adds to an
+// admitted Job's node selector, and the taints the Job must tolerate to use it.
+type ResourceFlavor struct {
+	Metadata ObjectMeta `json:"metadata"`
+	Spec     struct {
+		NodeLabels map[string]string `json:"nodeLabels,omitempty"`
+		NodeTaints []Taint           `json:"nodeTaints,omitempty"`
 	} `json:"spec"`
 }
 

@@ -253,7 +253,8 @@ logs. Where the cluster serves the Gateway API, it also reads Gateways, HTTPRout
 BackendTLSPolicies in the namespace and GatewayClasses in the cluster; a cluster without it is no gap. Where it serves dynamic resource
 allocation (resource.k8s.io), it reads ResourceClaims and ResourceClaimTemplates in the namespace and DeviceClasses and
 ResourceSlices in the cluster, keeping of each slice its driver, nodes and device names. It reads Kueue's LocalQueues
-in the namespace, and notes when the cluster does not serve Kueue at all. Where cert-manager runs, it reads
+in the namespace, and notes when the cluster does not serve Kueue at all; where it does, it also reads Kueue's
+Workloads in the namespace and its ClusterQueues and ResourceFlavors in the cluster. Where cert-manager runs, it reads
 Certificates and Issuers in the namespace and ClusterIssuers; where External Secrets Operator does, ExternalSecrets and
 SecretStores in the namespace and ClusterSecretStores (of an issuer or a store, only its name and whether it is ready). With less, it diagnoses from
 the rest and lists what it could not read.
