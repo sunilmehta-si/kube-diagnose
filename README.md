@@ -208,6 +208,18 @@ host port, an anti-affinity rule or a volume, is said to be that; so are a claim
 not exist, a clone that a provisioner which cannot copy bound to an empty volume without a word, and cluster DNS that
 does not answer.
 
+Where the cluster runs KEDA, a ScaledObject or ScaledJob that KEDA cannot scale gets a finding of its own, since KEDA
+writes its reason on the object and in events that nobody reads until the queue is long. The finding says which it is:
+a scaleTargetRef that names no workload, or a kind that cannot be scaled; a TriggerAuthentication, a Secret, a key or
+a container's variable that the trigger reads and that is not there, with the one of a near name; settings KEDA cannot
+build a scaler from; an address KEDA cannot reach from its own namespace (a Service that does not exist, a short name
+that resolves only inside the workload's namespace, a port the Service does not expose, a NetworkPolicy that admits
+the app's pods and not KEDA's); a source that refuses KEDA's login, or answers with nothing to scale on, as a
+Prometheus query that matches no series does; and an operator that never picked the object up. A ScaledObject that
+runs on its fallback is said to. A workload that KEDA holds at zero, or that was left paused there, is reported when a
+container of the namespace calls its Service and is refused, in place of the caller's own finding: no call wakes a
+workload that KEDA scales on something else.
+
 With more than one namespace read, a ConfigMap, Secret, claim, ServiceAccount or Service that is missing here and
 exists under the very name in another namespace is said to be there, with what follows from it: a Service one
 namespace over is called as db.data, an Ingress cannot reach it, and a Gateway route can with a ReferenceGrant.
