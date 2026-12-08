@@ -1121,7 +1121,10 @@ func kedaHolds(ix *index, findings []Finding) []Finding {
 		if k.target == nil || k.target.Desired() != 0 || len(k.target.Spec.Template.Metadata.Labels) == 0 {
 			continue
 		}
-		hold := heldAtZero(k)
+		hold := pausedAtZero(k)
+		if hold == nil {
+			hold = heldAtZero(k)
+		}
 		if hold == nil {
 			continue
 		}
@@ -1192,4 +1195,36 @@ func heldAtZero(k *scaled) *Finding {
 		Evidence{Object: k.obj, What: "KEDA's Active condition is False, reason " + active.Reason, Detail: active.Message, Command: cmdGet(resScaledObject, k.ns, k.obj.Name, `{.status.conditions[?(@.type=="Active")]}`)},
 		Evidence{Object: k.target.Ref(), What: fmt.Sprintf("%s has 0 replicas", k.scales()), Command: cmdGet(strings.ToLower(k.target.Kind), k.ns, k.target.Metadata.Name, "{.spec.replicas}")})
 	return f
+}
+
+// KEDA's pause annotations: the first holds the workload at a number of replicas, the second where it is.
+const (
+	kedaPausedReplicas = "autoscaling.keda.sh/paused-replicas"
+	kedaPaused         = "autoscaling.keda.sh/paused"
+)
+
+// pausedAtZero is KD500: the ScaledObject is paused by annotation with its workload at zero replicas, so KEDA
+// leaves it there whatever its triggers count. Like KD499 the finding is made only when something calls the
+// workload meanwhile; a paused ScaledObject that hurts no one is someone's decision.
+func pausedAtZero(k *scaled) *Finding {
+	c, _ := kube.FindCondition(k.conds, "Paused")
+	ann, how := "", ""
+	switch a := k.so.Metadata.Annotations; {
+	case a[kedaPausedReplicas] != "":
+		ann, how = kedaPausedReplicas, fmt.Sprintf("its annotation %s: %q holds %s at that many replicas", kedaPausedReplicas, a[kedaPausedReplicas], k.scales())
+	case a[kedaPaused] == "true":
+		ann, how = kedaPaused, fmt.Sprintf("its annotation %s: \"true\" holds %s where it was when the pause began, at zero replicas", kedaPaused, k.scales())
+	case c.Status == "True":
+		how = fmt.Sprintf("KEDA's Paused condition on it is True, and %s stays at zero replicas", k.scales())
+	default:
+		return nil
+	}
+	cause := fmt.Sprintf("%s is paused: %s, whatever its triggers count, so {refuses}", k.name(), how)
+	fix := fmt.Sprintf("Remove the pause from %s and KEDA scales %s again.", k.name(), k.scales())
+	if ann != "" {
+		fix = fmt.Sprintf("Remove the annotation and KEDA scales %s again: kubectl annotate scaledobject %s%s %s-", k.scales(), k.obj.Name, nsFlag(k.ns), ann)
+	}
+	return k.finding("KD500", "ScaledObject is paused with its workload at zero", Critical, cause, fix,
+		Evidence{Object: k.obj, What: "the ScaledObject's pause annotations and KEDA's Paused condition", Detail: c.Message, Command: cmdGet(resScaledObject, k.ns, k.obj.Name, "{.metadata.annotations}")},
+		Evidence{Object: k.target.Ref(), What: fmt.Sprintf("%s has 0 replicas", k.scales()), Command: cmdGet(strings.ToLower(k.target.Kind), k.ns, k.target.Metadata.Name, "{.spec.replicas}")})
 }

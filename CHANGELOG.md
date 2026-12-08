@@ -33,6 +33,8 @@
     rule to add (KD505);
   - a workload that KEDA holds at zero, as its idle triggers say, while a container of the namespace calls its
     Service and is refused; the callers are listed under the ScaledObject's finding in place of their own (KD499);
+  - a ScaledObject left paused with its workload at zero while a container calls its Service, with the command that
+    removes the annotation (KD500);
 
 ### Changed
 - `--redact` covers KEDA's objects: the names of ScaledObjects, ScaledJobs, TriggerAuthentications and the Secrets

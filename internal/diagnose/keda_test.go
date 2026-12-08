@@ -754,3 +754,34 @@ func TestKEDAHoldsAWorkloadAtZeroWhileSomethingCallsIt(t *testing.T) {
 		t.Errorf("%s %s", f.Rule, f.Cause)
 	}
 }
+
+func TestScaledObjectPausedWithItsWorkloadAtZero(t *testing.T) {
+	s := kedaAtZero()
+	so := &s.ScaledObjects[0]
+	one := int32(1)
+	so.Spec.MinReplicaCount = &one
+	so.Metadata.Annotations = map[string]string{"autoscaling.keda.sh/paused-replicas": "0"}
+	// KEDA v2.21.1's conditions on a paused ScaledObject, from the fault suite's cluster.
+	so.Status.Conditions = []kube.Condition{{Type: "Ready", Status: "True", Reason: "ScaledObjectReady", Message: "ScaledObject is paused"}, {Type: "Active", Status: "Unknown"},
+		{Type: "Fallback", Status: "False", Reason: "NoFallbackFound"}, {Type: "Paused", Status: "True", Reason: "ScaledObjectPaused", Message: "ScaledObject is paused"}}
+	zero := int32(0)
+	so.Status.PausedReplicaCount, so.Status.HPAName = &zero, ""
+	f := only(t, Diagnose(s))
+	expect(t, f, "KD500", "ScaledObject shop/api", `ScaledObject api is paused: its annotation autoscaling.keda.sh/paused-replicas: "0" holds Deployment api at that many replicas, whatever its triggers count, so Service api has no pods and refuses the calls of Deployment client`)
+	if f.Severity != Critical || f.Fix != "Remove the annotation and KEDA scales Deployment api again: kubectl annotate scaledobject api -n shop autoscaling.keda.sh/paused-replicas-" {
+		t.Errorf("%s fix %q", f.Severity, f.Fix)
+	}
+	// Paused where it was, which was zero.
+	so.Metadata.Annotations = map[string]string{"autoscaling.keda.sh/paused": "true"}
+	f = only(t, Diagnose(s))
+	expect(t, f, "KD500", "ScaledObject shop/api", `its annotation autoscaling.keda.sh/paused: "true" holds Deployment api where it was when the pause began, at zero replicas`)
+	if !strings.HasSuffix(f.Fix, "autoscaling.keda.sh/paused-") {
+		t.Errorf("fix %q", f.Fix)
+	}
+	// Paused, and nothing calls the workload: someone's decision, and no finding.
+	s.Pods, s.Logs = nil, nil
+	s.Workloads = s.Workloads[:2]
+	if r := Diagnose(s); len(r.Findings) != 0 {
+		t.Errorf("findings %+v", r.Findings)
+	}
+}
