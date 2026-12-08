@@ -41,6 +41,10 @@
     ready pods named when that is why (KD502);
 
 ### Changed
+- The HPA rules know the HPAs KEDA makes. One at zero replicas is no longer reported as switched off (KD290): KEDA
+  itself scales between zero and one. One that cannot read its metric because a trigger fails is left to the
+  ScaledObject's finding, which says why; when KEDA reports the triggers as working, KD176 points at KEDA's metrics
+  server. One held at its maximum (KD177) is fixed by maxReplicaCount on the ScaledObject, and the fix says so.
 - `--redact` covers KEDA's objects: the names of ScaledObjects, ScaledJobs, TriggerAuthentications and the Secrets
   they read, and a credential written into a trigger's settings (password, apiKey, the password of a connection
   URL). A setting that names a variable of the container (passwordFromEnv) is kept, since the rules compare it.

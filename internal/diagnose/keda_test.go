@@ -871,3 +871,50 @@ func TestKEDACannotScaleOnATrigger(t *testing.T) {
 	f = only(t, Diagnose(s))
 	expect(t, f, "KD502", "ScaledJob shop/resize", "KEDA cannot scale on ScaledJob resize's aws-sqs-queue trigger, so it starts no Job for it; KEDA says: Failed to ensure ScaledJob is correctly created")
 }
+
+func TestHPAsThatKEDAMadeAreJudgedAsKEDAs(t *testing.T) {
+	// KEDA has scaled the workload to zero, and its HPA says ScalingDisabled, as every HPA at zero does: by design.
+	s := kedaAtZero()
+	s.Pods, s.Logs = nil, nil
+	s.Workloads = s.Workloads[:2]
+	var h kube.HorizontalPodAutoscaler
+	h.Metadata = kube.ObjectMeta{Name: "keda-hpa-api", Namespace: "shop", OwnerReferences: []kube.OwnerReference{{Kind: "ScaledObject", Name: "api", Controller: yes()}}}
+	h.Spec.ScaleTargetRef.Kind, h.Spec.ScaleTargetRef.Name, h.Spec.MaxReplicas = "Deployment", "api", 5
+	h.Status.Conditions = []kube.Condition{{Type: "AbleToScale", Status: "True", Reason: "SucceededGetScale"},
+		{Type: "ScalingActive", Status: "False", Reason: "ScalingDisabled", Message: "scaling is disabled since the replica count of the target is zero"}}
+	s.HPAs = []kube.HorizontalPodAutoscaler{h}
+	if r := Diagnose(s); len(r.Findings) != 0 {
+		t.Errorf("findings %+v", r.Findings)
+	}
+	// The same HPA made by hand is switched off for good.
+	s.HPAs[0].Metadata.OwnerReferences, s.HPAs[0].Metadata.Name = nil, "api"
+	s.ScaledObjects = nil
+	expect(t, only(t, Diagnose(s)), "KD290", "HorizontalPodAutoscaler shop/api", "an HPA leaves a workload at zero alone")
+	// A trigger fails, so KEDA's HPA cannot read its metric: one finding, the ScaledObject's, which says why.
+	// KEDA v2.21.1's and the HPA controller's words, from the fault suite's cluster.
+	s = kedaFailing(kube.ScaleTrigger{Type: "metrics-api", Metadata: map[string]string{"url": "http://stats.example.com/api/queue", "valueLocation": "length", "targetValue": "10"}},
+		"error requesting metrics endpoint: /api/queue: api returned 404")
+	h.Metadata = kube.ObjectMeta{Name: "keda-hpa-worker", Namespace: "shop"}
+	h.Spec.ScaleTargetRef.Name = "worker"
+	h.Status.Conditions = []kube.Condition{{Type: "AbleToScale", Status: "True", Reason: "SucceededGetScale"},
+		{Type: "ScalingActive", Status: "False", Reason: "FailedGetExternalMetric", Message: "the HPA was unable to compute the replica count: unable to get external metric shop/s0-metric-api-length/&LabelSelector{MatchLabels:map[string]string{scaledobject.keda.sh/name: worker,},MatchExpressions:[]LabelSelectorRequirement{},}: unable to fetch metrics from external metrics API: rpc error: code = Unknown desc = error when getting metric values"}}
+	s.HPAs = []kube.HorizontalPodAutoscaler{h}
+	expect(t, only(t, Diagnose(s)), "KD498", "ScaledObject shop/worker", "the server answers 404")
+	// KEDA says the triggers work and the HPA still cannot read them: KEDA's metrics server is where to look.
+	s = kedaWorker("", "")
+	s.HPAs = []kube.HorizontalPodAutoscaler{h}
+	f := only(t, Diagnose(s))
+	expect(t, f, "KD176", "HorizontalPodAutoscaler shop/keda-hpa-worker", "HPA keda-hpa-worker, which KEDA made for ScaledObject worker, cannot read the metrics KEDA serves it, though KEDA reports the ScaledObject's triggers as working")
+	if !strings.Contains(f.Fix, "keda-metrics-apiserver") || !strings.Contains(f.Evidence[len(f.Evidence)-1].Command, "v1beta1.external.metrics.k8s.io") {
+		t.Errorf("fix %q evidence %+v", f.Fix, f.Evidence)
+	}
+	// At its maximum: the limit to raise is the ScaledObject's.
+	s.HPAs[0].Status.Conditions = []kube.Condition{{Type: "ScalingActive", Status: "True", Reason: "ValidMetricFound"},
+		{Type: "ScalingLimited", Status: "True", Reason: "TooManyReplicas", Message: "the desired replica count is more than the maximum replica count"}}
+	s.HPAs[0].Status.CurrentReplicas = 5
+	f = only(t, Diagnose(s))
+	expect(t, f, "KD177", "HorizontalPodAutoscaler shop/keda-hpa-worker", "the HPA is KEDA's, made for ScaledObject worker, whose maxReplicaCount is the limit")
+	if !strings.Contains(f.Fix, "Raise maxReplicaCount on ScaledObject worker") || !strings.Contains(f.Fix, "a change made to the HPA itself is undone") {
+		t.Errorf("fix %q", f.Fix)
+	}
+}

@@ -17,6 +17,15 @@ var reMissingRequest = regexp.MustCompile(`missing request for (\S+) in containe
 func hpaFindings(ix *index) []Finding {
 	var out []Finding
 	for _, h := range ix.s.HPAs {
+		// An HPA that KEDA made for a ScaledObject is KEDA's to explain. At zero replicas it is switched off by
+		// design: KEDA itself scales between zero and one. When its metrics fail because a trigger does, the
+		// ScaledObject's finding says why. What is left is put in terms of the ScaledObject, where the fix goes.
+		if so, ok := ix.kedaHPA(h); ok {
+			if f := kedaOwnHPA(ix, h, so); f != nil {
+				out = append(out, *f)
+			}
+			continue
+		}
 		if f := hpaTarget(ix, h); f != nil {
 			out = append(out, *f)
 		} else if f := hpaTargetKind(h); f != nil {
@@ -305,6 +314,29 @@ func hpaContainer(ix *index, h kube.HorizontalPodAutoscaler) *Finding {
 				Command: cmdGet("hpa", h.Metadata.Namespace, h.Metadata.Name, `{.spec.metrics[*].containerResource}`)},
 				{Object: ref, What: fmt.Sprintf("%s's containers are %s", target, strings.Join(have, ", ")),
 					Command: cmdGet(strings.ToLower(ref.Kind), ref.Namespace, ref.Name, `{.spec.template.spec.containers[*].name}`)}}}
+	}
+	return nil
+}
+
+// kedaOwnHPA judges an HPA that KEDA made for a ScaledObject. Its conditions mean other things than a hand-made
+// HPA's, and what is wrong with it is fixed on the ScaledObject: KEDA writes the HPA again from it.
+func kedaOwnHPA(ix *index, h kube.HorizontalPodAutoscaler, so *kube.ScaledObject) *Finding {
+	k := &scaled{ix: ix, obj: so.Ref(), ns: so.Metadata.Namespace, so: so, triggers: so.Spec.Triggers, conds: so.Status.Conditions}
+	if f := hpaAtMax(h); f != nil {
+		f.Cause += fmt.Sprintf("; the HPA is KEDA's, made for ScaledObject %s, whose maxReplicaCount is the limit", so.Metadata.Name)
+		f.Fix = fmt.Sprintf("Raise maxReplicaCount on ScaledObject %s if the cluster has room (KEDA writes the HPA again from it; a change made to the HPA itself is undone), or lower the load each replica takes: a higher threshold on the trigger, faster replicas.", so.Metadata.Name)
+		return f
+	}
+	if k.failing() {
+		return nil
+	}
+	if f := hpaMetrics(h); f != nil {
+		c, _ := kube.FindCondition(h.Status.Conditions, "ScalingActive")
+		f.Cause = fmt.Sprintf("HPA %s, which KEDA made for ScaledObject %s, cannot read the metrics KEDA serves it, though KEDA reports the ScaledObject's triggers as working, so the HPA does not scale %s %s: %s",
+			h.Metadata.Name, so.Metadata.Name, h.Spec.ScaleTargetRef.Kind, h.Spec.ScaleTargetRef.Name, clip(c.Message, 220))
+		f.Fix = "Check KEDA's metrics server, which the HPA reads through the external metrics API: the keda-metrics-apiserver Deployment in KEDA's namespace must be running and reach the operator, and the v1beta1.external.metrics.k8s.io APIService must be Available."
+		f.Evidence = append(f.Evidence, Evidence{Object: kube.Ref{Kind: "APIService", Name: "v1beta1.external.metrics.k8s.io"}, What: "the API KEDA serves its metrics through", Command: "kubectl get apiservices v1beta1.external.metrics.k8s.io"})
+		return f
 	}
 	return nil
 }
