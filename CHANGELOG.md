@@ -65,6 +65,12 @@
   - held at zero: keda-scaled-to-zero (KD499), keda-paused-at-zero (KD500);
   - a ScaledJob: keda-scaledjob-auth-missing (KD492).
 
+### Fixed
+- A PostgreSQL container that exits while its image initialises is no longer diagnosed from a client that asked too
+  early. A readiness probe's pg_isready that names the database before the entrypoint has made it is refused in the
+  server's log ("database does not exist"), and KD411 took that line for the cause when the start was slow enough
+  for the probe to land there; the cause is what the entrypoint logs afterwards, here the init script of KD445.
+
 ## [0.25.0] - 2026-12-07
 
 - The fault suite's committed run (47766359648): kube-diagnose names the root cause in its first finding, with the
