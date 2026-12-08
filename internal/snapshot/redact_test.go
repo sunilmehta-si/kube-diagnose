@@ -723,3 +723,25 @@ func TestRedactCoversKEDAsObjects(t *testing.T) {
 		t.Errorf("%s %+v", rso.Status.HPAName, rta.Spec.SecretTargetRef)
 	}
 }
+
+// mayHoldName only spares nameRe the strings it cannot match in, so it must say yes wherever nameRe would match.
+func TestMayHoldNameAgreesWithNameRe(t *testing.T) {
+	r := &redactor{key: []byte("k"), names: map[string]string{}, images: map[string]string{}, ips: map[string]string{}}
+	for _, n := range []string{"web", "web.shop", "kubeadm:get-nodes", "tenants.example.com/cleanup"} {
+		r.addName("x", n)
+	}
+	r.build()
+	for _, s := range []string{
+		"web", "pod web.", "web.shop.svc", "service web.shop:80", "binds kubeadm:get-nodes", "tenants.example.com/cleanup in 1",
+		"webhook", "my-web", "a.web", "website", "nothing here", "", "WEB", "web_ns(uid)", "x/web/y",
+	} {
+		if got, want := r.mayHoldName(s), r.nameRe.MatchString(s); got != want && want {
+			t.Errorf("mayHoldName(%q) = %v, nameRe matches", s, got)
+		}
+	}
+	for _, s := range []string{"webhook", "my-web", "a.web", "website", "nothing here"} {
+		if r.mayHoldName(s) {
+			t.Errorf("mayHoldName(%q) = true, no name can match there", s)
+		}
+	}
+}

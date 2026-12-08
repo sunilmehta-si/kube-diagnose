@@ -71,6 +71,9 @@ type redactor struct {
 	kept   []string
 	ips    map[string]string
 	nameRe *regexp.Regexp
+	// oddNames are the names with a character outside [A-Za-z0-9.-] (an RBAC role kubeadm:get-nodes, a finalizer
+	// example.com/cleanup), which mayHoldName looks for as plain substrings.
+	oddNames []string
 	// claimPrefixes maps POD-ENTRY, the start of a claim made from a template for a pod (POD-ENTRY-xxxxx), to the
 	// pod's pseudonym and the entry: such a claim may be named in a message before it exists, or after it is gone.
 	claimPrefixes map[string]string
@@ -702,8 +705,12 @@ func (r *redactor) build() {
 		return
 	}
 	names := make([]string, 0, len(r.names))
+	r.oddNames = r.oddNames[:0]
 	for n := range r.names {
 		names = append(names, regexp.QuoteMeta(n))
+		if strings.IndexFunc(n, func(c rune) bool { return !inNameRun(byte(c)) || c > 0x7f }) >= 0 {
+			r.oddNames = append(r.oddNames, n)
+		}
 	}
 	sort.Slice(names, func(i, j int) bool {
 		return len(names[i]) > len(names[j]) || len(names[i]) == len(names[j]) && names[i] < names[j]
@@ -842,12 +849,14 @@ func (r *redactor) text(s string) string {
 	// key or a finalizer such as kueue.x-k8s.io/admission): a workload labelled app.kubernetes.io/name: kueue makes
 	// "kueue" a name to replace, and the gate would no longer be the gate.
 	var own []string
-	s = reProjectName.ReplaceAllStringFunc(s, func(m string) string {
-		own = append(own, m)
-		return ownToken(len(own) - 1)
-	})
+	if strings.Contains(s, "k8s.io") || strings.Contains(s, "kubernetes.io") {
+		s = reProjectName.ReplaceAllStringFunc(s, func(m string) string {
+			own = append(own, m)
+			return ownToken(len(own) - 1)
+		})
+	}
 	// A match consumes its delimiters, so run until nothing changes to catch adjacent names.
-	for i := 0; i < 4; i++ {
+	for i := 0; i < 4 && r.mayHoldName(s); i++ {
 		next := r.nameRe.ReplaceAllStringFunc(s, func(m string) string {
 			sub := r.nameRe.FindStringSubmatch(m)
 			return sub[1] + r.names[sub[2]] + sub[3]
@@ -857,10 +866,12 @@ func (r *redactor) text(s string) string {
 		}
 		s = next
 	}
-	s = r.svcRe.ReplaceAllStringFunc(s, func(m string) string {
-		sub := r.svcRe.FindStringSubmatch(m)
-		return sub[1] + r.names[sub[2]] + sub[3]
-	})
+	if strings.Contains(s, ".svc") {
+		s = r.svcRe.ReplaceAllStringFunc(s, func(m string) string {
+			sub := r.svcRe.FindStringSubmatch(m)
+			return sub[1] + r.names[sub[2]] + sub[3]
+		})
+	}
 	for i, image := range r.kept {
 		s = strings.ReplaceAll(s, keptToken(i), image)
 	}
@@ -868,6 +879,49 @@ func (r *redactor) text(s string) string {
 		s = strings.ReplaceAll(s, ownToken(i), name)
 	}
 	return s
+}
+
+// mayHoldName reports whether nameRe can match in s. nameRe's left delimiter is anything but [A-Za-z0-9.-], so a name
+// made of those characters starts a run of them, and it ends at the end of the run or before one of the run's dots:
+// only those prefixes of each run can be such a name. Other names are looked for whole. Most strings hold no name,
+// and the check spares them nameRe, whose leading group leaves the regexp engine no literal to search for (it took
+// most of the time redaction takes).
+func (r *redactor) mayHoldName(s string) bool {
+	if _, ok := r.names[""]; ok {
+		return true
+	}
+	for _, n := range r.oddNames {
+		if strings.Contains(s, n) {
+			return true
+		}
+	}
+	for i := 0; i < len(s); {
+		if !inNameRun(s[i]) {
+			i++
+			continue
+		}
+		j := i
+		for j < len(s) && inNameRun(s[j]) {
+			j++
+		}
+		run := s[i:j]
+		if _, ok := r.names[run]; ok {
+			return true
+		}
+		for k := 1; k < len(run); k++ {
+			if run[k] == '.' {
+				if _, ok := r.names[run[:k]]; ok {
+					return true
+				}
+			}
+		}
+		i = j
+	}
+	return false
+}
+
+func inNameRun(c byte) bool {
+	return c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || c >= '0' && c <= '9' || c == '.' || c == '-'
 }
 
 // reProjectName is a name under a domain of the Kubernetes project: k8s.io, x-k8s.io, kubernetes.io and their
