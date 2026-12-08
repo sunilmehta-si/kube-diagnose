@@ -43,6 +43,7 @@ var kedaRules = []func(*scaled) *Finding{
 	triggerAuthSourceMissing,
 	triggerEnvMissing,
 	triggerSettingsInvalid,
+	triggerSourceMissing,
 }
 
 // kedaFindings reports the ScaledObjects and ScaledJobs that KEDA cannot scale, and those it holds where their
@@ -617,6 +618,126 @@ func triggerSettingsInvalid(k *scaled) *Finding {
 	case reKedaParse.MatchString(k.said):
 		cause := fmt.Sprintf("%s has settings KEDA cannot use, so KEDA cannot build the trigger and scales nothing on it", k.itsTrigger())
 		return k.finding("KD497", title, Warning, k.andSaid(cause), "Correct the trigger's metadata as KEDA's error says; the scaler's page in KEDA's documentation lists each setting and the form of its value.")
+	}
+	return nil
+}
+
+// triggerHost is a host one of a trigger's settings names: the setting, its whole value, and the host itself.
+type triggerHost struct {
+	trigger              kube.ScaleTrigger
+	setting, value, host string
+}
+
+// reAddressSetting is a trigger setting that holds an address: address, host, serverAddress, url, bootstrapServers,
+// endpoint, connectionString. Scalers name them differently; a query or a threshold is never one.
+var reAddressSetting = regexp.MustCompile(`(?i)address|host|server|url|uri|endpoint|bootstrap|broker|connection`)
+
+// hosts lists the hosts the triggers' settings name, in the triggers' order and each trigger's settings by name.
+func (k *scaled) hosts() []triggerHost {
+	var out []triggerHost
+	for _, t := range k.triggers {
+		keys := make([]string, 0, len(t.Metadata))
+		for key := range t.Metadata {
+			keys = append(keys, key)
+		}
+		sort.Strings(keys)
+		for _, key := range keys {
+			if !reAddressSetting.MatchString(key) || strings.HasSuffix(key, "FromEnv") {
+				continue
+			}
+			for _, part := range strings.FieldsFunc(t.Metadata[key], func(r rune) bool { return r == ',' || r == ';' || r == ' ' }) {
+				if h := hostOf(part); h != "" {
+					out = append(out, triggerHost{t, key, t.Metadata[key], h})
+				}
+			}
+		}
+	}
+	return out
+}
+
+var reHostName = regexp.MustCompile(`^[a-z0-9]([a-z0-9.-]*[a-z0-9])?$`)
+
+// hostOf takes the host out of an address: redis:6379, http://prometheus.monitoring.svc:9090/path,
+// amqp://user:pass@rabbit.shop.svc:5672/vhost. It returns "" for what is no host name: an IP address, a path, a word
+// with other characters.
+func hostOf(addr string) string {
+	if i := strings.Index(addr, "://"); i >= 0 {
+		addr = addr[i+3:]
+	}
+	if i := strings.IndexAny(addr, "/?"); i >= 0 {
+		addr = addr[:i]
+	}
+	if i := strings.LastIndex(addr, "@"); i >= 0 {
+		addr = addr[i+1:]
+	}
+	if i := strings.LastIndex(addr, ":"); i >= 0 {
+		addr = addr[:i]
+	}
+	addr = strings.ToLower(addr)
+	if !reHostName.MatchString(addr) || reIPv4Only.MatchString(addr) || addr == "localhost" {
+		return ""
+	}
+	return addr
+}
+
+var reIPv4Only = regexp.MustCompile(`^[0-9]+(\.[0-9]+){3}$`)
+
+// clusterName splits a host that is a Service's cluster DNS name (redis.shop.svc, redis.shop.svc.cluster.local, or
+// a StatefulSet pod's name under one) into the Service and its namespace.
+func clusterName(host string) (svc, ns string, ok bool) {
+	labels := strings.Split(host, ".")
+	for i, l := range labels {
+		if l == "svc" && i >= 2 && (i == len(labels)-1 || strings.Join(labels[i+1:], ".") == "cluster.local") {
+			return labels[i-2], labels[i-1], true
+		}
+	}
+	return "", "", false
+}
+
+// triggerSourceMissing is KD495: a trigger's address is the cluster DNS name of a Service that does not exist, or
+// of one in a namespace the cluster does not have, so KEDA's lookup of it fails and nothing is scaled on the trigger.
+func triggerSourceMissing(k *scaled) *Finding {
+	const title = "Trigger reads a Service that does not exist"
+	for _, h := range k.hosts() {
+		svc, ns, ok := clusterName(h.host)
+		if !ok {
+			continue
+		}
+		lead := fmt.Sprintf("%s's %s reads %s (%s)", k.name(), triggerName(h.trigger), h.value, h.setting)
+		var have []string
+		for _, n := range k.ix.s.NamespaceObjects {
+			have = append(have, n.Metadata.Name)
+		}
+		if len(have) > 0 && !slices.Contains(have, ns) && ns != k.ns {
+			cause := fmt.Sprintf("%s, and the cluster has no namespace %s, so the name resolves to nothing and KEDA cannot read what it scales on", lead, ns)
+			fix := fmt.Sprintf("Set %s to the address of the server the trigger should read: a Service's is <service>.<namespace>.svc.cluster.local.", h.setting)
+			if near := nearestName(ns, have); near != "" {
+				cause += fmt.Sprintf("; there is a namespace %s, which is probably the one meant", near)
+				fix = fmt.Sprintf("Set %s to %s.", h.setting, strings.Replace(h.value, "."+ns+".", "."+near+".", 1))
+			}
+			return k.finding("KD495", title, Warning, k.andSaid(cause), fix,
+				Evidence{Object: kube.Ref{Kind: "Namespace", Name: ns}, What: "the cluster has no namespace " + ns, Command: "kubectl get namespace " + ns})
+		}
+		exists, known := k.ix.serviceExists(ns, svc)
+		if !known || exists {
+			continue
+		}
+		have = k.ix.serviceNames(ns)
+		sort.Strings(have)
+		cause := fmt.Sprintf("%s, and namespace %s has no Service %s, so the name resolves to nothing and KEDA cannot read what it scales on", lead, ns, svc)
+		fix := fmt.Sprintf("Set %s to the address of the Service the trigger should read, or create Service %s in namespace %s.", h.setting, svc, ns)
+		what := fmt.Sprintf("namespace %s has no Services", ns)
+		if len(have) > 0 {
+			what = fmt.Sprintf("the Services of namespace %s: %s", ns, strings.Join(have, ", "))
+		}
+		if near := nearestName(svc, have); near != "" {
+			cause += fmt.Sprintf("; there is a Service %s, which is probably the one meant", near)
+			fix = fmt.Sprintf("Set %s to %s.", h.setting, strings.Replace(h.value, svc+"."+ns, near+"."+ns, 1))
+		} else if len(have) > 0 && len(have) <= 5 {
+			cause += fmt.Sprintf("; the namespace's Services are %s", strings.Join(have, ", "))
+		}
+		return k.finding("KD495", title, Warning, k.andSaid(cause), fix,
+			Evidence{Object: kube.Ref{Kind: "Service", Namespace: ns, Name: svc}, What: what, Command: "kubectl get services" + nsFlag(ns)})
 	}
 	return nil
 }

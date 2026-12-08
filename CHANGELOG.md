@@ -19,6 +19,8 @@
     workload does not have (KD494);
   - a trigger KEDA cannot build from its settings: a required one is missing (or spelled in another case), a value
     does not parse, a time zone is no zone, or the type is no scaler (KD497);
+  - a trigger whose address is the DNS name of a Service that does not exist, or of one in a namespace the cluster
+    does not have (KD495);
 
 ### Changed
 - `--redact` covers KEDA's objects: the names of ScaledObjects, ScaledJobs, TriggerAuthentications and the Secrets

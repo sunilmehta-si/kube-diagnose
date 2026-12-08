@@ -378,3 +378,63 @@ func TestTriggerSettingsKEDACannotUse(t *testing.T) {
 	s = kedaWorker("ScaledObjectCheckFailed", `failed to ensure HPA is correctly created for ScaledObject: error parsing redis metadata: unable to set param "listLength" value "five": strconv.ParseInt: parsing "five": invalid syntax`)
 	expect(t, only(t, Diagnose(s)), "KD497", "ScaledObject shop/worker", "ScaledObject worker's redis trigger has settings KEDA cannot use", `parsing "five": invalid syntax`)
 }
+
+func TestTriggerReadsAServiceThatDoesNotExist(t *testing.T) {
+	// KEDA v2.21.1's words, from the fault suite's cluster.
+	s := kedaWorker("ScaledObjectCheckFailed", "failed to ensure HPA is correctly created for ScaledObject: connection to redis failed: dial tcp: lookup redis-master.shop.svc.cluster.local on 10.96.0.10:53: no such host")
+	s.ScaledObjects[0].Spec.Triggers[0].Metadata["address"] = "redis-master.shop.svc.cluster.local:6379"
+	f := only(t, Diagnose(s))
+	expect(t, f, "KD495", "ScaledObject shop/worker", "ScaledObject worker's redis trigger reads redis-master.shop.svc.cluster.local:6379 (address), and namespace shop has no Service redis-master, so the name resolves to nothing and KEDA cannot read what it scales on",
+		"the namespace's Services are redis", "KEDA says: connection to redis failed: dial tcp: lookup redis-master.shop.svc.cluster.local")
+	if len(f.Evidence) != 2 || f.Evidence[1].Command != "kubectl get services -n shop" || f.Evidence[1].What != "the Services of namespace shop: redis" {
+		t.Errorf("evidence %+v", f.Evidence)
+	}
+	// A name a letter away: the address to write is given.
+	s.ScaledObjects[0].Spec.Triggers[0].Metadata["address"] = "rediss.shop.svc:6379"
+	f = only(t, Diagnose(s))
+	expect(t, f, "KD495", "ScaledObject shop/worker", "there is a Service redis, which is probably the one meant")
+	if f.Fix != "Set address to redis.shop.svc:6379." {
+		t.Errorf("fix %q", f.Fix)
+	}
+	// Before KEDA has said anything the list of Services is enough, and a URL is read like an address.
+	s = kedaWorker("", "")
+	s.ScaledObjects[0].Spec.Triggers[0] = kube.ScaleTrigger{Type: "prometheus", Metadata: map[string]string{"serverAddress": "http://prometheus.shop.svc.cluster.local:9090", "query": `sum(rate(http_requests_total{host="api.shop.svc"}[1m]))`, "threshold": "50"}}
+	expect(t, only(t, Diagnose(s)), "KD495", "ScaledObject shop/worker", "reads http://prometheus.shop.svc.cluster.local:9090 (serverAddress), and namespace shop has no Service prometheus")
+	// A namespace the cluster does not have.
+	s.ScaledObjects[0].Spec.Triggers[0].Metadata["serverAddress"] = "http://prometheus-server.monitoring.svc.cluster.local:9090"
+	s.NamespaceObjects = []kube.Namespace{{Metadata: kube.ObjectMeta{Name: "shop"}}, {Metadata: kube.ObjectMeta{Name: "monitor"}}, {Metadata: kube.ObjectMeta{Name: "keda"}}}
+	f = only(t, Diagnose(s))
+	expect(t, f, "KD495", "ScaledObject shop/worker", "reads http://prometheus-server.monitoring.svc.cluster.local:9090 (serverAddress), and the cluster has no namespace monitoring")
+	if f.Evidence[0].Command != "kubectl get namespace monitoring" {
+		t.Errorf("evidence %+v", f.Evidence)
+	}
+	// The namespace exists and was not read: its Services are not known, and nothing is said.
+	s.NamespaceObjects = append(s.NamespaceObjects, kube.Namespace{Metadata: kube.ObjectMeta{Name: "monitoring"}})
+	if r := Diagnose(s); len(r.Findings) != 0 {
+		t.Errorf("findings %+v", r.Findings)
+	}
+	// An address outside the cluster, an IP address, and a Service that exists are no finding.
+	for _, addr := range []string{"https://prometheus.example.com", "http://10.4.0.12:9090", "http://redis.shop.svc.cluster.local:9090", "amqp://user:pw@redis.shop.svc:5672/vhost"} {
+		s.ScaledObjects[0].Spec.Triggers[0].Metadata["serverAddress"] = addr
+		if r := Diagnose(s); len(r.Findings) != 0 {
+			t.Errorf("%s: findings %+v", addr, r.Findings)
+		}
+	}
+}
+
+func TestHostOfAnAddress(t *testing.T) {
+	for addr, want := range map[string]string{
+		"redis:6379": "redis", "redis.shop.svc.cluster.local:6379": "redis.shop.svc.cluster.local", "http://prometheus.monitoring.svc:9090/prom?x=1": "prometheus.monitoring.svc",
+		"amqp://user:p@ss@rabbit.shop.svc:5672/vhost": "rabbit.shop.svc", "10.0.0.5:6379": "", "localhost:9092": "", "Kafka.Shop.svc:9092": "kafka.shop.svc", "/var/run/x.sock": "", "sum(rate(x[1m]))": "",
+	} {
+		if got := hostOf(addr); got != want {
+			t.Errorf("hostOf(%q) = %q; want %q", addr, got, want)
+		}
+	}
+	for host, want := range map[string][2]string{"redis.shop.svc": {"redis", "shop"}, "redis.shop.svc.cluster.local": {"redis", "shop"}, "kafka-0.kafka.shop.svc.cluster.local": {"kafka", "shop"},
+		"redis.shop": {"", ""}, "svc.example.com": {"", ""}, "redis": {"", ""}} {
+		if svc, ns, _ := clusterName(host); svc != want[0] || ns != want[1] {
+			t.Errorf("clusterName(%q) = %q %q; want %v", host, svc, ns, want)
+		}
+	}
+}
