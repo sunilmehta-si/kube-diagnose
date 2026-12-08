@@ -6,7 +6,7 @@ agree on the approach.
 ## Build and test
 
 ```bash
-make test     # gofmt, go vet, and every test with the race detector, as CI runs them
+make test     # gofmt, go vet, and the tests with the race detector and again without, as CI runs them
 make vuln     # govulncheck
 make docs     # rewrite docs/rules.md after changing the rule catalogue
 hack/faults.sh   # the fault suite on a fresh kind cluster (needs Docker; never uses your kubeconfig)

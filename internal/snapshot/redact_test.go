@@ -17,47 +17,65 @@ func TestRedactRemovesIdentifiersAndKeepsShape(t *testing.T) {
 	if len(paths) < 20 {
 		t.Fatalf("recorded snapshots: %d", len(paths))
 	}
+	// The race detector makes a recording some forty times slower to read and redact, and all of them took the ten
+	// minutes a package gets. make test's pass with the detector is -short and reads one in eight; its pass without
+	// reads every one.
+	if testing.Short() {
+		paths = oneInEight(paths)
+	}
 	for _, path := range paths {
-		s, err := Read(path)
-		if err != nil {
-			t.Fatal(err)
-		}
-		red, err := redactWithKey(s, []byte("test-key"))
-		if err != nil {
-			t.Fatal(err)
-		}
-		b, _ := json.Marshal(red)
-		text := string(b)
-		var secrets []string
-		secrets = append(secrets, s.Namespaces...)
-		for _, p := range s.Pods {
-			secrets = append(secrets, p.Metadata.Name, p.Spec.NodeName)
-			for _, c := range p.Spec.Containers {
-				if repo := imageRepository(c.Image); kube.OfficialBaseImage(repo) == "" {
-					secrets = append(secrets, repo)
-				} else if !strings.Contains(text, repo) {
-					t.Errorf("%s: an official base image is public, and is kept: %s", filepath.Base(path), repo)
+		name := filepath.Base(path)
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			s, err := Read(path)
+			if err != nil {
+				t.Fatal(err)
+			}
+			red, err := redactWithKey(s, []byte("test-key"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			b, _ := json.Marshal(red)
+			text := string(b)
+			var secrets []string
+			secrets = append(secrets, s.Namespaces...)
+			for _, p := range s.Pods {
+				secrets = append(secrets, p.Metadata.Name, p.Spec.NodeName)
+				for _, c := range p.Spec.Containers {
+					if repo := imageRepository(c.Image); kube.OfficialBaseImage(repo) == "" {
+						secrets = append(secrets, repo)
+					} else if !strings.Contains(text, repo) {
+						t.Errorf("%s: an official base image is public, and is kept: %s", name, repo)
+					}
 				}
 			}
-		}
-		// Label keys are kept by design, and the well-known ones (batch.kubernetes.io/controller-uid) hold words a
-		// name may also be: a pod called batch.
-		unkeyed := reWellKnownKey.ReplaceAllString(text, `"$1":`)
-		// UIDs are random, carry no name, and may hold a short name by chance: 869032db-1349-... holds db-1.
-		unkeyed = reUUID.ReplaceAllString(unkeyed, "<uid>")
-		for _, sec := range secrets {
-			if sec != "" && strings.Contains(unkeyed, sec) {
-				t.Errorf("%s: redacted snapshot still contains %q", filepath.Base(path), sec)
+			// Label keys are kept by design, and the well-known ones (batch.kubernetes.io/controller-uid) hold words a
+			// name may also be: a pod called batch.
+			unkeyed := reWellKnownKey.ReplaceAllString(text, `"$1":`)
+			// UIDs are random, carry no name, and may hold a short name by chance: 869032db-1349-... holds db-1.
+			unkeyed = reUUID.ReplaceAllString(unkeyed, "<uid>")
+			for _, sec := range secrets {
+				if sec != "" && strings.Contains(unkeyed, sec) {
+					t.Errorf("%s: redacted snapshot still contains %q", name, sec)
+				}
 			}
-		}
-		if !red.Redacted || red.Context != "" || len(red.Logs) != 0 || len(red.Pods) != len(s.Pods) || len(red.Events) != len(s.Events) {
-			t.Errorf("%s: shape changed: redacted=%v context=%q logs=%d pods %d/%d", filepath.Base(path), red.Redacted, red.Context, len(red.Logs), len(red.Pods), len(s.Pods))
-		}
-		again, _ := redactWithKey(s, []byte("test-key"))
-		if b2, _ := json.Marshal(again); string(b2) != text {
-			t.Errorf("%s: redaction is not deterministic for one key", filepath.Base(path))
-		}
+			if !red.Redacted || red.Context != "" || len(red.Logs) != 0 || len(red.Pods) != len(s.Pods) || len(red.Events) != len(s.Events) {
+				t.Errorf("%s: shape changed: redacted=%v context=%q logs=%d pods %d/%d", name, red.Redacted, red.Context, len(red.Logs), len(red.Pods), len(s.Pods))
+			}
+			again, _ := redactWithKey(s, []byte("test-key"))
+			if b2, _ := json.Marshal(again); string(b2) != text {
+				t.Errorf("%s: redaction is not deterministic for one key", name)
+			}
+		})
 	}
+}
+
+func oneInEight(paths []string) []string {
+	var some []string
+	for i := 0; i < len(paths); i += 8 {
+		some = append(some, paths[i])
+	}
+	return some
 }
 
 func TestRedactKeepsTokensWhole(t *testing.T) {
