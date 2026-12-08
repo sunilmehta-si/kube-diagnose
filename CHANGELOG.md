@@ -15,6 +15,8 @@
     or the ClusterTriggerAuthentication the reference should say it is (KD492);
   - a TriggerAuthentication that reads a Secret or ConfigMap the namespace does not have, or a key the object does
     not have (KD493);
+  - a trigger that reads a setting from a variable the workload's container does not set, or from a container the
+    workload does not have (KD494);
 
 ### Changed
 - `--redact` covers KEDA's objects: the names of ScaledObjects, ScaledJobs, TriggerAuthentications and the Secrets

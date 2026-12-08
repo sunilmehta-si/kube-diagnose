@@ -263,3 +263,74 @@ func TestTriggerAuthenticationReadsASecretThatDoesNotExist(t *testing.T) {
 		t.Errorf("findings %+v", r.Findings)
 	}
 }
+
+func TestTriggerReadsAVariableTheContainerDoesNotSet(t *testing.T) {
+	s := kedaWorker("ScaledObjectCheckFailed", kedaNoAuth)
+	s.ScaledObjects[0].Spec.Triggers[0].Metadata["passwordFromEnv"] = "REDIS_PASSWORD"
+	c := kube.Container{Name: "worker", Image: "registry.example.com/shop/worker:2", Env: []kube.EnvVar{{Name: "REDIS_PASS", Value: "x"}, {Name: "QUEUE", Value: "jobs"}}}
+	s.Workloads[0].Spec.Template.Spec.Containers = []kube.Container{c}
+	f := only(t, Diagnose(s))
+	expect(t, f, "KD494", "ScaledObject shop/worker", "ScaledObject worker's redis trigger reads its password from variable REDIS_PASSWORD of container worker of Deployment worker (passwordFromEnv), and the container sets no variable of that name, so KEDA runs the trigger without it",
+		"it sets REDIS_PASS, which is probably the one meant", "KEDA says: connection to redis failed: NOAUTH Authentication required")
+	if f.Fix != "Set passwordFromEnv to REDIS_PASS, or rename the container's variable to REDIS_PASSWORD." || f.Evidence[1].What != "container worker sets REDIS_PASS, QUEUE" ||
+		!strings.Contains(f.Evidence[1].Command, "kubectl get deployment worker -n shop") {
+		t.Errorf("fix %q evidence %+v", f.Fix, f.Evidence)
+	}
+	// The variable is set: nothing to say here.
+	s.Workloads[0].Spec.Template.Spec.Containers[0].Env[0].Name = "REDIS_PASSWORD"
+	for _, f := range Diagnose(s).Findings {
+		if f.Rule == "KD494" {
+			t.Errorf("KD494 for a variable that is set: %s", f.Cause)
+		}
+	}
+	// It comes from envFrom: the Secret's keys are the variables.
+	s.Workloads[0].Spec.Template.Spec.Containers[0].Env = nil
+	s.Workloads[0].Spec.Template.Spec.Containers[0].EnvFrom = []kube.EnvFromSource{{Prefix: "REDIS_", SecretRef: &kube.NameRef{Name: "redis"}}}
+	s.Secrets = []kube.KeySet{{Namespace: "shop", Name: "redis", Keys: []string{"PASSWORD"}}}
+	for _, f := range Diagnose(s).Findings {
+		if f.Rule == "KD494" {
+			t.Errorf("KD494 for a variable envFrom sets: %s", f.Cause)
+		}
+	}
+	s.Secrets[0].Keys = []string{"PASS"}
+	expect(t, only(t, Diagnose(s)), "KD494", "ScaledObject shop/worker", "the container sets no variable of that name", "it sets REDIS_PASS, which is probably the one meant")
+	// An envFrom source that could not be read: the variable may be in it.
+	s.Secrets = nil
+	s.Gaps = []snapshot.Gap{{Resource: "secrets", Error: "forbidden"}}
+	for _, f := range Diagnose(s).Findings {
+		if f.Rule == "KD494" {
+			t.Errorf("KD494 without reading the Secret: %s", f.Cause)
+		}
+	}
+	// Two containers: KEDA reads the first unless told otherwise, and the variable is on the second.
+	s = kedaWorker("ScaledObjectCheckFailed", kedaNoAuth)
+	s.ScaledObjects[0].Spec.Triggers[0].Metadata["passwordFromEnv"] = "REDIS_PASSWORD"
+	s.Workloads[0].Spec.Template.Spec.Containers = []kube.Container{{Name: "proxy"}, {Name: "worker", Env: []kube.EnvVar{{Name: "REDIS_PASSWORD", Value: "x"}}}}
+	f = only(t, Diagnose(s))
+	expect(t, f, "KD494", "ScaledObject shop/worker", "of container proxy of Deployment worker", "KEDA reads the first container, proxy, unless envSourceContainerName names another")
+	// envSourceContainerName names the right one: fine. A name no container has: said so.
+	s.ScaledObjects[0].Spec.ScaleTargetRef.EnvSourceContainerName = "worker"
+	for _, f := range Diagnose(s).Findings {
+		if f.Rule == "KD494" {
+			t.Errorf("KD494 with the right container named: %s", f.Cause)
+		}
+	}
+	s.ScaledObjects[0].Spec.ScaleTargetRef.EnvSourceContainerName = "consumer"
+	f = only(t, Diagnose(s))
+	expect(t, f, "KD494", "ScaledObject shop/worker", "of container consumer of Deployment worker (envSourceContainerName), and Deployment worker has no container of that name", "its containers are proxy, worker")
+	// A TriggerAuthentication's env entry is read from the same container.
+	s = kedaWorker("ScaledObjectCheckFailed", kedaNoAuth)
+	kedaAuth(s, "redis-auth", "redis-auth")
+	s.TriggerAuthentications[0].Spec.SecretTargetRef = nil
+	s.TriggerAuthentications[0].Spec.Env = []struct {
+		Parameter     string `json:"parameter"`
+		Name          string `json:"name"`
+		ContainerName string `json:"containerName,omitempty"`
+	}{{Parameter: "password", Name: "REDIS_PASSWORD"}}
+	s.Workloads[0].Spec.Template.Spec.Containers = []kube.Container{{Name: "worker"}}
+	f = only(t, Diagnose(s))
+	expect(t, f, "KD494", "ScaledObject shop/worker", "reads its password from variable REDIS_PASSWORD of container worker of Deployment worker (an env entry of TriggerAuthentication redis-auth)")
+	if f.Evidence[1].What != "container worker sets no variables" {
+		t.Errorf("evidence %+v", f.Evidence[1])
+	}
+}

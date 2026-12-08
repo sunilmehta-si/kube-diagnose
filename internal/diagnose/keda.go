@@ -3,6 +3,7 @@ package diagnose
 import (
 	"fmt"
 	"regexp"
+	"slices"
 	"sort"
 	"strings"
 
@@ -40,6 +41,7 @@ var kedaRules = []func(*scaled) *Finding{
 	scaleTargetNotScalable,
 	triggerAuthMissing,
 	triggerAuthSourceMissing,
+	triggerEnvMissing,
 }
 
 // kedaFindings reports the ScaledObjects and ScaledJobs that KEDA cannot scale, and those it holds where their
@@ -385,4 +387,159 @@ func triggerAuthSourceMissing(k *scaled) *Finding {
 		}
 	}
 	return nil
+}
+
+// template is the pod template KEDA reads a trigger's ...FromEnv settings from: the scaled workload's, or the
+// ScaledJob's own. owner names its holder in a sentence, and ok is false when the snapshot does not have it.
+func (k *scaled) template() (containers []kube.Container, owner string, ok bool) {
+	switch {
+	case k.sj != nil:
+		return k.sj.Spec.JobTargetRef.Template.Spec.Containers, k.name(), true
+	case k.target != nil:
+		return k.target.Spec.Template.Spec.Containers, k.scales(), true
+	}
+	return nil, "", false
+}
+
+// envSource is the name of the container whose variables the triggers read, when the object names one.
+func (k *scaled) envSource() string {
+	if k.sj != nil {
+		return k.sj.Spec.EnvSourceContainerName
+	}
+	return k.so.Spec.ScaleTargetRef.EnvSourceContainerName
+}
+
+// variables lists the names of the variables a container sets, from env and envFrom. known is false when an
+// envFrom source could not be read, so a name's absence proves nothing.
+func (k *scaled) variables(c kube.Container) (names []string, known bool) {
+	for _, e := range c.Env {
+		names = append(names, e.Name)
+	}
+	for _, from := range c.EnvFrom {
+		kind, ref := "configmap", from.ConfigMapRef
+		if from.SecretRef != nil {
+			kind, ref = "secret", from.SecretRef
+		}
+		if ref == nil {
+			continue
+		}
+		ks, exists, read := k.ix.keySet(kind, k.ns, ref.Name)
+		if !read || !exists {
+			return names, false
+		}
+		for _, key := range ks.Keys {
+			names = append(names, from.Prefix+key)
+		}
+	}
+	return names, true
+}
+
+// triggerEnvMissing is KD494: a trigger takes a setting from a variable of the scaled workload's container
+// (hostFromEnv, passwordFromEnv, or an env entry of its TriggerAuthentication), and the container sets no variable of
+// that name, or the workload has no container of the name the ScaledObject reads them from. KEDA runs the trigger
+// without the setting.
+func triggerEnvMissing(k *scaled) *Finding {
+	containers, owner, ok := k.template()
+	if !ok || len(containers) == 0 {
+		return nil
+	}
+	const title = "Trigger reads a variable the workload's container does not set"
+	var names []string
+	for _, c := range containers {
+		names = append(names, c.Name)
+	}
+	pick := func(name string) (kube.Container, bool) {
+		if name == "" {
+			return containers[0], true
+		}
+		for _, c := range containers {
+			if c.Name == name {
+				return c, true
+			}
+		}
+		return kube.Container{}, false
+	}
+	type read struct {
+		trigger             kube.ScaleTrigger
+		setting, param, env string
+		container, through  string
+	}
+	var reads []read
+	for _, t := range k.triggers {
+		keys := make([]string, 0, len(t.Metadata))
+		for key := range t.Metadata {
+			keys = append(keys, key)
+		}
+		sort.Strings(keys)
+		for _, key := range keys {
+			if param, isEnv := strings.CutSuffix(key, "FromEnv"); isEnv && t.Metadata[key] != "" {
+				reads = append(reads, read{t, key, param, t.Metadata[key], k.envSource(), ""})
+			}
+		}
+		if auth, _ := k.authOf(t); auth != nil {
+			for _, e := range auth.Spec.Env {
+				c := e.ContainerName
+				if c == "" {
+					c = k.envSource()
+				}
+				reads = append(reads, read{t, "env", e.Parameter, e.Name, c, t.AuthKind() + " " + auth.Metadata.Name})
+			}
+		}
+	}
+	for _, r := range reads {
+		c, found := pick(r.container)
+		if !found {
+			field := "envSourceContainerName"
+			if r.through != "" && r.container != k.envSource() {
+				field = "containerName in " + r.through
+			}
+			cause := fmt.Sprintf("%s's %s reads its %s from variable %s of container %s of %s (%s), and %s has no container of that name, so KEDA runs the trigger without it; its containers are %s",
+				k.name(), triggerName(r.trigger), r.param, r.env, r.container, owner, field, owner, strings.Join(names, ", "))
+			fix := fmt.Sprintf("Set %s to the container that sets %s (%s), or leave it out to read the first container.", field, r.env, strings.Join(names, ", "))
+			return k.finding("KD494", title, Warning, k.andSaid(cause), fix)
+		}
+		vars, known := k.variables(c)
+		if !known || slices.Contains(vars, r.env) {
+			continue
+		}
+		how := r.setting
+		if r.through != "" {
+			how = "an env entry of " + r.through
+		}
+		cause := fmt.Sprintf("%s's %s reads its %s from variable %s of container %s of %s (%s), and the container sets no variable of that name, so KEDA runs the trigger without it",
+			k.name(), triggerName(r.trigger), r.param, r.env, c.Name, owner, how)
+		fix := fmt.Sprintf("Set variable %s on container %s, or name in %s the variable that holds the %s.", r.env, c.Name, how, r.param)
+		if near := nearVariable(r.env, vars); near != "" {
+			cause += fmt.Sprintf("; it sets %s, which is probably the one meant", near)
+			fix = fmt.Sprintf("Set %s to %s, or rename the container's variable to %s.", how, near, r.env)
+		} else if len(containers) > 1 && r.container == "" {
+			cause += fmt.Sprintf("; KEDA reads the first container, %s, unless envSourceContainerName names another", c.Name)
+		}
+		what := fmt.Sprintf("container %s sets no variables", c.Name)
+		if len(vars) > 0 {
+			what = fmt.Sprintf("container %s sets %s", c.Name, strings.Join(vars, ", "))
+		}
+		ev := Evidence{Object: k.obj, What: what, Command: cmdGet(resScaledJob, k.ns, k.obj.Name, "{.spec.jobTargetRef.template.spec.containers[*].env[*].name}")}
+		if k.target != nil {
+			ev.Object, ev.Command = k.target.Ref(), cmdGet(strings.ToLower(k.target.Kind), k.ns, k.target.Metadata.Name, "{.spec.template.spec.containers[*].env[*].name}")
+		}
+		return k.finding("KD494", title, Warning, k.andSaid(cause), fix, ev)
+	}
+	return nil
+}
+
+// nearVariable is the variable, of those a container sets, that a name it does not set was most likely meant to be:
+// one a letter or two away, or one that is the start of the other (REDIS_PASS for REDIS_PASSWORD).
+func nearVariable(want string, have []string) string {
+	if near := nearestName(want, have); near != "" {
+		return near
+	}
+	sorted := append([]string(nil), have...)
+	sort.Strings(sorted)
+	for _, h := range sorted {
+		if len(h) >= 5 && len(want) >= 5 && (strings.HasPrefix(want, h) || strings.HasPrefix(h, want)) {
+			return h
+		}
+	}
+	return ""
 }
