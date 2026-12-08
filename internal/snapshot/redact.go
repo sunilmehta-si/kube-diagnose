@@ -393,6 +393,40 @@ func (r *redactor) collect(s *Snapshot) {
 			r.addName("params", x.Spec.Parameters.Name)
 		}
 	}
+	// KEDA's objects: a ScaledObject names the workload it scales and, through its triggers, its authentication;
+	// a TriggerAuthentication names the Secrets and ConfigMaps it reads.
+	for _, x := range s.ScaledObjects {
+		r.addName("so", x.Metadata.Name)
+		r.addName("workload", x.Spec.ScaleTargetRef.Name)
+		r.addName("c", x.Spec.ScaleTargetRef.EnvSourceContainerName)
+		r.addName("hpa", x.Status.HPAName)
+		for _, t := range x.Spec.Triggers {
+			r.addName("trigger", t.Name)
+			r.addName("ta", t.AuthName())
+		}
+	}
+	for _, x := range s.ScaledJobs {
+		r.addName("sj", x.Metadata.Name)
+		r.addName("c", x.Spec.EnvSourceContainerName)
+		for _, t := range x.Spec.Triggers {
+			r.addName("trigger", t.Name)
+			r.addName("ta", t.AuthName())
+		}
+	}
+	for _, xs := range [][]kube.TriggerAuthentication{s.TriggerAuthentications, s.ClusterTriggerAuthentications} {
+		for _, x := range xs {
+			r.addName("ta", x.Metadata.Name)
+			for _, ref := range x.Spec.SecretTargetRef {
+				r.addName("secret", ref.Name)
+			}
+			for _, ref := range x.Spec.ConfigMapTargetRef {
+				r.addName("cm", ref.Name)
+			}
+			for _, e := range x.Spec.Env {
+				r.addName("c", e.ContainerName)
+			}
+		}
+	}
 	for _, x := range s.BackendTLSPolicies {
 		r.addName("btls", x.Metadata.Name)
 		for _, t := range x.Spec.TargetRefs {
@@ -725,6 +759,41 @@ func (r *redactor) env(v any) any {
 	return list
 }
 
+// triggers redacts the settings of a KEDA ScaledObject's triggers. A setting named for a credential (password,
+// apiKey) holds one, written into the manifest, and becomes a pseudonym; one that ends in FromEnv holds the name of
+// a variable of the workload's container, which is no secret and which the rules compare with the container's.
+func (r *redactor) triggers(v any) any {
+	list, ok := v.([]any)
+	if !ok {
+		return r.walk(v)
+	}
+	for i, e := range list {
+		t, ok := e.(map[string]any)
+		md, isMap := t["metadata"].(map[string]any)
+		if !ok || !isMap {
+			list[i] = r.walk(e)
+			continue
+		}
+		out := make(map[string]any, len(t))
+		for k, x := range t {
+			if k != "metadata" {
+				out[k] = r.walk(x)
+			}
+		}
+		settings := make(map[string]any, len(md))
+		for k, x := range md {
+			if val, isText := x.(string); isText && val != "" && reSecretName.MatchString(k) && !strings.HasSuffix(k, "FromEnv") {
+				settings[k] = r.credential(val)
+				continue
+			}
+			settings[k] = r.walk(x)
+		}
+		out["metadata"] = settings
+		list[i] = out
+	}
+	return list
+}
+
 func (r *redactor) text(s string) string {
 	s = reURLSecret.ReplaceAllStringFunc(s, func(m string) string {
 		sub := reURLSecret.FindStringSubmatch(m)
@@ -827,6 +896,10 @@ func (r *redactor) walk(v any) any {
 			}
 			if k == "env" {
 				out[k] = r.env(val)
+				continue
+			}
+			if k == "triggers" {
+				out[k] = r.triggers(val)
 				continue
 			}
 			out[k] = r.walk(val)

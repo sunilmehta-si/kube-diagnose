@@ -7,6 +7,9 @@
   TriggerAuthentications and the cluster's ClusterTriggerAuthentications; a cluster without KEDA is no gap.
 
 ### Changed
+- `--redact` covers KEDA's objects: the names of ScaledObjects, ScaledJobs, TriggerAuthentications and the Secrets
+  they read, and a credential written into a trigger's settings (password, apiKey, the password of a connection
+  URL). A setting that names a variable of the container (passwordFromEnv) is kept, since the rules compare it.
 
 ### Fault suite
 - The suite's cluster runs KEDA v2.21.1, pinned by its manifest's checksum and its three images' digests, and waits
