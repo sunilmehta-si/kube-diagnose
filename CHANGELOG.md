@@ -25,6 +25,8 @@
     namespace (KD503);
   - a trigger whose source refuses KEDA's login, with where the trigger takes its credentials from, or that it gives
     none (KD496);
+  - a trigger whose source answers with nothing to scale on: a 404, a query that matches no series or several, an
+    answer without a number at valueLocation (KD498);
 
 ### Changed
 - `--redact` covers KEDA's objects: the names of ScaledObjects, ScaledJobs, TriggerAuthentications and the Secrets

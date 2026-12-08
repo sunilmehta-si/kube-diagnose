@@ -501,3 +501,53 @@ func TestTriggerSourceRefusesKEDAsCredentials(t *testing.T) {
 		}
 	}
 }
+
+// kedaFailing is ScaledObject worker with one trigger that KEDA built and that fails each read with the given
+// error, which is in KEDA's newest event.
+func kedaFailing(t kube.ScaleTrigger, said string) *snapshot.Snapshot {
+	s := kedaWorker("", "")
+	s.ScaledObjects[0].Status.Conditions[0] = kube.Condition{Type: "Ready", Status: "False", Reason: "TriggerError", Message: "Triggers defined in ScaledObject are not working correctly"}
+	s.ScaledObjects[0].Status.Conditions[1] = kube.Condition{Type: "Active", Status: "False", Reason: "ScalerNotActive", Message: "Scaling is not performed because triggers are not active"}
+	s.ScaledObjects[0].Spec.Triggers = []kube.ScaleTrigger{t}
+	kedaSaid(s, said)
+	return s
+}
+
+func TestTriggerSourceAnswersWithNothingToScaleOn(t *testing.T) {
+	api := kube.ScaleTrigger{Type: "metrics-api", Metadata: map[string]string{"url": "http://stats.example.com/api/queue", "valueLocation": "length", "targetValue": "10"}}
+	// A path the server does not serve: KEDA v2.21.1's words, from the fault suite's cluster.
+	f := only(t, Diagnose(kedaFailing(api, "error requesting metrics endpoint: /api/queue: api returned 404")))
+	expect(t, f, "KD498", "ScaledObject shop/worker", "ScaledObject worker's metrics-api trigger reads http://stats.example.com/api/queue (url), and the server answers 404: it has nothing at that path, so KEDA has no value to scale on",
+		"KEDA says: error requesting metrics endpoint: /api/queue: api returned 404")
+	if !strings.Contains(f.Fix, "Correct the path") || f.Severity != Warning {
+		t.Errorf("%s fix %q", f.Severity, f.Fix)
+	}
+	// A server error.
+	expect(t, only(t, Diagnose(kedaFailing(api, "error requesting metrics endpoint: /api/queue: api returned 503"))), "KD498", "ScaledObject shop/worker", "the server answers 503: it fails to answer it")
+	// The answer has no number where the trigger looks, and the ScaledObject runs on its fallback.
+	api.Metadata["valueLocation"] = "jobs.pending"
+	s := kedaFailing(api, `error requesting metrics endpoint: valueLocation "jobs.pending" must point to a numeric value or a string parseable as a Quantity, got Null`)
+	so := &s.ScaledObjects[0]
+	so.Spec.Fallback = &struct {
+		FailureThreshold int32 `json:"failureThreshold"`
+		Replicas         int32 `json:"replicas"`
+	}{3, 3}
+	so.Status.Conditions[0] = kube.Condition{Type: "Ready", Status: "True", Reason: "ScaledObjectReady"}
+	so.Status.Conditions[2] = kube.Condition{Type: "Fallback", Status: "True", Reason: "FallbackExists", Message: "At least one trigger is falling back on this scaled object"}
+	so.Status.Health = map[string]kube.ScaledHealth{"s0-metric-api-jobs-pending": {NumberOfFailures: 13, Status: "Failing"}}
+	f = only(t, Diagnose(s))
+	expect(t, f, "KD498", "ScaledObject shop/worker", "ScaledObject worker's metrics-api trigger reads http://stats.example.com/api/queue (url), and the answer has no number at jobs.pending (valueLocation), so KEDA has no value to scale on",
+		"the ScaledObject runs on its fallback, so KEDA holds Deployment worker at 3 replicas whatever the load", `KEDA says: error requesting metrics endpoint: valueLocation "jobs.pending" must point to`)
+	// A Prometheus query that matches no series.
+	prom := kube.ScaleTrigger{Type: "prometheus", Metadata: map[string]string{"serverAddress": "http://prometheus.example.com", "query": `sum(rate(http_request_total{app="api"}[1m]))`, "threshold": "50", "ignoreNullValues": "false"}}
+	f = only(t, Diagnose(kedaFailing(prom, "prometheus metrics 'prometheus' target may be lost, the result is empty")))
+	expect(t, f, "KD498", "ScaledObject shop/worker", `ScaledObject worker's prometheus trigger's query (sum(rate(http_request_total{app="api"}[1m]))) matches no series`, "because the trigger sets ignoreNullValues to false")
+	if !strings.Contains(f.Fix, "Run the query in Prometheus") {
+		t.Errorf("fix %q", f.Fix)
+	}
+	// One that returns several series, and one Prometheus does not parse.
+	f = only(t, Diagnose(kedaFailing(prom, "prometheus query sum(rate(http_requests_total[1m])) by (pod) returned multiple elements")))
+	expect(t, f, "KD498", "ScaledObject shop/worker", "query returns more than one series, and KEDA scales on one number")
+	expect(t, only(t, Diagnose(kedaFailing(prom, `prometheus query api returned error. status: 400 response: {"status":"error","errorType":"bad_data","error":"invalid parameter \"query\": 1:5: parse error"}`))),
+		"KD498", "ScaledObject shop/worker", "the server answers 400: it rejects the request: for Prometheus, a query that does not parse")
+}

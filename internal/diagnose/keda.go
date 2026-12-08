@@ -46,6 +46,7 @@ var kedaRules = []func(*scaled) *Finding{
 	triggerSourceMissing,
 	triggerSourceShortName,
 	triggerCredentialsRefused,
+	triggerSourceAnswersNothing,
 }
 
 // kedaFindings reports the ScaledObjects and ScaledJobs that KEDA cannot scale, and those it holds where their
@@ -276,8 +277,12 @@ func (k *scaled) authOf(t kube.ScaleTrigger) (auth *kube.TriggerAuthentication, 
 	return nil, k.ix.read(res) && (ns == "" || k.ix.nsRead(ns))
 }
 
-// andSaid ends a cause with KEDA's own error, when it has reported one.
+// andSaid ends a cause with the fallback the ScaledObject runs on, when it does, and with KEDA's own error, when it
+// has reported one.
 func (k *scaled) andSaid(cause string) string {
+	if c, ok := kube.FindCondition(k.conds, "Fallback"); ok && c.Status == "True" && k.so != nil && k.so.Spec.Fallback != nil {
+		cause += fmt.Sprintf("; the ScaledObject runs on its fallback, so KEDA holds %s at %d replicas whatever the load", k.scales(), k.so.Spec.Fallback.Replicas)
+	}
 	if k.said == "" {
 		return cause
 	}
@@ -838,4 +843,70 @@ func triggerCredentialsRefused(k *scaled) *Finding {
 	}
 	cause := fmt.Sprintf("The server %s reads refuses KEDA's login, so KEDA cannot read what it scales on", k.itsTrigger())
 	return k.finding("KD496", title, Warning, k.andSaid(cause), "Check the credentials each trigger gives (its authenticationRef's TriggerAuthentication, its ...FromEnv settings) against what the server accepts.", ev...)
+}
+
+// What KEDA says when a trigger's source answers, and the answer is nothing it can scale on.
+var (
+	reKedaHTTPStatus    = regexp.MustCompile(`(?:api returned|status(?: code)?:?) ([45][0-9][0-9])\b`)
+	reKedaValueLocation = regexp.MustCompile(`valueLocation "([^"]*)" must point to`)
+	reKedaEmptyResult   = regexp.MustCompile(`the result is empty`)
+	reKedaManySeries    = regexp.MustCompile(`returned multiple elements|result should be a single element`)
+)
+
+// settingOf returns the first of the named settings a trigger has, and its value.
+func settingOf(t kube.ScaleTrigger, names ...string) (name, value string) {
+	for _, n := range names {
+		if v := t.Metadata[n]; v != "" {
+			return n, v
+		}
+	}
+	return "", ""
+}
+
+// triggerSourceAnswersNothing is KD498: the trigger's source is reached and answers, but not with a number KEDA can
+// scale on: the path is not there (404), the query matches no series, or more than one, or the answer has no number
+// where the trigger looks for it. KEDA counts each such read as a failure.
+func triggerSourceAnswersNothing(k *scaled) *Finding {
+	const title = "Trigger's source answers with nothing KEDA can scale on"
+	t, known := k.blamed()
+	reads := ""
+	if name, value := settingOf(t, "url", "serverAddress", "address", "host", "endpoint"); known && name != "" {
+		reads = fmt.Sprintf(" reads %s (%s), and", value, name)
+	}
+	switch {
+	case reKedaValueLocation.MatchString(k.said):
+		loc := reKedaValueLocation.FindStringSubmatch(k.said)[1]
+		cause := fmt.Sprintf("%s%s the answer has no number at %s (valueLocation), so KEDA has no value to scale on", k.itsTrigger(), reads, loc)
+		fix := "Set valueLocation to the path of the number in the answer: fetch the URL and read its JSON (a.b for nested fields, a.0 for the first element of a list). The value must be a number, or a string that reads as a quantity."
+		return k.finding("KD498", title, Warning, k.andSaid(cause), fix)
+	case reKedaEmptyResult.MatchString(k.said):
+		query := ""
+		if _, q := settingOf(t, "query"); known && q != "" {
+			query = " (" + clip(q, 120) + ")"
+		}
+		cause := fmt.Sprintf("%s's query%s matches no series: the server answers with an empty result, which KEDA counts as a failure because the trigger sets ignoreNullValues to false, so it has no value to scale on", k.itsTrigger(), query)
+		fix := "Run the query in Prometheus and correct the metric's name and labels until it returns a value; a series that no longer exists (a renamed metric, a label that changed) returns nothing. If an empty answer should count as zero, leave ignoreNullValues at its default of true."
+		return k.finding("KD498", title, Warning, k.andSaid(cause), fix)
+	case reKedaManySeries.MatchString(k.said):
+		cause := fmt.Sprintf("%s's query returns more than one series, and KEDA scales on one number, so it has no value to scale on", k.itsTrigger())
+		return k.finding("KD498", title, Warning, k.andSaid(cause), "Aggregate the query to one value: wrap it in sum(...), or max(...) or avg(...), without a by clause.")
+	case reKedaHTTPStatus.MatchString(k.said):
+		status := reKedaHTTPStatus.FindStringSubmatch(k.said)[1]
+		what := "refuses the request"
+		switch {
+		case status == "404":
+			what = "has nothing at that path"
+		case status == "400" || status == "422":
+			what = "rejects the request: for Prometheus, a query that does not parse"
+		case status[0] == '5':
+			what = "fails to answer it"
+		}
+		cause := fmt.Sprintf("%s%s the server answers %s: it %s, so KEDA has no value to scale on", k.itsTrigger(), reads, status, what)
+		fix := "Fetch the address from a pod of the cluster and correct the trigger until it returns the value: the path, the query, or the server itself."
+		if status == "404" {
+			fix = "Correct the path in the trigger's address to one the server serves; fetch it from a pod of the cluster to see the answer KEDA gets."
+		}
+		return k.finding("KD498", title, Warning, k.andSaid(cause), fix)
+	}
+	return nil
 }
