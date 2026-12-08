@@ -1260,6 +1260,153 @@ type List[T any] struct {
 	Items []T `json:"items"`
 }
 
+// ---- KEDA ----
+
+// ScaleTrigger is one trigger of a KEDA ScaledObject or ScaledJob: the event source it scales on. Its metadata is the
+// scaler's own settings (an address, a query, a threshold), all strings.
+type ScaleTrigger struct {
+	Type              string            `json:"type"`
+	Name              string            `json:"name,omitempty"`
+	Metadata          map[string]string `json:"metadata,omitempty"`
+	AuthenticationRef *struct {
+		Name string `json:"name"`
+		// Kind is TriggerAuthentication, the default, or ClusterTriggerAuthentication.
+		Kind string `json:"kind,omitempty"`
+	} `json:"authenticationRef,omitempty"`
+}
+
+// AuthKind is the kind of the trigger's authentication object, and AuthName its name; both are "" without one.
+func (t ScaleTrigger) AuthKind() string {
+	switch {
+	case t.AuthenticationRef == nil || t.AuthenticationRef.Name == "":
+		return ""
+	case t.AuthenticationRef.Kind == "":
+		return "TriggerAuthentication"
+	}
+	return t.AuthenticationRef.Kind
+}
+
+func (t ScaleTrigger) AuthName() string {
+	if t.AuthenticationRef == nil {
+		return ""
+	}
+	return t.AuthenticationRef.Name
+}
+
+// ScaledHealth is what KEDA keeps for one metric of a ScaledObject: Happy, or Failing with a count of failures.
+type ScaledHealth struct {
+	NumberOfFailures int32  `json:"numberOfFailures,omitempty"`
+	Status           string `json:"status,omitempty"`
+}
+
+// ScaledObject is KEDA's autoscaler for a workload: KEDA makes an HPA for it, feeds that HPA the triggers' metrics,
+// and itself scales the workload between zero and one.
+type ScaledObject struct {
+	Metadata ObjectMeta `json:"metadata"`
+	Spec     struct {
+		ScaleTargetRef struct {
+			APIVersion string `json:"apiVersion,omitempty"`
+			Kind       string `json:"kind,omitempty"`
+			Name       string `json:"name"`
+			// EnvSourceContainerName is the container whose environment the triggers' ...FromEnv settings read;
+			// the first container when it is not set.
+			EnvSourceContainerName string `json:"envSourceContainerName,omitempty"`
+		} `json:"scaleTargetRef"`
+		MinReplicaCount  *int32 `json:"minReplicaCount,omitempty"`
+		MaxReplicaCount  *int32 `json:"maxReplicaCount,omitempty"`
+		IdleReplicaCount *int32 `json:"idleReplicaCount,omitempty"`
+		Fallback         *struct {
+			FailureThreshold int32 `json:"failureThreshold"`
+			Replicas         int32 `json:"replicas"`
+		} `json:"fallback,omitempty"`
+		Triggers []ScaleTrigger `json:"triggers,omitempty"`
+	} `json:"spec"`
+	Status struct {
+		Conditions []Condition             `json:"conditions,omitempty"`
+		Health     map[string]ScaledHealth `json:"health,omitempty"`
+		HPAName    string                  `json:"hpaName,omitempty"`
+		// PausedReplicaCount is the count KEDA holds the workload at while the ScaledObject is paused at one.
+		PausedReplicaCount *int32     `json:"pausedReplicaCount,omitempty"`
+		LastActiveTime     *time.Time `json:"lastActiveTime,omitempty"`
+	} `json:"status"`
+}
+
+func (s ScaledObject) Ref() Ref {
+	return Ref{Kind: "ScaledObject", Namespace: s.Metadata.Namespace, Name: s.Metadata.Name}
+}
+
+// TargetKind is the kind of the workload the ScaledObject scales: Deployment when it names none.
+func (s ScaledObject) TargetKind() string {
+	if s.Spec.ScaleTargetRef.Kind == "" {
+		return "Deployment"
+	}
+	return s.Spec.ScaleTargetRef.Kind
+}
+
+// Min is the fewest replicas the ScaledObject scales its workload to: 0 when it sets none.
+func (s ScaledObject) Min() int32 {
+	if s.Spec.MinReplicaCount == nil {
+		return 0
+	}
+	return *s.Spec.MinReplicaCount
+}
+
+// Max is the most replicas the ScaledObject scales its workload to: 100 when it sets none.
+func (s ScaledObject) Max() int32 {
+	if s.Spec.MaxReplicaCount == nil {
+		return 100
+	}
+	return *s.Spec.MaxReplicaCount
+}
+
+// ScaledJob is KEDA's autoscaler for work done by Jobs: it starts a Job from its template for the events a trigger
+// counts.
+type ScaledJob struct {
+	Metadata ObjectMeta `json:"metadata"`
+	Spec     struct {
+		JobTargetRef struct {
+			Template PodTemplate `json:"template"`
+		} `json:"jobTargetRef"`
+		EnvSourceContainerName string         `json:"envSourceContainerName,omitempty"`
+		MaxReplicaCount        *int32         `json:"maxReplicaCount,omitempty"`
+		Triggers               []ScaleTrigger `json:"triggers,omitempty"`
+	} `json:"spec"`
+	Status struct {
+		Conditions     []Condition `json:"conditions,omitempty"`
+		LastActiveTime *time.Time  `json:"lastActiveTime,omitempty"`
+	} `json:"status"`
+}
+
+func (s ScaledJob) Ref() Ref {
+	return Ref{Kind: "ScaledJob", Namespace: s.Metadata.Namespace, Name: s.Metadata.Name}
+}
+
+// AuthTargetRef is one parameter a TriggerAuthentication reads from a key of a Secret or ConfigMap.
+type AuthTargetRef struct {
+	Parameter string `json:"parameter"`
+	Name      string `json:"name"`
+	Key       string `json:"key"`
+}
+
+// TriggerAuthentication is where a KEDA trigger takes its credentials from: keys of Secrets and ConfigMaps,
+// variables of the scaled workload's container, or the identity of KEDA's own pod. A ClusterTriggerAuthentication is
+// the same for every namespace, and reads its Secrets from KEDA's namespace.
+type TriggerAuthentication struct {
+	Metadata ObjectMeta `json:"metadata"`
+	Spec     struct {
+		SecretTargetRef    []AuthTargetRef `json:"secretTargetRef,omitempty"`
+		ConfigMapTargetRef []AuthTargetRef `json:"configMapTargetRef,omitempty"`
+		Env                []struct {
+			Parameter     string `json:"parameter"`
+			Name          string `json:"name"`
+			ContainerName string `json:"containerName,omitempty"`
+		} `json:"env,omitempty"`
+		PodIdentity *struct {
+			Provider string `json:"provider"`
+		} `json:"podIdentity,omitempty"`
+	} `json:"spec"`
+}
+
 // ---- Gateway API ----
 
 // GatewayClass is read for its name and the controller that implements it.

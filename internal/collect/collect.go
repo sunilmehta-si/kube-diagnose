@@ -173,6 +173,18 @@ func Collect(ctx context.Context, r Runner, o Options) (*snapshot.Snapshot, erro
 		},
 		func(g *snapshot.Snapshot) error { return resourceAllocation(ctx, r, g, s, ns, scope) },
 		func(g *snapshot.Snapshot) error { return kueue(ctx, r, g, s, ns, scope) },
+		func(g *snapshot.Snapshot) error {
+			return list(ctx, r, g, "scaledobjects.keda.sh", ns, scope, &s.ScaledObjects)
+		},
+		func(g *snapshot.Snapshot) error {
+			return list(ctx, r, g, "scaledjobs.keda.sh", ns, scope, &s.ScaledJobs)
+		},
+		func(g *snapshot.Snapshot) error {
+			return list(ctx, r, g, "triggerauthentications.keda.sh", ns, scope, &s.TriggerAuthentications)
+		},
+		func(g *snapshot.Snapshot) error {
+			return list(ctx, r, g, "clustertriggerauthentications.keda.sh", "", nil, &s.ClusterTriggerAuthentications)
+		},
 	}
 	// The reads are independent, each a kubectl process and one API request, so a few run at once. Every step
 	// writes its own field of the snapshot and collects its gaps apart, which are then added in the steps' order: the
@@ -237,9 +249,9 @@ func namespaces(ctx context.Context, r Runner, s *snapshot.Snapshot, out *[]kube
 }
 
 // optionalAPI reports whether a resource belongs to an API a cluster may not serve at all, the Gateway API's or an
-// operator's (cert-manager, External Secrets Operator), whose absence is no gap.
+// operator's (cert-manager, External Secrets Operator, KEDA), whose absence is no gap.
 func optionalAPI(resource string) bool {
-	for _, g := range []string{".gateway.networking.k8s.io", ".cert-manager.io", ".external-secrets.io"} {
+	for _, g := range []string{".gateway.networking.k8s.io", ".cert-manager.io", ".external-secrets.io", ".keda.sh"} {
 		if strings.HasSuffix(resource, g) {
 			return true
 		}

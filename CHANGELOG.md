@@ -1,5 +1,13 @@
 # Changelog
 
+## [Unreleased]
+
+### Added
+- Where the cluster serves KEDA, the collector also reads the namespace's ScaledObjects, ScaledJobs and
+  TriggerAuthentications and the cluster's ClusterTriggerAuthentications; a cluster without KEDA is no gap.
+
+### Changed
+
 ## [0.25.0] - 2026-12-07
 
 - The fault suite's committed run (47766359648): kube-diagnose names the root cause in its first finding, with the

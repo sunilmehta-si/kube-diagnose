@@ -261,7 +261,8 @@ in the namespace, and notes when the cluster does not serve Kueue at all; where 
 Workloads in the namespace and its ClusterQueues, ResourceFlavors and AdmissionChecks in the cluster. Where
 cert-manager runs, it reads
 Certificates and Issuers in the namespace and ClusterIssuers; where External Secrets Operator does, ExternalSecrets and
-SecretStores in the namespace and ClusterSecretStores (of an issuer or a store, only its name and whether it is ready). With less, it diagnoses from
+SecretStores in the namespace and ClusterSecretStores (of an issuer or a store, only its name and whether it is ready); where KEDA does,
+ScaledObjects, ScaledJobs and TriggerAuthentications in the namespace and ClusterTriggerAuthentications. With less, it diagnoses from
 the rest and lists what it could not read.
 
 A snapshot holds object names, labels, annotations, event messages and log lines (never Secret or ConfigMap values,
