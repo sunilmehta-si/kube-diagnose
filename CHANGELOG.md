@@ -13,6 +13,8 @@
     kind the cluster does not serve (KD491);
   - a trigger whose authenticationRef names a TriggerAuthentication that does not exist, with the one of a near name,
     or the ClusterTriggerAuthentication the reference should say it is (KD492);
+  - a TriggerAuthentication that reads a Secret or ConfigMap the namespace does not have, or a key the object does
+    not have (KD493);
 
 ### Changed
 - `--redact` covers KEDA's objects: the names of ScaledObjects, ScaledJobs, TriggerAuthentications and the Secrets

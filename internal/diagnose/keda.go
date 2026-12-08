@@ -39,6 +39,7 @@ var kedaRules = []func(*scaled) *Finding{
 	scaleTargetMissing,
 	scaleTargetNotScalable,
 	triggerAuthMissing,
+	triggerAuthSourceMissing,
 }
 
 // kedaFindings reports the ScaledObjects and ScaledJobs that KEDA cannot scale, and those it holds where their
@@ -323,6 +324,65 @@ func triggerAuthMissing(k *scaled) *Finding {
 		}
 		return k.finding("KD492", "Trigger names a TriggerAuthentication that does not exist", Warning, k.andSaid(cause), fix,
 			Evidence{Object: kube.Ref{Kind: kind, Namespace: map[bool]string{true: k.ns}[kind == "TriggerAuthentication"], Name: name}, What: what, Command: "kubectl get " + res})
+	}
+	return nil
+}
+
+// triggerAuthSourceMissing is KD493: the trigger's TriggerAuthentication reads a parameter from a Secret or
+// ConfigMap the namespace does not have, or from a key the object does not have. KEDA logs that and runs the trigger
+// without the parameter, so what it reports is the source's refusal. A ClusterTriggerAuthentication reads from
+// KEDA's own namespace, which a scan of this one does not hold, so only a TriggerAuthentication is judged.
+func triggerAuthSourceMissing(k *scaled) *Finding {
+	for _, t := range k.triggers {
+		if t.AuthKind() != "TriggerAuthentication" {
+			continue
+		}
+		auth, _ := k.authOf(t)
+		if auth == nil {
+			continue
+		}
+		for _, src := range []struct {
+			kind string
+			refs []kube.AuthTargetRef
+		}{{"secret", auth.Spec.SecretTargetRef}, {"configmap", auth.Spec.ConfigMapTargetRef}} {
+			kind := kindName(src.kind)
+			for _, ref := range src.refs {
+				ks, exists, known := k.ix.keySet(src.kind, k.ns, ref.Name)
+				if !known || exists && ks.Has(ref.Key) {
+					continue
+				}
+				lead := fmt.Sprintf("TriggerAuthentication %s, which gives %s's %s its credentials, reads parameter %s from key %s of %s %s", auth.Metadata.Name, k.name(), triggerName(t), ref.Parameter, ref.Key, kind, ref.Name)
+				authEv := Evidence{Object: kube.Ref{Kind: "TriggerAuthentication", Namespace: k.ns, Name: auth.Metadata.Name}, What: fmt.Sprintf("the TriggerAuthentication reads %s from %s %s, key %s", ref.Parameter, kind, ref.Name, ref.Key),
+					Command: cmdGet(resTriggerAuth, k.ns, auth.Metadata.Name, "{.spec}")}
+				if !exists {
+					have := k.ix.objectNames(src.kind, k.ns)
+					sort.Strings(have)
+					cause := fmt.Sprintf("%s, and namespace %s has no %s %s, so KEDA runs the trigger without a %s", lead, k.ns, kind, ref.Name, ref.Parameter)
+					fix := fmt.Sprintf("Create %s %s with key %s, or point TriggerAuthentication %s at the %s that holds the %s.", kind, ref.Name, ref.Key, auth.Metadata.Name, kind, ref.Parameter)
+					if near := nearestName(ref.Name, have); near != "" {
+						cause += fmt.Sprintf("; there is a %s %s, which is probably the one meant", kind, near)
+						fix = fmt.Sprintf("Set the name of that reference in TriggerAuthentication %s to %s.", auth.Metadata.Name, near)
+					} else if len(have) > 0 && len(have) <= 5 {
+						cause += fmt.Sprintf("; the namespace's %ss are %s", kind, strings.Join(have, ", "))
+					}
+					return k.finding("KD493", "TriggerAuthentication reads a Secret, ConfigMap or key that does not exist", Warning, k.andSaid(cause), fix, authEv,
+						Evidence{Object: kube.Ref{Kind: kind, Namespace: k.ns, Name: ref.Name}, What: fmt.Sprintf("namespace %s has no %s %s", k.ns, kind, ref.Name), Command: "kubectl get " + src.kind + " " + ref.Name + nsFlag(k.ns)})
+				}
+				cause := fmt.Sprintf("%s, which has no such key, so KEDA runs the trigger without a %s", lead, ref.Parameter)
+				fix := fmt.Sprintf("Add key %s to %s %s, or set the key of that reference in TriggerAuthentication %s to the one that holds the %s.", ref.Key, kind, ref.Name, auth.Metadata.Name, ref.Parameter)
+				keys := append([]string(nil), ks.Keys...)
+				sort.Strings(keys)
+				if near := closeKey(ref.Key, keys); near != "" {
+					cause += fmt.Sprintf("; it has %s, which differs only in %s", near, keyDifference(ref.Key, near))
+					fix = fmt.Sprintf("Set the key of that reference in TriggerAuthentication %s to %s, as %s %s spells it.", auth.Metadata.Name, near, kind, ref.Name)
+				} else if len(keys) > 0 && len(keys) <= 5 {
+					cause += fmt.Sprintf("; its keys are %s", strings.Join(keys, ", "))
+				}
+				return k.finding("KD493", "TriggerAuthentication reads a Secret, ConfigMap or key that does not exist", Warning, k.andSaid(cause), fix, authEv,
+					Evidence{Object: kube.Ref{Kind: kind, Namespace: k.ns, Name: ref.Name}, What: fmt.Sprintf("%s %s has no key %s", kind, ref.Name, ref.Key),
+						Command: fmt.Sprintf("kubectl get %s %s%s -o go-template='{{range $k, $v := .data}}{{$k}}{{\"\\n\"}}{{end}}'", src.kind, ref.Name, nsFlag(k.ns))})
+			}
+		}
 	}
 	return nil
 }

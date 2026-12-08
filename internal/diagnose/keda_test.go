@@ -206,3 +206,60 @@ func TestTriggerNamesATriggerAuthenticationThatDoesNotExist(t *testing.T) {
 		t.Errorf("evidence %+v", f.Evidence[0])
 	}
 }
+
+func TestTriggerAuthenticationReadsASecretThatDoesNotExist(t *testing.T) {
+	s := kedaWorker("ScaledObjectCheckFailed", kedaNoAuth)
+	kedaAuth(s, "redis-auth", "redis-auth")
+	s.TriggerAuthentications[0].Spec.SecretTargetRef[0].Name = "redis-secret"
+	f := only(t, Diagnose(s))
+	expect(t, f, "KD493", "ScaledObject shop/worker", "TriggerAuthentication redis-auth, which gives ScaledObject worker's redis trigger its credentials, reads parameter password from key password of Secret redis-secret, and namespace shop has no Secret redis-secret, so KEDA runs the trigger without a password",
+		"the namespace's Secrets are redis", "KEDA says: connection to redis failed: NOAUTH Authentication required")
+	if !strings.Contains(f.Fix, "Create Secret redis-secret with key password") || len(f.Evidence) != 3 || f.Evidence[2].Command != "kubectl get secret redis-secret -n shop" ||
+		!strings.Contains(f.Evidence[1].Command, "kubectl get triggerauthentications.keda.sh redis-auth -n shop") {
+		t.Errorf("fix %q evidence %+v", f.Fix, f.Evidence)
+	}
+	// A name near one that exists.
+	s.TriggerAuthentications[0].Spec.SecretTargetRef[0].Name = "redis-secret"
+	s.Secrets[0].Name = "redis-secrets"
+	f = only(t, Diagnose(s))
+	expect(t, f, "KD493", "ScaledObject shop/worker", "there is a Secret redis-secrets, which is probably the one meant")
+	if f.Fix != "Set the name of that reference in TriggerAuthentication redis-auth to redis-secrets." {
+		t.Errorf("fix %q", f.Fix)
+	}
+	// The Secret is there and the key is not.
+	s.Secrets[0] = kube.KeySet{Namespace: "shop", Name: "redis-secret", Keys: []string{"redis-password"}}
+	f = only(t, Diagnose(s))
+	expect(t, f, "KD493", "ScaledObject shop/worker", "reads parameter password from key password of Secret redis-secret, which has no such key, so KEDA runs the trigger without a password", "its keys are redis-password")
+	if !strings.Contains(f.Fix, "Add key password to Secret redis-secret") || !strings.Contains(f.Evidence[2].Command, "kubectl get secret redis-secret -n shop -o go-template=") {
+		t.Errorf("fix %q evidence %+v", f.Fix, f.Evidence[2])
+	}
+	// A key that differs only in case.
+	s.Secrets[0].Keys = []string{"PASSWORD"}
+	f = only(t, Diagnose(s))
+	expect(t, f, "KD493", "ScaledObject shop/worker", "it has PASSWORD, which differs only in")
+	// A ConfigMap is read the same way.
+	s.Secrets[0].Keys = []string{"password"}
+	s.TriggerAuthentications[0].Spec.ConfigMapTargetRef = []kube.AuthTargetRef{{Parameter: "address", Name: "redis-config", Key: "address"}}
+	f = only(t, Diagnose(s))
+	expect(t, f, "KD493", "ScaledObject shop/worker", "reads parameter address from key address of ConfigMap redis-config, and namespace shop has no ConfigMap redis-config")
+	// Secrets that could not be read: nothing is claimed about them.
+	s.TriggerAuthentications[0].Spec.ConfigMapTargetRef = nil
+	s.Secrets = nil
+	s.Gaps = []snapshot.Gap{{Resource: "secrets", Error: "forbidden"}}
+	for _, f := range Diagnose(s).Findings {
+		if f.Rule == "KD493" {
+			t.Errorf("claimed a missing Secret without reading Secrets: %s", f.Cause)
+		}
+	}
+	// A ClusterTriggerAuthentication reads its Secrets from KEDA's namespace: not judged from this one.
+	s = kedaWorker("", "")
+	kedaAuth(s, "redis-auth", "other")
+	s.ScaledObjects[0].Spec.Triggers[0].AuthenticationRef.Kind = "ClusterTriggerAuthentication"
+	var cta kube.TriggerAuthentication
+	cta.Metadata.Name = "redis-auth"
+	cta.Spec.SecretTargetRef = []kube.AuthTargetRef{{Parameter: "password", Name: "keda-redis", Key: "password"}}
+	s.ClusterTriggerAuthentications = []kube.TriggerAuthentication{cta}
+	if r := Diagnose(s); len(r.Findings) != 0 {
+		t.Errorf("findings %+v", r.Findings)
+	}
+}
