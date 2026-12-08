@@ -2,6 +2,17 @@
 
 ## [Unreleased]
 
+## [0.26.1] - 2026-12-08
+
+The same rules and the same binary as 0.26.0, released because 0.26.0 could not be.
+
+### Fixed
+- The release job tests the tagged commit before it builds, and on the v0.26.0 tag the tests ran out of time twice:
+  under the race detector the redaction test read the 355 recordings one after another and passed Go's ten minutes
+  for one package. So the v0.26.0 tag has no release page and no binaries. `make test` now runs the tests twice:
+  with the race detector and `-short`, where the two tests that read every recording read one in eight, and
+  without the detector, where they read them all. Each recording is its own subtest, run side by side.
+
 ## [0.26.0] - 2026-12-08
 
 - The fault suite's committed run (48019321516): kube-diagnose names the root cause in its first finding, with the
