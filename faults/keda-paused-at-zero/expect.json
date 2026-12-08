@@ -1,0 +1,15 @@
+{
+  "namespace": "kd-keda-paused-at-zero",
+  "description": "ScaledObject api carries the annotation autoscaling.keda.sh/paused-replicas: \"0\", left from a maintenance window, so KEDA holds Deployment api at zero replicas though its queue is long, and the client Deployment's calls to Service api are refused.",
+  "rule": "KD500",
+  "object": "ScaledObject/api",
+  "keywords": [
+    [
+      "paused"
+    ],
+    [
+      "annotation",
+      "paused-replicas"
+    ]
+  ]
+}
