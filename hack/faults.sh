@@ -94,6 +94,42 @@ kubectl --kubeconfig "$work/kubeconfig" get apiservices.apiregistration.k8s.io \
   -o jsonpath='{range .items[?(@.spec.service)]}{.metadata.name}{" Available="}{.status.conditions[?(@.type=="Available")].status}{" "}{.status.conditions[?(@.type=="Available")].reason}{"\n"}{end}' |
   sed 's/^/faults.sh: aggregated API /' >&2
 
+# KEDA goes in before the scenarios too, for those with a ScaledObject or ScaledJob. Its webhook answers for every
+# ScaledObject from then on, and its metrics server is an aggregated API (external.metrics.k8s.io), which makes every
+# kubectl call slow and keeps deleted namespaces from going while it is unavailable: the suite waits for both.
+[ -f "$work/keda-$KEDA_VERSION.yaml" ] || fetch "https://github.com/kedacore/keda/releases/download/v$KEDA_VERSION/keda-$KEDA_VERSION.yaml" "$KEDA_SHA256" "$work/keda-$KEDA_VERSION.yaml"
+sed -e "s#image: ghcr.io/kedacore/keda:$KEDA_VERSION\$#image: $KEDA_IMAGE#" \
+  -e "s#image: ghcr.io/kedacore/keda-metrics-apiserver:$KEDA_VERSION\$#image: $KEDA_METRICS_IMAGE#" \
+  -e "s#image: ghcr.io/kedacore/keda-admission-webhooks:$KEDA_VERSION\$#image: $KEDA_WEBHOOKS_IMAGE#" \
+  "$work/keda-$KEDA_VERSION.yaml" > "$work/keda-pinned.yaml"
+for image in "$KEDA_IMAGE" "$KEDA_METRICS_IMAGE" "$KEDA_WEBHOOKS_IMAGE"; do
+  grep -q "image: $image\$" "$work/keda-pinned.yaml" || { echo "faults.sh: KEDA's manifest does not name the image $image is pinned from" >&2; exit 1; }
+done
+if grep -E '^ +image: ghcr.io/kedacore/' "$work/keda-pinned.yaml" | grep -qv '@sha256:'; then
+  echo "faults.sh: KEDA's manifest runs an image that is not pinned by digest" >&2; exit 1
+fi
+kubectl --kubeconfig "$work/kubeconfig" apply --server-side -f "$work/keda-pinned.yaml" >/dev/null
+for d in keda-operator keda-metrics-apiserver keda-admission; do
+  kubectl --kubeconfig "$work/kubeconfig" -n keda rollout status "deployment/$d" --timeout 300s >/dev/null
+done
+keda_ready=""
+for _ in $(seq 1 60); do
+  if printf 'apiVersion: keda.sh/v1alpha1\nkind: ScaledObject\nmetadata:\n  name: kd-faults-probe\n  namespace: default\nspec:\n  scaleTargetRef:\n    name: kd-faults-probe\n  triggers:\n  - type: cron\n    metadata:\n      timezone: Etc/UTC\n      start: 0 0 * * *\n      end: 0 1 * * *\n      desiredReplicas: "1"\n' |
+    kubectl --kubeconfig "$work/kubeconfig" apply --dry-run=server -f - >/dev/null 2>&1; then
+    keda_ready=yes
+    break
+  fi
+  sleep 2
+done
+[ -n "$keda_ready" ] || { echo "faults.sh: KEDA's webhook did not answer within two minutes" >&2; exit 1; }
+kubectl --kubeconfig "$work/kubeconfig" wait --for condition=Available --timeout 180s \
+  apiservices.apiregistration.k8s.io/v1beta1.external.metrics.k8s.io >/dev/null 2>&1 ||
+  echo "faults.sh: KEDA's metrics API is not available after three minutes; going on" >&2
+kubectl --kubeconfig "$work/kubeconfig" get apiservices.apiregistration.k8s.io v1beta1.external.metrics.k8s.io \
+  -o jsonpath='{.metadata.name}{" Available="}{.status.conditions[?(@.type=="Available")].status}{" "}{.status.conditions[?(@.type=="Available")].reason}{"\n"}' |
+  sed 's/^/faults.sh: aggregated API /' >&2
+
+
 make build
 gpt_args=()
 [ -n "$k8sgpt" ] && gpt_args=(--k8sgpt "$k8sgpt")

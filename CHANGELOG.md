@@ -8,6 +8,10 @@
 
 ### Changed
 
+### Fault suite
+- The suite's cluster runs KEDA v2.21.1, pinned by its manifest's checksum and its three images' digests, and waits
+  for KEDA's webhook and its metrics API before it applies a scenario.
+
 ## [0.25.0] - 2026-12-07
 
 - The fault suite's committed run (47766359648): kube-diagnose names the root cause in its first finding, with the

@@ -279,7 +279,7 @@ known way (an image tag that does not exist, a liveness probe on the wrong port,
 pod, a claim for a StorageClass that does not exist, a quota that is used up, an image built for another CPU
 architecture, and more) and an `expect.json` with the words that name its root cause. On every push,
 [`faults.yml`](.github/workflows/faults.yml) applies them all to a kind cluster, which also runs Kueue for the
-scenarios that queue their work with it, lets them run for two and a half
+scenarios that queue their work with it and KEDA for those it scales, lets them run for two and a half
 minutes, and runs each tool on each namespace:
 
 - **kube-diagnose** as above, and it records each namespace's snapshot;
