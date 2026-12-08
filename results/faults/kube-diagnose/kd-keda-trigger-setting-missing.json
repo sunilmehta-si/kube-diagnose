@@ -1,0 +1,47 @@
+{
+  "context": "kind-kd-faults",
+  "serverVersion": "v1.37.0",
+  "namespaces": [
+    "kd-keda-trigger-setting-missing"
+  ],
+  "collectedAt": "2026-12-08 08:37 UTC",
+  "findings": [
+    {
+      "rule": "KD497",
+      "title": "Trigger's settings are not ones KEDA can use",
+      "severity": "warning",
+      "object": {
+        "kind": "ScaledObject",
+        "namespace": "kd-keda-trigger-setting-missing",
+        "name": "worker"
+      },
+      "cause": "ScaledObject worker's redis trigger lacks listName, a setting KEDA requires, so KEDA cannot build the trigger and scales nothing on it; KEDA says: error parsing redis metadata: error parsing redis metadata: missing required parameter \"listName\" in [triggerMetadata]",
+      "evidence": [
+        {
+          "object": {
+            "kind": "ScaledObject",
+            "namespace": "kd-keda-trigger-setting-missing",
+            "name": "worker"
+          },
+          "what": "KEDA's Ready condition is False, reason ScaledObjectCheckFailed",
+          "detail": "failed to ensure HPA is correctly created for ScaledObject: error parsing redis metadata: error parsing redis metadata: missing required parameter \"listName\" in [triggerMetadata]",
+          "command": "kubectl get scaledobjects.keda.sh worker -n kd-keda-trigger-setting-missing -o jsonpath='{.status.conditions[?(@.type==\"Ready\")]}'"
+        }
+      ],
+      "fix": "Add listName to the trigger's metadata.",
+      "affects": [
+        {
+          "kind": "Deployment",
+          "namespace": "kd-keda-trigger-setting-missing",
+          "name": "worker"
+        }
+      ]
+    }
+  ],
+  "checked": {
+    "pods": 2,
+    "services": 1,
+    "persistentVolumeClaims": 0,
+    "nodes": 1
+  }
+}

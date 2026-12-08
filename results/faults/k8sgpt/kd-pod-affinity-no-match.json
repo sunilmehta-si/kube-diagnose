@@ -5,19 +5,6 @@
   "problems": 3,
   "results": [
     {
-      "kind": "Pod",
-      "name": "kd-pod-affinity-no-match/web-9ff68f68b-bnhtt",
-      "error": [
-        {
-          "Text": "0/1 nodes are available: 1 node(s) didn't match pod affinity rules. preemption: 0/1 nodes are available: 1 Preemption is not helpful for scheduling.",
-          "KubernetesDoc": "",
-          "Sensitive": []
-        }
-      ],
-      "details": "",
-      "parentObject": "Deployment/web"
-    },
-    {
       "kind": "Deployment",
       "name": "kd-pod-affinity-no-match/web",
       "error": [
@@ -27,11 +14,11 @@
           "Sensitive": [
             {
               "Unmasked": "kd-pod-affinity-no-match",
-              "Masked": "KXl9WmZuJmtfbEl4cDdoUGpQZTstTnI+"
+              "Masked": "ciI4UDk+PUBUdE9aRTgpdkslfXpGOi1C"
             },
             {
               "Unmasked": "web",
-              "Masked": "OEwt"
+              "Masked": "bm83"
             }
           ]
         },
@@ -41,17 +28,30 @@
           "Sensitive": [
             {
               "Unmasked": "kd-pod-affinity-no-match",
-              "Masked": "Ql8vNSpubzBtZWdzUC0yQUhMP3VvaXcz"
+              "Masked": "cnU9SDdiV29scSl7TEtKREM4MHVkIW8h"
             },
             {
               "Unmasked": "web",
-              "Masked": "QGhX"
+              "Masked": "Xm8/"
             }
           ]
         }
       ],
       "details": "",
       "parentObject": ""
+    },
+    {
+      "kind": "Pod",
+      "name": "kd-pod-affinity-no-match/web-9ff68f68b-68vqn",
+      "error": [
+        {
+          "Text": "0/1 nodes are available: 1 node(s) didn't match pod affinity rules. preemption: 0/1 nodes are available: 1 Preemption is not helpful for scheduling.",
+          "KubernetesDoc": "",
+          "Sensitive": []
+        }
+      ],
+      "details": "",
+      "parentObject": "Deployment/web"
     }
   ]
 }

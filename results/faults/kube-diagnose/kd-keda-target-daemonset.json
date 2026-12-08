@@ -1,0 +1,47 @@
+{
+  "context": "kind-kd-faults",
+  "serverVersion": "v1.37.0",
+  "namespaces": [
+    "kd-keda-target-daemonset"
+  ],
+  "collectedAt": "2026-12-08 08:37 UTC",
+  "findings": [
+    {
+      "rule": "KD491",
+      "title": "ScaledObject's target is of a kind that cannot be scaled",
+      "severity": "warning",
+      "object": {
+        "kind": "ScaledObject",
+        "namespace": "kd-keda-target-daemonset",
+        "name": "agent"
+      },
+      "cause": "ScaledObject agent scales DaemonSet agent, and a DaemonSet has no scale subresource (it runs one pod on each node, not a number of replicas), so KEDA cannot scale it and makes no HPA",
+      "evidence": [
+        {
+          "object": {
+            "kind": "ScaledObject",
+            "namespace": "kd-keda-target-daemonset",
+            "name": "agent"
+          },
+          "what": "KEDA's Ready condition is False, reason ScaledObjectCheckFailed",
+          "detail": "ScaledObject doesn't have correct scaleTargetRef specification: the server could not find the requested resource",
+          "command": "kubectl get scaledobjects.keda.sh agent -n kd-keda-target-daemonset -o jsonpath='{.status.conditions[?(@.type==\"Ready\")]}'"
+        }
+      ],
+      "fix": "Run the pods as a Deployment (with a topology spread or anti-affinity, if they should stay on separate nodes) and point ScaledObject agent at it; a DaemonSet's size is the number of nodes, which nothing scales.",
+      "affects": [
+        {
+          "kind": "DaemonSet",
+          "namespace": "kd-keda-target-daemonset",
+          "name": "agent"
+        }
+      ]
+    }
+  ],
+  "checked": {
+    "pods": 1,
+    "services": 0,
+    "persistentVolumeClaims": 0,
+    "nodes": 1
+  }
+}

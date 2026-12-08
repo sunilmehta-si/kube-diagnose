@@ -5,19 +5,6 @@
   "problems": 2,
   "results": [
     {
-      "kind": "Pod",
-      "name": "kd-dra-selector-no-match/trainer-7845ff4f5b-cfsmf",
-      "error": [
-        {
-          "Text": "0/1 nodes are available: 1 cannot allocate all claims. preemption: 0/1 nodes are available: 1 Preemption is not helpful for scheduling.",
-          "KubernetesDoc": "",
-          "Sensitive": []
-        }
-      ],
-      "details": "",
-      "parentObject": "Deployment/trainer"
-    },
-    {
       "kind": "Deployment",
       "name": "kd-dra-selector-no-match/trainer",
       "error": [
@@ -27,17 +14,30 @@
           "Sensitive": [
             {
               "Unmasked": "kd-dra-selector-no-match",
-              "Masked": "Skc2cnxRNCVncz8pYnNTaHNSfW8xLUJP"
+              "Masked": "OWlDa1AmOk1wPnc4R3I+TEJkMFlFMCE+"
             },
             {
               "Unmasked": "trainer",
-              "Masked": "WUwudW8zKQ=="
+              "Masked": "bERZelhoMw=="
             }
           ]
         }
       ],
       "details": "",
       "parentObject": ""
+    },
+    {
+      "kind": "Pod",
+      "name": "kd-dra-selector-no-match/trainer-7845ff4f5b-nwlkw",
+      "error": [
+        {
+          "Text": "0/1 nodes are available: 1 cannot allocate all claims. preemption: 0/1 nodes are available: 1 Preemption is not helpful for scheduling.",
+          "KubernetesDoc": "",
+          "Sensitive": []
+        }
+      ],
+      "details": "",
+      "parentObject": "Deployment/trainer"
     }
   ]
 }

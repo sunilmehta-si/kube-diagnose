@@ -6,10 +6,10 @@
   "results": [
     {
       "kind": "Pod",
-      "name": "kd-indexed-job-index-fails/shard-1-h2svx",
+      "name": "kd-indexed-job-index-fails/shard-1-4dpxt",
       "error": [
         {
-          "Text": "the termination reason is Error exitCode=3 container=shard pod=shard-1-h2svx",
+          "Text": "the termination reason is Error exitCode=3 container=shard pod=shard-1-4dpxt",
           "KubernetesDoc": "",
           "Sensitive": []
         }
@@ -27,11 +27,11 @@
           "Sensitive": [
             {
               "Unmasked": "kd-indexed-job-index-fails",
-              "Masked": "Tm0hNHE+Z1tOKm5Cb2ZzPmM/eVBqbU06Y2I="
+              "Masked": "PnZ6LzdrKFd7P2spcD19KjMnbnp4U0A5Z3g="
             },
             {
               "Unmasked": "shard",
-              "Masked": "TCYjV1Q="
+              "Masked": "eHEpSXg="
             }
           ]
         }

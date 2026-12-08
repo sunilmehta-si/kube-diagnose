@@ -5,19 +5,6 @@
   "problems": 2,
   "results": [
     {
-      "kind": "Pod",
-      "name": "kd-config-file-unparsable/api-6764f54fb7-lfpf8",
-      "error": [
-        {
-          "Text": "the last termination reason is Error container=api pod=api-6764f54fb7-lfpf8",
-          "KubernetesDoc": "",
-          "Sensitive": []
-        }
-      ],
-      "details": "",
-      "parentObject": "Deployment/api"
-    },
-    {
       "kind": "Deployment",
       "name": "kd-config-file-unparsable/api",
       "error": [
@@ -27,17 +14,30 @@
           "Sensitive": [
             {
               "Unmasked": "kd-config-file-unparsable",
-              "Masked": "L2FqbUpmNCpILltxUTJzWFtyUDZ7TU1ZRw=="
+              "Masked": "aFNjZGQ5fTt2KDdoKnt0ci54ZEgqJkYteA=="
             },
             {
               "Unmasked": "api",
-              "Masked": "JFRI"
+              "Masked": "Kmt7"
             }
           ]
         }
       ],
       "details": "",
       "parentObject": ""
+    },
+    {
+      "kind": "Pod",
+      "name": "kd-config-file-unparsable/api-6764f54fb7-4g69w",
+      "error": [
+        {
+          "Text": "the last termination reason is Error container=api pod=api-6764f54fb7-4g69w",
+          "KubernetesDoc": "",
+          "Sensitive": []
+        }
+      ],
+      "details": "",
+      "parentObject": "Deployment/api"
     }
   ]
 }

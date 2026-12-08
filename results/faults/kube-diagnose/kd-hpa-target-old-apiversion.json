@@ -4,7 +4,7 @@
   "namespaces": [
     "kd-hpa-target-old-apiversion"
   ],
-  "collectedAt": "2026-12-07 06:58 UTC",
+  "collectedAt": "2026-12-08 08:35 UTC",
   "findings": [
     {
       "rule": "KD293",

@@ -1,0 +1,47 @@
+{
+  "context": "kind-kd-faults",
+  "serverVersion": "v1.37.0",
+  "namespaces": [
+    "kd-keda-prometheus-empty"
+  ],
+  "collectedAt": "2026-12-08 08:37 UTC",
+  "findings": [
+    {
+      "rule": "KD498",
+      "title": "Trigger's source answers with nothing KEDA can scale on",
+      "severity": "warning",
+      "object": {
+        "kind": "ScaledObject",
+        "namespace": "kd-keda-prometheus-empty",
+        "name": "api"
+      },
+      "cause": "ScaledObject api's prometheus trigger's query (sum(rate(http_request_total{app=\"api\"}[1m]))) matches no series: the server answers with an empty result, which KEDA counts as a failure because the trigger sets ignoreNullValues to false, so it has no value to scale on; KEDA says: prometheus metrics 'prometheus' target may be lost, the result is empty",
+      "evidence": [
+        {
+          "object": {
+            "kind": "ScaledObject",
+            "namespace": "kd-keda-prometheus-empty",
+            "name": "api"
+          },
+          "what": "KEDA's newest KEDAScalerFailed event on the ScaledObject",
+          "detail": "prometheus metrics 'prometheus' target may be lost, the result is empty",
+          "command": "kubectl get events -n kd-keda-prometheus-empty --field-selector involvedObject.kind=ScaledObject,involvedObject.name=api"
+        }
+      ],
+      "fix": "Run the query in Prometheus and correct the metric's name and labels until it returns a value; a series that no longer exists (a renamed metric, a label that changed) returns nothing. If an empty answer should count as zero, leave ignoreNullValues at its default of true.",
+      "affects": [
+        {
+          "kind": "Deployment",
+          "namespace": "kd-keda-prometheus-empty",
+          "name": "api"
+        }
+      ]
+    }
+  ],
+  "checked": {
+    "pods": 2,
+    "services": 1,
+    "persistentVolumeClaims": 0,
+    "nodes": 1
+  }
+}

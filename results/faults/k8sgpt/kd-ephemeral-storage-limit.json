@@ -2,11 +2,11 @@
   "provider": "",
   "errors": null,
   "status": "ProblemDetected",
-  "problems": 62,
+  "problems": 50,
   "results": [
     {
       "kind": "Pod",
-      "name": "kd-ephemeral-storage-limit/web-84cfc45967-g9777",
+      "name": "kd-ephemeral-storage-limit/web-84cfc45967-tg495",
       "error": [
         {
           "Text": "Pod ephemeral local storage usage exceeds the total limit of containers 10Mi. ",
@@ -14,7 +14,7 @@
           "Sensitive": []
         },
         {
-          "Text": "the termination reason is Error exitCode=137 container=web pod=web-84cfc45967-g9777",
+          "Text": "the termination reason is ContainerStatusUnknown exitCode=137 container=web pod=web-84cfc45967-tg495",
           "KubernetesDoc": "",
           "Sensitive": []
         }
@@ -24,7 +24,7 @@
     },
     {
       "kind": "Pod",
-      "name": "kd-ephemeral-storage-limit/web-84cfc45967-n5hsx",
+      "name": "kd-ephemeral-storage-limit/web-84cfc45967-v48cs",
       "error": [
         {
           "Text": "Pod ephemeral local storage usage exceeds the total limit of containers 10Mi. ",
@@ -32,7 +32,7 @@
           "Sensitive": []
         },
         {
-          "Text": "the termination reason is Error exitCode=137 container=web pod=web-84cfc45967-n5hsx",
+          "Text": "the termination reason is Error exitCode=137 container=web pod=web-84cfc45967-v48cs",
           "KubernetesDoc": "",
           "Sensitive": []
         }
@@ -42,7 +42,7 @@
     },
     {
       "kind": "Pod",
-      "name": "kd-ephemeral-storage-limit/web-84cfc45967-tb4vr",
+      "name": "kd-ephemeral-storage-limit/web-84cfc45967-bx5c2",
       "error": [
         {
           "Text": "Pod ephemeral local storage usage exceeds the total limit of containers 10Mi. ",
@@ -50,7 +50,7 @@
           "Sensitive": []
         },
         {
-          "Text": "the termination reason is Error exitCode=137 container=web pod=web-84cfc45967-tb4vr",
+          "Text": "the termination reason is Error exitCode=137 container=web pod=web-84cfc45967-bx5c2",
           "KubernetesDoc": "",
           "Sensitive": []
         }
@@ -60,7 +60,7 @@
     },
     {
       "kind": "Pod",
-      "name": "kd-ephemeral-storage-limit/web-84cfc45967-4d545",
+      "name": "kd-ephemeral-storage-limit/web-84cfc45967-sn8xl",
       "error": [
         {
           "Text": "Pod ephemeral local storage usage exceeds the total limit of containers 10Mi. ",
@@ -68,7 +68,7 @@
           "Sensitive": []
         },
         {
-          "Text": "the termination reason is Error exitCode=137 container=web pod=web-84cfc45967-4d545",
+          "Text": "the termination reason is Error exitCode=137 container=web pod=web-84cfc45967-sn8xl",
           "KubernetesDoc": "",
           "Sensitive": []
         }
@@ -78,7 +78,7 @@
     },
     {
       "kind": "Pod",
-      "name": "kd-ephemeral-storage-limit/web-84cfc45967-6wkds",
+      "name": "kd-ephemeral-storage-limit/web-84cfc45967-tbggj",
       "error": [
         {
           "Text": "Pod ephemeral local storage usage exceeds the total limit of containers 10Mi. ",
@@ -86,7 +86,7 @@
           "Sensitive": []
         },
         {
-          "Text": "the termination reason is Error exitCode=137 container=web pod=web-84cfc45967-6wkds",
+          "Text": "the termination reason is Error exitCode=137 container=web pod=web-84cfc45967-tbggj",
           "KubernetesDoc": "",
           "Sensitive": []
         }
@@ -96,7 +96,7 @@
     },
     {
       "kind": "Pod",
-      "name": "kd-ephemeral-storage-limit/web-84cfc45967-gmpgb",
+      "name": "kd-ephemeral-storage-limit/web-84cfc45967-2vfvd",
       "error": [
         {
           "Text": "Pod ephemeral local storage usage exceeds the total limit of containers 10Mi. ",
@@ -104,7 +104,7 @@
           "Sensitive": []
         },
         {
-          "Text": "the termination reason is Error exitCode=137 container=web pod=web-84cfc45967-gmpgb",
+          "Text": "the termination reason is ContainerStatusUnknown exitCode=137 container=web pod=web-84cfc45967-2vfvd",
           "KubernetesDoc": "",
           "Sensitive": []
         }
@@ -114,7 +114,7 @@
     },
     {
       "kind": "Pod",
-      "name": "kd-ephemeral-storage-limit/web-84cfc45967-jk2fr",
+      "name": "kd-ephemeral-storage-limit/web-84cfc45967-5fq26",
       "error": [
         {
           "Text": "Pod ephemeral local storage usage exceeds the total limit of containers 10Mi. ",
@@ -122,7 +122,7 @@
           "Sensitive": []
         },
         {
-          "Text": "the termination reason is ContainerStatusUnknown exitCode=137 container=web pod=web-84cfc45967-jk2fr",
+          "Text": "the termination reason is Error exitCode=137 container=web pod=web-84cfc45967-5fq26",
           "KubernetesDoc": "",
           "Sensitive": []
         }
@@ -132,7 +132,7 @@
     },
     {
       "kind": "Pod",
-      "name": "kd-ephemeral-storage-limit/web-84cfc45967-l6n56",
+      "name": "kd-ephemeral-storage-limit/web-84cfc45967-5hpnl",
       "error": [
         {
           "Text": "Pod ephemeral local storage usage exceeds the total limit of containers 10Mi. ",
@@ -140,7 +140,7 @@
           "Sensitive": []
         },
         {
-          "Text": "the termination reason is Error exitCode=137 container=web pod=web-84cfc45967-l6n56",
+          "Text": "the termination reason is Error exitCode=137 container=web pod=web-84cfc45967-5hpnl",
           "KubernetesDoc": "",
           "Sensitive": []
         }
@@ -150,7 +150,7 @@
     },
     {
       "kind": "Pod",
-      "name": "kd-ephemeral-storage-limit/web-84cfc45967-q8pjf",
+      "name": "kd-ephemeral-storage-limit/web-84cfc45967-cx6dw",
       "error": [
         {
           "Text": "Pod ephemeral local storage usage exceeds the total limit of containers 10Mi. ",
@@ -158,7 +158,7 @@
           "Sensitive": []
         },
         {
-          "Text": "the termination reason is Error exitCode=137 container=web pod=web-84cfc45967-q8pjf",
+          "Text": "the termination reason is Error exitCode=137 container=web pod=web-84cfc45967-cx6dw",
           "KubernetesDoc": "",
           "Sensitive": []
         }
@@ -168,7 +168,7 @@
     },
     {
       "kind": "Pod",
-      "name": "kd-ephemeral-storage-limit/web-84cfc45967-6bhrt",
+      "name": "kd-ephemeral-storage-limit/web-84cfc45967-d2rpn",
       "error": [
         {
           "Text": "Pod ephemeral local storage usage exceeds the total limit of containers 10Mi. ",
@@ -176,7 +176,7 @@
           "Sensitive": []
         },
         {
-          "Text": "the termination reason is Error exitCode=137 container=web pod=web-84cfc45967-6bhrt",
+          "Text": "the termination reason is Error exitCode=137 container=web pod=web-84cfc45967-d2rpn",
           "KubernetesDoc": "",
           "Sensitive": []
         }
@@ -186,7 +186,7 @@
     },
     {
       "kind": "Pod",
-      "name": "kd-ephemeral-storage-limit/web-84cfc45967-9jsxb",
+      "name": "kd-ephemeral-storage-limit/web-84cfc45967-dx4bk",
       "error": [
         {
           "Text": "Pod ephemeral local storage usage exceeds the total limit of containers 10Mi. ",
@@ -194,7 +194,7 @@
           "Sensitive": []
         },
         {
-          "Text": "the termination reason is Error exitCode=137 container=web pod=web-84cfc45967-9jsxb",
+          "Text": "the termination reason is Error exitCode=137 container=web pod=web-84cfc45967-dx4bk",
           "KubernetesDoc": "",
           "Sensitive": []
         }
@@ -204,7 +204,7 @@
     },
     {
       "kind": "Pod",
-      "name": "kd-ephemeral-storage-limit/web-84cfc45967-p9nzc",
+      "name": "kd-ephemeral-storage-limit/web-84cfc45967-rp75v",
       "error": [
         {
           "Text": "Pod ephemeral local storage usage exceeds the total limit of containers 10Mi. ",
@@ -212,7 +212,7 @@
           "Sensitive": []
         },
         {
-          "Text": "the termination reason is Error exitCode=137 container=web pod=web-84cfc45967-p9nzc",
+          "Text": "the termination reason is Error exitCode=137 container=web pod=web-84cfc45967-rp75v",
           "KubernetesDoc": "",
           "Sensitive": []
         }
@@ -222,7 +222,7 @@
     },
     {
       "kind": "Pod",
-      "name": "kd-ephemeral-storage-limit/web-84cfc45967-bclfc",
+      "name": "kd-ephemeral-storage-limit/web-84cfc45967-2jkm9",
       "error": [
         {
           "Text": "Pod ephemeral local storage usage exceeds the total limit of containers 10Mi. ",
@@ -230,7 +230,7 @@
           "Sensitive": []
         },
         {
-          "Text": "the termination reason is Error exitCode=137 container=web pod=web-84cfc45967-bclfc",
+          "Text": "the termination reason is Error exitCode=137 container=web pod=web-84cfc45967-2jkm9",
           "KubernetesDoc": "",
           "Sensitive": []
         }
@@ -240,7 +240,7 @@
     },
     {
       "kind": "Pod",
-      "name": "kd-ephemeral-storage-limit/web-84cfc45967-bzvp9",
+      "name": "kd-ephemeral-storage-limit/web-84cfc45967-7khcw",
       "error": [
         {
           "Text": "Pod ephemeral local storage usage exceeds the total limit of containers 10Mi. ",
@@ -248,7 +248,7 @@
           "Sensitive": []
         },
         {
-          "Text": "the termination reason is Error exitCode=137 container=web pod=web-84cfc45967-bzvp9",
+          "Text": "the termination reason is ContainerStatusUnknown exitCode=137 container=web pod=web-84cfc45967-7khcw",
           "KubernetesDoc": "",
           "Sensitive": []
         }
@@ -258,7 +258,7 @@
     },
     {
       "kind": "Pod",
-      "name": "kd-ephemeral-storage-limit/web-84cfc45967-gs7n5",
+      "name": "kd-ephemeral-storage-limit/web-84cfc45967-82m5w",
       "error": [
         {
           "Text": "Pod ephemeral local storage usage exceeds the total limit of containers 10Mi. ",
@@ -266,7 +266,7 @@
           "Sensitive": []
         },
         {
-          "Text": "the termination reason is Error exitCode=137 container=web pod=web-84cfc45967-gs7n5",
+          "Text": "the termination reason is ContainerStatusUnknown exitCode=137 container=web pod=web-84cfc45967-82m5w",
           "KubernetesDoc": "",
           "Sensitive": []
         }
@@ -276,7 +276,7 @@
     },
     {
       "kind": "Pod",
-      "name": "kd-ephemeral-storage-limit/web-84cfc45967-mld6j",
+      "name": "kd-ephemeral-storage-limit/web-84cfc45967-8lflh",
       "error": [
         {
           "Text": "Pod ephemeral local storage usage exceeds the total limit of containers 10Mi. ",
@@ -284,7 +284,7 @@
           "Sensitive": []
         },
         {
-          "Text": "the termination reason is Error exitCode=137 container=web pod=web-84cfc45967-mld6j",
+          "Text": "the termination reason is ContainerStatusUnknown exitCode=137 container=web pod=web-84cfc45967-8lflh",
           "KubernetesDoc": "",
           "Sensitive": []
         }
@@ -294,7 +294,7 @@
     },
     {
       "kind": "Pod",
-      "name": "kd-ephemeral-storage-limit/web-84cfc45967-srkzd",
+      "name": "kd-ephemeral-storage-limit/web-84cfc45967-bt2n4",
       "error": [
         {
           "Text": "Pod ephemeral local storage usage exceeds the total limit of containers 10Mi. ",
@@ -302,7 +302,7 @@
           "Sensitive": []
         },
         {
-          "Text": "the termination reason is Error exitCode=137 container=web pod=web-84cfc45967-srkzd",
+          "Text": "the termination reason is Error exitCode=137 container=web pod=web-84cfc45967-bt2n4",
           "KubernetesDoc": "",
           "Sensitive": []
         }
@@ -312,7 +312,7 @@
     },
     {
       "kind": "Pod",
-      "name": "kd-ephemeral-storage-limit/web-84cfc45967-vs7qn",
+      "name": "kd-ephemeral-storage-limit/web-84cfc45967-nmr62",
       "error": [
         {
           "Text": "Pod ephemeral local storage usage exceeds the total limit of containers 10Mi. ",
@@ -320,7 +320,7 @@
           "Sensitive": []
         },
         {
-          "Text": "the termination reason is Error exitCode=137 container=web pod=web-84cfc45967-vs7qn",
+          "Text": "the termination reason is Error exitCode=137 container=web pod=web-84cfc45967-nmr62",
           "KubernetesDoc": "",
           "Sensitive": []
         }
@@ -330,7 +330,7 @@
     },
     {
       "kind": "Pod",
-      "name": "kd-ephemeral-storage-limit/web-84cfc45967-5cgbn",
+      "name": "kd-ephemeral-storage-limit/web-84cfc45967-nrn27",
       "error": [
         {
           "Text": "Pod ephemeral local storage usage exceeds the total limit of containers 10Mi. ",
@@ -338,7 +338,7 @@
           "Sensitive": []
         },
         {
-          "Text": "the termination reason is Error exitCode=137 container=web pod=web-84cfc45967-5cgbn",
+          "Text": "the termination reason is Error exitCode=137 container=web pod=web-84cfc45967-nrn27",
           "KubernetesDoc": "",
           "Sensitive": []
         }
@@ -348,7 +348,7 @@
     },
     {
       "kind": "Pod",
-      "name": "kd-ephemeral-storage-limit/web-84cfc45967-c7vm2",
+      "name": "kd-ephemeral-storage-limit/web-84cfc45967-p26q2",
       "error": [
         {
           "Text": "Pod ephemeral local storage usage exceeds the total limit of containers 10Mi. ",
@@ -356,7 +356,7 @@
           "Sensitive": []
         },
         {
-          "Text": "the termination reason is Error exitCode=137 container=web pod=web-84cfc45967-c7vm2",
+          "Text": "the termination reason is Error exitCode=137 container=web pod=web-84cfc45967-p26q2",
           "KubernetesDoc": "",
           "Sensitive": []
         }
@@ -366,7 +366,7 @@
     },
     {
       "kind": "Pod",
-      "name": "kd-ephemeral-storage-limit/web-84cfc45967-crc6q",
+      "name": "kd-ephemeral-storage-limit/web-84cfc45967-5wjfw",
       "error": [
         {
           "Text": "Pod ephemeral local storage usage exceeds the total limit of containers 10Mi. ",
@@ -374,7 +374,7 @@
           "Sensitive": []
         },
         {
-          "Text": "the termination reason is Error exitCode=137 container=web pod=web-84cfc45967-crc6q",
+          "Text": "the termination reason is Error exitCode=137 container=web pod=web-84cfc45967-5wjfw",
           "KubernetesDoc": "",
           "Sensitive": []
         }
@@ -384,7 +384,7 @@
     },
     {
       "kind": "Pod",
-      "name": "kd-ephemeral-storage-limit/web-84cfc45967-f9nz4",
+      "name": "kd-ephemeral-storage-limit/web-84cfc45967-5zpmk",
       "error": [
         {
           "Text": "Pod ephemeral local storage usage exceeds the total limit of containers 10Mi. ",
@@ -392,7 +392,7 @@
           "Sensitive": []
         },
         {
-          "Text": "the termination reason is Error exitCode=137 container=web pod=web-84cfc45967-f9nz4",
+          "Text": "the termination reason is Error exitCode=137 container=web pod=web-84cfc45967-5zpmk",
           "KubernetesDoc": "",
           "Sensitive": []
         }
@@ -402,7 +402,7 @@
     },
     {
       "kind": "Pod",
-      "name": "kd-ephemeral-storage-limit/web-84cfc45967-82vs4",
+      "name": "kd-ephemeral-storage-limit/web-84cfc45967-7q7r6",
       "error": [
         {
           "Text": "Pod ephemeral local storage usage exceeds the total limit of containers 10Mi. ",
@@ -410,7 +410,7 @@
           "Sensitive": []
         },
         {
-          "Text": "the termination reason is ContainerStatusUnknown exitCode=137 container=web pod=web-84cfc45967-82vs4",
+          "Text": "the termination reason is Error exitCode=137 container=web pod=web-84cfc45967-7q7r6",
           "KubernetesDoc": "",
           "Sensitive": []
         }
@@ -420,7 +420,7 @@
     },
     {
       "kind": "Pod",
-      "name": "kd-ephemeral-storage-limit/web-84cfc45967-g6c22",
+      "name": "kd-ephemeral-storage-limit/web-84cfc45967-ct28n",
       "error": [
         {
           "Text": "Pod ephemeral local storage usage exceeds the total limit of containers 10Mi. ",
@@ -428,7 +428,7 @@
           "Sensitive": []
         },
         {
-          "Text": "the termination reason is Error exitCode=137 container=web pod=web-84cfc45967-g6c22",
+          "Text": "the termination reason is Error exitCode=137 container=web pod=web-84cfc45967-ct28n",
           "KubernetesDoc": "",
           "Sensitive": []
         }
@@ -438,7 +438,7 @@
     },
     {
       "kind": "Pod",
-      "name": "kd-ephemeral-storage-limit/web-84cfc45967-86nxx",
+      "name": "kd-ephemeral-storage-limit/web-84cfc45967-nv62x",
       "error": [
         {
           "Text": "Pod ephemeral local storage usage exceeds the total limit of containers 10Mi. ",
@@ -446,115 +446,7 @@
           "Sensitive": []
         },
         {
-          "Text": "the termination reason is Error exitCode=137 container=web pod=web-84cfc45967-86nxx",
-          "KubernetesDoc": "",
-          "Sensitive": []
-        }
-      ],
-      "details": "",
-      "parentObject": "Deployment/web"
-    },
-    {
-      "kind": "Pod",
-      "name": "kd-ephemeral-storage-limit/web-84cfc45967-fbv79",
-      "error": [
-        {
-          "Text": "Pod ephemeral local storage usage exceeds the total limit of containers 10Mi. ",
-          "KubernetesDoc": "",
-          "Sensitive": []
-        },
-        {
-          "Text": "the termination reason is Error exitCode=137 container=web pod=web-84cfc45967-fbv79",
-          "KubernetesDoc": "",
-          "Sensitive": []
-        }
-      ],
-      "details": "",
-      "parentObject": "Deployment/web"
-    },
-    {
-      "kind": "Pod",
-      "name": "kd-ephemeral-storage-limit/web-84cfc45967-j2frs",
-      "error": [
-        {
-          "Text": "Pod ephemeral local storage usage exceeds the total limit of containers 10Mi. ",
-          "KubernetesDoc": "",
-          "Sensitive": []
-        },
-        {
-          "Text": "the termination reason is Error exitCode=137 container=web pod=web-84cfc45967-j2frs",
-          "KubernetesDoc": "",
-          "Sensitive": []
-        }
-      ],
-      "details": "",
-      "parentObject": "Deployment/web"
-    },
-    {
-      "kind": "Pod",
-      "name": "kd-ephemeral-storage-limit/web-84cfc45967-n6g2g",
-      "error": [
-        {
-          "Text": "Pod ephemeral local storage usage exceeds the total limit of containers 10Mi. ",
-          "KubernetesDoc": "",
-          "Sensitive": []
-        },
-        {
-          "Text": "the termination reason is Error exitCode=137 container=web pod=web-84cfc45967-n6g2g",
-          "KubernetesDoc": "",
-          "Sensitive": []
-        }
-      ],
-      "details": "",
-      "parentObject": "Deployment/web"
-    },
-    {
-      "kind": "Pod",
-      "name": "kd-ephemeral-storage-limit/web-84cfc45967-qxfsz",
-      "error": [
-        {
-          "Text": "Pod ephemeral local storage usage exceeds the total limit of containers 10Mi. ",
-          "KubernetesDoc": "",
-          "Sensitive": []
-        },
-        {
-          "Text": "the termination reason is Error exitCode=137 container=web pod=web-84cfc45967-qxfsz",
-          "KubernetesDoc": "",
-          "Sensitive": []
-        }
-      ],
-      "details": "",
-      "parentObject": "Deployment/web"
-    },
-    {
-      "kind": "Pod",
-      "name": "kd-ephemeral-storage-limit/web-84cfc45967-vzkp9",
-      "error": [
-        {
-          "Text": "Pod ephemeral local storage usage exceeds the total limit of containers 10Mi. ",
-          "KubernetesDoc": "",
-          "Sensitive": []
-        },
-        {
-          "Text": "the termination reason is Error exitCode=137 container=web pod=web-84cfc45967-vzkp9",
-          "KubernetesDoc": "",
-          "Sensitive": []
-        }
-      ],
-      "details": "",
-      "parentObject": "Deployment/web"
-    },
-    {
-      "kind": "Pod",
-      "name": "kd-ephemeral-storage-limit/web-84cfc45967-8s2fj",
-      "error": [
-        {
-          "Text": "Pod ephemeral local storage usage exceeds the total limit of containers 10Mi. ",
-          "KubernetesDoc": "",
-          "Sensitive": []
-        },
-        {
-          "Text": "the termination reason is Error exitCode=137 container=web pod=web-84cfc45967-8s2fj",
+          "Text": "the termination reason is Error exitCode=137 container=web pod=web-84cfc45967-nv62x",
           "KubernetesDoc": "",
           "Sensitive": []
         }

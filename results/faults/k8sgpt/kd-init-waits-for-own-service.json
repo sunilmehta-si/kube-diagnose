@@ -2,7 +2,7 @@
   "provider": "",
   "errors": null,
   "status": "ProblemDetected",
-  "problems": 3,
+  "problems": 2,
   "results": [
     {
       "kind": "Deployment",
@@ -14,25 +14,11 @@
           "Sensitive": [
             {
               "Unmasked": "kd-init-waits-for-own-service",
-              "Masked": "bjNBeFMtYlV0WWtUfWNlSEhFazQhVHdaMyRMUCQ="
+              "Masked": "N3ZuX21wSXJaX2QyUkg3fTg9Oy89NUh4ZWEqNDE="
             },
             {
               "Unmasked": "web",
-              "Masked": "Tntk"
-            }
-          ]
-        },
-        {
-          "Text": "Deployment kd-init-waits-for-own-service/web has condition Progressing=False, reason ProgressDeadlineExceeded: ReplicaSet \"web-df8d558d8\" has timed out progressing.",
-          "KubernetesDoc": "",
-          "Sensitive": [
-            {
-              "Unmasked": "kd-init-waits-for-own-service",
-              "Masked": "XTB0QHAjXTFqTjIzRU5neURYIy5rcklAW31DSDM="
-            },
-            {
-              "Unmasked": "web",
-              "Masked": "Ljck"
+              "Masked": "eW9q"
             }
           ]
         }
@@ -45,7 +31,7 @@
       "name": "kd-init-waits-for-own-service/web",
       "error": [
         {
-          "Text": "Service has not ready endpoints, pods: [Pod/web-df8d558d8-j5xk7], expected 1",
+          "Text": "Service has not ready endpoints, pods: [Pod/web-df8d558d8-m4fnn], expected 1",
           "KubernetesDoc": "",
           "Sensitive": []
         }

@@ -4,7 +4,7 @@
   "namespaces": [
     "kd-resize-infeasible"
   ],
-  "collectedAt": "2026-12-07 07:08 UTC",
+  "collectedAt": "2026-12-08 08:43 UTC",
   "findings": [
     {
       "rule": "KD247",
@@ -21,20 +21,20 @@
           "object": {
             "kind": "Pod",
             "namespace": "kd-resize-infeasible",
-            "name": "resize-8llwv"
+            "name": "resize-d96mm"
           },
           "what": "container resize exited with code 1 (Error)",
-          "command": "kubectl get pod resize-8llwv -n kd-resize-infeasible -o jsonpath='{.status.containerStatuses[?(@.name==\"resize\")].state.terminated}'"
+          "command": "kubectl get pod resize-d96mm -n kd-resize-infeasible -o jsonpath='{.status.containerStatuses[?(@.name==\"resize\")].state.terminated}'"
         },
         {
           "object": {
             "kind": "Pod",
             "namespace": "kd-resize-infeasible",
-            "name": "resize-8llwv"
+            "name": "resize-d96mm"
           },
           "what": "last lines of container resize's log (current run)",
           "detail": "Error from server (Forbidden): pods \"batch\" is forbidden: node didn't have enough allocatable resources: cpu, requested: 64000, allocatable: 4000",
-          "command": "kubectl logs resize-8llwv -n kd-resize-infeasible -c resize --tail=20"
+          "command": "kubectl logs resize-d96mm -n kd-resize-infeasible -c resize --tail=20"
         },
         {
           "object": {
@@ -51,17 +51,17 @@
         {
           "kind": "Pod",
           "namespace": "kd-resize-infeasible",
-          "name": "resize-8llwv"
+          "name": "resize-d96mm"
         },
         {
           "kind": "Pod",
           "namespace": "kd-resize-infeasible",
-          "name": "resize-9r6hg"
+          "name": "resize-km6j5"
         },
         {
           "kind": "Pod",
           "namespace": "kd-resize-infeasible",
-          "name": "resize-rjjcv"
+          "name": "resize-tkrt2"
         }
       ]
     }

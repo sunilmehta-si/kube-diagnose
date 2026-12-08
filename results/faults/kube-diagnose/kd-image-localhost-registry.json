@@ -4,7 +4,7 @@
   "namespaces": [
     "kd-image-localhost-registry"
   ],
-  "collectedAt": "2026-12-07 06:58 UTC",
+  "collectedAt": "2026-12-08 08:35 UTC",
   "findings": [
     {
       "rule": "KD103",
@@ -21,21 +21,21 @@
           "object": {
             "kind": "Pod",
             "namespace": "kd-image-localhost-registry",
-            "name": "web-74f5b6db6d-84c69"
+            "name": "web-74f5b6db6d-tjqlv"
           },
           "what": "container web is waiting: ImagePullBackOff",
           "detail": "Back-off pulling image \"localhost/kube-diagnose-missing/web:dev\": ErrImagePull: failed to pull and unpack image \"localhost/kube-diagnose-missing/web:dev\": failed to resolve reference \"localhost/kube-diagnose-missing/web:dev\": failed to do request: Head \"https://localhost/v2/kube-diagnose-missing/web/manifests/dev\": dial tcp [::1]:443: connect: connection refused",
-          "command": "kubectl get pod web-74f5b6db6d-84c69 -n kd-image-localhost-registry -o jsonpath='{.status.containerStatuses[?(@.name==\"web\")].state.waiting}'"
+          "command": "kubectl get pod web-74f5b6db6d-tjqlv -n kd-image-localhost-registry -o jsonpath='{.status.containerStatuses[?(@.name==\"web\")].state.waiting}'"
         },
         {
           "object": {
             "kind": "Pod",
             "namespace": "kd-image-localhost-registry",
-            "name": "web-74f5b6db6d-84c69"
+            "name": "web-74f5b6db6d-tjqlv"
           },
           "what": "event Failed (5 times)",
           "detail": "Failed to pull image \"localhost/kube-diagnose-missing/web:dev\": failed to pull and unpack image \"localhost/kube-diagnose-missing/web:dev\": failed to resolve reference \"localhost/kube-diagnose-missing/web:dev\": failed to do request: Head \"https://localhost/v2/kube-diagnose-missing/web/manifests/dev\": dial tcp [::1]:443: connect: connection refused",
-          "command": "kubectl get events -n kd-image-localhost-registry --field-selector involvedObject.kind=Pod,involvedObject.name=web-74f5b6db6d-84c69"
+          "command": "kubectl get events -n kd-image-localhost-registry --field-selector involvedObject.kind=Pod,involvedObject.name=web-74f5b6db6d-tjqlv"
         }
       ],
       "fix": "Push the image to a registry the nodes can reach and use that name, or load it onto the nodes (kind load docker-image, minikube image load) and set imagePullPolicy: IfNotPresent so the kubelet does not pull it.",
@@ -43,7 +43,7 @@
         {
           "kind": "Pod",
           "namespace": "kd-image-localhost-registry",
-          "name": "web-74f5b6db6d-84c69"
+          "name": "web-74f5b6db6d-tjqlv"
         }
       ]
     }

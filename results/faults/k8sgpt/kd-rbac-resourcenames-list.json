@@ -14,11 +14,11 @@
           "Sensitive": [
             {
               "Unmasked": "kd-rbac-resourcenames-list",
-              "Masked": "eTlsaSVEaVhsOHlnIWpiPGJOZWVFTng5YmQ="
+              "Masked": "cWkuS3taTmosSWNFbz4ucCphLHImcVcvV0M="
             },
             {
               "Unmasked": "config-watcher",
-              "Masked": "NyQ2cUF1WChCckFuXjA="
+              "Masked": "ck5tOCRtfGUxdm9heTI="
             }
           ]
         }
@@ -41,10 +41,10 @@
     },
     {
       "kind": "Pod",
-      "name": "kd-rbac-resourcenames-list/config-watcher-64cf7557b8-qbj7g",
+      "name": "kd-rbac-resourcenames-list/config-watcher-64cf7557b8-vt5tx",
       "error": [
         {
-          "Text": "the last termination reason is Error container=watcher pod=config-watcher-64cf7557b8-qbj7g",
+          "Text": "the last termination reason is Error container=watcher pod=config-watcher-64cf7557b8-vt5tx",
           "KubernetesDoc": "",
           "Sensitive": []
         }

@@ -5,6 +5,19 @@
   "problems": 2,
   "results": [
     {
+      "kind": "Pod",
+      "name": "kd-port-in-use/web-64496df69d-r42bn",
+      "error": [
+        {
+          "Text": "the last termination reason is Error container=metrics pod=web-64496df69d-r42bn",
+          "KubernetesDoc": "",
+          "Sensitive": []
+        }
+      ],
+      "details": "",
+      "parentObject": "Deployment/web"
+    },
+    {
       "kind": "Deployment",
       "name": "kd-port-in-use/web",
       "error": [
@@ -14,30 +27,17 @@
           "Sensitive": [
             {
               "Unmasked": "kd-port-in-use",
-              "Masked": "ImcyQVc7NV9xKXB6YmU="
+              "Masked": "fE8iSn01STE0I1olUDU="
             },
             {
               "Unmasked": "web",
-              "Masked": "VmNI"
+              "Masked": "O0gj"
             }
           ]
         }
       ],
       "details": "",
       "parentObject": ""
-    },
-    {
-      "kind": "Pod",
-      "name": "kd-port-in-use/web-64496df69d-zsjxw",
-      "error": [
-        {
-          "Text": "the termination reason is Error exitCode=1 container=metrics pod=web-64496df69d-zsjxw",
-          "KubernetesDoc": "",
-          "Sensitive": []
-        }
-      ],
-      "details": "",
-      "parentObject": "Deployment/web"
     }
   ]
 }

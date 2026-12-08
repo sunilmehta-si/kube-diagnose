@@ -4,7 +4,7 @@
   "namespaces": [
     "kd-postgres-data-from-older-major"
   ],
-  "collectedAt": "2026-12-07 07:05 UTC",
+  "collectedAt": "2026-12-08 08:41 UTC",
   "findings": [
     {
       "rule": "KD417",
@@ -15,35 +15,35 @@
         "namespace": "kd-postgres-data-from-older-major",
         "name": "db"
       },
-      "cause": "container postgres exits at start because its data directory was made by PostgreSQL 17 and the image runs 18.6: a major version cannot read another's data files, so the image was upgraded without upgrading the data; the data is on volume data; the image is docker.io/library/postgres:18.6-alpine@sha256:9ba53c7d41ea093baf5c1ba635ba5434c4f979880527d49bb7d9237d3193085b; its log says: \"2026-12-07 07:04:44.045 GMT [1] DETAIL:  The data directory was initialized by PostgreSQL version 17, which is not compatible with this version 18.6.\"; Deployment db has 0 of 1 replicas ready",
+      "cause": "container postgres exits at start because its data directory was made by PostgreSQL 17 and the image runs 18.6: a major version cannot read another's data files, so the image was upgraded without upgrading the data; the data is on volume data; the image is docker.io/library/postgres:18.6-alpine@sha256:9ba53c7d41ea093baf5c1ba635ba5434c4f979880527d49bb7d9237d3193085b; its log says: \"2026-12-08 08:39:07.227 GMT [1] DETAIL:  The data directory was initialized by PostgreSQL version 17, which is not compatible with this version 18.6.\"; Deployment db has 0 of 1 replicas ready",
       "evidence": [
         {
           "object": {
             "kind": "Pod",
             "namespace": "kd-postgres-data-from-older-major",
-            "name": "db-7dfb489d95-9v5xl"
+            "name": "db-7dfb489d95-pxqhv"
           },
-          "what": "container postgres exited with code 1 (Error), restarted 8 times",
-          "command": "kubectl get pod db-7dfb489d95-9v5xl -n kd-postgres-data-from-older-major -o jsonpath='{.status.containerStatuses[?(@.name==\"postgres\")].state.terminated}'"
+          "what": "container postgres exited with code 1 (Error), restarted 7 times",
+          "command": "kubectl get pod db-7dfb489d95-pxqhv -n kd-postgres-data-from-older-major -o jsonpath='{.status.containerStatuses[?(@.name==\"postgres\")].lastState.terminated}'"
         },
         {
           "object": {
             "kind": "Pod",
             "namespace": "kd-postgres-data-from-older-major",
-            "name": "db-7dfb489d95-9v5xl"
+            "name": "db-7dfb489d95-pxqhv"
           },
-          "what": "last lines of container postgres's log (current run)",
-          "detail": "PostgreSQL Database directory appears to contain a database; Skipping initialization\n2026-12-07 07:04:44.042 GMT [1] LOG:  skipping missing configuration file \"/var/lib/postgresql/data/postgresql.auto.conf\"\n2026-12-07 07:04:44.045 GMT [1] FATAL:  database files are incompatible with server\n2026-12-07 07:04:44.045 GMT [1] DETAIL:  The data directory was initialized by PostgreSQL version 17, which is not compatible with this version 18.6.",
-          "command": "kubectl logs db-7dfb489d95-9v5xl -n kd-postgres-data-from-older-major -c postgres --tail=20"
+          "what": "last lines of container postgres's log (run that exited)",
+          "detail": "PostgreSQL Database directory appears to contain a database; Skipping initialization\n2026-12-08 08:39:07.226 GMT [1] LOG:  skipping missing configuration file \"/var/lib/postgresql/data/postgresql.auto.conf\"\n2026-12-08 08:39:07.227 GMT [1] FATAL:  database files are incompatible with server\n2026-12-08 08:39:07.227 GMT [1] DETAIL:  The data directory was initialized by PostgreSQL version 17, which is not compatible with this version 18.6.",
+          "command": "kubectl logs db-7dfb489d95-pxqhv -n kd-postgres-data-from-older-major -c postgres --tail=20 --previous"
         },
         {
           "object": {
             "kind": "Pod",
             "namespace": "kd-postgres-data-from-older-major",
-            "name": "db-7dfb489d95-9v5xl"
+            "name": "db-7dfb489d95-pxqhv"
           },
           "what": "container postgres's image and where its data volume is mounted",
-          "command": "kubectl get pod db-7dfb489d95-9v5xl -n kd-postgres-data-from-older-major -o jsonpath='{.spec.containers[?(@.name==\"postgres\")].image}{\"\\n\"}{.spec.containers[?(@.name==\"postgres\")].volumeMounts}'"
+          "command": "kubectl get pod db-7dfb489d95-pxqhv -n kd-postgres-data-from-older-major -o jsonpath='{.spec.containers[?(@.name==\"postgres\")].image}{\"\\n\"}{.spec.containers[?(@.name==\"postgres\")].volumeMounts}'"
         }
       ],
       "fix": "Run the image of the data's version again (postgres:17) so the database starts, then upgrade the data: pg_upgrade with both versions' binaries, or pg_dumpall from 17 and a restore into a new 18 volume. An operator (CloudNativePG, Zalando) can do the major upgrade.",
@@ -51,7 +51,7 @@
         {
           "kind": "Pod",
           "namespace": "kd-postgres-data-from-older-major",
-          "name": "db-7dfb489d95-9v5xl"
+          "name": "db-7dfb489d95-pxqhv"
         }
       ]
     }

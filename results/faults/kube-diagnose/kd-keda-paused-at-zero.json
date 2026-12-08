@@ -1,0 +1,85 @@
+{
+  "context": "kind-kd-faults",
+  "serverVersion": "v1.37.0",
+  "namespaces": [
+    "kd-keda-paused-at-zero"
+  ],
+  "collectedAt": "2026-12-08 08:37 UTC",
+  "findings": [
+    {
+      "rule": "KD500",
+      "title": "ScaledObject is paused with its workload at zero",
+      "severity": "critical",
+      "object": {
+        "kind": "ScaledObject",
+        "namespace": "kd-keda-paused-at-zero",
+        "name": "api"
+      },
+      "cause": "ScaledObject api is paused: its annotation autoscaling.keda.sh/paused-replicas: \"0\" holds Deployment api at that many replicas, whatever its triggers count, so Service api has no pods and refuses the calls of Deployment client",
+      "evidence": [
+        {
+          "object": {
+            "kind": "ScaledObject",
+            "namespace": "kd-keda-paused-at-zero",
+            "name": "api"
+          },
+          "what": "the ScaledObject's pause annotations and KEDA's Paused condition",
+          "detail": "ScaledObject is paused",
+          "command": "kubectl get scaledobjects.keda.sh api -n kd-keda-paused-at-zero -o jsonpath='{.metadata.annotations}'"
+        },
+        {
+          "object": {
+            "kind": "Deployment",
+            "namespace": "kd-keda-paused-at-zero",
+            "name": "api"
+          },
+          "what": "Deployment api has 0 replicas",
+          "command": "kubectl get deployment api -n kd-keda-paused-at-zero -o jsonpath='{.spec.replicas}'"
+        },
+        {
+          "object": {
+            "kind": "Pod",
+            "namespace": "kd-keda-paused-at-zero",
+            "name": "client-9996b555f-xglgv"
+          },
+          "what": "container client exited with code 1 (Error), restarted 6 times",
+          "command": "kubectl get pod client-9996b555f-xglgv -n kd-keda-paused-at-zero -o jsonpath='{.status.containerStatuses[?(@.name==\"client\")].lastState.terminated}'"
+        },
+        {
+          "object": {
+            "kind": "Pod",
+            "namespace": "kd-keda-paused-at-zero",
+            "name": "client-9996b555f-xglgv"
+          },
+          "what": "last lines of container client's log (run that exited)",
+          "detail": "wget: can't connect to remote host (10.96.245.217): Connection refused\ncannot reach api",
+          "command": "kubectl logs client-9996b555f-xglgv -n kd-keda-paused-at-zero -c client --tail=20 --previous"
+        }
+      ],
+      "fix": "Remove the annotation and KEDA scales Deployment api again: kubectl annotate scaledobject api -n kd-keda-paused-at-zero autoscaling.keda.sh/paused-replicas-",
+      "affects": [
+        {
+          "kind": "Deployment",
+          "namespace": "kd-keda-paused-at-zero",
+          "name": "api"
+        },
+        {
+          "kind": "Deployment",
+          "namespace": "kd-keda-paused-at-zero",
+          "name": "client"
+        },
+        {
+          "kind": "Pod",
+          "namespace": "kd-keda-paused-at-zero",
+          "name": "client-9996b555f-xglgv"
+        }
+      ]
+    }
+  ],
+  "checked": {
+    "pods": 2,
+    "services": 2,
+    "persistentVolumeClaims": 0,
+    "nodes": 1
+  }
+}

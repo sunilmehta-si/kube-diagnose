@@ -4,7 +4,7 @@
   "namespaces": [
     "kd-database-not-created"
   ],
-  "collectedAt": "2026-12-07 06:54 UTC",
+  "collectedAt": "2026-12-08 08:32 UTC",
   "findings": [
     {
       "rule": "KD411",
@@ -15,35 +15,35 @@
         "namespace": "kd-database-not-created",
         "name": "api"
       },
-      "cause": "container api exits because PostgreSQL has no database shop: the server answers and accepts the login, and the database the app names was never created there; the database pod db-64fdb5464c-s58pc creates database shopdb (POSTGRES_DB=shopdb); its log says: \"psql: error: connection to server at \\\"db\\\" (10.96.68.123), port 5432 failed: FATAL:  database \\\"shop\\\" does not exist\"; Deployment api has 0 of 1 replicas ready",
+      "cause": "container api exits because PostgreSQL has no database shop: the server answers and accepts the login, and the database the app names was never created there; the database pod db-64fdb5464c-2zzsr creates database shopdb (POSTGRES_DB=shopdb); its log says: \"psql: error: connection to server at \\\"db\\\" (10.96.128.164), port 5432 failed: FATAL:  database \\\"shop\\\" does not exist\"; Deployment api has 0 of 1 replicas ready",
       "evidence": [
         {
           "object": {
             "kind": "Pod",
             "namespace": "kd-database-not-created",
-            "name": "api-6897dff94f-jzrjj"
+            "name": "api-6897dff94f-lkpln"
           },
-          "what": "container api exited with code 2 (Error), restarted 6 times",
-          "command": "kubectl get pod api-6897dff94f-jzrjj -n kd-database-not-created -o jsonpath='{.status.containerStatuses[?(@.name==\"api\")].state.terminated}'"
+          "what": "container api exited with code 2 (Error), restarted 5 times",
+          "command": "kubectl get pod api-6897dff94f-lkpln -n kd-database-not-created -o jsonpath='{.status.containerStatuses[?(@.name==\"api\")].lastState.terminated}'"
         },
         {
           "object": {
             "kind": "Pod",
             "namespace": "kd-database-not-created",
-            "name": "api-6897dff94f-jzrjj"
+            "name": "api-6897dff94f-lkpln"
           },
-          "what": "last lines of container api's log (current run)",
-          "detail": "psql: error: connection to server at \"db\" (10.96.68.123), port 5432 failed: FATAL:  database \"shop\" does not exist",
-          "command": "kubectl logs api-6897dff94f-jzrjj -n kd-database-not-created -c api --tail=20"
+          "what": "last lines of container api's log (run that exited)",
+          "detail": "psql: error: connection to server at \"db\" (10.96.128.164), port 5432 failed: FATAL:  database \"shop\" does not exist",
+          "command": "kubectl logs api-6897dff94f-lkpln -n kd-database-not-created -c api --tail=20 --previous"
         },
         {
           "object": {
             "kind": "Pod",
             "namespace": "kd-database-not-created",
-            "name": "api-6897dff94f-jzrjj"
+            "name": "api-6897dff94f-lkpln"
           },
           "what": "container api's variables and where they come from",
-          "command": "kubectl get pod api-6897dff94f-jzrjj -n kd-database-not-created -o jsonpath='{.spec.containers[?(@.name==\"api\")].env}'"
+          "command": "kubectl get pod api-6897dff94f-lkpln -n kd-database-not-created -o jsonpath='{.spec.containers[?(@.name==\"api\")].env}'"
         }
       ],
       "fix": "Point the app at database shopdb, the one POSTGRES_DB creates, or create shop on the server; POSTGRES_DB creates its database only when it initialises an empty data directory, so changing it later creates nothing.",
@@ -51,7 +51,7 @@
         {
           "kind": "Pod",
           "namespace": "kd-database-not-created",
-          "name": "api-6897dff94f-jzrjj"
+          "name": "api-6897dff94f-lkpln"
         }
       ]
     }

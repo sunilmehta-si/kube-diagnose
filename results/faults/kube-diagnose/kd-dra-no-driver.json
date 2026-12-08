@@ -4,7 +4,7 @@
   "namespaces": [
     "kd-dra-no-driver"
   ],
-  "collectedAt": "2026-12-07 06:55 UTC",
+  "collectedAt": "2026-12-08 08:33 UTC",
   "findings": [
     {
       "rule": "KD323",
@@ -15,16 +15,16 @@
         "namespace": "kd-dra-no-driver",
         "name": "trainer"
       },
-      "cause": "request gpu of ResourceClaim trainer-7845ff4f5b-cb8qv-gpu-879xp asks for devices of DeviceClass accel.example.com, and no ResourceSlice offers a device from driver accel.example.com, which the class's selectors pick: the driver is not running, or it has found no device on any node, so the scheduler cannot allocate the claim on any node; Deployment trainer has 0 of 1 replicas ready",
+      "cause": "request gpu of ResourceClaim trainer-7845ff4f5b-85csv-gpu-4qfbh asks for devices of DeviceClass accel.example.com, and no ResourceSlice offers a device from driver accel.example.com, which the class's selectors pick: the driver is not running, or it has found no device on any node, so the scheduler cannot allocate the claim on any node; Deployment trainer has 0 of 1 replicas ready",
       "evidence": [
         {
           "object": {
             "kind": "ResourceClaim",
             "namespace": "kd-dra-no-driver",
-            "name": "trainer-7845ff4f5b-cb8qv-gpu-879xp"
+            "name": "trainer-7845ff4f5b-85csv-gpu-4qfbh"
           },
-          "what": "ResourceClaim trainer-7845ff4f5b-cb8qv-gpu-879xp's device requests",
-          "command": "kubectl get resourceclaim trainer-7845ff4f5b-cb8qv-gpu-879xp -n kd-dra-no-driver -o jsonpath='{.spec.devices.requests}'"
+          "what": "ResourceClaim trainer-7845ff4f5b-85csv-gpu-4qfbh's device requests",
+          "command": "kubectl get resourceclaim trainer-7845ff4f5b-85csv-gpu-4qfbh -n kd-dra-no-driver -o jsonpath='{.spec.devices.requests}'"
         },
         {
           "object": {
@@ -38,11 +38,11 @@
           "object": {
             "kind": "Pod",
             "namespace": "kd-dra-no-driver",
-            "name": "trainer-7845ff4f5b-cb8qv"
+            "name": "trainer-7845ff4f5b-85csv"
           },
           "what": "event FailedScheduling (3 times)",
           "detail": "0/1 nodes are available: 1 cannot allocate all claims. preemption: 0/1 nodes are available: 1 Preemption is not helpful for scheduling.",
-          "command": "kubectl get events -n kd-dra-no-driver --field-selector involvedObject.kind=Pod,involvedObject.name=trainer-7845ff4f5b-cb8qv"
+          "command": "kubectl get events -n kd-dra-no-driver --field-selector involvedObject.kind=Pod,involvedObject.name=trainer-7845ff4f5b-85csv"
         },
         {
           "object": {
@@ -58,7 +58,7 @@
         {
           "kind": "Pod",
           "namespace": "kd-dra-no-driver",
-          "name": "trainer-7845ff4f5b-cb8qv"
+          "name": "trainer-7845ff4f5b-85csv"
         }
       ]
     }

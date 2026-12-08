@@ -14,11 +14,11 @@
           "Sensitive": [
             {
               "Unmasked": "kd-server-certificate-encoded-twice",
-              "Masked": "S0daeGdQRDZOWipSQ3I2V3BocThmQkltSmkpWHdOQGReVXE="
+              "Masked": "SDt8Km0ucXNDeFY1YnpqLE4yRTZWWmMpRTB0RSQnTE5FcnI="
             },
             {
               "Unmasked": "web",
-              "Masked": "NTgz"
+              "Masked": "a0Ek"
             }
           ]
         }
@@ -28,10 +28,10 @@
     },
     {
       "kind": "Pod",
-      "name": "kd-server-certificate-encoded-twice/web-5756ccbdf5-lcnkf",
+      "name": "kd-server-certificate-encoded-twice/web-5756ccbdf5-dzs54",
       "error": [
         {
-          "Text": "the last termination reason is Error container=web pod=web-5756ccbdf5-lcnkf",
+          "Text": "the last termination reason is Error container=web pod=web-5756ccbdf5-dzs54",
           "KubernetesDoc": "",
           "Sensitive": []
         }

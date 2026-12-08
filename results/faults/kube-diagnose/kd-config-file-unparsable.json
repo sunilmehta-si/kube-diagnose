@@ -4,7 +4,7 @@
   "namespaces": [
     "kd-config-file-unparsable"
   ],
-  "collectedAt": "2026-12-07 06:52 UTC",
+  "collectedAt": "2026-12-08 08:32 UTC",
   "findings": [
     {
       "rule": "KD402",
@@ -21,29 +21,29 @@
           "object": {
             "kind": "Pod",
             "namespace": "kd-config-file-unparsable",
-            "name": "api-6764f54fb7-lfpf8"
+            "name": "api-6764f54fb7-4g69w"
           },
           "what": "container api exited with code 1 (Error), restarted 5 times",
-          "command": "kubectl get pod api-6764f54fb7-lfpf8 -n kd-config-file-unparsable -o jsonpath='{.status.containerStatuses[?(@.name==\"api\")].lastState.terminated}'"
+          "command": "kubectl get pod api-6764f54fb7-4g69w -n kd-config-file-unparsable -o jsonpath='{.status.containerStatuses[?(@.name==\"api\")].lastState.terminated}'"
         },
         {
           "object": {
             "kind": "Pod",
             "namespace": "kd-config-file-unparsable",
-            "name": "api-6764f54fb7-lfpf8"
+            "name": "api-6764f54fb7-4g69w"
           },
           "what": "last lines of container api's log (run that exited)",
           "detail": "error: cannot parse /etc/api/config.json: Illegal trailing comma before end of object: line 3 column 34 (char 56)",
-          "command": "kubectl logs api-6764f54fb7-lfpf8 -n kd-config-file-unparsable -c api --tail=20 --previous"
+          "command": "kubectl logs api-6764f54fb7-4g69w -n kd-config-file-unparsable -c api --tail=20 --previous"
         },
         {
           "object": {
             "kind": "Pod",
             "namespace": "kd-config-file-unparsable",
-            "name": "api-6764f54fb7-lfpf8"
+            "name": "api-6764f54fb7-4g69w"
           },
           "what": "container api mounts volume config (ConfigMap api-config) at /etc/api",
-          "command": "kubectl get pod api-6764f54fb7-lfpf8 -n kd-config-file-unparsable -o jsonpath='{.spec.volumes[?(@.name==\"config\")]}'"
+          "command": "kubectl get pod api-6764f54fb7-4g69w -n kd-config-file-unparsable -o jsonpath='{.spec.volumes[?(@.name==\"config\")]}'"
         },
         {
           "object": {
@@ -60,7 +60,7 @@
         {
           "kind": "Pod",
           "namespace": "kd-config-file-unparsable",
-          "name": "api-6764f54fb7-lfpf8"
+          "name": "api-6764f54fb7-4g69w"
         }
       ]
     }

@@ -1,0 +1,56 @@
+{
+  "context": "kind-kd-faults",
+  "serverVersion": "v1.37.0",
+  "namespaces": [
+    "kd-keda-auth-missing"
+  ],
+  "collectedAt": "2026-12-08 08:37 UTC",
+  "findings": [
+    {
+      "rule": "KD492",
+      "title": "Trigger names a TriggerAuthentication that does not exist",
+      "severity": "warning",
+      "object": {
+        "kind": "ScaledObject",
+        "namespace": "kd-keda-auth-missing",
+        "name": "worker"
+      },
+      "cause": "ScaledObject worker's redis trigger takes its credentials from TriggerAuthentication redis-auth, and namespace kd-keda-auth-missing has no TriggerAuthentication of that name, so KEDA runs the trigger without them; the only TriggerAuthentication of namespace kd-keda-auth-missing is redis-credentials; KEDA says: connection to redis failed: NOAUTH Authentication required",
+      "evidence": [
+        {
+          "object": {
+            "kind": "ScaledObject",
+            "namespace": "kd-keda-auth-missing",
+            "name": "worker"
+          },
+          "what": "KEDA's Ready condition is False, reason ScaledObjectCheckFailed",
+          "detail": "failed to ensure HPA is correctly created for ScaledObject: connection to redis failed: NOAUTH Authentication required.",
+          "command": "kubectl get scaledobjects.keda.sh worker -n kd-keda-auth-missing -o jsonpath='{.status.conditions[?(@.type==\"Ready\")]}'"
+        },
+        {
+          "object": {
+            "kind": "TriggerAuthentication",
+            "namespace": "kd-keda-auth-missing",
+            "name": "redis-auth"
+          },
+          "what": "the TriggerAuthentications of namespace kd-keda-auth-missing: redis-credentials",
+          "command": "kubectl get triggerauthentications.keda.sh -n kd-keda-auth-missing"
+        }
+      ],
+      "fix": "Create TriggerAuthentication redis-auth, or set the trigger's authenticationRef.name to the one that exists.",
+      "affects": [
+        {
+          "kind": "Deployment",
+          "namespace": "kd-keda-auth-missing",
+          "name": "worker"
+        }
+      ]
+    }
+  ],
+  "checked": {
+    "pods": 2,
+    "services": 1,
+    "persistentVolumeClaims": 0,
+    "nodes": 1
+  }
+}

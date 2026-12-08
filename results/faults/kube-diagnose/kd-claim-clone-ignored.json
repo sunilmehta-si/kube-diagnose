@@ -4,7 +4,7 @@
   "namespaces": [
     "kd-claim-clone-ignored"
   ],
-  "collectedAt": "2026-12-07 06:52 UTC",
+  "collectedAt": "2026-12-08 08:31 UTC",
   "findings": [
     {
       "rule": "KD257",
@@ -15,7 +15,7 @@
         "namespace": "kd-claim-clone-ignored",
         "name": "orders-copy"
       },
-      "cause": "PersistentVolumeClaim orders-copy is to be a copy of claim orders-data (its dataSource), and StorageClass standard is provisioned by rancher.io/local-path, which cannot copy volumes: it ignores the data source without an error, so it is bound to a new, empty volume (pvc-2c8e8a31-ab46-44e4-8f60-c85593e7ab87) and whatever mounts it finds no data",
+      "cause": "PersistentVolumeClaim orders-copy is to be a copy of claim orders-data (its dataSource), and StorageClass standard is provisioned by rancher.io/local-path, which cannot copy volumes: it ignores the data source without an error, so it is bound to a new, empty volume (pvc-3c4c6b4d-a57f-40dc-8d8a-59319cc5cf0c) and whatever mounts it finds no data",
       "evidence": [
         {
           "object": {
@@ -40,7 +40,7 @@
         {
           "kind": "Pod",
           "namespace": "kd-claim-clone-ignored",
-          "name": "report-6975754f94-s76kf"
+          "name": "report-6975754f94-nh9zm"
         }
       ]
     }

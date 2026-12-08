@@ -4,7 +4,7 @@
   "namespaces": [
     "kd-kueue-flavor-labels-no-node"
   ],
-  "collectedAt": "2026-12-07 07:00 UTC",
+  "collectedAt": "2026-12-08 08:38 UTC",
   "findings": [
     {
       "rule": "KD141",
@@ -21,20 +21,20 @@
           "object": {
             "kind": "Pod",
             "namespace": "kd-kueue-flavor-labels-no-node",
-            "name": "train-22mlp"
+            "name": "train-9srv2"
           },
           "what": "pod is not scheduled: Unschedulable",
           "detail": "0/1 nodes are available: 1 node(s) didn't match Pod's node affinity/selector. preemption: 0/1 nodes are available: 1 Preemption is not helpful for scheduling.",
-          "command": "kubectl get pod train-22mlp -n kd-kueue-flavor-labels-no-node -o jsonpath='{.status.conditions[?(@.type==\"PodScheduled\")].message}'"
+          "command": "kubectl get pod train-9srv2 -n kd-kueue-flavor-labels-no-node -o jsonpath='{.status.conditions[?(@.type==\"PodScheduled\")].message}'"
         },
         {
           "object": {
             "kind": "Pod",
             "namespace": "kd-kueue-flavor-labels-no-node",
-            "name": "train-22mlp"
+            "name": "train-9srv2"
           },
           "what": "pod requires node labels kd-pool=spot",
-          "command": "kubectl get pod train-22mlp -n kd-kueue-flavor-labels-no-node -o jsonpath='{.spec.nodeSelector}'"
+          "command": "kubectl get pod train-9srv2 -n kd-kueue-flavor-labels-no-node -o jsonpath='{.spec.nodeSelector}'"
         },
         {
           "object": {
@@ -58,7 +58,7 @@
         {
           "kind": "Pod",
           "namespace": "kd-kueue-flavor-labels-no-node",
-          "name": "train-22mlp"
+          "name": "train-9srv2"
         }
       ]
     }

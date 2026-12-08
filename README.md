@@ -8,7 +8,7 @@ that shows it to you. It never changes anything: every kubectl command it runs i
 
 ```text
 $ kubectl diagnose -n kd-liveness-wrong-port
-kube-diagnose · context kind-kd-faults · namespace kd-liveness-wrong-port · 2026-12-07 07:01 UTC
+kube-diagnose · context kind-kd-faults · namespace kd-liveness-wrong-port · 2026-12-08 08:38 UTC
 1 problem: 1 critical.
 
 1. CRITICAL  Liveness probe kills the container  KD112
@@ -17,15 +17,15 @@ kube-diagnose · context kind-kd-faults · namespace kd-liveness-wrong-port · 2
           port 8080), so the kubelet restarts it (7 restarts); Deployment web has 0 of 1 replicas
           ready
    Evidence:
-     [1] Pod kd-liveness-wrong-port/web-67fbcb44db-k446s: event Unhealthy (8 times)
-         │ Liveness probe failed: Get "http://10.244.0.137:9090/": dial tcp 10.244.0.137:9090: connect: connection refused
-         $ kubectl get events -n kd-liveness-wrong-port --field-selector involvedObject.kind=Pod,involvedObject.name=web-67fbcb44db-k446s
-     [2] Pod kd-liveness-wrong-port/web-67fbcb44db-k446s: event Killing (6 times)
+     [1] Pod kd-liveness-wrong-port/web-67fbcb44db-c7xr4: event Unhealthy (8 times)
+         │ Liveness probe failed: Get "http://10.244.0.174:9090/": dial tcp 10.244.0.174:9090: connect: connection refused
+         $ kubectl get events -n kd-liveness-wrong-port --field-selector involvedObject.kind=Pod,involvedObject.name=web-67fbcb44db-c7xr4
+     [2] Pod kd-liveness-wrong-port/web-67fbcb44db-c7xr4: event Killing (6 times)
          │ Container web failed liveness probe, will be restarted
-         $ kubectl get events -n kd-liveness-wrong-port --field-selector involvedObject.kind=Pod,involvedObject.name=web-67fbcb44db-k446s
+         $ kubectl get events -n kd-liveness-wrong-port --field-selector involvedObject.kind=Pod,involvedObject.name=web-67fbcb44db-c7xr4
    Fix: Point the probe at a port and path the app serves, or give it a startupProbe or longer
         initialDelaySeconds if it starts slowly.
-   Affects: Pod web-67fbcb44db-k446s
+   Affects: Pod web-67fbcb44db-c7xr4
 ```
 
 That is a real run: the [fault suite](#the-fault-suite)'s recording of a Deployment whose liveness probe checks the
@@ -308,13 +308,13 @@ count as false alarms. The workflow's summary shows the table for each run; `hac
 machine with Docker and Go, on its own kind cluster, and `cmd/faultsuite` refuses any kubeconfig context that is not
 kind-*.
 
-The run committed in [`results/faults`](results/faults) ([run 47766359648](https://github.com/sunilmehta-si/kube-diagnose/actions/runs/47766359648),
-7 December 2026, Kubernetes v1.37.0 on kind v0.33.0 with Kueue v0.20.7, k8sgpt v0.4.41):
+The run committed in [`results/faults`](results/faults) ([run 48019321516](https://github.com/sunilmehta-si/kube-diagnose/actions/runs/48019321516),
+8 December 2026, Kubernetes v1.37.0 on kind v0.33.0 with Kueue v0.20.7 and KEDA v2.21.1, k8sgpt v0.4.41):
 
 | Tool | Named the root cause | In its first finding | False alarms on the healthy namespace | Other findings on the faults |
 |---|---|---|---|---|
-| kube-diagnose | 334 of 336 (exact rule and object: 334) | 334 | 0 | 1 |
-| k8sgpt | 36 of 336 | 9 | 0 | 560 |
+| kube-diagnose | 354 of 356 (exact rule and object: 354) | 354 | 0 | 1 |
+| k8sgpt | 36 of 356 | 9 | 0 | 560 |
 | holmesgpt | not run | | | |
 
 | Scenario | Fault | kube-diagnose | k8sgpt | holmesgpt |
@@ -442,7 +442,7 @@ The run committed in [`results/faults`](results/faults) ([run 47766359648](https
 | init-waits-for-own-service | An init container waits until Service web answers, but the only pods behind that Service are this Deployment's own, which cannot serve until the init container exits: each waits for the other and the workload never starts. | ✅ | ❌ | – |
 | insufficient-cpu | A pod requests more CPU than any node has. | ✅ | ☑️ | – |
 | interpreter-nothing-to-do | Deployment etl runs the python image with no command, meant to come from the chart's values, which left it empty; the image's default is python3, which with no program, terminal or input exits 0 at once, and the kubelet restarts it. | ✅ | ❌ | – |
-| job-active-deadline | A Job has activeDeadlineSeconds: 30 and its work takes longer, so the Job controller ends its running pod at 30 seconds and fails the Job; no pod is left and nothing crashed. | ✅ | ✅ | – |
+| job-active-deadline | A Job has activeDeadlineSeconds: 30 and its work takes longer, so the Job controller ends its running pod at 30 seconds and fails the Job; no pod is left and nothing crashed. | ✅ | ☑️ | – |
 | job-backoff | A Job's container fails until the Job hits its backoff limit. | ✅ | ❌ | – |
 | job-managed-by-missing-controller | Job train has spec.managedBy batch.example.com/scheduler, copied from a cluster that runs that scheduler; Kubernetes' Job controller leaves it alone and nothing here runs it, so it never starts. | ✅ | ❌ | – |
 | job-parallelism-zero | A Job sets parallelism 0, so it starts no pods and never completes, and nothing reports an error. | ✅ | ❌ | – |
@@ -451,6 +451,26 @@ The run committed in [`results/faults`](results/faults) ([run 47766359648](https
 | job-suspended | A Job was created suspended and never resumed, so it runs no pods and reports no error. | ✅ | ✅ | – |
 | kafka-advertises-localhost | The broker runs the apache/kafka image with its defaults, which advertise PLAINTEXT://localhost:9092; the api Deployment reaches it at broker:9092, is told to send to localhost:9092, which in its own pod is nothing, and exits. | ✅ | ❌ | – |
 | kafka-topic-missing | The broker does not create topics on first use (KAFKA_AUTO_CREATE_TOPICS_ENABLE=false), and nothing created topic orders, so the api Deployment's producer finds no such topic and exits. | ✅ | ❌ | – |
+| keda-auth-key-missing | TriggerAuthentication redis-auth reads key password of Secret redis, whose key is redis-password, so KEDA logs in to Redis without a password, is refused, and ScaledObject worker does not scale. | ✅ | ❌ | – |
+| keda-auth-missing | ScaledObject worker's redis trigger takes its password from TriggerAuthentication redis-auth, and the namespace's is redis-credentials, so KEDA cannot build the trigger and worker is not scaled. | ✅ | ❌ | – |
+| keda-auth-secret-missing | TriggerAuthentication redis-auth reads the password from Secret redis-secret, and the namespace's Secret is redis, so KEDA logs in to Redis without a password, is refused, and ScaledObject worker does not scale. | ✅ | ❌ | – |
+| keda-cron-timezone | ScaledObject api's cron trigger names time zone Asia/Calcuta, which does not exist (Asia/Calcutta, or Asia/Kolkata, does), so KEDA cannot build the trigger and api is not scaled for office hours. | ✅ | ❌ | – |
+| keda-env-missing | ScaledObject worker's redis trigger reads its password from variable REDIS_PASSWORD of the worker container (passwordFromEnv), and the container sets REDIS_PASS, so KEDA logs in without a password and Redis refuses it. | ✅ | ❌ | – |
+| keda-fallback-running | ScaledObject worker's metrics-api trigger reads jobs.pending from the stats server's answer, which has pending at the top level, so every read fails and KEDA holds worker at its fallback of 3 replicas whatever the queue. | ✅ | ❌ | – |
+| keda-metrics-api-not-found | ScaledObject worker's metrics-api trigger reads http://stats.kd-keda-metrics-api-not-found.svc.cluster.local/api/queue, and the stats server serves /api/queues, so it answers 404 and KEDA has nothing to scale worker on. | ✅ | ❌ | – |
+| keda-paused-at-zero | ScaledObject api carries the annotation autoscaling.keda.sh/paused-replicas: "0", left from a maintenance window, so KEDA holds Deployment api at zero replicas though its queue is long, and the client Deployment's calls to Service api are refused. | ✅ | ❌ | – |
+| keda-prometheus-empty | ScaledObject api's prometheus trigger runs a query that matches no series (the metric is http_request_total, not http_requests_total), and with ignoreNullValues false KEDA treats the empty answer as an error, so api is not scaled. A static server stands in for Prometheus and answers every query with an empty result. | ✅ | ❌ | – |
+| keda-scaled-to-zero | ScaledObject api scales Deployment api on the length of a queue, with minReplicaCount 0. The queue is empty, so KEDA holds api at zero replicas, and the client Deployment, which calls Service api over HTTP, is refused: a call does not wake a workload that KEDA scales on something else. | ✅ | ❌ | – |
+| keda-scaledjob-auth-missing | ScaledJob resize's redis trigger takes its password from TriggerAuthentication queue-auth, and the namespace's is redis-auth, so KEDA cannot build the trigger and starts no Job for the images that wait in the list. | ✅ | ❌ | – |
+| keda-source-behind-policy | NetworkPolicy redis-clients admits to the Redis pods only the worker pods of the namespace. KEDA's operator, which reads ScaledObject worker's redis trigger from namespace keda, is dropped, so its reads time out and worker is not scaled. | ✅ | ❌ | – |
+| keda-source-namespace-missing | ScaledObject api's prometheus trigger queries http://prometheus-server.monitoring.svc.cluster.local:9090, and the cluster has no namespace monitoring, so KEDA cannot read the request rate it scales api on. | ✅ | ❌ | – |
+| keda-source-port | ScaledObject worker's redis trigger reads redis.kd-keda-source-port.svc.cluster.local:6380, and Service redis exposes port 6379, so KEDA's connection reaches nothing and worker is not scaled. | ✅ | ❌ | – |
+| keda-source-service-missing | ScaledObject worker's redis trigger reads redis-master.kd-keda-source-service-missing.svc.cluster.local:6379, and the namespace's Service is redis, so KEDA cannot reach the list it scales on. | ✅ | ❌ | – |
+| keda-source-short-name | ScaledObject worker's redis trigger reads redis:6379, the short name the worker itself uses. KEDA's operator looks the name up from its own namespace, where there is no Service redis, so the lookup fails and worker is not scaled. | ✅ | ❌ | – |
+| keda-source-wrong-password | TriggerAuthentication redis-auth gives KEDA the password in Secret keda-redis, which is not the one Redis runs with (Secret redis), so Redis refuses KEDA's login and ScaledObject worker does not scale. | ✅ | ❌ | – |
+| keda-target-daemonset | ScaledObject agent scales DaemonSet agent. A DaemonSet runs one pod per node and has no scale subresource, so KEDA cannot scale it. | ✅ | ❌ | – |
+| keda-target-missing | ScaledObject api scales Deployment api-server, and the namespace's Deployment is api, so KEDA makes no HPA and api stays at the replicas it was applied with. | ✅ | ❌ | – |
+| keda-trigger-setting-missing | ScaledObject worker's redis trigger names no list (listName is missing), so KEDA cannot build the trigger and worker is not scaled. | ✅ | ❌ | – |
 | kueue-admission-check-inactive | Job train waits in LocalQueue budgeted of ClusterQueue kd-budgeted, which names AdmissionCheck kd-budget-check. The check exists, and the controller it names, kd.example.com/budget-controller, is not installed, so the check never becomes active and the ClusterQueue admits nothing. | ✅ | ❌ | – |
 | kueue-admission-check-missing | Job train waits in LocalQueue burst of ClusterQueue kd-burst, which names AdmissionCheck kd-capacity-check; the cluster has no such check, so Kueue marks the ClusterQueue inactive and it admits nothing. | ✅ | ❌ | – |
 | kueue-clusterqueue-missing | Job train waits in LocalQueue research, whose spec.clusterQueue is kd-research-gpu; the cluster's ClusterQueue is kd-research-gpus, so nothing holds quota for the queue and Kueue never admits the Job. | ✅ | ❌ | – |
@@ -562,7 +582,7 @@ The run committed in [`results/faults`](results/faults) ([run 47766359648](https
 | pvc-missing-storageclass | A claim asks for a StorageClass that does not exist, and the pod waits for it. | ✅ | ☑️ | – |
 | pvc-selector-dynamic | Claim data has a selector, tier=fast, and asks StorageClass standard, whose provisioner does not provision for a claim with a selector, so the claim stays Pending. | ✅ | ❌ | – |
 | python-module-removed | The worker Deployment imports an installed package, legacyver, that imports distutils, which Python 3.12 removed from the standard library; the image runs Python 3.14, so it exits with ModuleNotFoundError. | ✅ | ❌ | – |
-| quota-exceeded | A ResourceQuota allows one pod and the Deployment wants three. | ✅ | ☑️ | – |
+| quota-exceeded | A ResourceQuota allows one pod and the Deployment wants three. | ✅ | ✅ | – |
 | quota-requires-limits | A ResourceQuota limits limits.memory in the namespace and a Deployment sets requests only, so the API server refuses its pods for having no memory limit, though the quota is unused. | ✅ | ☑️ | – |
 | rbac-all-namespaces | Role pod-reader, bound by a RoleBinding, lets the app list and watch pods in its own namespace, and the app watches the pods of all namespaces, a request at the cluster scope that only a ClusterRoleBinding grants. | ✅ | ❌ | – |
 | rbac-clusterrole-rolebinding | ClusterRole node-reader, which allows reading nodes, is bound with a RoleBinding, which grants its rules only within the namespace; nodes belong to no namespace, so the API server refuses the tool. | ✅ | ❌ | – |

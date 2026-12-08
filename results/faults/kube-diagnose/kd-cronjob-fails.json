@@ -4,7 +4,7 @@
   "namespaces": [
     "kd-cronjob-fails"
   ],
-  "collectedAt": "2026-12-07 06:53 UTC",
+  "collectedAt": "2026-12-08 08:32 UTC",
   "findings": [
     {
       "rule": "KD404",
@@ -21,29 +21,29 @@
           "object": {
             "kind": "Pod",
             "namespace": "kd-cronjob-fails",
-            "name": "backup-29943771-9mdfx"
+            "name": "backup-29945310-cgc5z"
           },
           "what": "container backup exited with code 2 (Error)",
-          "command": "kubectl get pod backup-29943771-9mdfx -n kd-cronjob-fails -o jsonpath='{.status.containerStatuses[?(@.name==\"backup\")].state.terminated}'"
+          "command": "kubectl get pod backup-29945310-cgc5z -n kd-cronjob-fails -o jsonpath='{.status.containerStatuses[?(@.name==\"backup\")].state.terminated}'"
         },
         {
           "object": {
             "kind": "Pod",
             "namespace": "kd-cronjob-fails",
-            "name": "backup-29943771-9mdfx"
+            "name": "backup-29945310-cgc5z"
           },
           "what": "last lines of container backup's log (current run)",
           "detail": "starting backup\nERROR: BACKUP_TARGET is not set",
-          "command": "kubectl logs backup-29943771-9mdfx -n kd-cronjob-fails -c backup --tail=20"
+          "command": "kubectl logs backup-29945310-cgc5z -n kd-cronjob-fails -c backup --tail=20"
         },
         {
           "object": {
             "kind": "Pod",
             "namespace": "kd-cronjob-fails",
-            "name": "backup-29943771-9mdfx"
+            "name": "backup-29945310-cgc5z"
           },
           "what": "container backup's env and envFrom",
-          "command": "kubectl get pod backup-29943771-9mdfx -n kd-cronjob-fails -o jsonpath='{.spec.containers[?(@.name==\"backup\")].env[*].name}{\" \"}{.spec.containers[?(@.name==\"backup\")].envFrom}'"
+          "command": "kubectl get pod backup-29945310-cgc5z -n kd-cronjob-fails -o jsonpath='{.spec.containers[?(@.name==\"backup\")].env[*].name}{\" \"}{.spec.containers[?(@.name==\"backup\")].envFrom}'"
         }
       ],
       "fix": "Set BACKUP_TARGET in the container's env (a value, or valueFrom a ConfigMap or Secret key), or load a ConfigMap or Secret that has it with envFrom.",
@@ -51,17 +51,17 @@
         {
           "kind": "Pod",
           "namespace": "kd-cronjob-fails",
-          "name": "backup-29943771-9mdfx"
+          "name": "backup-29945310-cgc5z"
         },
         {
           "kind": "Pod",
           "namespace": "kd-cronjob-fails",
-          "name": "backup-29943772-j6nnt"
+          "name": "backup-29945311-jpxpl"
         },
         {
           "kind": "Pod",
           "namespace": "kd-cronjob-fails",
-          "name": "backup-29943773-8jdpb"
+          "name": "backup-29945312-grxft"
         }
       ]
     }

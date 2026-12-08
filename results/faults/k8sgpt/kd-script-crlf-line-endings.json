@@ -5,19 +5,6 @@
   "problems": 2,
   "results": [
     {
-      "kind": "Pod",
-      "name": "kd-script-crlf-line-endings/worker-58f8845f4f-dbkcl",
-      "error": [
-        {
-          "Text": "the last termination reason is Error container=worker pod=worker-58f8845f4f-dbkcl",
-          "KubernetesDoc": "",
-          "Sensitive": []
-        }
-      ],
-      "details": "",
-      "parentObject": "Deployment/worker"
-    },
-    {
       "kind": "Deployment",
       "name": "kd-script-crlf-line-endings/worker",
       "error": [
@@ -27,17 +14,30 @@
           "Sensitive": [
             {
               "Unmasked": "kd-script-crlf-line-endings",
-              "Masked": "QEVuIWlFL2JWd0A2eUdfZXdVcHdxNSQsISQw"
+              "Masked": "WEl8Vk83aVY0d2JkMEpFRHFYIzVMYictNTkt"
             },
             {
               "Unmasked": "worker",
-              "Masked": "cl5qZylC"
+              "Masked": "VEduISUp"
             }
           ]
         }
       ],
       "details": "",
       "parentObject": ""
+    },
+    {
+      "kind": "Pod",
+      "name": "kd-script-crlf-line-endings/worker-58f8845f4f-dw62d",
+      "error": [
+        {
+          "Text": "the last termination reason is Error container=worker pod=worker-58f8845f4f-dw62d",
+          "KubernetesDoc": "",
+          "Sensitive": []
+        }
+      ],
+      "details": "",
+      "parentObject": "Deployment/worker"
     }
   ]
 }

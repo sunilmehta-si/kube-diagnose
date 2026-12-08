@@ -14,11 +14,11 @@
           "Sensitive": [
             {
               "Unmasked": "kd-optional-volume-missing",
-              "Masked": "USl7eSZBVVcwZWE5V2t1LXYrNm83ZlllVWE="
+              "Masked": "RE9GKnwhXyxqO19UO3U8cEdZUixxZC0zcFk="
             },
             {
               "Unmasked": "api",
-              "Masked": "Tzlo"
+              "Masked": "e3xJ"
             }
           ]
         }
@@ -28,10 +28,10 @@
     },
     {
       "kind": "Pod",
-      "name": "kd-optional-volume-missing/api-c675ff78c-gcfrf",
+      "name": "kd-optional-volume-missing/api-c675ff78c-rnbhq",
       "error": [
         {
-          "Text": "the last termination reason is Error container=api pod=api-c675ff78c-gcfrf",
+          "Text": "the last termination reason is Error container=api pod=api-c675ff78c-rnbhq",
           "KubernetesDoc": "",
           "Sensitive": []
         }

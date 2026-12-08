@@ -14,11 +14,11 @@
           "Sensitive": [
             {
               "Unmasked": "kd-postgres-init-script-default-role",
-              "Masked": "Zz9jOWdsekZKNnwpWE53eURXaFEmXVRNSXdbNGF4M2J2TUl2"
+              "Masked": "TiYhMTVDZFgzUDJNe3Z7J2UoV11qb0FJMSNmZStGL0hdJEJA"
             },
             {
               "Unmasked": "db",
-              "Masked": "emc="
+              "Masked": "dX0="
             }
           ]
         }
@@ -28,10 +28,10 @@
     },
     {
       "kind": "Pod",
-      "name": "kd-postgres-init-script-default-role/db-7b987fb895-hptbc",
+      "name": "kd-postgres-init-script-default-role/db-7b987fb895-nwvrh",
       "error": [
         {
-          "Text": "the last termination reason is Error container=postgres pod=db-7b987fb895-hptbc",
+          "Text": "the termination reason is Error exitCode=2 container=postgres pod=db-7b987fb895-nwvrh",
           "KubernetesDoc": "",
           "Sensitive": []
         }

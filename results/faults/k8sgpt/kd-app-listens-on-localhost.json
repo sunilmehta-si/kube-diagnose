@@ -14,11 +14,11 @@
           "Sensitive": [
             {
               "Unmasked": "kd-app-listens-on-localhost",
-              "Masked": "JXNEJUFVNDN5bzZtLTVdJnYhUz5dNkRUPHco"
+              "Masked": "WT9bclN0azpnZ1JddWotR2xAI016L1o1PTY3"
             },
             {
               "Unmasked": "web",
-              "Masked": "VkBh"
+              "Masked": "PSVf"
             }
           ]
         }
@@ -28,10 +28,10 @@
     },
     {
       "kind": "Pod",
-      "name": "kd-app-listens-on-localhost/web-966bc545f-r4dj4",
+      "name": "kd-app-listens-on-localhost/web-966bc545f-zxf48",
       "error": [
         {
-          "Text": "Readiness probe failed: Get \"http://10.244.0.7:8080/\": dial tcp 10.244.0.7:8080: connect: connection refused",
+          "Text": "Readiness probe failed: Get \"http://10.244.0.10:8080/\": dial tcp 10.244.0.10:8080: connect: connection refused",
           "KubernetesDoc": "",
           "Sensitive": []
         }

@@ -14,11 +14,11 @@
           "Sensitive": [
             {
               "Unmasked": "kd-capability-dropped",
-              "Masked": "P1AyYmpXXSZPaiEkdGl4Y0tMRjRA"
+              "Masked": "ZWM2VyhAOGtTaUdaO1hLSEpbbDAi"
             },
             {
               "Unmasked": "web",
-              "Masked": "eSdv"
+              "Masked": "Q2Uj"
             }
           ]
         }
@@ -28,10 +28,10 @@
     },
     {
       "kind": "Pod",
-      "name": "kd-capability-dropped/web-5cb88d7c4b-r22qp",
+      "name": "kd-capability-dropped/web-5cb88d7c4b-r7rcx",
       "error": [
         {
-          "Text": "the termination reason is Error exitCode=1 container=web pod=web-5cb88d7c4b-r22qp",
+          "Text": "the last termination reason is Error container=web pod=web-5cb88d7c4b-r7rcx",
           "KubernetesDoc": "",
           "Sensitive": []
         }

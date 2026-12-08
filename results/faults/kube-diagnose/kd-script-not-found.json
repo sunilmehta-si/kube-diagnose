@@ -4,7 +4,7 @@
   "namespaces": [
     "kd-script-not-found"
   ],
-  "collectedAt": "2026-12-07 07:09 UTC",
+  "collectedAt": "2026-12-08 08:44 UTC",
   "findings": [
     {
       "rule": "KD400",
@@ -21,29 +21,29 @@
           "object": {
             "kind": "Pod",
             "namespace": "kd-script-not-found",
-            "name": "web-5954db987d-cjfpc"
+            "name": "web-5954db987d-dt4bm"
           },
-          "what": "container web exited with code 2 (Error), restarted 8 times",
-          "command": "kubectl get pod web-5954db987d-cjfpc -n kd-script-not-found -o jsonpath='{.status.containerStatuses[?(@.name==\"web\")].lastState.terminated}'"
+          "what": "container web exited with code 2 (Error), restarted 7 times",
+          "command": "kubectl get pod web-5954db987d-dt4bm -n kd-script-not-found -o jsonpath='{.status.containerStatuses[?(@.name==\"web\")].lastState.terminated}'"
         },
         {
           "object": {
             "kind": "Pod",
             "namespace": "kd-script-not-found",
-            "name": "web-5954db987d-cjfpc"
+            "name": "web-5954db987d-dt4bm"
           },
           "what": "last lines of container web's log (run that exited)",
           "detail": "python3: can't open file '//manage.py': [Errno 2] No such file or directory",
-          "command": "kubectl logs web-5954db987d-cjfpc -n kd-script-not-found -c web --tail=20 --previous"
+          "command": "kubectl logs web-5954db987d-dt4bm -n kd-script-not-found -c web --tail=20 --previous"
         },
         {
           "object": {
             "kind": "Pod",
             "namespace": "kd-script-not-found",
-            "name": "web-5954db987d-cjfpc"
+            "name": "web-5954db987d-dt4bm"
           },
           "what": "container web runs python3 manage.py runserver 0.0.0.0:8000",
-          "command": "kubectl get pod web-5954db987d-cjfpc -n kd-script-not-found -o jsonpath='{.spec.containers[?(@.name==\"web\")].command}{\" \"}{.spec.containers[?(@.name==\"web\")].args}{\" \"}{.spec.containers[?(@.name==\"web\")].workingDir}'"
+          "command": "kubectl get pod web-5954db987d-dt4bm -n kd-script-not-found -o jsonpath='{.spec.containers[?(@.name==\"web\")].command}{\" \"}{.spec.containers[?(@.name==\"web\")].args}{\" \"}{.spec.containers[?(@.name==\"web\")].workingDir}'"
         }
       ],
       "fix": "Point the command or args at the path where the image has the file (list it with docker run --rm --entrypoint ls IMAGE DIR), or set workingDir to the directory a relative path is meant from.",
@@ -51,7 +51,7 @@
         {
           "kind": "Pod",
           "namespace": "kd-script-not-found",
-          "name": "web-5954db987d-cjfpc"
+          "name": "web-5954db987d-dt4bm"
         }
       ]
     }

@@ -4,7 +4,7 @@
   "namespaces": [
     "kd-script-interpreter-missing"
   ],
-  "collectedAt": "2026-12-07 07:09 UTC",
+  "collectedAt": "2026-12-08 08:44 UTC",
   "findings": [
     {
       "rule": "KD222",
@@ -21,29 +21,29 @@
           "object": {
             "kind": "Pod",
             "namespace": "kd-script-interpreter-missing",
-            "name": "web-84b4ff95fc-6vgkk"
+            "name": "web-84b4ff95fc-4qrll"
           },
-          "what": "container web exited with code 255 (Error), restarted 8 times",
-          "command": "kubectl get pod web-84b4ff95fc-6vgkk -n kd-script-interpreter-missing -o jsonpath='{.status.containerStatuses[?(@.name==\"web\")].lastState.terminated}'"
+          "what": "container web exited with code 255 (Error), restarted 7 times",
+          "command": "kubectl get pod web-84b4ff95fc-4qrll -n kd-script-interpreter-missing -o jsonpath='{.status.containerStatuses[?(@.name==\"web\")].lastState.terminated}'"
         },
         {
           "object": {
             "kind": "Pod",
             "namespace": "kd-script-interpreter-missing",
-            "name": "web-84b4ff95fc-6vgkk"
+            "name": "web-84b4ff95fc-4qrll"
           },
           "what": "last lines of container web's log (run that exited)",
           "detail": "exec /scripts/run.sh: no such file or directory",
-          "command": "kubectl logs web-84b4ff95fc-6vgkk -n kd-script-interpreter-missing -c web --tail=20 --previous"
+          "command": "kubectl logs web-84b4ff95fc-4qrll -n kd-script-interpreter-missing -c web --tail=20 --previous"
         },
         {
           "object": {
             "kind": "Pod",
             "namespace": "kd-script-interpreter-missing",
-            "name": "web-84b4ff95fc-6vgkk"
+            "name": "web-84b4ff95fc-4qrll"
           },
           "what": "container web mounts volume scripts (ConfigMap scripts) at /scripts",
-          "command": "kubectl get pod web-84b4ff95fc-6vgkk -n kd-script-interpreter-missing -o jsonpath='{.spec.volumes[?(@.name==\"scripts\")]}'"
+          "command": "kubectl get pod web-84b4ff95fc-4qrll -n kd-script-interpreter-missing -o jsonpath='{.spec.volumes[?(@.name==\"scripts\")]}'"
         },
         {
           "object": {
@@ -60,7 +60,7 @@
         {
           "kind": "Pod",
           "namespace": "kd-script-interpreter-missing",
-          "name": "web-84b4ff95fc-6vgkk"
+          "name": "web-84b4ff95fc-4qrll"
         }
       ]
     }

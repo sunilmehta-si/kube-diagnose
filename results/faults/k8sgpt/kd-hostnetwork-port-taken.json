@@ -14,11 +14,11 @@
           "Sensitive": [
             {
               "Unmasked": "kd-hostnetwork-port-taken",
-              "Masked": "fUZ1bC5qSSU5e2dOY2ZXKWtkVVdUTEBiWQ=="
+              "Masked": "XiNJJDVrZGNyKUJ0OHdBciY8PjthcVBTcQ=="
             },
             {
               "Unmasked": "node-agent",
-              "Masked": "YkpWQj9VLVA5Rg=="
+              "Masked": "cHl7byl1SDJRdg=="
             }
           ]
         }
@@ -28,10 +28,10 @@
     },
     {
       "kind": "Pod",
-      "name": "kd-hostnetwork-port-taken/node-agent-68f6b4788b-vcqrg",
+      "name": "kd-hostnetwork-port-taken/node-agent-68f6b4788b-vkq64",
       "error": [
         {
-          "Text": "the last termination reason is Error container=agent pod=node-agent-68f6b4788b-vcqrg",
+          "Text": "the last termination reason is Error container=agent pod=node-agent-68f6b4788b-vkq64",
           "KubernetesDoc": "",
           "Sensitive": []
         }

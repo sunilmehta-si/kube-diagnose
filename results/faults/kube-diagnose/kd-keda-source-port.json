@@ -1,0 +1,56 @@
+{
+  "context": "kind-kd-faults",
+  "serverVersion": "v1.37.0",
+  "namespaces": [
+    "kd-keda-source-port"
+  ],
+  "collectedAt": "2026-12-08 08:37 UTC",
+  "findings": [
+    {
+      "rule": "KD504",
+      "title": "Trigger reads a port its Service does not expose",
+      "severity": "warning",
+      "object": {
+        "kind": "ScaledObject",
+        "namespace": "kd-keda-source-port",
+        "name": "worker"
+      },
+      "cause": "ScaledObject worker's redis trigger reads redis.kd-keda-source-port.svc.cluster.local:6380 (address), and Service redis exposes port 6379, not 6380, so KEDA's connection reaches nothing and it cannot read what it scales on; KEDA says: connection to redis failed: dial tcp 10.96.1.8:6380: i/o timeout",
+      "evidence": [
+        {
+          "object": {
+            "kind": "ScaledObject",
+            "namespace": "kd-keda-source-port",
+            "name": "worker"
+          },
+          "what": "KEDA's Ready condition is False, reason ScaledObjectCheckFailed",
+          "detail": "failed to ensure HPA is correctly created for ScaledObject: connection to redis failed: dial tcp 10.96.1.8:6380: i/o timeout",
+          "command": "kubectl get scaledobjects.keda.sh worker -n kd-keda-source-port -o jsonpath='{.status.conditions[?(@.type==\"Ready\")]}'"
+        },
+        {
+          "object": {
+            "kind": "Service",
+            "namespace": "kd-keda-source-port",
+            "name": "redis"
+          },
+          "what": "Service redis exposes port 6379",
+          "command": "kubectl get service redis -n kd-keda-source-port -o jsonpath='{.spec.ports}'"
+        }
+      ],
+      "fix": "Set address to redis.kd-keda-source-port.svc.cluster.local:6379.",
+      "affects": [
+        {
+          "kind": "Deployment",
+          "namespace": "kd-keda-source-port",
+          "name": "worker"
+        }
+      ]
+    }
+  ],
+  "checked": {
+    "pods": 2,
+    "services": 1,
+    "persistentVolumeClaims": 0,
+    "nodes": 1
+  }
+}

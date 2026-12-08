@@ -14,11 +14,11 @@
           "Sensitive": [
             {
               "Unmasked": "kd-mongo-transaction-on-standalone",
-              "Masked": "WXBZM2IvRTsoSWsjN0tMR2U+Q1dLSlY2TkcyfUc9Xz0zfQ=="
+              "Masked": "SEZLSnlXVjxCMUg0VDZnIURLKnlBWVMrI05XKEU2dihsQg=="
             },
             {
               "Unmasked": "mongo",
-              "Masked": "TkZ6a3w="
+              "Masked": "VCo/ezg="
             }
           ]
         }
@@ -31,7 +31,7 @@
       "name": "kd-mongo-transaction-on-standalone/mongo",
       "error": [
         {
-          "Text": "Service has not ready endpoints, pods: [Pod/mongo-8bdd76689-t74pq], expected 1",
+          "Text": "Service has not ready endpoints, pods: [Pod/mongo-8bdd76689-4dn2d], expected 1",
           "KubernetesDoc": "",
           "Sensitive": []
         }
@@ -41,10 +41,10 @@
     },
     {
       "kind": "Pod",
-      "name": "kd-mongo-transaction-on-standalone/mongo-8bdd76689-t74pq",
+      "name": "kd-mongo-transaction-on-standalone/mongo-8bdd76689-4dn2d",
       "error": [
         {
-          "Text": "the last termination reason is Error container=mongod pod=mongo-8bdd76689-t74pq",
+          "Text": "the last termination reason is Error container=mongod pod=mongo-8bdd76689-4dn2d",
           "KubernetesDoc": "",
           "Sensitive": []
         }

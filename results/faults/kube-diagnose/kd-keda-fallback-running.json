@@ -1,0 +1,47 @@
+{
+  "context": "kind-kd-faults",
+  "serverVersion": "v1.37.0",
+  "namespaces": [
+    "kd-keda-fallback-running"
+  ],
+  "collectedAt": "2026-12-08 08:37 UTC",
+  "findings": [
+    {
+      "rule": "KD498",
+      "title": "Trigger's source answers with nothing KEDA can scale on",
+      "severity": "warning",
+      "object": {
+        "kind": "ScaledObject",
+        "namespace": "kd-keda-fallback-running",
+        "name": "worker"
+      },
+      "cause": "ScaledObject worker's metrics-api trigger reads http://stats.kd-keda-fallback-running.svc.cluster.local/api/queue (url), and the answer has no number at jobs.pending (valueLocation), so KEDA has no value to scale on; the ScaledObject runs on its fallback, so KEDA holds Deployment worker at 3 replicas whatever the load; KEDA says: error requesting metrics endpoint: valueLocation \"jobs.pending\" must point to a numeric value or a string parseable as a Quantity, got Null",
+      "evidence": [
+        {
+          "object": {
+            "kind": "ScaledObject",
+            "namespace": "kd-keda-fallback-running",
+            "name": "worker"
+          },
+          "what": "KEDA's newest KEDAScalerFailed event on the ScaledObject",
+          "detail": "error requesting metrics endpoint: valueLocation \"jobs.pending\" must point to a numeric value or a string parseable as a Quantity, got Null",
+          "command": "kubectl get events -n kd-keda-fallback-running --field-selector involvedObject.kind=ScaledObject,involvedObject.name=worker"
+        }
+      ],
+      "fix": "Set valueLocation to the path of the number in the answer: fetch the URL and read its JSON (a.b for nested fields, a.0 for the first element of a list). The value must be a number, or a string that reads as a quantity.",
+      "affects": [
+        {
+          "kind": "Deployment",
+          "namespace": "kd-keda-fallback-running",
+          "name": "worker"
+        }
+      ]
+    }
+  ],
+  "checked": {
+    "pods": 4,
+    "services": 1,
+    "persistentVolumeClaims": 0,
+    "nodes": 1
+  }
+}
