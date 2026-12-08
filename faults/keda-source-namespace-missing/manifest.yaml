@@ -1,0 +1,50 @@
+# ScaledObject api's prometheus trigger queries http://prometheus-server.monitoring.svc.cluster.local:9090, and the cluster has no namespace monitoring, so KEDA cannot read the request rate it scales api on.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: kd-keda-source-namespace-missing
+
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: api
+  namespace: kd-keda-source-namespace-missing
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: api
+  template:
+    metadata:
+      labels:
+        app: api
+    spec:
+      containers:
+        - name: api
+          image: docker.io/library/busybox:1.37.0@sha256:a7dbc319b1438115a207e11930dc4bb3e643dcb3ec0bdd694bb36cd8fad289ec
+          command: ["sh", "-c", "echo api waits for jobs; sleep 3600"]
+          resources:
+            requests:
+              cpu: 10m
+              memory: 16Mi
+            limits:
+              memory: 64Mi
+---
+apiVersion: keda.sh/v1alpha1
+kind: ScaledObject
+metadata:
+  name: api
+  namespace: kd-keda-source-namespace-missing
+spec:
+  scaleTargetRef:
+    name: api
+  minReplicaCount: 1
+  maxReplicaCount: 5
+  pollingInterval: 10
+  triggers:
+    - type: prometheus
+      metadata:
+        serverAddress: "http://prometheus-server.monitoring.svc.cluster.local:9090"
+        query: "sum(rate(http_requests_total{app=\"api\"}[1m]))"
+        threshold: "50"

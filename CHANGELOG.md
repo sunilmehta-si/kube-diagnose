@@ -56,6 +56,8 @@
   - targets: keda-target-missing (KD490), keda-target-daemonset (KD491);
   - credentials: keda-auth-missing (KD492), keda-auth-secret-missing and keda-auth-key-missing (KD493), keda-env-
     missing (KD494), keda-source-wrong-password (KD496);
+  - sources KEDA cannot reach: keda-source-service-missing and keda-source-namespace-missing (KD495), keda-source-
+    short-name (KD503), keda-source-port (KD504), keda-source-behind-policy (KD505);
 
 ## [0.25.0] - 2026-12-07
 

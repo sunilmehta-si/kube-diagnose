@@ -1,0 +1,17 @@
+{
+  "namespace": "kd-keda-source-short-name",
+  "description": "ScaledObject worker's redis trigger reads redis:6379, the short name the worker itself uses. KEDA's operator looks the name up from its own namespace, where there is no Service redis, so the lookup fails and worker is not scaled.",
+  "rule": "KD503",
+  "object": "ScaledObject/worker",
+  "keywords": [
+    [
+      "short name"
+    ],
+    [
+      "KEDA"
+    ],
+    [
+      "namespace"
+    ]
+  ]
+}

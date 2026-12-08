@@ -1,0 +1,17 @@
+{
+  "namespace": "kd-keda-source-port",
+  "description": "ScaledObject worker's redis trigger reads redis.kd-keda-source-port.svc.cluster.local:6380, and Service redis exposes port 6379, so KEDA's connection reaches nothing and worker is not scaled.",
+  "rule": "KD504",
+  "object": "ScaledObject/worker",
+  "keywords": [
+    [
+      "6380"
+    ],
+    [
+      "6379"
+    ],
+    [
+      "port"
+    ]
+  ]
+}

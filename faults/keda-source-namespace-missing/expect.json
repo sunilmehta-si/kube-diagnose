@@ -1,0 +1,17 @@
+{
+  "namespace": "kd-keda-source-namespace-missing",
+  "description": "ScaledObject api's prometheus trigger queries http://prometheus-server.monitoring.svc.cluster.local:9090, and the cluster has no namespace monitoring, so KEDA cannot read the request rate it scales api on.",
+  "rule": "KD495",
+  "object": "ScaledObject/api",
+  "keywords": [
+    [
+      "monitoring"
+    ],
+    [
+      "does not exist",
+      "no namespace",
+      "not found",
+      "no such"
+    ]
+  ]
+}
