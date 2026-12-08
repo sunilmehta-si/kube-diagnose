@@ -17,6 +17,8 @@
     not have (KD493);
   - a trigger that reads a setting from a variable the workload's container does not set, or from a container the
     workload does not have (KD494);
+  - a trigger KEDA cannot build from its settings: a required one is missing (or spelled in another case), a value
+    does not parse, a time zone is no zone, or the type is no scaler (KD497);
 
 ### Changed
 - `--redact` covers KEDA's objects: the names of ScaledObjects, ScaledJobs, TriggerAuthentications and the Secrets

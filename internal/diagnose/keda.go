@@ -42,6 +42,7 @@ var kedaRules = []func(*scaled) *Finding{
 	triggerAuthMissing,
 	triggerAuthSourceMissing,
 	triggerEnvMissing,
+	triggerSettingsInvalid,
 }
 
 // kedaFindings reports the ScaledObjects and ScaledJobs that KEDA cannot scale, and those it holds where their
@@ -542,4 +543,80 @@ func nearVariable(want string, have []string) string {
 		}
 	}
 	return ""
+}
+
+// What KEDA says when it cannot build a trigger from its settings.
+var (
+	reKedaMissingParam = regexp.MustCompile(`missing required parameter "([^"]+)" in \[([^\]]*)\]`)
+	reKedaTimeZone     = regexp.MustCompile(`unknown time zone (\S+)`)
+	reKedaNoScaler     = regexp.MustCompile(`no scaler found for type: (\S+)`)
+	reKedaParse        = regexp.MustCompile(`(?i)error parsing ([\w-]+) metadata|unable to parse|error parsing|invalid (?:value|metadata)|no \w+ given`)
+)
+
+// blamed is the trigger KEDA's error is about: the only one, or the one whose type the error names. ok is false when
+// it cannot be told.
+func (k *scaled) blamed() (kube.ScaleTrigger, bool) {
+	if len(k.triggers) == 1 {
+		return k.triggers[0], true
+	}
+	var found []kube.ScaleTrigger
+	for _, t := range k.triggers {
+		if strings.Contains(k.said, t.Type+" ") || t.Name != "" && strings.Contains(k.said, t.Name) {
+			found = append(found, t)
+		}
+	}
+	if len(found) == 1 {
+		return found[0], true
+	}
+	return kube.ScaleTrigger{}, false
+}
+
+// itsTrigger names the trigger KEDA's error is about in a sentence: "ScaledObject worker's redis trigger", or "a
+// trigger of ScaledObject worker" when it cannot be told which.
+func (k *scaled) itsTrigger() string {
+	if t, ok := k.blamed(); ok {
+		return k.name() + "'s " + triggerName(t)
+	}
+	return "a trigger of " + k.name()
+}
+
+// triggerSettingsInvalid is KD497: KEDA cannot build a trigger from its settings: one it requires is missing, a
+// value does not parse, the time zone is no zone, or the type is no scaler KEDA has. Nothing is scaled on that
+// trigger until the ScaledObject is corrected.
+func triggerSettingsInvalid(k *scaled) *Finding {
+	const title = "Trigger's settings are not ones KEDA can use"
+	t, known := k.blamed()
+	switch {
+	case reKedaMissingParam.MatchString(k.said):
+		m := reKedaMissingParam.FindStringSubmatch(k.said)
+		cause := fmt.Sprintf("%s lacks %s, a setting KEDA requires, so KEDA cannot build the trigger and scales nothing on it", k.itsTrigger(), m[1])
+		fix := fmt.Sprintf("Add %s to the trigger's metadata.", m[1])
+		if strings.Contains(m[2], "authParams") {
+			fix = fmt.Sprintf("Add %s to the trigger's metadata, or give it through the trigger's TriggerAuthentication (a parameter named %s).", m[1], m[1])
+		}
+		if known {
+			var keys []string
+			for key := range t.Metadata {
+				keys = append(keys, key)
+			}
+			sort.Strings(keys)
+			if near := closeKey(m[1], keys); near != "" {
+				cause += fmt.Sprintf("; its metadata has %s, which differs only in %s", near, keyDifference(m[1], near))
+				fix = fmt.Sprintf("Rename %s to %s in the trigger's metadata: KEDA reads the names as its documentation spells them.", near, m[1])
+			}
+		}
+		return k.finding("KD497", title, Warning, k.andSaid(cause), fix)
+	case reKedaTimeZone.MatchString(k.said):
+		zone := reKedaTimeZone.FindStringSubmatch(k.said)[1]
+		cause := fmt.Sprintf("%s names time zone %s, which is no zone of the time zone database, so KEDA cannot tell when the trigger's schedule starts and ends and scales nothing on it", k.itsTrigger(), zone)
+		return k.finding("KD497", title, Warning, k.andSaid(cause), "Set the trigger's timezone to a zone of the time zone database, spelled Region/City as the database does: Asia/Kolkata, Europe/Berlin, America/New_York, Etc/UTC.")
+	case reKedaNoScaler.MatchString(k.said):
+		typ := reKedaNoScaler.FindStringSubmatch(k.said)[1]
+		cause := fmt.Sprintf("%s has a trigger of type %s, and KEDA has no scaler of that type, so it scales nothing on it", k.name(), typ)
+		return k.finding("KD497", title, Warning, k.andSaid(cause), "Set the trigger's type to one of KEDA's scalers, spelled as its documentation does (redis, kafka, prometheus, rabbitmq, aws-sqs-queue, metrics-api, cron).")
+	case reKedaParse.MatchString(k.said):
+		cause := fmt.Sprintf("%s has settings KEDA cannot use, so KEDA cannot build the trigger and scales nothing on it", k.itsTrigger())
+		return k.finding("KD497", title, Warning, k.andSaid(cause), "Correct the trigger's metadata as KEDA's error says; the scaler's page in KEDA's documentation lists each setting and the form of its value.")
+	}
+	return nil
 }

@@ -334,3 +334,47 @@ func TestTriggerReadsAVariableTheContainerDoesNotSet(t *testing.T) {
 		t.Errorf("evidence %+v", f.Evidence[1])
 	}
 }
+
+func TestTriggerSettingsKEDACannotUse(t *testing.T) {
+	// A required setting is missing: KEDA v2.21.1's words, from the fault suite's cluster.
+	s := kedaWorker("ScaledObjectCheckFailed", `failed to ensure HPA is correctly created for ScaledObject: error parsing redis metadata: error parsing redis metadata: missing required parameter "listName" in [triggerMetadata]`)
+	delete(s.ScaledObjects[0].Spec.Triggers[0].Metadata, "listName")
+	f := only(t, Diagnose(s))
+	expect(t, f, "KD497", "ScaledObject shop/worker", "ScaledObject worker's redis trigger lacks listName, a setting KEDA requires, so KEDA cannot build the trigger and scales nothing on it",
+		`KEDA says: error parsing redis metadata: error parsing redis metadata: missing required parameter "listName" in [triggerMetadata]`)
+	if f.Fix != "Add listName to the trigger's metadata." || f.Severity != Warning {
+		t.Errorf("%s fix %q", f.Severity, f.Fix)
+	}
+	// The setting is there under a name that differs in case.
+	s.ScaledObjects[0].Spec.Triggers[0].Metadata["listname"] = "jobs"
+	f = only(t, Diagnose(s))
+	expect(t, f, "KD497", "ScaledObject shop/worker", "its metadata has listname, which differs only in")
+	if !strings.Contains(f.Fix, "Rename listname to listName") {
+		t.Errorf("fix %q", f.Fix)
+	}
+	// One that a TriggerAuthentication may give.
+	s = kedaWorker("ScaledObjectCheckFailed", `failed to ensure HPA is correctly created for ScaledObject: error parsing rabbitmq metadata: missing required parameter "host" in [triggerMetadata authParams resolvedEnv]`)
+	s.ScaledObjects[0].Spec.Triggers[0] = kube.ScaleTrigger{Type: "rabbitmq", Metadata: map[string]string{"queueName": "orders"}}
+	f = only(t, Diagnose(s))
+	expect(t, f, "KD497", "ScaledObject shop/worker", "ScaledObject worker's rabbitmq trigger lacks host")
+	if !strings.Contains(f.Fix, "through the trigger's TriggerAuthentication (a parameter named host)") {
+		t.Errorf("fix %q", f.Fix)
+	}
+	// A time zone that is no zone: here KEDA builds the HPA and fails each read, so the words are in its event.
+	s = kedaWorker("", "")
+	s.ScaledObjects[0].Status.Conditions[0] = kube.Condition{Type: "Ready", Status: "False", Reason: "TriggerError", Message: "Triggers defined in ScaledObject are not working correctly"}
+	s.ScaledObjects[0].Spec.Triggers = []kube.ScaleTrigger{{Type: "cron", Metadata: map[string]string{"timezone": "Asia/Calcuta", "start": "0 8 * * 1-5", "end": "0 20 * * 1-5", "desiredReplicas": "4"}},
+		{Type: "cpu", Metadata: map[string]string{"value": "70"}}}
+	kedaSaid(s, "unable to load timezone: unknown time zone Asia/Calcuta")
+	f = only(t, Diagnose(s))
+	expect(t, f, "KD497", "ScaledObject shop/worker", "a trigger of ScaledObject worker names time zone Asia/Calcuta, which is no zone of the time zone database", "KEDA says: unable to load timezone: unknown time zone Asia/Calcuta")
+	if !strings.Contains(f.Fix, "Asia/Kolkata") || !strings.Contains(f.Evidence[0].What, "KEDAScalerFailed event") {
+		t.Errorf("fix %q evidence %+v", f.Fix, f.Evidence)
+	}
+	// A type KEDA has no scaler for.
+	s = kedaWorker("ScaledObjectCheckFailed", "failed to ensure HPA is correctly created for ScaledObject: no scaler found for type: redis-list")
+	expect(t, only(t, Diagnose(s)), "KD497", "ScaledObject shop/worker", "ScaledObject worker has a trigger of type redis-list, and KEDA has no scaler of that type")
+	// Any other setting KEDA cannot parse is quoted.
+	s = kedaWorker("ScaledObjectCheckFailed", `failed to ensure HPA is correctly created for ScaledObject: error parsing redis metadata: unable to set param "listLength" value "five": strconv.ParseInt: parsing "five": invalid syntax`)
+	expect(t, only(t, Diagnose(s)), "KD497", "ScaledObject shop/worker", "ScaledObject worker's redis trigger has settings KEDA cannot use", `parsing "five": invalid syntax`)
+}
