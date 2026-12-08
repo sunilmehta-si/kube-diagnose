@@ -52,6 +52,8 @@
 ### Fault suite
 - The suite's cluster runs KEDA v2.21.1, pinned by its manifest's checksum and its three images' digests, and waits
   for KEDA's webhook and its metrics API before it applies a scenario.
+- New scenarios, each named by no rule but its own:
+  - targets: keda-target-missing (KD490), keda-target-daemonset (KD491);
 
 ## [0.25.0] - 2026-12-07
 

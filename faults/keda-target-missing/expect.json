@@ -1,0 +1,17 @@
+{
+  "namespace": "kd-keda-target-missing",
+  "description": "ScaledObject api scales Deployment api-server, and the namespace's Deployment is api, so KEDA makes no HPA and api stays at the replicas it was applied with.",
+  "rule": "KD490",
+  "object": "ScaledObject/api",
+  "keywords": [
+    [
+      "api-server"
+    ],
+    [
+      "does not exist",
+      "no Deployment",
+      "not found",
+      "no such"
+    ]
+  ]
+}

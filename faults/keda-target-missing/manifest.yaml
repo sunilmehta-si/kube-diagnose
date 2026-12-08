@@ -1,0 +1,51 @@
+# ScaledObject api scales Deployment api-server, and the namespace's Deployment is api, so KEDA makes no HPA and api stays at the replicas it was applied with.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: kd-keda-target-missing
+
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: api
+  namespace: kd-keda-target-missing
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: api
+  template:
+    metadata:
+      labels:
+        app: api
+    spec:
+      containers:
+        - name: api
+          image: docker.io/library/busybox:1.37.0@sha256:a7dbc319b1438115a207e11930dc4bb3e643dcb3ec0bdd694bb36cd8fad289ec
+          command: ["sh", "-c", "echo api waits for jobs; sleep 3600"]
+          resources:
+            requests:
+              cpu: 10m
+              memory: 16Mi
+            limits:
+              memory: 64Mi
+---
+apiVersion: keda.sh/v1alpha1
+kind: ScaledObject
+metadata:
+  name: api
+  namespace: kd-keda-target-missing
+spec:
+  scaleTargetRef:
+    name: api-server  # the Deployment is api
+  minReplicaCount: 1
+  maxReplicaCount: 5
+  pollingInterval: 10
+  triggers:
+    - type: cron
+      metadata:
+        timezone: "Etc/UTC"
+        start: "0 0 * * *"
+        end: "0 1 * * *"
+        desiredReplicas: "3"
