@@ -73,8 +73,9 @@ func TestScaledObjectScalesAWorkloadThatDoesNotExist(t *testing.T) {
 	if !strings.Contains(f.Fix, "create Deployment consumer") {
 		t.Errorf("fix %q", f.Fix)
 	}
-	// Before KEDA has said anything, the namespace's own list is enough.
+	// Before KEDA has said anything, seconds after the object is made, the namespace's own list is enough.
 	s.ScaledObjects[0].Status.Conditions = nil
+	s.ScaledObjects[0].Metadata.CreationTimestamp = t0.Add(-30 * time.Second)
 	expect(t, only(t, Diagnose(s)), "KD490", "ScaledObject shop/worker", "namespace shop has no Deployment of that name")
 	// Deployments that could not be read: no claim that one is missing.
 	s.Gaps = []snapshot.Gap{{Resource: "deployments.apps", Error: "forbidden"}}
@@ -916,5 +917,94 @@ func TestHPAsThatKEDAMadeAreJudgedAsKEDAs(t *testing.T) {
 	expect(t, f, "KD177", "HorizontalPodAutoscaler shop/keda-hpa-worker", "the HPA is KEDA's, made for ScaledObject worker, whose maxReplicaCount is the limit")
 	if !strings.Contains(f.Fix, "Raise maxReplicaCount on ScaledObject worker") || !strings.Contains(f.Fix, "a change made to the HPA itself is undone") {
 		t.Errorf("fix %q", f.Fix)
+	}
+}
+
+// kedaUntended is ScaledObject worker as the API server holds it when no operator has reconciled it: no status.
+func kedaUntended() *snapshot.Snapshot {
+	s := kedaWorker("", "")
+	s.ScaledObjects[0].Status.Conditions = nil
+	s.ScaledObjects[0].Status.HPAName = ""
+	return s
+}
+
+// kedaOperator adds KEDA's namespace and, when phase is not "", its operator's pod.
+func kedaOperator(s *snapshot.Snapshot, phase string, ready bool) {
+	s.Namespaces = []string{"shop", "keda"}
+	s.NamespaceObjects = append(s.NamespaceObjects, kube.Namespace{Metadata: kube.ObjectMeta{Name: "shop"}}, kube.Namespace{Metadata: kube.ObjectMeta{Name: "keda"}})
+	if phase == "" {
+		return
+	}
+	p := kube.Pod{Metadata: kube.ObjectMeta{Name: "keda-operator-7d9c5b6f4-x2x8k", Namespace: "keda", Labels: map[string]string{"app": "keda-operator"}, CreationTimestamp: t0.Add(-time.Hour)}}
+	p.Status.Phase = phase
+	status := "False"
+	if ready {
+		status = "True"
+	}
+	p.Status.Conditions = []kube.Condition{{Type: "Ready", Status: status}}
+	s.Pods = append(s.Pods, p)
+}
+
+func TestScaledObjectThatKEDAHasNotPickedUp(t *testing.T) {
+	s := kedaUntended()
+	f := only(t, Diagnose(s))
+	if f.Rule != "KD506" || f.Object != (kube.Ref{Kind: "ScaledObject", Namespace: "shop", Name: "worker"}) || f.Severity != Warning {
+		t.Errorf("object %v, severity %v", f.Object, f.Severity)
+	}
+	for _, want := range []string{"created 30m0s ago", "no status", "Deployment worker stays at its 1 replicas"} {
+		if !strings.Contains(f.Cause, want) {
+			t.Errorf("cause lacks %q: %s", want, f.Cause)
+		}
+	}
+	if !strings.Contains(f.Fix, "WATCH_NAMESPACE") || !strings.Contains(f.Fix, "app=keda-operator") {
+		t.Errorf("fix: %s", f.Fix)
+	}
+
+	// The operator sets its conditions seconds after the object is made: a new one is not yet a finding.
+	s = kedaUntended()
+	s.ScaledObjects[0].Metadata.CreationTimestamp = t0.Add(-30 * time.Second)
+	if r := Diagnose(s); len(r.Findings) != 0 {
+		t.Errorf("a ScaledObject 30 seconds old: %+v", r.Findings)
+	}
+}
+
+func TestScaledObjectNotPickedUpSaysWhatTheOperatorDoes(t *testing.T) {
+	for _, tc := range []struct {
+		name, phase string
+		ready       bool
+		cause, fix  string
+	}{
+		{"operator watches other namespaces", "Running", true, "does not watch namespace shop", "Add shop to the operator's WATCH_NAMESPACE"},
+		{"operator down", "Pending", false, "KEDA's operator is not running: keda-operator-7d9c5b6f4-x2x8k (Pending, not ready)", "Get KEDA's operator running"},
+		{"no operator", "", false, "namespace keda has no operator pod", "Install KEDA's operator"},
+	} {
+		s := kedaUntended()
+		kedaOperator(s, tc.phase, tc.ready)
+		var f *Finding
+		r := Diagnose(s)
+		for i := range r.Findings {
+			if r.Findings[i].Rule == "KD506" {
+				f = &r.Findings[i]
+			}
+		}
+		if f == nil {
+			t.Errorf("%s: no KD506 in %+v", tc.name, r.Findings)
+			continue
+		}
+		if !strings.Contains(f.Cause, tc.cause) || !strings.Contains(f.Fix, tc.fix) {
+			t.Errorf("%s: cause %q, fix %q", tc.name, f.Cause, f.Fix)
+		}
+	}
+}
+
+func TestScaledJobThatKEDAHasNotPickedUp(t *testing.T) {
+	s := snap()
+	var sj kube.ScaledJob
+	sj.Metadata = kube.ObjectMeta{Name: "resize", Namespace: "shop", CreationTimestamp: t0.Add(-10 * time.Minute)}
+	sj.Spec.Triggers = []kube.ScaleTrigger{{Type: "redis", Metadata: map[string]string{"address": "redis.internal.example.com:6379", "listName": "jobs"}}}
+	s.ScaledJobs = []kube.ScaledJob{sj}
+	f := only(t, Diagnose(s))
+	if f.Rule != "KD506" || f.Title != "KEDA has not picked up the ScaledJob" || !strings.Contains(f.Cause, "no Job is started") {
+		t.Errorf("title %q, cause %q", f.Title, f.Cause)
 	}
 }

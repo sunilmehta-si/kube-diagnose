@@ -7,6 +7,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/sunilmehta-si/kube-diagnose/internal/kube"
 )
@@ -38,6 +39,7 @@ type scaled struct {
 
 // kedaRules are tried in order on each ScaledObject and ScaledJob; the first that applies is its finding.
 var kedaRules = []func(*scaled) *Finding{
+	untended,
 	scaleTargetMissing,
 	scaleTargetNotScalable,
 	scaleTargetHasHPA,
@@ -165,6 +167,79 @@ func (k *scaled) finding(rule, title string, sev Severity, cause, fix string, mo
 		f.Affects = []kube.Ref{k.target.Ref()}
 	}
 	return f
+}
+
+// kedaPickedUpAfter is how old a ScaledObject without a status must be before that is a finding. KEDA's operator
+// writes its conditions on the first pass, seconds after the object is created.
+const kedaPickedUpAfter = 2 * time.Minute
+
+// untended is KD506: KEDA has written no condition on the object, minutes after it was created. The operator sets
+// all of them (Ready, Active, Fallback, Paused) on its first pass, whatever it finds, so it has not seen the object:
+// it is not running, or it watches other namespaces. Nothing else on the object means anything until it has.
+func untended(k *scaled) *Finding {
+	created := k.created()
+	if len(k.conds) > 0 || created.IsZero() || k.ix.s.CollectedAt.Sub(created) < kedaPickedUpAfter {
+		return nil
+	}
+	age := k.ix.s.CollectedAt.Sub(created).Round(time.Minute)
+	res := resScaledObject
+	if k.sj != nil {
+		res = resScaledJob
+	}
+	cause := fmt.Sprintf("%s was created %s ago and KEDA has written no status on it. KEDA's operator sets the object's conditions on its first pass, within seconds and whatever it finds, so the operator has not seen the %s and scales nothing for it: %s",
+		k.name(), age, k.obj.Kind, k.unscaled())
+	fix := "Check that KEDA's operator runs: kubectl get pods -A -l app=keda-operator. If it does, read its WATCH_NAMESPACE variable, which limits it to the namespaces it lists (empty means all), and its log for this " + k.obj.Kind + "."
+	ev := []Evidence{{Object: k.obj, What: fmt.Sprintf("%s has no status.conditions, %s after its creation", k.name(), age), Command: cmdGet(res, k.ns, k.obj.Name, `{.status}`)}}
+	if ns, _, known := k.kedaNamespace(); known && k.ix.nsRead(ns) {
+		var ready, not []string
+		for _, p := range k.ix.s.Pods {
+			if p.Metadata.Namespace != ns || p.Metadata.Labels["app"] != "keda-operator" {
+				continue
+			}
+			if p.Ready() {
+				ready = append(ready, p.Metadata.Name)
+			} else {
+				not = append(not, p.Metadata.Name+" ("+p.Status.Phase+", not ready)")
+			}
+		}
+		sort.Strings(not)
+		podsEv := Evidence{Object: kube.Ref{Kind: "Pod", Namespace: ns, Name: "*"}, Command: "kubectl get pods -n " + ns + " -l app=keda-operator"}
+		switch {
+		case len(ready) > 0:
+			cause += "; KEDA's operator is running, so it does not watch namespace " + k.ns
+			fix = "Add " + k.ns + " to the operator's WATCH_NAMESPACE (kubectl get deployment keda-operator -n " + ns + " -o jsonpath='{.spec.template.spec.containers[0].env}'), or empty it to watch every namespace; the operator's log says what it watches when it starts."
+			podsEv.What = "KEDA's operator is ready: " + strings.Join(ready, ", ")
+		case len(not) > 0:
+			cause += "; KEDA's operator is not running: " + strings.Join(not, ", ")
+			fix = "Get KEDA's operator running: the finding on its pod says what stops it (kubectl describe pod -n " + ns + " -l app=keda-operator). It takes up the " + k.obj.Kind + " once it is back."
+			podsEv.What = "KEDA's operator has no ready pod: " + strings.Join(not, ", ")
+		default:
+			cause += "; namespace " + ns + " has no operator pod, though the cluster serves KEDA's API: the CustomResourceDefinitions are installed and the operator is not"
+			fix = "Install KEDA's operator (its manifests put Deployment keda-operator in " + ns + "), or, if it runs in another namespace, check its pods there."
+			podsEv.What = "no pod labelled app=keda-operator in " + ns
+		}
+		ev = append(ev, podsEv)
+	}
+	return k.finding("KD506", "KEDA has not picked up the "+k.obj.Kind, Warning, cause, fix, ev...)
+}
+
+// created is when the object was made.
+func (k *scaled) created() time.Time {
+	if k.so != nil {
+		return k.so.Metadata.CreationTimestamp
+	}
+	return k.sj.Metadata.CreationTimestamp
+}
+
+// unscaled says what follows for the workload when nothing scales it, to end a cause with.
+func (k *scaled) unscaled() string {
+	if k.so == nil {
+		return "no Job is started, whatever its triggers read"
+	}
+	if k.target != nil {
+		return fmt.Sprintf("%s stays at its %d replicas, whatever its triggers read", k.scales(), k.target.Desired())
+	}
+	return k.scales() + " stays as it is, whatever its triggers read"
 }
 
 // workloadResource is the resource kubectl lists a workload kind under, for the kinds the snapshot holds.

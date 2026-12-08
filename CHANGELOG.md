@@ -39,6 +39,8 @@
     KEDA (KD501);
   - any other failure KEDA reports on a trigger, quoted, with a Service behind the trigger's address that has no
     ready pods named when that is why (KD502);
+  - a ScaledObject or ScaledJob that KEDA's operator has not picked up, minutes after its creation: the operator is
+    down, not installed, or watches other namespaces (KD506);
 
 ### Changed
 - The HPA rules know the HPAs KEDA makes. One at zero replicas is no longer reported as switched off (KD290): KEDA
@@ -52,14 +54,14 @@
 ### Fault suite
 - The suite's cluster runs KEDA v2.21.1, pinned by its manifest's checksum and its three images' digests, and waits
   for KEDA's webhook and its metrics API before it applies a scenario.
-- New scenarios, each named by no rule but its own:
+- New scenarios:
   - targets: keda-target-missing (KD490), keda-target-daemonset (KD491);
-  - credentials: keda-auth-missing (KD492), keda-auth-secret-missing and keda-auth-key-missing (KD493), keda-env-
-    missing (KD494), keda-source-wrong-password (KD496);
-  - sources KEDA cannot reach: keda-source-service-missing and keda-source-namespace-missing (KD495), keda-source-
-    short-name (KD503), keda-source-port (KD504), keda-source-behind-policy (KD505);
-  - settings and answers: keda-cron-timezone and keda-trigger-setting-missing (KD497), keda-prometheus-empty, keda-
-    metrics-api-not-found and keda-fallback-running (KD498);
+  - credentials: keda-auth-missing (KD492), keda-auth-secret-missing and keda-auth-key-missing (KD493),
+    keda-env-missing (KD494), keda-source-wrong-password (KD496);
+  - sources KEDA cannot reach: keda-source-service-missing and keda-source-namespace-missing (KD495),
+    keda-source-short-name (KD503), keda-source-port (KD504), keda-source-behind-policy (KD505);
+  - settings and answers: keda-cron-timezone and keda-trigger-setting-missing (KD497), keda-prometheus-empty,
+    keda-metrics-api-not-found and keda-fallback-running (KD498);
   - held at zero: keda-scaled-to-zero (KD499), keda-paused-at-zero (KD500);
   - a ScaledJob: keda-scaledjob-auth-missing (KD492).
 
