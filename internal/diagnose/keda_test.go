@@ -441,14 +441,20 @@ func TestHostOfAnAddress(t *testing.T) {
 }
 
 func TestTriggerNamesAServiceByItsShortName(t *testing.T) {
-	s := kedaWorker("ScaledObjectCheckFailed", "failed to ensure HPA is correctly created for ScaledObject: connection to redis failed: dial tcp: lookup redis on 10.96.0.10:53: no such host")
-	s.ScaledObjects[0].Spec.Triggers[0].Metadata["address"] = "redis:6379"
-	f := only(t, Diagnose(s))
-	expect(t, f, "KD503", "ScaledObject shop/worker", "ScaledObject worker's redis trigger reads redis:6379 (address), the short name of Service redis.", "KEDA's operator, which reads the trigger, runs in its own namespace, not in shop, so its lookup finds nothing",
-		"KEDA says: connection to redis failed: dial tcp: lookup redis on 10.96.0.10:53: no such host")
-	if f.Fix != "Write the Service's full name in address: redis.shop.svc.cluster.local:6379." || f.Evidence[1].Command != "kubectl get service redis -n shop" {
-		t.Errorf("fix %q evidence %+v", f.Fix, f.Evidence)
+	// KEDA v2.21.1's words, from the fault suite's cluster: CoreDNS answers a one-label name it cannot place with
+	// SERVFAIL, which Go's resolver reports as "server misbehaving". Other resolvers say "no such host".
+	for _, dns := range []string{"server misbehaving", "no such host"} {
+		s := kedaWorker("ScaledObjectCheckFailed", "failed to ensure HPA is correctly created for ScaledObject: connection to redis failed: dial tcp: lookup redis on 10.96.0.10:53: "+dns)
+		s.ScaledObjects[0].Spec.Triggers[0].Metadata["address"] = "redis:6379"
+		f := only(t, Diagnose(s))
+		expect(t, f, "KD503", "ScaledObject shop/worker", "ScaledObject worker's redis trigger reads redis:6379 (address), the short name of Service redis.", "KEDA's operator, which reads the trigger, runs in its own namespace, not in shop, so its lookup finds nothing",
+			"KEDA says: connection to redis failed: dial tcp: lookup redis on 10.96.0.10:53: "+dns)
+		if f.Fix != "Write the Service's full name in address: redis.shop.svc.cluster.local:6379." || f.Evidence[1].Command != "kubectl get service redis -n shop" {
+			t.Errorf("fix %q evidence %+v", f.Fix, f.Evidence)
+		}
 	}
+	s := kedaWorker("ScaledObjectCheckFailed", "failed to ensure HPA is correctly created for ScaledObject: connection to redis failed: dial tcp: lookup redis on 10.96.0.10:53: server misbehaving")
+	s.ScaledObjects[0].Spec.Triggers[0].Metadata["address"] = "redis:6379"
 	// No Service of that name beside the ScaledObject: the short name is not this fault.
 	s.Services = nil
 	for _, f := range Diagnose(s).Findings {
@@ -554,6 +560,7 @@ func TestTriggerSourceAnswersWithNothingToScaleOn(t *testing.T) {
 }
 
 func TestTriggerReadsAPortItsServiceDoesNotExpose(t *testing.T) {
+	// KEDA v2.21.1's words, from the fault suite's cluster: a cluster IP drops what comes for a port it does not have.
 	s := kedaWorker("ScaledObjectCheckFailed", "failed to ensure HPA is correctly created for ScaledObject: connection to redis failed: dial tcp 10.96.14.2:6380: i/o timeout")
 	s.Services[0].Spec.Type, s.Services[0].Spec.ExternalName, s.Services[0].Spec.ClusterIP = "", "", "10.96.14.2"
 	s.Services[0].Spec.Ports = []kube.ServicePort{{Port: 6379, TargetPort: kube.IntOrString{Int: 6380}}}
@@ -618,6 +625,7 @@ func TestPortOfAnAddress(t *testing.T) {
 }
 
 func TestNetworkPolicyKeepsKEDAFromTheTriggersSource(t *testing.T) {
+	// KEDA v2.21.1's words, from the fault suite's cluster: the same timeout as for a port the Service does not have.
 	s := kedaWorker("ScaledObjectCheckFailed", "failed to ensure HPA is correctly created for ScaledObject: connection to redis failed: dial tcp 10.96.14.2:6379: i/o timeout")
 	s.Services[0].Spec.Type, s.Services[0].Spec.ExternalName, s.Services[0].Spec.ClusterIP = "", "", "10.96.14.2"
 	s.Services[0].Spec.Selector = map[string]string{"app": "redis"}
