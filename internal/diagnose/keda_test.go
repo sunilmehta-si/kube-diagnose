@@ -438,3 +438,27 @@ func TestHostOfAnAddress(t *testing.T) {
 		}
 	}
 }
+
+func TestTriggerNamesAServiceByItsShortName(t *testing.T) {
+	s := kedaWorker("ScaledObjectCheckFailed", "failed to ensure HPA is correctly created for ScaledObject: connection to redis failed: dial tcp: lookup redis on 10.96.0.10:53: no such host")
+	s.ScaledObjects[0].Spec.Triggers[0].Metadata["address"] = "redis:6379"
+	f := only(t, Diagnose(s))
+	expect(t, f, "KD503", "ScaledObject shop/worker", "ScaledObject worker's redis trigger reads redis:6379 (address), the short name of Service redis.", "KEDA's operator, which reads the trigger, runs in its own namespace, not in shop, so its lookup finds nothing",
+		"KEDA says: connection to redis failed: dial tcp: lookup redis on 10.96.0.10:53: no such host")
+	if f.Fix != "Write the Service's full name in address: redis.shop.svc.cluster.local:6379." || f.Evidence[1].Command != "kubectl get service redis -n shop" {
+		t.Errorf("fix %q evidence %+v", f.Fix, f.Evidence)
+	}
+	// No Service of that name beside the ScaledObject: the short name is not this fault.
+	s.Services = nil
+	for _, f := range Diagnose(s).Findings {
+		if f.Rule == "KD503" {
+			t.Errorf("KD503 without the Service: %s", f.Cause)
+		}
+	}
+	// KEDA reaches the name (a Service of that name is in its own namespace too): nothing to say.
+	s = kedaWorker("", "")
+	s.ScaledObjects[0].Spec.Triggers[0].Metadata["address"] = "redis:6379"
+	if r := Diagnose(s); len(r.Findings) != 0 {
+		t.Errorf("findings %+v", r.Findings)
+	}
+}

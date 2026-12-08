@@ -44,6 +44,7 @@ var kedaRules = []func(*scaled) *Finding{
 	triggerEnvMissing,
 	triggerSettingsInvalid,
 	triggerSourceMissing,
+	triggerSourceShortName,
 }
 
 // kedaFindings reports the ScaledObjects and ScaledJobs that KEDA cannot scale, and those it holds where their
@@ -738,6 +739,32 @@ func triggerSourceMissing(k *scaled) *Finding {
 		}
 		return k.finding("KD495", title, Warning, k.andSaid(cause), fix,
 			Evidence{Object: kube.Ref{Kind: "Service", Namespace: ns, Name: svc}, What: what, Command: "kubectl get services" + nsFlag(ns)})
+	}
+	return nil
+}
+
+// triggerSourceShortName is KD503: a trigger's address is a Service's short name (redis:6379), or its name and
+// namespace without the svc suffix's search path in reach. KEDA's operator resolves names from its own namespace,
+// so the short name of a Service of the ScaledObject's namespace resolves to nothing, though the workload beside
+// the ScaledObject reaches the Service by that very name.
+func triggerSourceShortName(k *scaled) *Finding {
+	if !strings.Contains(k.said, "no such host") && !strings.Contains(k.said, "server misbehaving") {
+		return nil
+	}
+	for _, h := range k.hosts() {
+		if strings.Contains(h.host, ".") || !strings.Contains(k.said, "lookup "+h.host+" ") && !strings.Contains(k.said, "lookup "+h.host+":") {
+			continue
+		}
+		exists, known := k.ix.serviceExists(k.ns, h.host)
+		if !known || !exists {
+			continue
+		}
+		full := h.host + "." + k.ns + ".svc.cluster.local"
+		cause := fmt.Sprintf("%s's %s reads %s (%s), the short name of Service %s. A short name resolves in the namespace of the pod that looks it up, and KEDA's operator, which reads the trigger, runs in its own namespace, not in %s, so its lookup finds nothing",
+			k.name(), triggerName(h.trigger), h.value, h.setting, h.host, k.ns)
+		fix := fmt.Sprintf("Write the Service's full name in %s: %s.", h.setting, strings.Replace(h.value, h.host, full, 1))
+		return k.finding("KD503", "Trigger names a Service by its short name, which KEDA resolves in its own namespace", Warning, k.andSaid(cause), fix,
+			Evidence{Object: kube.Ref{Kind: "Service", Namespace: k.ns, Name: h.host}, What: fmt.Sprintf("Service %s is in namespace %s: its full name is %s", h.host, k.ns, full), Command: "kubectl get service " + h.host + nsFlag(k.ns)})
 	}
 	return nil
 }

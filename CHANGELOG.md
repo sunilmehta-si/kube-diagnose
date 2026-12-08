@@ -21,6 +21,8 @@
     does not parse, a time zone is no zone, or the type is no scaler (KD497);
   - a trigger whose address is the DNS name of a Service that does not exist, or of one in a namespace the cluster
     does not have (KD495);
+  - a trigger that names a Service of its namespace by its short name, which KEDA's operator resolves in its own
+    namespace (KD503);
 
 ### Changed
 - `--redact` covers KEDA's objects: the names of ScaledObjects, ScaledJobs, TriggerAuthentications and the Secrets
