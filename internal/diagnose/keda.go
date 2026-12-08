@@ -45,6 +45,7 @@ var kedaRules = []func(*scaled) *Finding{
 	triggerSettingsInvalid,
 	triggerSourceMissing,
 	triggerSourceShortName,
+	triggerCredentialsRefused,
 }
 
 // kedaFindings reports the ScaledObjects and ScaledJobs that KEDA cannot scale, and those it holds where their
@@ -767,4 +768,74 @@ func triggerSourceShortName(k *scaled) *Finding {
 			Evidence{Object: kube.Ref{Kind: "Service", Namespace: k.ns, Name: h.host}, What: fmt.Sprintf("Service %s is in namespace %s: its full name is %s", h.host, k.ns, full), Command: "kubectl get service " + h.host + nsFlag(k.ns)})
 	}
 	return nil
+}
+
+// What a trigger's source says when it turns KEDA's login away: Redis, PostgreSQL, MySQL, RabbitMQ, Kafka's SASL,
+// an HTTP API, a cloud's API.
+var (
+	reKedaNoLogin = regexp.MustCompile(`NOAUTH|Authentication required|no password supplied|credentials? (?:are |is )?(?:missing|required)|NoCredentialProviders|no valid credential`)
+	reKedaRefused = regexp.MustCompile(`WRONGPASS|invalid username-password|(?i:authentication failed|password authentication|access denied|login failed|invalid credentials|not authorized|unauthorized)|ACCESS_REFUSED|SASL|` +
+		`AccessDenied|InvalidClientTokenId|SignatureDoesNotMatch|ExpiredToken|\b(?:returned|status(?: code)?:?|code) 40[13]\b|\b401 Unauthorized|\b403 Forbidden`)
+)
+
+// credentialSource says where a trigger's credentials come from, for a cause: the keys its TriggerAuthentication
+// reads, the variables its ...FromEnv settings name. "" when it gives none.
+func (k *scaled) credentialSource(t kube.ScaleTrigger) string {
+	var parts []string
+	if auth, _ := k.authOf(t); auth != nil {
+		for _, ref := range auth.Spec.SecretTargetRef {
+			parts = append(parts, fmt.Sprintf("%s from key %s of Secret %s", ref.Parameter, ref.Key, ref.Name))
+		}
+		for _, e := range auth.Spec.Env {
+			parts = append(parts, fmt.Sprintf("%s from variable %s of the workload's container", e.Parameter, e.Name))
+		}
+		if auth.Spec.PodIdentity != nil && auth.Spec.PodIdentity.Provider != "" && auth.Spec.PodIdentity.Provider != "none" {
+			parts = append(parts, fmt.Sprintf("the %s identity of KEDA's own pod", auth.Spec.PodIdentity.Provider))
+		}
+		if len(parts) > 0 {
+			return strings.Join(parts, ", ") + ", through " + t.AuthKind() + " " + auth.Metadata.Name
+		}
+	}
+	keys := make([]string, 0, len(t.Metadata))
+	for key := range t.Metadata {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		if param, isEnv := strings.CutSuffix(key, "FromEnv"); isEnv {
+			parts = append(parts, fmt.Sprintf("%s from variable %s of the workload's container", param, t.Metadata[key]))
+		}
+	}
+	return strings.Join(parts, ", ")
+}
+
+// triggerCredentialsRefused is KD496: the trigger's source answers KEDA and turns its login away: the password is
+// not the server's, or the trigger gives none where the server requires one. Where the credentials come from is
+// said, since that is where the fix goes.
+func triggerCredentialsRefused(k *scaled) *Finding {
+	none, refused := reKedaNoLogin.MatchString(k.said), reKedaRefused.MatchString(k.said)
+	if !none && !refused {
+		return nil
+	}
+	const title = "Trigger's source refuses KEDA's credentials"
+	t, known := k.blamed()
+	from := ""
+	if known {
+		from = k.credentialSource(t)
+	}
+	var ev []Evidence
+	if auth, _ := k.authOf(t); known && auth != nil {
+		ev = append(ev, Evidence{Object: kube.Ref{Kind: t.AuthKind(), Namespace: auth.Metadata.Namespace, Name: auth.Metadata.Name}, What: "where the trigger's credentials come from",
+			Command: cmdGet(map[bool]string{true: resClusterTriggerAuth, false: resTriggerAuth}[t.AuthKind() == "ClusterTriggerAuthentication"], auth.Metadata.Namespace, auth.Metadata.Name, "{.spec}")})
+	}
+	switch {
+	case none && from == "" && known:
+		cause := fmt.Sprintf("The server %s reads requires a login, and the trigger gives KEDA no credentials (it has no authenticationRef and no ...FromEnv setting), so KEDA cannot read what it scales on", k.itsTrigger())
+		return k.finding("KD496", title, Warning, k.andSaid(cause), "Give the trigger the server's credentials: a TriggerAuthentication that reads them from a Secret, named in the trigger's authenticationRef, or a ...FromEnv setting that names the variable of the workload's container that holds them.", ev...)
+	case from != "":
+		cause := fmt.Sprintf("The server %s reads refuses the credentials KEDA logs in with, so KEDA cannot read what it scales on; the trigger takes %s", k.itsTrigger(), from)
+		return k.finding("KD496", title, Warning, k.andSaid(cause), "Put the credentials the server accepts where the trigger takes them from, or point the trigger at the Secret the server's own clients use; KEDA reads them again at its next poll. If the password was rotated, the copy the trigger reads was left behind.", ev...)
+	}
+	cause := fmt.Sprintf("The server %s reads refuses KEDA's login, so KEDA cannot read what it scales on", k.itsTrigger())
+	return k.finding("KD496", title, Warning, k.andSaid(cause), "Check the credentials each trigger gives (its authenticationRef's TriggerAuthentication, its ...FromEnv settings) against what the server accepts.", ev...)
 }

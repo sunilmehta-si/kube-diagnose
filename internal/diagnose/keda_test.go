@@ -462,3 +462,42 @@ func TestTriggerNamesAServiceByItsShortName(t *testing.T) {
 		t.Errorf("findings %+v", r.Findings)
 	}
 }
+
+func TestTriggerSourceRefusesKEDAsCredentials(t *testing.T) {
+	// A wrong password: KEDA v2.21.1's words, from the fault suite's cluster.
+	s := kedaWorker("ScaledObjectCheckFailed", "failed to ensure HPA is correctly created for ScaledObject: connection to redis failed: WRONGPASS invalid username-password pair or user is disabled.")
+	kedaAuth(s, "redis-auth", "redis-auth")
+	f := only(t, Diagnose(s))
+	expect(t, f, "KD496", "ScaledObject shop/worker", "The server ScaledObject worker's redis trigger reads refuses the credentials KEDA logs in with, so KEDA cannot read what it scales on; the trigger takes password from key password of Secret redis, through TriggerAuthentication redis-auth",
+		"KEDA says: connection to redis failed: WRONGPASS invalid username-password pair or user is disabled")
+	if !strings.Contains(f.Fix, "If the password was rotated") || len(f.Evidence) != 2 || !strings.Contains(f.Evidence[1].Command, "kubectl get triggerauthentications.keda.sh redis-auth -n shop") {
+		t.Errorf("fix %q evidence %+v", f.Fix, f.Evidence)
+	}
+	// No credentials at all, where the server wants some.
+	s = kedaWorker("ScaledObjectCheckFailed", kedaNoAuth)
+	f = only(t, Diagnose(s))
+	expect(t, f, "KD496", "ScaledObject shop/worker", "The server ScaledObject worker's redis trigger reads requires a login, and the trigger gives KEDA no credentials (it has no authenticationRef and no ...FromEnv setting)")
+	if !strings.Contains(f.Fix, "a TriggerAuthentication that reads them from a Secret") {
+		t.Errorf("fix %q", f.Fix)
+	}
+	// From a variable of the container, which is set, and the server still refuses.
+	s.ScaledObjects[0].Spec.Triggers[0].Metadata["passwordFromEnv"] = "REDIS_PASSWORD"
+	s.Workloads[0].Spec.Template.Spec.Containers = []kube.Container{{Name: "worker", Env: []kube.EnvVar{{Name: "REDIS_PASSWORD", Value: "x"}}}}
+	expect(t, only(t, Diagnose(s)), "KD496", "ScaledObject shop/worker", "refuses the credentials KEDA logs in with", "the trigger takes password from variable REDIS_PASSWORD of the workload's container")
+	// An HTTP source that answers 401, in an event, with two triggers of which the error names one.
+	s = kedaWorker("", "")
+	s.ScaledObjects[0].Status.Conditions[0] = kube.Condition{Type: "Ready", Status: "False", Reason: "TriggerError", Message: "Triggers defined in ScaledObject are not working correctly"}
+	s.ScaledObjects[0].Spec.Triggers = append(s.ScaledObjects[0].Spec.Triggers, kube.ScaleTrigger{Type: "metrics-api", Metadata: map[string]string{"url": "https://stats.example.com/queue", "valueLocation": "length", "targetValue": "10"}})
+	kedaSaid(s, "error requesting metrics endpoint: /queue: api returned 401")
+	f = only(t, Diagnose(s))
+	expect(t, f, "KD496", "ScaledObject shop/worker", "The server a trigger of ScaledObject worker reads refuses KEDA's login", "KEDA says: error requesting metrics endpoint: /queue: api returned 401")
+	// Other answers are not refusals: a 404, a port number that has 401 in it.
+	for _, said := range []string{"error requesting metrics endpoint: /queue: api returned 404", "dial tcp 10.0.4.1:4010: connect: connection refused"} {
+		s.Events[0].Message = said
+		for _, f := range Diagnose(s).Findings {
+			if f.Rule == "KD496" {
+				t.Errorf("%q read as a refused login: %s", said, f.Cause)
+			}
+		}
+	}
+}

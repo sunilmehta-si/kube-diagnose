@@ -23,6 +23,8 @@
     does not have (KD495);
   - a trigger that names a Service of its namespace by its short name, which KEDA's operator resolves in its own
     namespace (KD503);
+  - a trigger whose source refuses KEDA's login, with where the trigger takes its credentials from, or that it gives
+    none (KD496);
 
 ### Changed
 - `--redact` covers KEDA's objects: the names of ScaledObjects, ScaledJobs, TriggerAuthentications and the Secrets
