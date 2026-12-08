@@ -17,8 +17,12 @@ func TestRedactRemovesIdentifiersAndKeepsShape(t *testing.T) {
 	if len(paths) < 20 {
 		t.Fatalf("recorded snapshots: %d", len(paths))
 	}
-	// One subtest per recording, side by side: under the race detector the recordings one after another
-	// took most of the ten minutes a package gets.
+	// The race detector makes a recording some forty times slower to read and redact, and all of them took the ten
+	// minutes a package gets. make test's pass with the detector is -short and reads one in eight; its pass without
+	// reads every one.
+	if testing.Short() {
+		paths = oneInEight(paths)
+	}
 	for _, path := range paths {
 		name := filepath.Base(path)
 		t.Run(name, func(t *testing.T) {
@@ -64,6 +68,14 @@ func TestRedactRemovesIdentifiersAndKeepsShape(t *testing.T) {
 			}
 		})
 	}
+}
+
+func oneInEight(paths []string) []string {
+	var some []string
+	for i := 0; i < len(paths); i += 8 {
+		some = append(some, paths[i])
+	}
+	return some
 }
 
 func TestRedactKeepsTokensWhole(t *testing.T) {

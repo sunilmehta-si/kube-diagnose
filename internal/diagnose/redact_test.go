@@ -11,6 +11,15 @@ import (
 // yields the same rules, kinds and severities as the original without its logs (redaction removes logs).
 func TestRedactedSnapshotsDiagnoseTheSame(t *testing.T) {
 	paths, _ := filepath.Glob("../../testdata/faults/*.snapshot.json.gz")
+	// As in the snapshot package's test: one recording in eight under make test's -short pass with the race detector,
+	// every one in its pass without.
+	if testing.Short() {
+		var some []string
+		for i := 0; i < len(paths); i += 8 {
+			some = append(some, paths[i])
+		}
+		paths = some
+	}
 	for _, path := range paths {
 		name := filepath.Base(path)
 		t.Run(name, func(t *testing.T) {
