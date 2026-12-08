@@ -29,6 +29,8 @@
     answer without a number at valueLocation (KD498);
   - a trigger that reads a port its Service does not expose, with the Service's ports and the address to write
     (KD504);
+  - a trigger whose source sits behind a NetworkPolicy that admits no traffic from KEDA's namespace, with the ingress
+    rule to add (KD505);
 
 ### Changed
 - `--redact` covers KEDA's objects: the names of ScaledObjects, ScaledJobs, TriggerAuthentications and the Secrets

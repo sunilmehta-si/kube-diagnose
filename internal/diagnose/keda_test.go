@@ -615,3 +615,70 @@ func TestPortOfAnAddress(t *testing.T) {
 		}
 	}
 }
+
+func TestNetworkPolicyKeepsKEDAFromTheTriggersSource(t *testing.T) {
+	s := kedaWorker("ScaledObjectCheckFailed", "failed to ensure HPA is correctly created for ScaledObject: connection to redis failed: dial tcp 10.96.14.2:6379: i/o timeout")
+	s.Services[0].Spec.Type, s.Services[0].Spec.ExternalName, s.Services[0].Spec.ClusterIP = "", "", "10.96.14.2"
+	s.Services[0].Spec.Selector = map[string]string{"app": "redis"}
+	s.Services[0].Spec.Ports = []kube.ServicePort{{Port: 6379, TargetPort: kube.IntOrString{Int: 6379}}}
+	redis := pod("redis-0", "")
+	redis.Metadata.Labels = map[string]string{"app": "redis"}
+	redis.Spec.Containers[0].Ports = []kube.ContainerPort{{ContainerPort: 6379}}
+	s.Pods = []kube.Pod{redis}
+	var np kube.NetworkPolicy
+	np.Metadata = kube.ObjectMeta{Name: "redis-clients", Namespace: "shop"}
+	np.Spec.PodSelector = kube.LabelSelector{MatchLabels: map[string]string{"app": "redis"}}
+	np.Spec.PolicyTypes = []string{"Ingress"}
+	np.Spec.Ingress = []kube.NetworkPolicyRule{{From: []kube.NetworkPolicyPeer{{PodSelector: &kube.LabelSelector{MatchLabels: map[string]string{"app": "worker"}}}}}}
+	s.NetworkPolicies = []kube.NetworkPolicy{np}
+	s.NamespaceObjects = []kube.Namespace{{Metadata: kube.ObjectMeta{Name: "shop", Labels: map[string]string{"kubernetes.io/metadata.name": "shop"}}},
+		{Metadata: kube.ObjectMeta{Name: "keda", Labels: map[string]string{"kubernetes.io/metadata.name": "keda"}}}}
+	find := func() *Finding {
+		for _, f := range Diagnose(s).Findings {
+			if f.Rule == "KD505" {
+				return &f
+			}
+		}
+		return nil
+	}
+	f := find()
+	if f == nil {
+		t.Fatalf("no KD505 in %+v", Diagnose(s).Findings)
+	}
+	expect(t, *f, "KD505", "ScaledObject shop/worker", "ScaledObject worker's redis trigger reads redis.shop.svc.cluster.local:6379 (address), and NetworkPolicy redis-clients admits to the pods of Service redis no traffic from another namespace.",
+		"KEDA's operator, which does the reading, runs in namespace keda, so its connection is dropped", "KEDA says: connection to redis failed: dial tcp 10.96.14.2:6379: i/o timeout")
+	if !strings.Contains(f.Fix, "kubernetes.io/metadata.name: keda") || !strings.Contains(f.Fix, "on port 6379") || !strings.Contains(f.Evidence[1].Command, "kubectl get networkpolicy redis-clients -n shop") {
+		t.Errorf("fix %q evidence %+v", f.Fix, f.Evidence)
+	}
+	// A rule that admits KEDA's namespace, one that admits every namespace, and an ipBlock, which may cover the
+	// operator: no block is claimed.
+	for _, peer := range []kube.NetworkPolicyPeer{
+		{NamespaceSelector: &kube.LabelSelector{MatchLabels: map[string]string{"kubernetes.io/metadata.name": "keda"}}},
+		{NamespaceSelector: &kube.LabelSelector{}},
+		{IPBlock: &kube.IPBlock{CIDR: "10.0.0.0/8"}},
+	} {
+		s.NetworkPolicies[0].Spec.Ingress = []kube.NetworkPolicyRule{{From: []kube.NetworkPolicyPeer{peer}}}
+		if f := find(); f != nil {
+			t.Errorf("KD505 though %+v admits KEDA: %s", peer, f.Cause)
+		}
+	}
+	// A namespace selector that does not match KEDA's namespace, and a deny-all policy, are blocks.
+	s.NetworkPolicies[0].Spec.Ingress = []kube.NetworkPolicyRule{{From: []kube.NetworkPolicyPeer{{NamespaceSelector: &kube.LabelSelector{MatchLabels: map[string]string{"team": "shop"}}}}}}
+	if find() == nil {
+		t.Errorf("no KD505 for a selector that does not match KEDA's namespace")
+	}
+	s.NetworkPolicies[0].Spec.Ingress = nil
+	if find() == nil {
+		t.Errorf("no KD505 for a deny-all policy")
+	}
+	// The rule admits KEDA's namespace on another port only.
+	s.NetworkPolicies[0].Spec.Ingress = []kube.NetworkPolicyRule{{From: []kube.NetworkPolicyPeer{{NamespaceSelector: &kube.LabelSelector{}}}, Ports: []kube.NetworkPolicyPort{{Port: &kube.IntOrString{Int: 9121}}}}}
+	if find() == nil {
+		t.Errorf("no KD505 for a rule on another port")
+	}
+	// KEDA is refused, not left without an answer: a policy drops, it does not refuse.
+	s.ScaledObjects[0].Status.Conditions[0].Message = "failed to ensure HPA is correctly created for ScaledObject: connection to redis failed: dial tcp 10.96.14.2:6379: connect: connection refused"
+	if f := find(); f != nil {
+		t.Errorf("KD505 for a refused connection: %s", f.Cause)
+	}
+}

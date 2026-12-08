@@ -47,6 +47,7 @@ var kedaRules = []func(*scaled) *Finding{
 	triggerSourceMissing,
 	triggerSourceShortName,
 	triggerSourcePort,
+	triggerSourceBehindPolicy,
 	triggerCredentialsRefused,
 	triggerSourceAnswersNothing,
 }
@@ -1007,6 +1008,103 @@ func triggerSourcePort(k *scaled) *Finding {
 		}
 		return k.finding("KD504", "Trigger reads a port its Service does not expose", Warning, k.andSaid(cause), fix,
 			Evidence{Object: svc.Ref(), What: fmt.Sprintf("Service %s %s", svc.Metadata.Name, has), Command: cmdGet("service", svc.Metadata.Namespace, svc.Metadata.Name, "{.spec.ports}")})
+	}
+	return nil
+}
+
+// reKedaTimeout is a connection of KEDA's that got no answer: dropped, as a NetworkPolicy drops it.
+var reKedaTimeout = regexp.MustCompile(`i/o timeout|context deadline exceeded|Client\.Timeout exceeded|connection timed out|operation timed out`)
+
+// kedaNamespace finds the labels of the namespace KEDA runs in: the one named keda, or labeled as KEDA's by its
+// chart. known is false when the cluster's namespaces were not read or none is KEDA's.
+func (k *scaled) kedaNamespace() (name string, labels map[string]string, known bool) {
+	for _, n := range k.ix.s.NamespaceObjects {
+		if n.Metadata.Name == "keda" || n.Metadata.Labels["app.kubernetes.io/name"] == "keda" {
+			return n.Metadata.Name, n.Metadata.Labels, true
+		}
+	}
+	return "", nil, false
+}
+
+// admitsKEDA says whether an ingress rule's peers can admit KEDA's operator, which runs in another namespace. Only a
+// rule that provably cannot counts as a block: an ipBlock may cover the operator's pod, and a namespace selector
+// admits it unless KEDA's namespace is known and its labels do not match.
+func (k *scaled) admitsKEDA(peers []kube.NetworkPolicyPeer) bool {
+	if len(peers) == 0 {
+		return true
+	}
+	_, labels, known := k.kedaNamespace()
+	for _, pe := range peers {
+		switch {
+		case pe.IPBlock != nil:
+			return true
+		case pe.NamespaceSelector != nil:
+			if !known || pe.NamespaceSelector.Matches(labels) {
+				return true
+			}
+		}
+		// A pod selector alone admits pods of the policy's own namespace, where KEDA does not run.
+	}
+	return false
+}
+
+// triggerSourceBehindPolicy is KD505: KEDA's read of a trigger's source times out, the source is a Service of the
+// namespace, and a NetworkPolicy that selects the Service's pods admits no traffic from KEDA's namespace. The
+// workload beside the ScaledObject reaches the server; KEDA's operator, which does the trigger's reading, does not.
+func triggerSourceBehindPolicy(k *scaled) *Finding {
+	if !reKedaTimeout.MatchString(k.said) || k.ns == "keda" {
+		return nil
+	}
+	for _, src := range k.sourceServices() {
+		svc := src.svc
+		if len(svc.Spec.Selector) == 0 {
+			continue
+		}
+		var backend *kube.Pod
+		for i := range k.ix.s.Pods {
+			p := &k.ix.s.Pods[i]
+			if p.Metadata.Namespace == svc.Metadata.Namespace && (kube.LabelSelector{MatchLabels: svc.Spec.Selector}).Matches(p.Metadata.Labels) {
+				backend = p
+				break
+			}
+		}
+		if backend == nil {
+			continue
+		}
+		port, portName := backendPort(svc, src.port, *backend)
+		blocker := ""
+		admitted := false
+		for _, np := range k.ix.s.NetworkPolicies {
+			if np.Metadata.Namespace != svc.Metadata.Namespace || !np.AppliesToIngress() || !np.Spec.PodSelector.Matches(backend.Metadata.Labels) {
+				continue
+			}
+			if blocker == "" {
+				blocker = np.Metadata.Name
+			}
+			for _, r := range np.Spec.Ingress {
+				portOK := len(r.Ports) == 0
+				for _, pp := range r.Ports {
+					if pp.Port == nil || (!pp.Port.IsName && pp.Port.Int == port) || (pp.Port.IsName && pp.Port.Str == portName && portName != "") {
+						portOK = true
+					}
+				}
+				admitted = admitted || portOK && k.admitsKEDA(r.From)
+			}
+		}
+		if blocker == "" || admitted {
+			continue
+		}
+		kedaNS, _, known := k.kedaNamespace()
+		if !known {
+			kedaNS = "keda"
+		}
+		cause := fmt.Sprintf("%s's %s reads %s (%s), and NetworkPolicy %s admits to the pods of Service %s no traffic from another namespace. KEDA's operator, which does the reading, runs in namespace %s, so its connection is dropped and it cannot read what it scales on",
+			k.name(), triggerName(src.trigger), src.value, src.setting, blocker, svc.Metadata.Name, kedaNS)
+		fix := fmt.Sprintf("Add an ingress rule to NetworkPolicy %s (or a policy of its own) that admits KEDA's operator on port %d: from a namespaceSelector with kubernetes.io/metadata.name: %s, and, to admit only the operator, a podSelector with app: keda-operator beside it in the same entry.",
+			blocker, port, kedaNS)
+		return k.finding("KD505", "NetworkPolicy keeps KEDA from the trigger's source", Warning, k.andSaid(cause), fix,
+			Evidence{Object: kube.Ref{Kind: "NetworkPolicy", Namespace: svc.Metadata.Namespace, Name: blocker}, What: fmt.Sprintf("NetworkPolicy %s selects the pods of Service %s and admits no other namespace", blocker, svc.Metadata.Name),
+				Command: cmdGet("networkpolicy", svc.Metadata.Namespace, blocker, "{.spec}")})
 	}
 	return nil
 }
