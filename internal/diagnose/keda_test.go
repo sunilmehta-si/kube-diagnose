@@ -682,3 +682,75 @@ func TestNetworkPolicyKeepsKEDAFromTheTriggersSource(t *testing.T) {
 		t.Errorf("KD505 for a refused connection: %s", f.Cause)
 	}
 }
+
+// kedaAtZero is namespace shop with Deployment api, which KEDA has scaled to zero through ScaledObject api (its
+// queue is empty), Service api in front of it, and Deployment client, whose pod exits because the Service refuses it.
+func kedaAtZero() *snapshot.Snapshot {
+	s := snap()
+	deployment(s, "api", 0, 0)
+	s.Workloads[0].Spec.Template.Metadata.Labels = map[string]string{"app": "api"}
+	deployment(s, "client", 1, 0)
+	p := pod("client-rs-a", "client")
+	crashed(&p, 1, "Error", 4)
+	s.Pods = []kube.Pod{p}
+	api := service("api", map[string]string{"app": "api"}, port(80))
+	api.Spec.ClusterIP = "10.96.12.7"
+	s.Services = []kube.Service{api}
+	s.Logs = []snapshot.Log{{Pod: p.Ref(), Container: "web", Previous: true, Lines: []string{"wget: can't connect to remote host (10.96.12.7): Connection refused"}}}
+	var so kube.ScaledObject
+	so.Metadata = kube.ObjectMeta{Name: "api", Namespace: "shop"}
+	so.Spec.ScaleTargetRef.Name = "api"
+	zero, five := int32(0), int32(5)
+	so.Spec.MinReplicaCount, so.Spec.MaxReplicaCount = &zero, &five
+	so.Spec.Triggers = []kube.ScaleTrigger{{Type: "metrics-api", Metadata: map[string]string{"url": "https://stats.example.com/api/queue", "valueLocation": "length", "targetValue": "10"}}}
+	// KEDA v2.21.1's conditions on a ScaledObject it has scaled to zero, from the fault suite's cluster.
+	so.Status.Conditions = []kube.Condition{{Type: "Ready", Status: "True", Reason: "ScaledObjectReady", Message: "ScaledObject is defined correctly and is ready for scaling"},
+		{Type: "Active", Status: "False", Reason: "ScalerNotActive", Message: "Scaling is not performed because triggers are not active"},
+		{Type: "Fallback", Status: "False", Reason: "NoFallbackFound"}, {Type: "Paused", Status: "False"},
+		{Type: "HPAActive", Status: "True", Reason: "ScalingDisabled", Message: "scaling is disabled since the replica count of the target is zero"}}
+	so.Status.HPAName = "keda-hpa-api"
+	s.ScaledObjects = []kube.ScaledObject{so}
+	return s
+}
+
+func TestKEDAHoldsAWorkloadAtZeroWhileSomethingCallsIt(t *testing.T) {
+	s := kedaAtZero()
+	f := only(t, Diagnose(s))
+	expect(t, f, "KD499", "ScaledObject shop/api", "KEDA holds Deployment api at zero replicas: ScaledObject api scales it between 0 and 5 on its metrics-api trigger, which is not active, so Service api has no pods and refuses the calls of Deployment client.",
+		"a call to its Service does not wake it")
+	if f.Severity != Critical || !strings.Contains(f.Fix, "set minReplicaCount to 1 on ScaledObject api") || !strings.Contains(f.Fix, "HTTP add-on") {
+		t.Errorf("%s fix %q", f.Severity, f.Fix)
+	}
+	// What it breaks: the workload, the caller and the caller's pod; the caller's own log line is in the evidence.
+	var affects []string
+	for _, a := range f.Affects {
+		affects = append(affects, a.Kind+"/"+a.Name)
+	}
+	if strings.Join(affects, " ") != "Deployment/api Deployment/client Pod/client-rs-a" {
+		t.Errorf("affects %v", affects)
+	}
+	logged := false
+	for _, e := range f.Evidence {
+		logged = logged || strings.Contains(e.Detail, "Connection refused")
+	}
+	if !logged || !strings.Contains(f.Evidence[0].What, "Active condition is False") {
+		t.Errorf("evidence %+v", f.Evidence)
+	}
+	// Nothing calls it: a workload at zero with an idle trigger is KEDA doing its job.
+	s.Pods, s.Logs = nil, nil
+	s.Workloads = s.Workloads[:2]
+	if r := Diagnose(s); len(r.Findings) != 0 {
+		t.Errorf("findings %+v", r.Findings)
+	}
+	// Two triggers, both idle.
+	s = kedaAtZero()
+	s.ScaledObjects[0].Spec.Triggers = append(s.ScaledObjects[0].Spec.Triggers, kube.ScaleTrigger{Type: "cron", Metadata: map[string]string{"timezone": "Etc/UTC", "start": "0 8 * * *", "end": "0 18 * * *", "desiredReplicas": "2"}})
+	expect(t, only(t, Diagnose(s)), "KD499", "ScaledObject shop/api", "on its triggers, none of which is active")
+	// A minimum of one: KEDA did not scale it to zero, someone else did, and the caller's finding stands.
+	s = kedaAtZero()
+	one := int32(1)
+	s.ScaledObjects[0].Spec.MinReplicaCount = &one
+	if f := Diagnose(s).Findings[0]; f.Rule != "KD124" {
+		t.Errorf("%s %s", f.Rule, f.Cause)
+	}
+}

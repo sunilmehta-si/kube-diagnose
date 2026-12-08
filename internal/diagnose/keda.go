@@ -1108,3 +1108,88 @@ func triggerSourceBehindPolicy(k *scaled) *Finding {
 	}
 	return nil
 }
+
+// kedaHolds reports the workloads KEDA holds at zero replicas while something calls them, and takes over the
+// findings of the callers: a container that exits because the workload's Service refuses it (KD124) is a symptom
+// of the ScaledObject, which is where the fix goes. A workload at zero that nothing calls is KEDA doing its job, and
+// no finding.
+func kedaHolds(ix *index, findings []Finding) []Finding {
+	for i := range ix.s.ScaledObjects {
+		so := &ix.s.ScaledObjects[i]
+		k := &scaled{ix: ix, obj: so.Ref(), ns: so.Metadata.Namespace, so: so, triggers: so.Spec.Triggers, conds: so.Status.Conditions}
+		k.target = ix.workloads[kube.Ref{Kind: so.TargetKind(), Namespace: k.ns, Name: so.Spec.ScaleTargetRef.Name}]
+		if k.target == nil || k.target.Desired() != 0 || len(k.target.Spec.Template.Metadata.Labels) == 0 {
+			continue
+		}
+		hold := heldAtZero(k)
+		if hold == nil {
+			continue
+		}
+		// The Services in front of the workload, and the findings of those they refuse.
+		var services, callers []string
+		var kept []Finding
+		for _, f := range findings {
+			refused := ""
+			for _, svc := range ix.s.Services {
+				if svc.Metadata.Namespace != k.ns || len(svc.Spec.Selector) == 0 || !kube.MatchesMap(svc.Spec.Selector, k.target.Spec.Template.Metadata.Labels) {
+					continue
+				}
+				for _, e := range f.Evidence {
+					if f.Rule == "KD124" && e.Object == svc.Ref() {
+						refused = svc.Metadata.Name
+					}
+				}
+			}
+			if refused == "" {
+				kept = append(kept, f)
+				continue
+			}
+			if !slices.Contains(services, refused) {
+				services = append(services, refused)
+			}
+			callers = append(callers, f.Object.Kind+" "+f.Object.Name)
+			hold.Affects = append(hold.Affects, f.Object)
+			hold.Affects = append(hold.Affects, f.Affects...)
+			for _, e := range f.Evidence {
+				if e.Object.Kind == "Pod" && len(hold.Evidence) < 4 {
+					hold.Evidence = append(hold.Evidence, e)
+				}
+			}
+		}
+		if len(callers) == 0 {
+			continue
+		}
+		hold.Cause = strings.Replace(hold.Cause, "{refuses}", fmt.Sprintf("Service %s has no pods and refuses the calls of %s", strings.Join(services, ", "), strings.Join(callers, ", ")), 1)
+		findings = append(kept, *hold)
+	}
+	return findings
+}
+
+// heldAtZero is KD499: the ScaledObject's triggers are not active, its minimum is zero, and KEDA has scaled the
+// workload to zero, as it should. The finding is made only when something calls the workload meanwhile (kedaHolds
+// fills in who): KEDA wakes a workload for what its triggers count, never for a call to its Service.
+func heldAtZero(k *scaled) *Finding {
+	if k.failing() {
+		return nil
+	}
+	active, _ := kube.FindCondition(k.conds, "Active")
+	if c, ok := kube.FindCondition(k.conds, "Paused"); ok && c.Status == "True" || active.Status != "False" || k.so.Min() != 0 {
+		return nil
+	}
+	var types []string
+	for _, t := range k.triggers {
+		types = append(types, triggerName(t))
+	}
+	on := "its triggers, none of which is active"
+	if len(types) == 1 {
+		on = "its " + types[0] + ", which is not active"
+	}
+	cause := fmt.Sprintf("KEDA holds %s at zero replicas: %s scales it between 0 and %d on %s, so {refuses}. KEDA wakes a workload for what its triggers count; a call to its Service does not wake it",
+		k.scales(), k.name(), k.so.Max(), on)
+	fix := fmt.Sprintf("If %s must answer calls at any time, set minReplicaCount to 1 on %s. To scale it from zero on HTTP calls, put KEDA's HTTP add-on in front of it (an HTTPScaledObject), which holds a call while the first pod starts. Otherwise make the callers wait and retry rather than exit.",
+		k.scales(), k.name())
+	f := k.finding("KD499", "KEDA holds the workload at zero while something calls it", Critical, cause, fix,
+		Evidence{Object: k.obj, What: "KEDA's Active condition is False, reason " + active.Reason, Detail: active.Message, Command: cmdGet(resScaledObject, k.ns, k.obj.Name, `{.status.conditions[?(@.type=="Active")]}`)},
+		Evidence{Object: k.target.Ref(), What: fmt.Sprintf("%s has 0 replicas", k.scales()), Command: cmdGet(strings.ToLower(k.target.Kind), k.ns, k.target.Metadata.Name, "{.spec.replicas}")})
+	return f
+}
