@@ -54,6 +54,8 @@
   for KEDA's webhook and its metrics API before it applies a scenario.
 - New scenarios, each named by no rule but its own:
   - targets: keda-target-missing (KD490), keda-target-daemonset (KD491);
+  - credentials: keda-auth-missing (KD492), keda-auth-secret-missing and keda-auth-key-missing (KD493), keda-env-
+    missing (KD494), keda-source-wrong-password (KD496);
 
 ## [0.25.0] - 2026-12-07
 

@@ -1,0 +1,19 @@
+{
+  "namespace": "kd-keda-source-wrong-password",
+  "description": "TriggerAuthentication redis-auth gives KEDA the password in Secret keda-redis, which is not the one Redis runs with (Secret redis), so Redis refuses KEDA's login and ScaledObject worker does not scale.",
+  "rule": "KD496",
+  "object": "ScaledObject/worker",
+  "keywords": [
+    [
+      "password",
+      "credential"
+    ],
+    [
+      "refuse",
+      "reject",
+      "WRONGPASS",
+      "wrong",
+      "not accept"
+    ]
+  ]
+}

@@ -1,0 +1,14 @@
+{
+  "namespace": "kd-keda-auth-key-missing",
+  "description": "TriggerAuthentication redis-auth reads key password of Secret redis, whose key is redis-password, so KEDA logs in to Redis without a password, is refused, and ScaledObject worker does not scale.",
+  "rule": "KD493",
+  "object": "ScaledObject/worker",
+  "keywords": [
+    [
+      "redis-password"
+    ],
+    [
+      "key"
+    ]
+  ]
+}
