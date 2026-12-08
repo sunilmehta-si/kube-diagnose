@@ -14,11 +14,11 @@
           "Sensitive": [
             {
               "Unmasked": "kd-kueue-flavor-taint-untolerated",
-              "Masked": "WThpN1l1JkFPYjBmM19CLURPM3JxMDRWUm19NWRAekxo"
+              "Masked": "TFNJdlo9bFlISmUhWmVbTEY/QHtbQXYleCNHclV0dVdM"
             },
             {
               "Unmasked": "train",
-              "Masked": "I2xFQ0E="
+              "Masked": "R2FYTl4="
             }
           ]
         }

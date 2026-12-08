@@ -1,0 +1,91 @@
+# ScaledObject api's prometheus trigger runs a query that matches no series (the metric is http_request_total, not http_requests_total), and with ignoreNullValues false KEDA treats the empty answer as an error, so api is not scaled. A static server stands in for Prometheus and answers every query with an empty result.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: kd-keda-prometheus-empty
+
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: prometheus
+  namespace: kd-keda-prometheus-empty
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: prometheus
+  template:
+    metadata:
+      labels:
+        app: prometheus
+    spec:
+      containers:
+        - name: prometheus
+          image: docker.io/library/busybox:1.37.0@sha256:a7dbc319b1438115a207e11930dc4bb3e643dcb3ec0bdd694bb36cd8fad289ec
+          command: ["sh", "-c", "mkdir -p /www/api/v1 && echo '{\"status\":\"success\",\"data\":{\"resultType\":\"vector\",\"result\":[]}}' > /www/api/v1/query && exec httpd -f -p 8080 -h /www"]
+          ports:
+            - containerPort: 8080
+          resources:
+            requests:
+              cpu: 10m
+              memory: 16Mi
+            limits:
+              memory: 64Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: prometheus
+  namespace: kd-keda-prometheus-empty
+spec:
+  selector:
+    app: prometheus
+  ports:
+    - port: 80
+      targetPort: 8080
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: api
+  namespace: kd-keda-prometheus-empty
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: api
+  template:
+    metadata:
+      labels:
+        app: api
+    spec:
+      containers:
+        - name: api
+          image: docker.io/library/busybox:1.37.0@sha256:a7dbc319b1438115a207e11930dc4bb3e643dcb3ec0bdd694bb36cd8fad289ec
+          command: ["sh", "-c", "echo api waits for jobs; sleep 3600"]
+          resources:
+            requests:
+              cpu: 10m
+              memory: 16Mi
+            limits:
+              memory: 64Mi
+---
+apiVersion: keda.sh/v1alpha1
+kind: ScaledObject
+metadata:
+  name: api
+  namespace: kd-keda-prometheus-empty
+spec:
+  scaleTargetRef:
+    name: api
+  minReplicaCount: 1
+  maxReplicaCount: 5
+  pollingInterval: 10
+  triggers:
+    - type: prometheus
+      metadata:
+        serverAddress: "http://prometheus.kd-keda-prometheus-empty.svc.cluster.local"
+        query: "sum(rate(http_request_total{app=\"api\"}[1m]))"
+        threshold: "50"
+        ignoreNullValues: "false"

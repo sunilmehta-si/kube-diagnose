@@ -4,7 +4,7 @@
   "namespaces": [
     "kd-pod-security-restricted"
   ],
-  "collectedAt": "2026-12-07 07:05 UTC",
+  "collectedAt": "2026-12-08 08:41 UTC",
   "findings": [
     {
       "rule": "KD172",
@@ -24,7 +24,7 @@
             "name": "web-54b9bbc47f"
           },
           "what": "event FailedCreate (9 times)",
-          "detail": "(combined from similar events): Error creating: pods \"web-54b9bbc47f-ppswj\" is forbidden: violates PodSecurity \"restricted:latest\": allowPrivilegeEscalation != false (container \"web\" must set securityContext.allowPrivilegeEscalation=false), unrestricted capabilities (container \"web\" must set securityContext.capabilities.drop=[\"ALL\"]), runAsNonRoot != true (pod or container \"web\" must set securityContext.runAsNonRoot=true), seccompProfile (pod or container \"web\" must set securityContext.seccompProfile.type to \"RuntimeDefault\" or \"Localhost\")",
+          "detail": "(combined from similar events): Error creating: pods \"web-54b9bbc47f-dwbcg\" is forbidden: violates PodSecurity \"restricted:latest\": allowPrivilegeEscalation != false (container \"web\" must set securityContext.allowPrivilegeEscalation=false), unrestricted capabilities (container \"web\" must set securityContext.capabilities.drop=[\"ALL\"]), runAsNonRoot != true (pod or container \"web\" must set securityContext.runAsNonRoot=true), seccompProfile (pod or container \"web\" must set securityContext.seccompProfile.type to \"RuntimeDefault\" or \"Localhost\")",
           "command": "kubectl get events -n kd-pod-security-restricted --field-selector involvedObject.kind=ReplicaSet,involvedObject.name=web-54b9bbc47f"
         },
         {

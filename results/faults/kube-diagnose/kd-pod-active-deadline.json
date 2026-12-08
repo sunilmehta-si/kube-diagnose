@@ -4,7 +4,7 @@
   "namespaces": [
     "kd-pod-active-deadline"
   ],
-  "collectedAt": "2026-12-07 07:04 UTC",
+  "collectedAt": "2026-12-08 08:40 UTC",
   "findings": [
     {
       "rule": "KD195",
@@ -21,11 +21,11 @@
           "object": {
             "kind": "Pod",
             "namespace": "kd-pod-active-deadline",
-            "name": "report-8q9nw"
+            "name": "report-brr7h"
           },
           "what": "pod status is Failed, reason DeadlineExceeded",
           "detail": "Pod was active on the node longer than the specified deadline",
-          "command": "kubectl get pod report-8q9nw -n kd-pod-active-deadline -o jsonpath='{.spec.activeDeadlineSeconds}{\"\\n\"}{.status.message}'"
+          "command": "kubectl get pod report-brr7h -n kd-pod-active-deadline -o jsonpath='{.spec.activeDeadlineSeconds}{\"\\n\"}{.status.message}'"
         }
       ],
       "fix": "Remove activeDeadlineSeconds from the Job's pod template, or raise it above how long one attempt takes; to bound the whole Job, set the Job's own spec.activeDeadlineSeconds.",
@@ -33,17 +33,17 @@
         {
           "kind": "Pod",
           "namespace": "kd-pod-active-deadline",
-          "name": "report-8q9nw"
+          "name": "report-brr7h"
         },
         {
           "kind": "Pod",
           "namespace": "kd-pod-active-deadline",
-          "name": "report-d5sqw"
+          "name": "report-jm7d9"
         },
         {
           "kind": "Pod",
           "namespace": "kd-pod-active-deadline",
-          "name": "report-hfzxv"
+          "name": "report-xtwdt"
         }
       ]
     }

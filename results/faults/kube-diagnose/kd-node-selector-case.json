@@ -4,7 +4,7 @@
   "namespaces": [
     "kd-node-selector-case"
   ],
-  "collectedAt": "2026-12-07 07:03 UTC",
+  "collectedAt": "2026-12-08 08:40 UTC",
   "findings": [
     {
       "rule": "KD141",
@@ -21,20 +21,20 @@
           "object": {
             "kind": "Pod",
             "namespace": "kd-node-selector-case",
-            "name": "web-dc447f9cb-zllwh"
+            "name": "web-dc447f9cb-g2t69"
           },
           "what": "pod is not scheduled: Unschedulable",
           "detail": "0/1 nodes are available: 1 node(s) didn't match Pod's node affinity/selector. preemption: 0/1 nodes are available: 1 Preemption is not helpful for scheduling.",
-          "command": "kubectl get pod web-dc447f9cb-zllwh -n kd-node-selector-case -o jsonpath='{.status.conditions[?(@.type==\"PodScheduled\")].message}'"
+          "command": "kubectl get pod web-dc447f9cb-g2t69 -n kd-node-selector-case -o jsonpath='{.status.conditions[?(@.type==\"PodScheduled\")].message}'"
         },
         {
           "object": {
             "kind": "Pod",
             "namespace": "kd-node-selector-case",
-            "name": "web-dc447f9cb-zllwh"
+            "name": "web-dc447f9cb-g2t69"
           },
           "what": "pod requires node labels kubernetes.io/os=Linux",
-          "command": "kubectl get pod web-dc447f9cb-zllwh -n kd-node-selector-case -o jsonpath='{.spec.nodeSelector}'"
+          "command": "kubectl get pod web-dc447f9cb-g2t69 -n kd-node-selector-case -o jsonpath='{.spec.nodeSelector}'"
         },
         {
           "object": {
@@ -50,7 +50,7 @@
         {
           "kind": "Pod",
           "namespace": "kd-node-selector-case",
-          "name": "web-dc447f9cb-zllwh"
+          "name": "web-dc447f9cb-g2t69"
         }
       ]
     }

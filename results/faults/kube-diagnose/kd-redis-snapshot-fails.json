@@ -4,7 +4,7 @@
   "namespaces": [
     "kd-redis-snapshot-fails"
   ],
-  "collectedAt": "2026-12-07 07:08 UTC",
+  "collectedAt": "2026-12-08 08:43 UTC",
   "findings": [
     {
       "rule": "KD418",
@@ -15,35 +15,35 @@
         "namespace": "kd-redis-snapshot-fails",
         "name": "api"
       },
-      "cause": "container api exits because Redis refuses its write: its last snapshot to disk failed, and with stop-writes-on-bgsave-error (on by default) it takes no write until a save succeeds; the Redis pod cache-69c9f96857-252qc saves to /data, where it mounts volume data read-only; its log says: \"MISCONF Redis is configured to save RDB snapshots, but it's currently unable to persist to disk. Commands that may modify the data set are disabled, because this instance is configured to report error…\"; Deployment api has 0 of 1 replicas ready",
+      "cause": "container api exits because Redis refuses its write: its last snapshot to disk failed, and with stop-writes-on-bgsave-error (on by default) it takes no write until a save succeeds; the Redis pod cache-69c9f96857-8prv4 saves to /data, where it mounts volume data read-only; its log says: \"MISCONF Redis is configured to save RDB snapshots, but it's currently unable to persist to disk. Commands that may modify the data set are disabled, because this instance is configured to report error…\"; Deployment api has 0 of 1 replicas ready",
       "evidence": [
         {
           "object": {
             "kind": "Pod",
             "namespace": "kd-redis-snapshot-fails",
-            "name": "api-6699b876c-r892t"
+            "name": "api-6699b876c-8m79l"
           },
-          "what": "container api exited with code 1 (Error), restarted 8 times",
-          "command": "kubectl get pod api-6699b876c-r892t -n kd-redis-snapshot-fails -o jsonpath='{.status.containerStatuses[?(@.name==\"api\")].lastState.terminated}'"
+          "what": "container api exited with code 1 (Error), restarted 7 times",
+          "command": "kubectl get pod api-6699b876c-8m79l -n kd-redis-snapshot-fails -o jsonpath='{.status.containerStatuses[?(@.name==\"api\")].lastState.terminated}'"
         },
         {
           "object": {
             "kind": "Pod",
             "namespace": "kd-redis-snapshot-fails",
-            "name": "api-6699b876c-r892t"
+            "name": "api-6699b876c-8m79l"
           },
           "what": "last lines of container api's log (run that exited)",
           "detail": "MISCONF Redis is configured to save RDB snapshots, but it's currently unable to persist to disk. Commands that may modify the data set are disabled, because this instance is configured to report errors during writes if RDB snapshotting fails (stop-writes-on-bgsave-error option). Please check the Redis logs for details about the RDB error.",
-          "command": "kubectl logs api-6699b876c-r892t -n kd-redis-snapshot-fails -c api --tail=20 --previous"
+          "command": "kubectl logs api-6699b876c-8m79l -n kd-redis-snapshot-fails -c api --tail=20 --previous"
         },
         {
           "object": {
             "kind": "Pod",
             "namespace": "kd-redis-snapshot-fails",
-            "name": "cache-69c9f96857-252qc"
+            "name": "cache-69c9f96857-8prv4"
           },
-          "what": "the Redis pod cache-69c9f96857-252qc's command, limits and mounts",
-          "command": "kubectl get pod cache-69c9f96857-252qc -n kd-redis-snapshot-fails -o jsonpath='{.spec.containers[?(@.name==\"redis\")]}'"
+          "what": "the Redis pod cache-69c9f96857-8prv4's command, limits and mounts",
+          "command": "kubectl get pod cache-69c9f96857-8prv4 -n kd-redis-snapshot-fails -o jsonpath='{.spec.containers[?(@.name==\"redis\")]}'"
         }
       ],
       "fix": "Mount volume data writable at /data in the Redis pod (drop readOnly), or point --dir at a writable volume; writes resume after the next save succeeds.",
@@ -51,7 +51,7 @@
         {
           "kind": "Pod",
           "namespace": "kd-redis-snapshot-fails",
-          "name": "api-6699b876c-r892t"
+          "name": "api-6699b876c-8m79l"
         }
       ]
     }

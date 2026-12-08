@@ -4,7 +4,7 @@
   "namespaces": [
     "kd-kueue-quota-in-use"
   ],
-  "collectedAt": "2026-12-07 07:01 UTC",
+  "collectedAt": "2026-12-08 08:38 UTC",
   "findings": [
     {
       "rule": "KD477",
@@ -15,7 +15,7 @@
         "namespace": "kd-kueue-quota-in-use",
         "name": "train"
       },
-      "cause": "Job train has waited 13m0s for Kueue to admit it from LocalQueue shared, and ClusterQueue kd-shared has no unused quota for it: it needs 200m more cpu in flavor kd-shared-nodes, which workloads admitted earlier hold; the queue has 1 workload admitted; of the namespaces read, it has admitted Job finetune (kd-kueue-quota-in-use)",
+      "cause": "Job train has waited 11m0s for Kueue to admit it from LocalQueue shared, and ClusterQueue kd-shared has no unused quota for it: it needs 200m more cpu in flavor kd-shared-nodes, which workloads admitted earlier hold; the queue has 1 workload admitted; of the namespaces read, it has admitted Job finetune (kd-kueue-quota-in-use)",
       "evidence": [
         {
           "object": {
@@ -30,11 +30,11 @@
           "object": {
             "kind": "Workload",
             "namespace": "kd-kueue-quota-in-use",
-            "name": "job-train-ffc21"
+            "name": "job-train-503d5"
           },
           "what": "Kueue's Workload for the Job has no quota reserved",
           "detail": "couldn't assign flavors to pod set main: insufficient unused quota for cpu in flavor kd-shared-nodes, 200m more needed",
-          "command": "kubectl get workloads.kueue.x-k8s.io job-train-ffc21 -n kd-kueue-quota-in-use -o jsonpath='{.status.conditions[?(@.type==\"QuotaReserved\")]}'"
+          "command": "kubectl get workloads.kueue.x-k8s.io job-train-503d5 -n kd-kueue-quota-in-use -o jsonpath='{.status.conditions[?(@.type==\"QuotaReserved\")]}'"
         },
         {
           "object": {

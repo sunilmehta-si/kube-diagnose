@@ -4,7 +4,7 @@
   "namespaces": [
     "kd-node-openssl-md4"
   ],
-  "collectedAt": "2026-12-07 07:03 UTC",
+  "collectedAt": "2026-12-08 08:39 UTC",
   "findings": [
     {
       "rule": "KD448",
@@ -21,29 +21,29 @@
           "object": {
             "kind": "Pod",
             "namespace": "kd-node-openssl-md4",
-            "name": "web-7769989b99-4d6hj"
+            "name": "web-7769989b99-kptvq"
           },
-          "what": "container web exited with code 1 (Error), restarted 7 times",
-          "command": "kubectl get pod web-7769989b99-4d6hj -n kd-node-openssl-md4 -o jsonpath='{.status.containerStatuses[?(@.name==\"web\")].lastState.terminated}'"
+          "what": "container web exited with code 1 (Error), restarted 6 times",
+          "command": "kubectl get pod web-7769989b99-kptvq -n kd-node-openssl-md4 -o jsonpath='{.status.containerStatuses[?(@.name==\"web\")].lastState.terminated}'"
         },
         {
           "object": {
             "kind": "Pod",
             "namespace": "kd-node-openssl-md4",
-            "name": "web-7769989b99-4d6hj"
+            "name": "web-7769989b99-kptvq"
           },
           "what": "last lines of container web's log (run that exited)",
           "detail": "  opensslErrorStack: [ 'error:03000086:digital envelope routines::initialization error' ],\n  library: 'digital envelope routines',\n  reason: 'unsupported',\n  code: 'ERR_OSSL_EVP_UNSUPPORTED'\n}\nNode.js v24.22.3",
-          "command": "kubectl logs web-7769989b99-4d6hj -n kd-node-openssl-md4 -c web --tail=20 --previous"
+          "command": "kubectl logs web-7769989b99-kptvq -n kd-node-openssl-md4 -c web --tail=20 --previous"
         },
         {
           "object": {
             "kind": "Pod",
             "namespace": "kd-node-openssl-md4",
-            "name": "web-7769989b99-4d6hj"
+            "name": "web-7769989b99-kptvq"
           },
           "what": "container web's variables and where they come from",
-          "command": "kubectl get pod web-7769989b99-4d6hj -n kd-node-openssl-md4 -o jsonpath='{.spec.containers[?(@.name==\"web\")].env}'"
+          "command": "kubectl get pod web-7769989b99-kptvq -n kd-node-openssl-md4 -o jsonpath='{.spec.containers[?(@.name==\"web\")].env}'"
         }
       ],
       "fix": "Upgrade to webpack 5 (react-scripts 5, Vue CLI 5), which uses a hash OpenSSL 3 has. Better still, build the app when the image is built and serve the files it writes, rather than building or running a dev server in the pod. NODE_OPTIONS=--openssl-legacy-provider is a stopgap that re-enables the old algorithms.",
@@ -51,7 +51,7 @@
         {
           "kind": "Pod",
           "namespace": "kd-node-openssl-md4",
-          "name": "web-7769989b99-4d6hj"
+          "name": "web-7769989b99-kptvq"
         }
       ]
     }

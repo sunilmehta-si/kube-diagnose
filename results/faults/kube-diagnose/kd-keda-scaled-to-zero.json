@@ -1,0 +1,85 @@
+{
+  "context": "kind-kd-faults",
+  "serverVersion": "v1.37.0",
+  "namespaces": [
+    "kd-keda-scaled-to-zero"
+  ],
+  "collectedAt": "2026-12-08 08:37 UTC",
+  "findings": [
+    {
+      "rule": "KD499",
+      "title": "KEDA holds the workload at zero while something calls it",
+      "severity": "critical",
+      "object": {
+        "kind": "ScaledObject",
+        "namespace": "kd-keda-scaled-to-zero",
+        "name": "api"
+      },
+      "cause": "KEDA holds Deployment api at zero replicas: ScaledObject api scales it between 0 and 5 on its metrics-api trigger, which is not active, so Service api has no pods and refuses the calls of Deployment client. KEDA wakes a workload for what its triggers count; a call to its Service does not wake it",
+      "evidence": [
+        {
+          "object": {
+            "kind": "ScaledObject",
+            "namespace": "kd-keda-scaled-to-zero",
+            "name": "api"
+          },
+          "what": "KEDA's Active condition is False, reason ScalerNotActive",
+          "detail": "Scaling is not performed because triggers are not active",
+          "command": "kubectl get scaledobjects.keda.sh api -n kd-keda-scaled-to-zero -o jsonpath='{.status.conditions[?(@.type==\"Active\")]}'"
+        },
+        {
+          "object": {
+            "kind": "Deployment",
+            "namespace": "kd-keda-scaled-to-zero",
+            "name": "api"
+          },
+          "what": "Deployment api has 0 replicas",
+          "command": "kubectl get deployment api -n kd-keda-scaled-to-zero -o jsonpath='{.spec.replicas}'"
+        },
+        {
+          "object": {
+            "kind": "Pod",
+            "namespace": "kd-keda-scaled-to-zero",
+            "name": "client-6bc9f9fb7-tdpcr"
+          },
+          "what": "container client exited with code 1 (Error), restarted 6 times",
+          "command": "kubectl get pod client-6bc9f9fb7-tdpcr -n kd-keda-scaled-to-zero -o jsonpath='{.status.containerStatuses[?(@.name==\"client\")].lastState.terminated}'"
+        },
+        {
+          "object": {
+            "kind": "Pod",
+            "namespace": "kd-keda-scaled-to-zero",
+            "name": "client-6bc9f9fb7-tdpcr"
+          },
+          "what": "last lines of container client's log (run that exited)",
+          "detail": "wget: can't connect to remote host (10.96.101.199): Connection refused\ncannot reach api",
+          "command": "kubectl logs client-6bc9f9fb7-tdpcr -n kd-keda-scaled-to-zero -c client --tail=20 --previous"
+        }
+      ],
+      "fix": "If Deployment api must answer calls at any time, set minReplicaCount to 1 on ScaledObject api. To scale it from zero on HTTP calls, put KEDA's HTTP add-on in front of it (an HTTPScaledObject), which holds a call while the first pod starts. Otherwise make the callers wait and retry rather than exit.",
+      "affects": [
+        {
+          "kind": "Deployment",
+          "namespace": "kd-keda-scaled-to-zero",
+          "name": "api"
+        },
+        {
+          "kind": "Deployment",
+          "namespace": "kd-keda-scaled-to-zero",
+          "name": "client"
+        },
+        {
+          "kind": "Pod",
+          "namespace": "kd-keda-scaled-to-zero",
+          "name": "client-6bc9f9fb7-tdpcr"
+        }
+      ]
+    }
+  ],
+  "checked": {
+    "pods": 2,
+    "services": 2,
+    "persistentVolumeClaims": 0,
+    "nodes": 1
+  }
+}

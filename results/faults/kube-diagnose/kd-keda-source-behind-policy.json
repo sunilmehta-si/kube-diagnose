@@ -1,0 +1,56 @@
+{
+  "context": "kind-kd-faults",
+  "serverVersion": "v1.37.0",
+  "namespaces": [
+    "kd-keda-source-behind-policy"
+  ],
+  "collectedAt": "2026-12-08 08:37 UTC",
+  "findings": [
+    {
+      "rule": "KD505",
+      "title": "NetworkPolicy keeps KEDA from the trigger's source",
+      "severity": "warning",
+      "object": {
+        "kind": "ScaledObject",
+        "namespace": "kd-keda-source-behind-policy",
+        "name": "worker"
+      },
+      "cause": "ScaledObject worker's redis trigger reads redis.kd-keda-source-behind-policy.svc.cluster.local:6379 (address), and NetworkPolicy redis-clients admits to the pods of Service redis no traffic from another namespace. KEDA's operator, which does the reading, runs in namespace keda, so its connection is dropped and it cannot read what it scales on; KEDA says: connection to redis failed: dial tcp 10.96.237.252:6379: i/o timeout",
+      "evidence": [
+        {
+          "object": {
+            "kind": "ScaledObject",
+            "namespace": "kd-keda-source-behind-policy",
+            "name": "worker"
+          },
+          "what": "KEDA's Ready condition is False, reason ScaledObjectCheckFailed",
+          "detail": "failed to ensure HPA is correctly created for ScaledObject: connection to redis failed: dial tcp 10.96.237.252:6379: i/o timeout",
+          "command": "kubectl get scaledobjects.keda.sh worker -n kd-keda-source-behind-policy -o jsonpath='{.status.conditions[?(@.type==\"Ready\")]}'"
+        },
+        {
+          "object": {
+            "kind": "NetworkPolicy",
+            "namespace": "kd-keda-source-behind-policy",
+            "name": "redis-clients"
+          },
+          "what": "NetworkPolicy redis-clients selects the pods of Service redis and admits no other namespace",
+          "command": "kubectl get networkpolicy redis-clients -n kd-keda-source-behind-policy -o jsonpath='{.spec}'"
+        }
+      ],
+      "fix": "Add an ingress rule to NetworkPolicy redis-clients (or a policy of its own) that admits KEDA's operator on port 6379: from a namespaceSelector with kubernetes.io/metadata.name: keda, and, to admit only the operator, a podSelector with app: keda-operator beside it in the same entry.",
+      "affects": [
+        {
+          "kind": "Deployment",
+          "namespace": "kd-keda-source-behind-policy",
+          "name": "worker"
+        }
+      ]
+    }
+  ],
+  "checked": {
+    "pods": 2,
+    "services": 1,
+    "persistentVolumeClaims": 0,
+    "nodes": 1
+  }
+}

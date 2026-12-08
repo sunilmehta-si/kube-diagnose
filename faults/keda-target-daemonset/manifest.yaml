@@ -1,0 +1,52 @@
+# ScaledObject agent scales DaemonSet agent. A DaemonSet runs one pod per node and has no scale subresource, so KEDA cannot scale it.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: kd-keda-target-daemonset
+
+---
+apiVersion: apps/v1
+kind: DaemonSet
+metadata:
+  name: agent
+  namespace: kd-keda-target-daemonset
+spec:
+  selector:
+    matchLabels:
+      app: agent
+  template:
+    metadata:
+      labels:
+        app: agent
+    spec:
+      containers:
+        - name: agent
+          image: docker.io/library/busybox:1.37.0@sha256:a7dbc319b1438115a207e11930dc4bb3e643dcb3ec0bdd694bb36cd8fad289ec
+          command: ["sh", "-c", "echo agent runs; sleep 3600"]
+          resources:
+            requests:
+              cpu: 10m
+              memory: 16Mi
+            limits:
+              memory: 64Mi
+---
+apiVersion: keda.sh/v1alpha1
+kind: ScaledObject
+metadata:
+  name: agent
+  namespace: kd-keda-target-daemonset
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: DaemonSet
+    name: agent
+  minReplicaCount: 1
+  maxReplicaCount: 5
+  pollingInterval: 10
+  triggers:
+    - type: cron
+      metadata:
+        timezone: "Etc/UTC"
+        start: "0 0 * * *"
+        end: "0 1 * * *"
+        desiredReplicas: "3"

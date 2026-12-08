@@ -1,0 +1,17 @@
+{
+  "namespace": "kd-keda-source-service-missing",
+  "description": "ScaledObject worker's redis trigger reads redis-master.kd-keda-source-service-missing.svc.cluster.local:6379, and the namespace's Service is redis, so KEDA cannot reach the list it scales on.",
+  "rule": "KD495",
+  "object": "ScaledObject/worker",
+  "keywords": [
+    [
+      "redis-master"
+    ],
+    [
+      "does not exist",
+      "no Service",
+      "not found",
+      "no such"
+    ]
+  ]
+}

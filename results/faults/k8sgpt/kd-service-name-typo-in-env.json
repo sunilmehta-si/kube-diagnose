@@ -14,11 +14,11 @@
           "Sensitive": [
             {
               "Unmasked": "kd-service-name-typo-in-env",
-              "Masked": "RjNaayJDQCNya1ciSFhEPj9VKXdOO0MjNl5t"
+              "Masked": "VmkjeEB1TEBneWo3JSZvUnI1SFojKSp9I0NK"
             },
             {
               "Unmasked": "api",
-              "Masked": "aiRY"
+              "Masked": "NT1u"
             }
           ]
         }
@@ -28,10 +28,10 @@
     },
     {
       "kind": "Pod",
-      "name": "kd-service-name-typo-in-env/api-7d955fcdc-rk2pn",
+      "name": "kd-service-name-typo-in-env/api-7d955fcdc-8q598",
       "error": [
         {
-          "Text": "the last termination reason is Error container=api pod=api-7d955fcdc-rk2pn",
+          "Text": "the last termination reason is Error container=api pod=api-7d955fcdc-8q598",
           "KubernetesDoc": "",
           "Sensitive": []
         }

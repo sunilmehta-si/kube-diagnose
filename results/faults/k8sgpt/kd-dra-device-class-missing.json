@@ -14,11 +14,11 @@
           "Sensitive": [
             {
               "Unmasked": "kd-dra-device-class-missing",
-              "Masked": "WXdZPl5PJGIpTSwpejluJjQ+WkxuK0B1QVlh"
+              "Masked": "NlVxVWZDPGI2dm88SkdscDpicWIoZ0soO1RZ"
             },
             {
               "Unmasked": "trainer",
-              "Masked": "cHlXMnB8dQ=="
+              "Masked": "WDY4YyJ1KA=="
             }
           ]
         }
@@ -28,7 +28,7 @@
     },
     {
       "kind": "Pod",
-      "name": "kd-dra-device-class-missing/trainer-7845ff4f5b-gfp4w",
+      "name": "kd-dra-device-class-missing/trainer-7845ff4f5b-zzn5b",
       "error": [
         {
           "Text": "0/1 nodes are available: request gpu: device class gpu.nvidia.com does not exist. preemption: 0/1 nodes are available: 1 Preemption is not helpful for scheduling.",

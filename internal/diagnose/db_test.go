@@ -476,6 +476,19 @@ func TestDatabaseHasNoRoleByTheNameAClientUses(t *testing.T) {
 	if !strings.Contains(f.Fix, `--username "$POSTGRES_USER" --dbname "$POSTGRES_DB"`) || !strings.Contains(f.Fix, "each start begins empty") {
 		t.Errorf("fix %q", f.Fix)
 	}
+	// A readiness probe's pg_isready asked for database shop before the entrypoint had made it, as a slow start of
+	// the faults run caught it: the server logs the refusal, and it is not why the container exits.
+	early := limitApp("server started",
+		`2026-12-08 07:53:58.697 UTC [104] FATAL:  database "shop" does not exist`,
+		"CREATE DATABASE",
+		"/usr/local/bin/docker-entrypoint.sh: sourcing /docker-entrypoint-initdb.d/10-app-user.sh",
+		`2026-12-08 07:53:58.894 UTC [106] FATAL:  role "postgres" does not exist`,
+		`psql: error: connection to server on socket "/var/run/postgresql/.s.PGSQL.5432" failed: FATAL:  role "postgres" does not exist`)
+	early.Pods[0].Spec.Containers[0].Env = []kube.EnvVar{{Name: "POSTGRES_USER", Value: "shop"}}
+	expect(t, only(t, Diagnose(early)), "KD445", "Deployment shop/web", "init script /docker-entrypoint-initdb.d/10-app-user.sh logs in as role postgres")
+	// The same refusal with nothing made after it is the fault itself: an app's log that quotes the server's line.
+	early = limitApp(`2026-12-08 07:53:58.697 UTC [104] FATAL:  database "shop" does not exist`)
+	expect(t, only(t, Diagnose(early)), "KD411", "Deployment shop/web", "PostgreSQL has no database shop")
 	s.Pods[0].Spec.Volumes = []kube.Volume{{Name: "data", PersistentVolumeClaim: &kube.PVCVolumeSource{ClaimName: "data-db-0"}}}
 	if f := only(t, Diagnose(s)); !strings.Contains(f.Fix, "initialised data directory on claim data-db-0") {
 		t.Errorf("fix %q", f.Fix)

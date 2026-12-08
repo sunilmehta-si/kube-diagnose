@@ -14,11 +14,11 @@
           "Sensitive": [
             {
               "Unmasked": "kd-netpol-blocks-outside-address",
-              "Masked": "dUZVU0YtY0knJjIhZDstTSQ5Tn0mNzNMNSwkWDIwfU8="
+              "Masked": "T0tUcTVHSXZ7JjNnbHE/R1o8J2ZRIzIvcEZYQjFkUHA="
             },
             {
               "Unmasked": "notifier",
-              "Masked": "OFY/LDgwakQ="
+              "Masked": "L0hXeWh3UlI="
             }
           ]
         }
@@ -28,10 +28,10 @@
     },
     {
       "kind": "Pod",
-      "name": "kd-netpol-blocks-outside-address/notifier-9f64f45b-sr7k6",
+      "name": "kd-netpol-blocks-outside-address/notifier-9f64f45b-5c7tp",
       "error": [
         {
-          "Text": "the last termination reason is Error container=notifier pod=notifier-9f64f45b-sr7k6",
+          "Text": "the last termination reason is Error container=notifier pod=notifier-9f64f45b-5c7tp",
           "KubernetesDoc": "",
           "Sensitive": []
         }

@@ -1,0 +1,18 @@
+{
+  "namespace": "kd-keda-source-behind-policy",
+  "description": "NetworkPolicy redis-clients admits to the Redis pods only the worker pods of the namespace. KEDA's operator, which reads ScaledObject worker's redis trigger from namespace keda, is dropped, so its reads time out and worker is not scaled.",
+  "rule": "KD505",
+  "object": "ScaledObject/worker",
+  "keywords": [
+    [
+      "redis-clients"
+    ],
+    [
+      "NetworkPolicy"
+    ],
+    [
+      "keda",
+      "KEDA"
+    ]
+  ]
+}

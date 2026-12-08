@@ -123,13 +123,24 @@ func run(args []string) error {
 	started := time.Now()
 	for i, s := range scenarios {
 		ns := s.Namespace
-		d, err := capture(env, filepath.Join(*out, "results", "kube-diagnose", ns+".json"), *kd, "-n", ns, "-o", "json")
-		record("kube-diagnose", ns, d)
-		report("kube-diagnose", ns, err)
-		os.MkdirAll(filepath.Join(*out, "snapshots"), 0o755)
-		rd, err := capture(env, "", *kd, "record", "-n", ns, "-o", filepath.Join(*out, "snapshots", ns+".snapshot.json.gz"))
-		report("kube-diagnose record", ns, err)
-		line := fmt.Sprintf("%d/%d %s: kube-diagnose %.1fs, record %.1fs", i+1, len(scenarios), s.Name, d.Seconds(), rd.Seconds())
+		// kube-diagnose reads the namespace once, into a recording, and diagnoses the recording: the committed result
+		// is then of the committed recording, read at one moment, and the cluster is asked half as much. Its time is
+		// the whole of it, the read and the diagnosis.
+		snap := filepath.Join(*out, "snapshots", ns+".snapshot.json.gz")
+		result := filepath.Join(*out, "results", "kube-diagnose", ns+".json")
+		os.MkdirAll(filepath.Dir(snap), 0o755)
+		rd, err := capture(env, "", *kd, "record", "-n", ns, "-o", snap)
+		var dd time.Duration
+		if err != nil {
+			os.MkdirAll(filepath.Dir(result), 0o755)
+			os.WriteFile(strings.TrimSuffix(result, ".json")+".err", []byte(err.Error()+"\n"), 0o644)
+			report("kube-diagnose record", ns, err)
+		} else {
+			dd, err = capture(env, result, *kd, "--snapshot", snap, "-o", "json")
+			report("kube-diagnose", ns, err)
+		}
+		record("kube-diagnose", ns, rd+dd)
+		line := fmt.Sprintf("%d/%d %s: kube-diagnose %.1fs (read %.1fs, diagnosis %.1fs)", i+1, len(scenarios), s.Name, (rd + dd).Seconds(), rd.Seconds(), dd.Seconds())
 		if *k8sgpt != "" {
 			gptSlots <- struct{}{} // waits here when k8sgpt has fallen that far behind, so the two tools look at a namespace close together
 			gpt.Add(1)

@@ -4,7 +4,7 @@
   "namespaces": [
     "kd-crashloop-missing-env"
   ],
-  "collectedAt": "2026-12-07 06:53 UTC",
+  "collectedAt": "2026-12-08 08:32 UTC",
   "findings": [
     {
       "rule": "KD404",
@@ -21,29 +21,29 @@
           "object": {
             "kind": "Pod",
             "namespace": "kd-crashloop-missing-env",
-            "name": "web-dbf954cc7-bs6g4"
+            "name": "web-dbf954cc7-fllbc"
           },
           "what": "container web exited with code 1 (Error), restarted 5 times",
-          "command": "kubectl get pod web-dbf954cc7-bs6g4 -n kd-crashloop-missing-env -o jsonpath='{.status.containerStatuses[?(@.name==\"web\")].lastState.terminated}'"
+          "command": "kubectl get pod web-dbf954cc7-fllbc -n kd-crashloop-missing-env -o jsonpath='{.status.containerStatuses[?(@.name==\"web\")].lastState.terminated}'"
         },
         {
           "object": {
             "kind": "Pod",
             "namespace": "kd-crashloop-missing-env",
-            "name": "web-dbf954cc7-bs6g4"
+            "name": "web-dbf954cc7-fllbc"
           },
           "what": "last lines of container web's log (run that exited)",
-          "detail": "starting web\nerror: DATABASE_URL is not set",
-          "command": "kubectl logs web-dbf954cc7-bs6g4 -n kd-crashloop-missing-env -c web --tail=20 --previous"
+          "detail": "error: DATABASE_URL is not set\nstarting web",
+          "command": "kubectl logs web-dbf954cc7-fllbc -n kd-crashloop-missing-env -c web --tail=20 --previous"
         },
         {
           "object": {
             "kind": "Pod",
             "namespace": "kd-crashloop-missing-env",
-            "name": "web-dbf954cc7-bs6g4"
+            "name": "web-dbf954cc7-fllbc"
           },
           "what": "container web's env and envFrom",
-          "command": "kubectl get pod web-dbf954cc7-bs6g4 -n kd-crashloop-missing-env -o jsonpath='{.spec.containers[?(@.name==\"web\")].env[*].name}{\" \"}{.spec.containers[?(@.name==\"web\")].envFrom}'"
+          "command": "kubectl get pod web-dbf954cc7-fllbc -n kd-crashloop-missing-env -o jsonpath='{.spec.containers[?(@.name==\"web\")].env[*].name}{\" \"}{.spec.containers[?(@.name==\"web\")].envFrom}'"
         }
       ],
       "fix": "Set DATABASE_URL in the container's env (a value, or valueFrom a ConfigMap or Secret key), or load a ConfigMap or Secret that has it with envFrom.",
@@ -51,7 +51,7 @@
         {
           "kind": "Pod",
           "namespace": "kd-crashloop-missing-env",
-          "name": "web-dbf954cc7-bs6g4"
+          "name": "web-dbf954cc7-fllbc"
         }
       ]
     }

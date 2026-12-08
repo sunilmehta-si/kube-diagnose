@@ -171,10 +171,30 @@ func dbAuthRefused(ix *index, p kube.Pod, cs kube.ContainerStatus, lines []strin
 		append(ev, envEvidence(p, cs.Name))...)
 }
 
+// reServerLog is a line of PostgreSQL's own log: a timestamp, its time zone and the backend's pid before the level.
+var reServerLog = regexp.MustCompile(`^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d(?:\.\d+)? \S+ \[\d+\] `)
+
+// askedBeforeInit reports whether a "database does not exist" line is the server's own, written while its image
+// was still initialising: the entrypoint makes the database (CREATE DATABASE) or runs an init script after it. A
+// client that asks in that window, as a readiness probe's pg_isready does, is refused in the server's log, and the
+// refusal is not why the container exits: what the entrypoint logs afterwards is.
+func askedBeforeInit(lines []string, line string) bool {
+	if !reServerLog.MatchString(line) {
+		return false
+	}
+	at := slices.Index(lines, line)
+	for _, l := range lines[at+1:] {
+		if l == "CREATE DATABASE" || reInitScript.MatchString(l) {
+			return true
+		}
+	}
+	return false
+}
+
 // dbMissing is KD411: the database server answers, and has no database of the name the app asks for.
 func dbMissing(ix *index, p kube.Pod, cs kube.ContainerStatus, lines []string, ev []Evidence) *problem {
 	line, m := lastMatch(lines, reDBMissing)
-	if m == nil {
+	if m == nil || askedBeforeInit(lines, line) {
 		return nil
 	}
 	name, kind := m[1]+m[2], dbKind(line)

@@ -1,0 +1,56 @@
+{
+  "context": "kind-kd-faults",
+  "serverVersion": "v1.37.0",
+  "namespaces": [
+    "kd-keda-source-short-name"
+  ],
+  "collectedAt": "2026-12-08 08:37 UTC",
+  "findings": [
+    {
+      "rule": "KD503",
+      "title": "Trigger names a Service by its short name, which KEDA resolves in its own namespace",
+      "severity": "warning",
+      "object": {
+        "kind": "ScaledObject",
+        "namespace": "kd-keda-source-short-name",
+        "name": "worker"
+      },
+      "cause": "ScaledObject worker's redis trigger reads redis:6379 (address), the short name of Service redis. A short name resolves in the namespace of the pod that looks it up, and KEDA's operator, which reads the trigger, runs in its own namespace, not in kd-keda-source-short-name, so its lookup finds nothing; KEDA says: connection to redis failed: dial tcp: lookup redis on 10.96.0.10:53: server misbehaving",
+      "evidence": [
+        {
+          "object": {
+            "kind": "ScaledObject",
+            "namespace": "kd-keda-source-short-name",
+            "name": "worker"
+          },
+          "what": "KEDA's Ready condition is False, reason ScaledObjectCheckFailed",
+          "detail": "failed to ensure HPA is correctly created for ScaledObject: connection to redis failed: dial tcp: lookup redis on 10.96.0.10:53: server misbehaving",
+          "command": "kubectl get scaledobjects.keda.sh worker -n kd-keda-source-short-name -o jsonpath='{.status.conditions[?(@.type==\"Ready\")]}'"
+        },
+        {
+          "object": {
+            "kind": "Service",
+            "namespace": "kd-keda-source-short-name",
+            "name": "redis"
+          },
+          "what": "Service redis is in namespace kd-keda-source-short-name: its full name is redis.kd-keda-source-short-name.svc.cluster.local",
+          "command": "kubectl get service redis -n kd-keda-source-short-name"
+        }
+      ],
+      "fix": "Write the Service's full name in address: redis.kd-keda-source-short-name.svc.cluster.local:6379.",
+      "affects": [
+        {
+          "kind": "Deployment",
+          "namespace": "kd-keda-source-short-name",
+          "name": "worker"
+        }
+      ]
+    }
+  ],
+  "checked": {
+    "pods": 2,
+    "services": 1,
+    "persistentVolumeClaims": 0,
+    "nodes": 1
+  }
+}

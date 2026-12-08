@@ -14,11 +14,11 @@
           "Sensitive": [
             {
               "Unmasked": "kd-storageclass-name-typo",
-              "Masked": "PnB1JTA+Wnc5S1I7MkxvblY5OGdqVG5NJQ=="
+              "Masked": "cCZHKSRsI317P1ZxcnZeWmNXP1EwdXRFXg=="
             },
             {
               "Unmasked": "web",
-              "Masked": "J09J"
+              "Masked": "I3Ek"
             }
           ]
         },
@@ -28,11 +28,11 @@
           "Sensitive": [
             {
               "Unmasked": "kd-storageclass-name-typo",
-              "Masked": "eUJRZ2F4SEZESSFIe3cpQSgiQnEmbHB4Nw=="
+              "Masked": "P3FTa2RaUUs3PGhiVlBwPm5NYnFGWkYoSA=="
             },
             {
               "Unmasked": "web",
-              "Masked": "dU1k"
+              "Masked": "K0B8"
             }
           ]
         }
@@ -42,7 +42,7 @@
     },
     {
       "kind": "Pod",
-      "name": "kd-storageclass-name-typo/web-689b97894-7xf6n",
+      "name": "kd-storageclass-name-typo/web-689b97894-v2w4t",
       "error": [
         {
           "Text": "0/1 nodes are available: pod has unbound immediate PersistentVolumeClaims. not found",

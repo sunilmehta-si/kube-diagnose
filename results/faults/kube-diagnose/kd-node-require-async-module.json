@@ -4,7 +4,7 @@
   "namespaces": [
     "kd-node-require-async-module"
   ],
-  "collectedAt": "2026-12-07 07:03 UTC",
+  "collectedAt": "2026-12-08 08:39 UTC",
   "findings": [
     {
       "rule": "KD454",
@@ -21,29 +21,29 @@
           "object": {
             "kind": "Pod",
             "namespace": "kd-node-require-async-module",
-            "name": "web-fcc5d688-6w8qx"
+            "name": "web-fcc5d688-kcj5l"
           },
-          "what": "container web exited with code 1 (Error), restarted 7 times",
-          "command": "kubectl get pod web-fcc5d688-6w8qx -n kd-node-require-async-module -o jsonpath='{.status.containerStatuses[?(@.name==\"web\")].lastState.terminated}'"
+          "what": "container web exited with code 1 (Error), restarted 6 times",
+          "command": "kubectl get pod web-fcc5d688-kcj5l -n kd-node-require-async-module -o jsonpath='{.status.containerStatuses[?(@.name==\"web\")].lastState.terminated}'"
         },
         {
           "object": {
             "kind": "Pod",
             "namespace": "kd-node-require-async-module",
-            "name": "web-fcc5d688-6w8qx"
+            "name": "web-fcc5d688-kcj5l"
           },
           "what": "last lines of container web's log (run that exited)",
           "detail": "    at Module._load (node:internal/modules/cjs/loader:1443:12)\n    at wrapModuleLoad (node:internal/modules/cjs/loader:261:19)\n    at Module.require (node:internal/modules/cjs/loader:1674:12) {\n  code: 'ERR_REQUIRE_ASYNC_MODULE'\n}\nNode.js v24.22.3",
-          "command": "kubectl logs web-fcc5d688-6w8qx -n kd-node-require-async-module -c web --tail=20 --previous"
+          "command": "kubectl logs web-fcc5d688-kcj5l -n kd-node-require-async-module -c web --tail=20 --previous"
         },
         {
           "object": {
             "kind": "Pod",
             "namespace": "kd-node-require-async-module",
-            "name": "web-fcc5d688-6w8qx"
+            "name": "web-fcc5d688-kcj5l"
           },
           "what": "container web's variables and where they come from",
-          "command": "kubectl get pod web-fcc5d688-6w8qx -n kd-node-require-async-module -o jsonpath='{.spec.containers[?(@.name==\"web\")].env}'"
+          "command": "kubectl get pod web-fcc5d688-kcj5l -n kd-node-require-async-module -o jsonpath='{.spec.containers[?(@.name==\"web\")].env}'"
         }
       ],
       "fix": "Load that module with await import() instead of require(), or move its top-level await into a function the app calls; node --experimental-print-required-tla names the await.",
@@ -51,7 +51,7 @@
         {
           "kind": "Pod",
           "namespace": "kd-node-require-async-module",
-          "name": "web-fcc5d688-6w8qx"
+          "name": "web-fcc5d688-kcj5l"
         }
       ]
     }

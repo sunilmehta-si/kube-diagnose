@@ -67,6 +67,13 @@ type Snapshot struct {
 	ResourceFlavors []kube.ResourceFlavor `json:"resourceFlavors,omitempty"`
 	// AdmissionChecks are the cluster's Kueue AdmissionChecks: the gates a ClusterQueue adds after quota.
 	AdmissionChecks []kube.AdmissionCheck `json:"admissionChecks,omitempty"`
+	// KEDA's objects: the namespace's ScaledObjects, ScaledJobs and TriggerAuthentications, and the cluster's
+	// ClusterTriggerAuthentications. Empty when the cluster does not serve KEDA's API, and in snapshots recorded
+	// before 0.26.0.
+	ScaledObjects                 []kube.ScaledObject          `json:"scaledObjects,omitempty"`
+	ScaledJobs                    []kube.ScaledJob             `json:"scaledJobs,omitempty"`
+	TriggerAuthentications        []kube.TriggerAuthentication `json:"triggerAuthentications,omitempty"`
+	ClusterTriggerAuthentications []kube.TriggerAuthentication `json:"clusterTriggerAuthentications,omitempty"`
 	// BackendTLSPolicies: empty in snapshots recorded before 0.17.0.
 	BackendTLSPolicies []kube.BackendTLSPolicy `json:"backendTLSPolicies,omitempty"`
 	// cert-manager's and External Secrets Operator's objects: empty when the cluster does not serve them, and in

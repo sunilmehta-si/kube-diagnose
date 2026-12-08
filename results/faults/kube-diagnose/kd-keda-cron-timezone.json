@@ -1,0 +1,47 @@
+{
+  "context": "kind-kd-faults",
+  "serverVersion": "v1.37.0",
+  "namespaces": [
+    "kd-keda-cron-timezone"
+  ],
+  "collectedAt": "2026-12-08 08:37 UTC",
+  "findings": [
+    {
+      "rule": "KD497",
+      "title": "Trigger's settings are not ones KEDA can use",
+      "severity": "warning",
+      "object": {
+        "kind": "ScaledObject",
+        "namespace": "kd-keda-cron-timezone",
+        "name": "api"
+      },
+      "cause": "ScaledObject api's cron trigger names time zone Asia/Calcuta, which is no zone of the time zone database, so KEDA cannot tell when the trigger's schedule starts and ends and scales nothing on it; KEDA says: unable to load timezone: unknown time zone Asia/Calcuta",
+      "evidence": [
+        {
+          "object": {
+            "kind": "ScaledObject",
+            "namespace": "kd-keda-cron-timezone",
+            "name": "api"
+          },
+          "what": "KEDA's newest KEDAScalerFailed event on the ScaledObject",
+          "detail": "unable to load timezone: unknown time zone Asia/Calcuta",
+          "command": "kubectl get events -n kd-keda-cron-timezone --field-selector involvedObject.kind=ScaledObject,involvedObject.name=api"
+        }
+      ],
+      "fix": "Set the trigger's timezone to a zone of the time zone database, spelled Region/City as the database does: Asia/Kolkata, Europe/Berlin, America/New_York, Etc/UTC.",
+      "affects": [
+        {
+          "kind": "Deployment",
+          "namespace": "kd-keda-cron-timezone",
+          "name": "api"
+        }
+      ]
+    }
+  ],
+  "checked": {
+    "pods": 1,
+    "services": 0,
+    "persistentVolumeClaims": 0,
+    "nodes": 1
+  }
+}

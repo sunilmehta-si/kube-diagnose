@@ -12,6 +12,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/sunilmehta-si/kube-diagnose/internal/kube"
 	"github.com/sunilmehta-si/kube-diagnose/internal/snapshot"
 )
 
@@ -167,7 +168,7 @@ func TestCollect(t *testing.T) {
 		if c[0] == "get" && c[1] != "nodes" && c[1] != "storageclasses.storage.k8s.io" && c[1] != "persistentvolumes" && c[1] != "ingressclasses.networking.k8s.io" && c[1] != "namespaces" && c[1] != "clusterroles.rbac.authorization.k8s.io" && c[1] != "gatewayclasses.gateway.networking.k8s.io" &&
 			c[1] != "deviceclasses.resource.k8s.io" && c[1] != "resourceslices.resource.k8s.io" && c[1] != "runtimeclasses.node.k8s.io" && c[1] != "priorityclasses.scheduling.k8s.io" &&
 			c[1] != "clusterissuers.cert-manager.io" && c[1] != "clustersecretstores.external-secrets.io" &&
-			c[1] != "clusterqueues.kueue.x-k8s.io" && c[1] != "resourceflavors.kueue.x-k8s.io" && c[1] != "admissionchecks.kueue.x-k8s.io" &&
+			c[1] != "clusterqueues.kueue.x-k8s.io" && c[1] != "resourceflavors.kueue.x-k8s.io" && c[1] != "admissionchecks.kueue.x-k8s.io" && c[1] != "clustertriggerauthentications.keda.sh" &&
 			!(c[len(c)-2] == "-n" && c[len(c)-1] == "shop") {
 			t.Errorf("namespaced read not scoped to the namespace: %v", c)
 		}
@@ -609,5 +610,62 @@ func TestCollectReadsKueuesLocalQueuesAndWhetherKueueIsServed(t *testing.T) {
 	f = &fake{errs: map[string]error{"get localqueues.kueue.x-k8s.io": errors.New(`Error from server (Forbidden): localqueues.kueue.x-k8s.io is forbidden`)}}
 	if s, _ = Collect(context.Background(), f, Options{Namespace: "shop"}); s.KueueAPI != "" || len(s.Gaps) != 1 {
 		t.Errorf("%q %+v", s.KueueAPI, s.Gaps)
+	}
+}
+
+func TestCollectReadsKEDAsObjects(t *testing.T) {
+	f := &fake{answers: map[string]string{
+		"get scaledobjects.keda.sh": `{"items":[{"metadata":{"name":"worker","namespace":"shop","annotations":{"autoscaling.keda.sh/paused-replicas":"0"}},
+			"spec":{"scaleTargetRef":{"name":"worker","envSourceContainerName":"app"},"minReplicaCount":0,"maxReplicaCount":5,"fallback":{"failureThreshold":3,"replicas":2},
+				"triggers":[{"type":"redis","name":"backlog","metadata":{"address":"redis.shop.svc:6379","listName":"jobs","passwordFromEnv":"REDIS_PASSWORD"},"authenticationRef":{"name":"redis-auth"}}]},
+			"status":{"hpaName":"keda-hpa-worker","pausedReplicaCount":0,"health":{"s0-redis-jobs":{"numberOfFailures":4,"status":"Failing"}},
+				"conditions":[{"type":"Ready","status":"False","reason":"TriggerError","message":"Triggers defined in ScaledObject are not working correctly"}]}}]}`,
+		"get scaledjobs.keda.sh": `{"items":[{"metadata":{"name":"resize","namespace":"shop"},
+			"spec":{"jobTargetRef":{"template":{"spec":{"containers":[{"name":"resize","image":"resize:1"}]}}},"maxReplicaCount":10,
+				"triggers":[{"type":"rabbitmq","metadata":{"queueName":"images"},"authenticationRef":{"name":"amqp","kind":"ClusterTriggerAuthentication"}}]},
+			"status":{"conditions":[{"type":"Ready","status":"True","reason":"ScaledJobReady"}]}}]}`,
+		"get triggerauthentications.keda.sh": `{"items":[{"metadata":{"name":"redis-auth","namespace":"shop"},
+			"spec":{"secretTargetRef":[{"parameter":"password","name":"redis","key":"password"}],"env":[{"parameter":"username","name":"REDIS_USER","containerName":"app"}]}}]}`,
+		"get clustertriggerauthentications.keda.sh": `{"items":[{"metadata":{"name":"amqp"},"spec":{"podIdentity":{"provider":"aws"}}}]}`,
+	}}
+	s, err := Collect(context.Background(), f, Options{Namespace: "shop"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(s.ScaledObjects) != 1 || len(s.ScaledJobs) != 1 || len(s.TriggerAuthentications) != 1 || len(s.ClusterTriggerAuthentications) != 1 || len(s.Gaps) != 0 {
+		t.Fatalf("%+v %+v %+v %+v %+v", s.ScaledObjects, s.ScaledJobs, s.TriggerAuthentications, s.ClusterTriggerAuthentications, s.Gaps)
+	}
+	so, sj, ta, cta := s.ScaledObjects[0], s.ScaledJobs[0], s.TriggerAuthentications[0], s.ClusterTriggerAuthentications[0]
+	if so.TargetKind() != "Deployment" || so.Spec.ScaleTargetRef.EnvSourceContainerName != "app" || so.Min() != 0 || so.Max() != 5 || so.Spec.Fallback.Replicas != 2 ||
+		so.Status.HPAName != "keda-hpa-worker" || *so.Status.PausedReplicaCount != 0 || so.Status.Health["s0-redis-jobs"].Status != "Failing" || so.Status.Conditions[0].Reason != "TriggerError" {
+		t.Errorf("scaled object %+v", so)
+	}
+	if tr := so.Spec.Triggers[0]; tr.Type != "redis" || tr.Name != "backlog" || tr.Metadata["passwordFromEnv"] != "REDIS_PASSWORD" || tr.AuthKind() != "TriggerAuthentication" || tr.AuthName() != "redis-auth" {
+		t.Errorf("trigger %+v", tr)
+	}
+	if tr := sj.Spec.Triggers[0]; sj.Spec.JobTargetRef.Template.Spec.Containers[0].Name != "resize" || *sj.Spec.MaxReplicaCount != 10 || tr.AuthKind() != "ClusterTriggerAuthentication" || tr.AuthName() != "amqp" {
+		t.Errorf("scaled job %+v", sj)
+	}
+	if ta.Spec.SecretTargetRef[0].Key != "password" || ta.Spec.Env[0].ContainerName != "app" || cta.Spec.PodIdentity.Provider != "aws" {
+		t.Errorf("trigger authentications %+v %+v", ta, cta)
+	}
+	// A ScaledObject that names no bounds scales between KEDA's defaults, and a trigger without a reference has no
+	// authentication.
+	var bare kube.ScaledObject
+	if bare.Min() != 0 || bare.Max() != 100 || (kube.ScaleTrigger{}).AuthKind() != "" || (kube.ScaleTrigger{}).AuthName() != "" {
+		t.Errorf("defaults %d %d", bare.Min(), bare.Max())
+	}
+	// No KEDA: nothing read, and no gap.
+	f = &fake{errs: map[string]error{}}
+	for _, r := range []string{"scaledobjects", "scaledjobs", "triggerauthentications", "clustertriggerauthentications"} {
+		f.errs["get "+r+".keda.sh"] = errors.New(`error: the server doesn't have a resource type "` + r + `"`)
+	}
+	if s, _ = Collect(context.Background(), f, Options{Namespace: "shop"}); len(s.Gaps) != 0 || len(s.ScaledObjects) != 0 {
+		t.Errorf("%+v", s.Gaps)
+	}
+	// ScaledObjects the user may not read are a gap.
+	f = &fake{errs: map[string]error{"get scaledobjects.keda.sh": errors.New(`Error from server (Forbidden): scaledobjects.keda.sh is forbidden`)}}
+	if s, _ = Collect(context.Background(), f, Options{Namespace: "shop"}); len(s.Gaps) != 1 || s.Gaps[0].Resource != "scaledobjects.keda.sh" {
+		t.Errorf("%+v", s.Gaps)
 	}
 }

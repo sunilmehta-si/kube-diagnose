@@ -2,7 +2,7 @@
   "provider": "",
   "errors": null,
   "status": "ProblemDetected",
-  "problems": 3,
+  "problems": 2,
   "results": [
     {
       "kind": "Deployment",
@@ -14,25 +14,11 @@
           "Sensitive": [
             {
               "Unmasked": "kd-image-wrong-platform",
-              "Masked": "aG5nLlRIJThXREhIVmQ6LT9OOkNzbDE="
+              "Masked": "ZCQuUUJqWFRSVEwpcElZKGc7K3QsZSk="
             },
             {
               "Unmasked": "web",
-              "Masked": "cF8r"
-            }
-          ]
-        },
-        {
-          "Text": "Deployment kd-image-wrong-platform/web has condition Progressing=False, reason ProgressDeadlineExceeded: ReplicaSet \"web-56dcc9c758\" has timed out progressing.",
-          "KubernetesDoc": "",
-          "Sensitive": [
-            {
-              "Unmasked": "kd-image-wrong-platform",
-              "Masked": "c2V1V3xJYVBqLXBIWnBwRmphPHNbSkQ="
-            },
-            {
-              "Unmasked": "web",
-              "Masked": "VjI7"
+              "Masked": "JCVq"
             }
           ]
         }
@@ -42,7 +28,7 @@
     },
     {
       "kind": "Pod",
-      "name": "kd-image-wrong-platform/web-56dcc9c758-cjwfm",
+      "name": "kd-image-wrong-platform/web-56dcc9c758-6mwmd",
       "error": [
         {
           "Text": "Back-off pulling image \"docker.io/arm64v8/busybox:1.37.0@sha256:b3b1fa492bae35fe28c5ff48dddb493b9d8a429b3d8b0a92b2e3f0774968acd7\": ErrImagePull: rpc error: code = NotFound desc = failed to pull and unpack image \"docker.io/arm64v8/busybox@sha256:b3b1fa492bae35fe28c5ff48dddb493b9d8a429b3d8b0a92b2e3f0774968acd7\": no match for platform in manifest: not found",

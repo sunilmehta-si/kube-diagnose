@@ -1,5 +1,87 @@
 # Changelog
 
+## [Unreleased]
+
+## [0.26.0] - 2026-12-08
+
+- The fault suite's committed run (48019321516): kube-diagnose names the root cause in its first finding, with the
+  exact rule and object, for 354 of 356 faults and raises no false alarm; k8sgpt v0.4.41 names 36, 9 of them first.
+  The two misses are the MongoDB scenarios, whose server refuses the runner's kernel (KD446). Of the 20 KEDA
+  scenarios kube-diagnose names 20 and k8sgpt none.
+
+### Added
+- Where the cluster serves KEDA, the collector also reads the namespace's ScaledObjects, ScaledJobs and
+  TriggerAuthentications and the cluster's ClusterTriggerAuthentications; a cluster without KEDA is no gap.
+- Why KEDA does not scale a workload. Where the cluster serves KEDA, each ScaledObject and ScaledJob that KEDA cannot
+  scale gets a finding with the reason, from what KEDA wrote on it and from what its triggers name:
+  - a ScaledObject whose scaleTargetRef names a workload the namespace does not have, with the workload of a near
+    name that was probably meant (KD490);
+  - a ScaledObject that targets a DaemonSet, a Job, a CronJob, a custom resource without the scale subresource, or a
+    kind the cluster does not serve (KD491);
+  - a trigger whose authenticationRef names a TriggerAuthentication that does not exist, with the one of a near name,
+    or the ClusterTriggerAuthentication the reference should say it is (KD492);
+  - a TriggerAuthentication that reads a Secret or ConfigMap the namespace does not have, or a key the object does
+    not have (KD493);
+  - a trigger that reads a setting from a variable the workload's container does not set, or from a container the
+    workload does not have (KD494);
+  - a trigger KEDA cannot build from its settings: a required one is missing (or spelled in another case), a value
+    does not parse, a time zone is no zone, or the type is no scaler (KD497);
+  - a trigger whose address is the DNS name of a Service that does not exist, or of one in a namespace the cluster
+    does not have (KD495);
+  - a trigger that names a Service of its namespace by its short name, which KEDA's operator resolves in its own
+    namespace (KD503);
+  - a trigger whose source refuses KEDA's login, with where the trigger takes its credentials from, or that it gives
+    none (KD496);
+  - a trigger whose source answers with nothing to scale on: a 404, a query that matches no series or several, an
+    answer without a number at valueLocation (KD498);
+  - a trigger that reads a port its Service does not expose, with the Service's ports and the address to write
+    (KD504);
+  - a trigger whose source sits behind a NetworkPolicy that admits no traffic from KEDA's namespace, with the ingress
+    rule to add (KD505);
+  - a workload that KEDA holds at zero, as its idle triggers say, while a container of the namespace calls its
+    Service and is refused; the callers are listed under the ScaledObject's finding in place of their own (KD499);
+  - a ScaledObject left paused with its workload at zero while a container calls its Service, with the command that
+    removes the annotation (KD500);
+  - a ScaledObject whose workload an HPA of someone's making already scales, with how to keep one or hand the HPA to
+    KEDA (KD501);
+  - any other failure KEDA reports on a trigger, quoted, with a Service behind the trigger's address that has no
+    ready pods named when that is why (KD502);
+  - a ScaledObject or ScaledJob that KEDA's operator has not picked up, minutes after its creation: the operator is
+    down, not installed, or watches other namespaces (KD506).
+
+### Changed
+- The HPA rules know the HPAs KEDA makes. One at zero replicas is no longer reported as switched off (KD290): KEDA
+  itself scales between zero and one. One that cannot read its metric because a trigger fails is left to the
+  ScaledObject's finding, which says why; when KEDA reports the triggers as working, KD176 points at KEDA's metrics
+  server. One held at its maximum (KD177) is fixed by maxReplicaCount on the ScaledObject, and the fix says so.
+- `--redact` covers KEDA's objects: the names of ScaledObjects, ScaledJobs, TriggerAuthentications and the Secrets
+  they read, and a credential written into a trigger's settings (password, apiKey, the password of a connection
+  URL). A setting that names a variable of the container (passwordFromEnv) is kept, since the rules compare it.
+
+### Fault suite
+- The suite's cluster runs KEDA v2.21.1, pinned by its manifest's checksum and its three images' digests, and waits
+  for KEDA's webhook and its metrics API before it applies a scenario.
+- New scenarios:
+  - targets: keda-target-missing (KD490), keda-target-daemonset (KD491);
+  - credentials: keda-auth-missing (KD492), keda-auth-secret-missing and keda-auth-key-missing (KD493),
+    keda-env-missing (KD494), keda-source-wrong-password (KD496);
+  - sources KEDA cannot reach: keda-source-service-missing and keda-source-namespace-missing (KD495),
+    keda-source-short-name (KD503), keda-source-port (KD504), keda-source-behind-policy (KD505);
+  - settings and answers: keda-cron-timezone and keda-trigger-setting-missing (KD497), keda-prometheus-empty,
+    keda-metrics-api-not-found and keda-fallback-running (KD498);
+  - held at zero: keda-scaled-to-zero (KD499), keda-paused-at-zero (KD500);
+  - a ScaledJob: keda-scaledjob-auth-missing (KD492).
+- The runner reads each namespace once: it records the snapshot and diagnoses the recording, where it read the
+  namespace twice, once for each. The committed result is now of the committed recording, read at one moment, and
+  the cluster is asked half as much. A full run with KEDA's twenty namespaces added had landed on a slow runner and
+  was cut off at 60 minutes with 292 scenarios done.
+
+### Fixed
+- A PostgreSQL container that exits while its image initialises is no longer diagnosed from a client that asked too
+  early. A readiness probe's pg_isready that names the database before the entrypoint has made it is refused in the
+  server's log ("database does not exist"), and KD411 took that line for the cause when the start was slow enough
+  for the probe to land there; the cause is what the entrypoint logs afterwards, here the init script of KD445.
+
 ## [0.25.0] - 2026-12-07
 
 - The fault suite's committed run (47766359648): kube-diagnose names the root cause in its first finding, with the

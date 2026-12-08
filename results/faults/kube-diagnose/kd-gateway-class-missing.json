@@ -4,7 +4,7 @@
   "namespaces": [
     "kd-gateway-class-missing"
   ],
-  "collectedAt": "2026-12-07 06:56 UTC",
+  "collectedAt": "2026-12-08 08:34 UTC",
   "findings": [
     {
       "rule": "KD365",

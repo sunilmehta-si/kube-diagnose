@@ -1,0 +1,49 @@
+{
+  "context": "kind-kd-faults",
+  "serverVersion": "v1.37.0",
+  "namespaces": [
+    "kd-keda-target-missing"
+  ],
+  "collectedAt": "2026-12-08 08:37 UTC",
+  "findings": [
+    {
+      "rule": "KD490",
+      "title": "ScaledObject scales a workload that does not exist",
+      "severity": "warning",
+      "object": {
+        "kind": "ScaledObject",
+        "namespace": "kd-keda-target-missing",
+        "name": "api"
+      },
+      "cause": "ScaledObject api scales Deployment api-server, and namespace kd-keda-target-missing has no Deployment of that name, so KEDA makes no HPA for it and scales nothing; the namespace's only Deployment is api",
+      "evidence": [
+        {
+          "object": {
+            "kind": "ScaledObject",
+            "namespace": "kd-keda-target-missing",
+            "name": "api"
+          },
+          "what": "KEDA's Ready condition is False, reason ScaledObjectCheckFailed",
+          "detail": "ScaledObject doesn't have correct scaleTargetRef specification: deployments.apps \"api-server\" not found",
+          "command": "kubectl get scaledobjects.keda.sh api -n kd-keda-target-missing -o jsonpath='{.status.conditions[?(@.type==\"Ready\")]}'"
+        },
+        {
+          "object": {
+            "kind": "Deployment",
+            "namespace": "kd-keda-target-missing",
+            "name": "*"
+          },
+          "what": "the namespace's Deployments: api",
+          "command": "kubectl get deployments -n kd-keda-target-missing"
+        }
+      ],
+      "fix": "Set spec.scaleTargetRef.name of ScaledObject api to the Deployment it should scale, or create Deployment api-server."
+    }
+  ],
+  "checked": {
+    "pods": 1,
+    "services": 0,
+    "persistentVolumeClaims": 0,
+    "nodes": 1
+  }
+}

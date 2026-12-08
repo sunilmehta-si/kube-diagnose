@@ -4,7 +4,7 @@
   "namespaces": [
     "kd-kueue-pod-exceeds-quota"
   ],
-  "collectedAt": "2026-12-07 07:01 UTC",
+  "collectedAt": "2026-12-08 08:38 UTC",
   "findings": [
     {
       "rule": "KD146",
@@ -15,7 +15,7 @@
         "namespace": "kd-kueue-pod-exceeds-quota",
         "name": "solver"
       },
-      "cause": "the pod has waited 13m0s behind Kueue's scheduling gate for Kueue to admit it from LocalQueue tiny, and it asks for more than ClusterQueue kd-tiny can ever give: 3 of cpu in flavor kd-tiny-nodes, where the queue can give at most 2 (nominalQuota 2). This is not a wait for others to finish: the pod would not fit in an empty queue",
+      "cause": "the pod has waited 11m0s behind Kueue's scheduling gate for Kueue to admit it from LocalQueue tiny, and it asks for more than ClusterQueue kd-tiny can ever give: 3 of cpu in flavor kd-tiny-nodes, where the queue can give at most 2 (nominalQuota 2). This is not a wait for others to finish: the pod would not fit in an empty queue",
       "evidence": [
         {
           "object": {
@@ -30,11 +30,11 @@
           "object": {
             "kind": "Workload",
             "namespace": "kd-kueue-pod-exceeds-quota",
-            "name": "pod-solver-310c9"
+            "name": "pod-solver-8dbcb"
           },
           "what": "Kueue's Workload for the pod has no quota reserved",
           "detail": "couldn't assign flavors to pod set main: insufficient quota for cpu in flavor kd-tiny-nodes, previously considered podsets requests (0) + current podset request (3) \u003e maximum capacity (2)",
-          "command": "kubectl get workloads.kueue.x-k8s.io pod-solver-310c9 -n kd-kueue-pod-exceeds-quota -o jsonpath='{.status.conditions[?(@.type==\"QuotaReserved\")]}'"
+          "command": "kubectl get workloads.kueue.x-k8s.io pod-solver-8dbcb -n kd-kueue-pod-exceeds-quota -o jsonpath='{.status.conditions[?(@.type==\"QuotaReserved\")]}'"
         },
         {
           "object": {

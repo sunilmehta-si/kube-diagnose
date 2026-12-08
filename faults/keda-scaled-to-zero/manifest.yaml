@@ -1,0 +1,131 @@
+# ScaledObject api scales Deployment api on the length of a queue, with minReplicaCount 0. The queue is empty, so KEDA holds api at zero replicas, and the client Deployment, which calls Service api over HTTP, is refused: a call does not wake a workload that KEDA scales on something else.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: kd-keda-scaled-to-zero
+
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: stats
+  namespace: kd-keda-scaled-to-zero
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: stats
+  template:
+    metadata:
+      labels:
+        app: stats
+    spec:
+      containers:
+        - name: stats
+          image: docker.io/library/busybox:1.37.0@sha256:a7dbc319b1438115a207e11930dc4bb3e643dcb3ec0bdd694bb36cd8fad289ec
+          command: ["sh", "-c", "mkdir -p /www/api && echo '{\"length\": 0}' > /www/api/queue && exec httpd -f -p 8080 -h /www"]
+          ports:
+            - containerPort: 8080
+          resources:
+            requests:
+              cpu: 10m
+              memory: 16Mi
+            limits:
+              memory: 64Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: stats
+  namespace: kd-keda-scaled-to-zero
+spec:
+  selector:
+    app: stats
+  ports:
+    - port: 80
+      targetPort: 8080
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: api
+  namespace: kd-keda-scaled-to-zero
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: api
+  template:
+    metadata:
+      labels:
+        app: api
+    spec:
+      containers:
+        - name: api
+          image: docker.io/library/busybox:1.37.0@sha256:a7dbc319b1438115a207e11930dc4bb3e643dcb3ec0bdd694bb36cd8fad289ec
+          command: ["sh", "-c", "mkdir -p /www/ && echo 'ok' > /www/index.html && exec httpd -f -p 8080 -h /www"]
+          ports:
+            - containerPort: 8080
+          resources:
+            requests:
+              cpu: 10m
+              memory: 16Mi
+            limits:
+              memory: 64Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: api
+  namespace: kd-keda-scaled-to-zero
+spec:
+  selector:
+    app: api
+  ports:
+    - port: 80
+      targetPort: 8080
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: client
+  namespace: kd-keda-scaled-to-zero
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: client
+  template:
+    metadata:
+      labels:
+        app: client
+    spec:
+      containers:
+        - name: client
+          image: docker.io/library/busybox:1.37.0@sha256:a7dbc319b1438115a207e11930dc4bb3e643dcb3ec0bdd694bb36cd8fad289ec
+          command: ["sh", "-c", "while wget -q -T 5 -O /dev/null http://api.kd-keda-scaled-to-zero.svc.cluster.local/; do sleep 10; done; echo \"cannot reach api\"; exit 1"]
+          resources:
+            requests:
+              cpu: 10m
+              memory: 16Mi
+            limits:
+              memory: 64Mi
+---
+apiVersion: keda.sh/v1alpha1
+kind: ScaledObject
+metadata:
+  name: api
+  namespace: kd-keda-scaled-to-zero
+spec:
+  scaleTargetRef:
+    name: api
+  minReplicaCount: 0
+  maxReplicaCount: 5
+  pollingInterval: 10
+  cooldownPeriod: 30
+  triggers:
+    - type: metrics-api
+      metadata:
+        url: "http://stats.kd-keda-scaled-to-zero.svc.cluster.local/api/queue"
+        valueLocation: "length"
+        targetValue: "10"

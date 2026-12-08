@@ -1,0 +1,12 @@
+{
+  "namespace": "kd-keda-trigger-setting-missing",
+  "description": "ScaledObject worker's redis trigger names no list (listName is missing), so KEDA cannot build the trigger and worker is not scaled.",
+  "rule": "KD497",
+  "object": "ScaledObject/worker",
+  "keywords": [
+    [
+      "listName",
+      "list name"
+    ]
+  ]
+}

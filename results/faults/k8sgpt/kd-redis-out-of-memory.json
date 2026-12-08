@@ -5,6 +5,19 @@
   "problems": 2,
   "results": [
     {
+      "kind": "Pod",
+      "name": "kd-redis-out-of-memory/api-7c458b87f8-r5zr5",
+      "error": [
+        {
+          "Text": "the last termination reason is Error container=api pod=api-7c458b87f8-r5zr5",
+          "KubernetesDoc": "",
+          "Sensitive": []
+        }
+      ],
+      "details": "",
+      "parentObject": "Deployment/api"
+    },
+    {
       "kind": "Deployment",
       "name": "kd-redis-out-of-memory/api",
       "error": [
@@ -14,30 +27,17 @@
           "Sensitive": [
             {
               "Unmasked": "kd-redis-out-of-memory",
-              "Masked": "MnlTa1lJPjMvdkRkM3hMVnQzI2hEOw=="
+              "Masked": "OkFFN3c9TCRCWFFqIn19THFjZm5WKQ=="
             },
             {
               "Unmasked": "api",
-              "Masked": "N2RH"
+              "Masked": "RChJ"
             }
           ]
         }
       ],
       "details": "",
       "parentObject": ""
-    },
-    {
-      "kind": "Pod",
-      "name": "kd-redis-out-of-memory/api-7c458b87f8-q7lqw",
-      "error": [
-        {
-          "Text": "the last termination reason is Error container=api pod=api-7c458b87f8-q7lqw",
-          "KubernetesDoc": "",
-          "Sensitive": []
-        }
-      ],
-      "details": "",
-      "parentObject": "Deployment/api"
     }
   ]
 }

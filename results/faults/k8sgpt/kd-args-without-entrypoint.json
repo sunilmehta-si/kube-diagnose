@@ -14,11 +14,11 @@
           "Sensitive": [
             {
               "Unmasked": "kd-args-without-entrypoint",
-              "Masked": "ZSM0MEZIa1AseCVGUistPzJMaXMtb0BmNkY="
+              "Masked": "Nyp8altPRzlXWWRDUFh6czUtX3AwQWtxTDE="
             },
             {
               "Unmasked": "web",
-              "Masked": "LXxn"
+              "Masked": "eX1B"
             }
           ]
         }
@@ -28,10 +28,10 @@
     },
     {
       "kind": "Pod",
-      "name": "kd-args-without-entrypoint/web-66b468996-mff9q",
+      "name": "kd-args-without-entrypoint/web-66b468996-6fl8d",
       "error": [
         {
-          "Text": "failed to create containerd task: failed to create shim task: OCI runtime create failed: runc create failed: unable to start container process: error during container init: exec: \"-m\": executable file not found in $PATH",
+          "Text": "the last termination reason is StartError container=web pod=web-66b468996-6fl8d",
           "KubernetesDoc": "",
           "Sensitive": []
         }

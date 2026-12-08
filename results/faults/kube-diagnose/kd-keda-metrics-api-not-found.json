@@ -1,0 +1,47 @@
+{
+  "context": "kind-kd-faults",
+  "serverVersion": "v1.37.0",
+  "namespaces": [
+    "kd-keda-metrics-api-not-found"
+  ],
+  "collectedAt": "2026-12-08 08:37 UTC",
+  "findings": [
+    {
+      "rule": "KD498",
+      "title": "Trigger's source answers with nothing KEDA can scale on",
+      "severity": "warning",
+      "object": {
+        "kind": "ScaledObject",
+        "namespace": "kd-keda-metrics-api-not-found",
+        "name": "worker"
+      },
+      "cause": "ScaledObject worker's metrics-api trigger reads http://stats.kd-keda-metrics-api-not-found.svc.cluster.local/api/queue (url), and the server answers 404: it has nothing at that path, so KEDA has no value to scale on; KEDA says: error requesting metrics endpoint: /api/queue: api returned 404",
+      "evidence": [
+        {
+          "object": {
+            "kind": "ScaledObject",
+            "namespace": "kd-keda-metrics-api-not-found",
+            "name": "worker"
+          },
+          "what": "KEDA's newest KEDAScalerFailed event on the ScaledObject",
+          "detail": "error requesting metrics endpoint: /api/queue: api returned 404",
+          "command": "kubectl get events -n kd-keda-metrics-api-not-found --field-selector involvedObject.kind=ScaledObject,involvedObject.name=worker"
+        }
+      ],
+      "fix": "Correct the path in the trigger's address to one the server serves; fetch it from a pod of the cluster to see the answer KEDA gets.",
+      "affects": [
+        {
+          "kind": "Deployment",
+          "namespace": "kd-keda-metrics-api-not-found",
+          "name": "worker"
+        }
+      ]
+    }
+  ],
+  "checked": {
+    "pods": 2,
+    "services": 1,
+    "persistentVolumeClaims": 0,
+    "nodes": 1
+  }
+}

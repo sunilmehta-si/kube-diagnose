@@ -4,7 +4,7 @@
   "namespaces": [
     "kd-kueue-namespace-not-selected"
   ],
-  "collectedAt": "2026-12-07 07:01 UTC",
+  "collectedAt": "2026-12-08 08:38 UTC",
   "findings": [
     {
       "rule": "KD474",
@@ -15,7 +15,7 @@
         "namespace": "kd-kueue-namespace-not-selected",
         "name": "train"
       },
-      "cause": "Job train has waited 13m0s for Kueue to admit it from LocalQueue team-ml, and its ClusterQueue kd-team-ml admits only from namespaces that match its namespaceSelector (kd-kueue=enabled), which namespace kd-kueue-namespace-not-selected does not: its labels are kubernetes.io/metadata.name=kd-kueue-namespace-not-selected",
+      "cause": "Job train has waited 11m0s for Kueue to admit it from LocalQueue team-ml, and its ClusterQueue kd-team-ml admits only from namespaces that match its namespaceSelector (kd-kueue=enabled), which namespace kd-kueue-namespace-not-selected does not: its labels are kubernetes.io/metadata.name=kd-kueue-namespace-not-selected",
       "evidence": [
         {
           "object": {
@@ -30,11 +30,11 @@
           "object": {
             "kind": "Workload",
             "namespace": "kd-kueue-namespace-not-selected",
-            "name": "job-train-aa8d5"
+            "name": "job-train-64235"
           },
           "what": "Kueue's Workload for the Job has no quota reserved",
           "detail": "workload namespace doesn't match ClusterQueue selector",
-          "command": "kubectl get workloads.kueue.x-k8s.io job-train-aa8d5 -n kd-kueue-namespace-not-selected -o jsonpath='{.status.conditions[?(@.type==\"QuotaReserved\")]}'"
+          "command": "kubectl get workloads.kueue.x-k8s.io job-train-64235 -n kd-kueue-namespace-not-selected -o jsonpath='{.status.conditions[?(@.type==\"QuotaReserved\")]}'"
         },
         {
           "object": {

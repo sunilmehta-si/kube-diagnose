@@ -1,0 +1,16 @@
+{
+  "namespace": "kd-keda-auth-missing",
+  "description": "ScaledObject worker's redis trigger takes its password from TriggerAuthentication redis-auth, and the namespace's is redis-credentials, so KEDA cannot build the trigger and worker is not scaled.",
+  "rule": "KD492",
+  "object": "ScaledObject/worker",
+  "keywords": [
+    [
+      "redis-auth"
+    ],
+    [
+      "does not exist",
+      "no TriggerAuthentication",
+      "not found"
+    ]
+  ]
+}

@@ -654,3 +654,54 @@ func TestRedactKeepsNamesUnderKubernetesDomains(t *testing.T) {
 		t.Errorf("the queue label no longer names the LocalQueue: %v %s", rp.Metadata.Labels, red.LocalQueues[0].Metadata.Name)
 	}
 }
+
+func TestRedactCoversKEDAsObjects(t *testing.T) {
+	var so kube.ScaledObject
+	so.Metadata = kube.ObjectMeta{Name: "orders-scaler", Namespace: "shop"}
+	so.Spec.ScaleTargetRef.Name, so.Spec.ScaleTargetRef.EnvSourceContainerName = "orders", "consumer"
+	so.Spec.Triggers = []kube.ScaleTrigger{{Type: "rabbitmq", Name: "backlog", Metadata: map[string]string{
+		"host": "amqp://orders:hunter2@rabbit.shop.svc:5672/", "queueName": "orders", "password": "hunter2", "passwordFromEnv": "RABBIT_PASSWORD", "apiKey": "abc123", "value": "20"}}}
+	so.Spec.Triggers[0].AuthenticationRef = &struct {
+		Name string `json:"name"`
+		Kind string `json:"kind,omitempty"`
+	}{Name: "rabbit-auth"}
+	so.Status.HPAName = "keda-hpa-orders-scaler"
+	so.Status.Conditions = []kube.Condition{{Type: "Ready", Status: "False", Reason: "ScaledObjectCheckFailed", Message: "error getting triggerAuthentication rabbit-auth for orders-scaler"}}
+	var ta kube.TriggerAuthentication
+	ta.Metadata = kube.ObjectMeta{Name: "rabbit-auth", Namespace: "shop"}
+	ta.Spec.SecretTargetRef = []kube.AuthTargetRef{{Parameter: "host", Name: "rabbit-credentials", Key: "url"}}
+	var sj kube.ScaledJob
+	sj.Metadata = kube.ObjectMeta{Name: "resize-images", Namespace: "shop"}
+	sj.Spec.Triggers = []kube.ScaleTrigger{{Type: "redis", Metadata: map[string]string{"address": "cache.shop.svc:6379", "listName": "images"}}}
+	sj.Spec.Triggers[0].AuthenticationRef = &struct {
+		Name string `json:"name"`
+		Kind string `json:"kind,omitempty"`
+	}{Name: "rabbit-auth"}
+	s := &Snapshot{SchemaVersion: SchemaVersion, Namespaces: []string{"shop"}, ScaledObjects: []kube.ScaledObject{so}, ScaledJobs: []kube.ScaledJob{sj}, TriggerAuthentications: []kube.TriggerAuthentication{ta}}
+	red, err := redactWithKey(s, []byte("k"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, _ := json.Marshal(red)
+	for _, leak := range []string{"orders", "hunter2", "abc123", "rabbit-auth", "rabbit-credentials", "resize-images", "consumer", "backlog"} {
+		if strings.Contains(string(b), leak) {
+			t.Errorf("%q left in the redacted snapshot: %s", leak, b)
+		}
+	}
+	rso, rta, rsj := red.ScaledObjects[0], red.TriggerAuthentications[0], red.ScaledJobs[0]
+	tr := rso.Spec.Triggers[0]
+	// What the rules read is kept: the trigger's type, the variable a setting names, plain numbers, and the links
+	// between the objects.
+	if tr.Type != "rabbitmq" || tr.Metadata["passwordFromEnv"] != "RABBIT_PASSWORD" || tr.Metadata["value"] != "20" {
+		t.Errorf("trigger %+v", tr)
+	}
+	if !strings.HasPrefix(tr.Metadata["password"], "credential-") || !strings.HasPrefix(tr.Metadata["apiKey"], "credential-") || !strings.Contains(tr.Metadata["host"], ":credential-") {
+		t.Errorf("credentials %+v", tr.Metadata)
+	}
+	if tr.AuthName() != rta.Metadata.Name || rsj.Spec.Triggers[0].AuthName() != rta.Metadata.Name || !strings.Contains(rso.Status.Conditions[0].Message, rta.Metadata.Name) {
+		t.Errorf("the triggers no longer name the TriggerAuthentication: %+v %+v %s", tr.AuthenticationRef, rta.Metadata, rso.Status.Conditions[0].Message)
+	}
+	if !strings.HasPrefix(rso.Status.HPAName, "hpa-") || rta.Spec.SecretTargetRef[0].Key != "url" || rta.Spec.SecretTargetRef[0].Parameter != "host" {
+		t.Errorf("%s %+v", rso.Status.HPAName, rta.Spec.SecretTargetRef)
+	}
+}

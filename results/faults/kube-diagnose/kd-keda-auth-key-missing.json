@@ -1,0 +1,65 @@
+{
+  "context": "kind-kd-faults",
+  "serverVersion": "v1.37.0",
+  "namespaces": [
+    "kd-keda-auth-key-missing"
+  ],
+  "collectedAt": "2026-12-08 08:37 UTC",
+  "findings": [
+    {
+      "rule": "KD493",
+      "title": "TriggerAuthentication reads a Secret, ConfigMap or key that does not exist",
+      "severity": "warning",
+      "object": {
+        "kind": "ScaledObject",
+        "namespace": "kd-keda-auth-key-missing",
+        "name": "worker"
+      },
+      "cause": "TriggerAuthentication redis-auth, which gives ScaledObject worker's redis trigger its credentials, reads parameter password from key password of Secret redis, which has no such key, so KEDA runs the trigger without a password; its keys are redis-password; KEDA says: connection to redis failed: NOAUTH Authentication required",
+      "evidence": [
+        {
+          "object": {
+            "kind": "ScaledObject",
+            "namespace": "kd-keda-auth-key-missing",
+            "name": "worker"
+          },
+          "what": "KEDA's Ready condition is False, reason ScaledObjectCheckFailed",
+          "detail": "failed to ensure HPA is correctly created for ScaledObject: connection to redis failed: NOAUTH Authentication required.",
+          "command": "kubectl get scaledobjects.keda.sh worker -n kd-keda-auth-key-missing -o jsonpath='{.status.conditions[?(@.type==\"Ready\")]}'"
+        },
+        {
+          "object": {
+            "kind": "TriggerAuthentication",
+            "namespace": "kd-keda-auth-key-missing",
+            "name": "redis-auth"
+          },
+          "what": "the TriggerAuthentication reads password from Secret redis, key password",
+          "command": "kubectl get triggerauthentications.keda.sh redis-auth -n kd-keda-auth-key-missing -o jsonpath='{.spec}'"
+        },
+        {
+          "object": {
+            "kind": "Secret",
+            "namespace": "kd-keda-auth-key-missing",
+            "name": "redis"
+          },
+          "what": "Secret redis has no key password",
+          "command": "kubectl get secret redis -n kd-keda-auth-key-missing -o go-template='{{range $k, $v := .data}}{{$k}}{{\"\\n\"}}{{end}}'"
+        }
+      ],
+      "fix": "Add key password to Secret redis, or set the key of that reference in TriggerAuthentication redis-auth to the one that holds the password.",
+      "affects": [
+        {
+          "kind": "Deployment",
+          "namespace": "kd-keda-auth-key-missing",
+          "name": "worker"
+        }
+      ]
+    }
+  ],
+  "checked": {
+    "pods": 2,
+    "services": 1,
+    "persistentVolumeClaims": 0,
+    "nodes": 1
+  }
+}

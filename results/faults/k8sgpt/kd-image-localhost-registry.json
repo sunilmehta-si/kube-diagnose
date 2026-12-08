@@ -2,7 +2,7 @@
   "provider": "",
   "errors": null,
   "status": "ProblemDetected",
-  "problems": 3,
+  "problems": 2,
   "results": [
     {
       "kind": "Deployment",
@@ -14,25 +14,11 @@
           "Sensitive": [
             {
               "Unmasked": "kd-image-localhost-registry",
-              "Masked": "L14uakZBcTEjWnBueHome0JiMHBweycwUDA3"
+              "Masked": "YWNaY1Rva2FHdVF1WGJOby1tS1dzamttY3Rz"
             },
             {
               "Unmasked": "web",
-              "Masked": "SSlT"
-            }
-          ]
-        },
-        {
-          "Text": "Deployment kd-image-localhost-registry/web has condition Progressing=False, reason ProgressDeadlineExceeded: ReplicaSet \"web-74f5b6db6d\" has timed out progressing.",
-          "KubernetesDoc": "",
-          "Sensitive": [
-            {
-              "Unmasked": "kd-image-localhost-registry",
-              "Masked": "aDc0M3tRKTNIXnF4X0NEX2U6KnhwIWV3SC50"
-            },
-            {
-              "Unmasked": "web",
-              "Masked": "TjNv"
+              "Masked": "Zmxj"
             }
           ]
         }
@@ -42,7 +28,7 @@
     },
     {
       "kind": "Pod",
-      "name": "kd-image-localhost-registry/web-74f5b6db6d-84c69",
+      "name": "kd-image-localhost-registry/web-74f5b6db6d-tjqlv",
       "error": [
         {
           "Text": "Back-off pulling image \"localhost/kube-diagnose-missing/web:dev\": ErrImagePull: failed to pull and unpack image \"localhost/kube-diagnose-missing/web:dev\": failed to resolve reference \"localhost/kube-diagnose-missing/web:dev\": failed to do request: Head \"https://localhost/v2/kube-diagnose-missing/web/manifests/dev\": dial tcp [::1]:443: connect: connection refused",

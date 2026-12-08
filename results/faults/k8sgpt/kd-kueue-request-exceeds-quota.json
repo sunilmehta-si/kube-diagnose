@@ -5,6 +5,19 @@
   "problems": 2,
   "results": [
     {
+      "kind": "ConfigMap",
+      "name": "kd-kueue-request-exceeds-quota/kube-root-ca.crt",
+      "error": [
+        {
+          "Text": "ConfigMap kube-root-ca.crt is not used by any pods in the namespace",
+          "KubernetesDoc": "",
+          "Sensitive": []
+        }
+      ],
+      "details": "",
+      "parentObject": ""
+    },
+    {
       "kind": "Job",
       "name": "kd-kueue-request-exceeds-quota/sweep",
       "error": [
@@ -14,26 +27,13 @@
           "Sensitive": [
             {
               "Unmasked": "kd-kueue-request-exceeds-quota",
-              "Masked": "SzZhJWM4Zlo/RiUzQzVnYSdOUF5sPHZ4WV00e0dV"
+              "Masked": "cV5MU185dncyO0ZsOGs9bHttWnVtOFZGdlFSSXZ4"
             },
             {
               "Unmasked": "sweep",
-              "Masked": "RGc4PyM="
+              "Masked": "UzJUYzs="
             }
           ]
-        }
-      ],
-      "details": "",
-      "parentObject": ""
-    },
-    {
-      "kind": "ConfigMap",
-      "name": "kd-kueue-request-exceeds-quota/kube-root-ca.crt",
-      "error": [
-        {
-          "Text": "ConfigMap kube-root-ca.crt is not used by any pods in the namespace",
-          "KubernetesDoc": "",
-          "Sensitive": []
         }
       ],
       "details": "",

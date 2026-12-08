@@ -1,0 +1,18 @@
+{
+  "namespace": "kd-keda-env-missing",
+  "description": "ScaledObject worker's redis trigger reads its password from variable REDIS_PASSWORD of the worker container (passwordFromEnv), and the container sets REDIS_PASS, so KEDA logs in without a password and Redis refuses it.",
+  "rule": "KD494",
+  "object": "ScaledObject/worker",
+  "keywords": [
+    [
+      "REDIS_PASSWORD"
+    ],
+    [
+      "does not set",
+      "not set",
+      "no variable",
+      "sets no",
+      "REDIS_PASS "
+    ]
+  ]
+}

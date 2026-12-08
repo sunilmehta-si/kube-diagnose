@@ -14,11 +14,11 @@
           "Sensitive": [
             {
               "Unmasked": "kd-subpath-onto-file",
-              "Masked": "RmlCWXRQXjV3OWJjIUZtelY9VSY="
+              "Masked": "eTgwXTc1Nm4qcDFmNkQ2fDcyLXg="
             },
             {
               "Unmasked": "app",
-              "Masked": "a21u"
+              "Masked": "Pmxt"
             }
           ]
         },
@@ -28,11 +28,11 @@
           "Sensitive": [
             {
               "Unmasked": "kd-subpath-onto-file",
-              "Masked": "MDlRV11JXlhLY1N2XUZ0WFc1JG0="
+              "Masked": "RjZ8ZnlIZjN4NnZ8byh6aHRjd18="
             },
             {
               "Unmasked": "app",
-              "Masked": "fGFk"
+              "Masked": "TUE4"
             }
           ]
         }
@@ -42,10 +42,10 @@
     },
     {
       "kind": "Pod",
-      "name": "kd-subpath-onto-file/app-56875bc89d-bxrmr",
+      "name": "kd-subpath-onto-file/app-56875bc89d-w4fsv",
       "error": [
         {
-          "Text": "failed to create containerd task: failed to create shim task: OCI runtime create failed: runc create failed: unable to start container process: error during container init: error mounting \"/var/lib/kubelet/pods/003dc78f-2115-4244-914e-0a576b6c06eb/volume-subpaths/config/app/0\" to rootfs at \"/etc/group\": mount src=/var/lib/kubelet/pods/003dc78f-2115-4244-914e-0a576b6c06eb/volume-subpaths/config/app/0, dst=/etc/group, dstFd=/proc/thread-self/fd/14, flags=MS_RDONLY|MS_BIND|MS_REC: not a directory",
+          "Text": "failed to create containerd task: failed to create shim task: OCI runtime create failed: runc create failed: unable to start container process: error during container init: error mounting \"/var/lib/kubelet/pods/46003391-84c3-4b13-9815-051a0105d8d0/volume-subpaths/config/app/0\" to rootfs at \"/etc/group\": mount src=/var/lib/kubelet/pods/46003391-84c3-4b13-9815-051a0105d8d0/volume-subpaths/config/app/0, dst=/etc/group, dstFd=/proc/thread-self/fd/14, flags=MS_RDONLY|MS_BIND|MS_REC: not a directory",
           "KubernetesDoc": "",
           "Sensitive": []
         }

@@ -1,0 +1,15 @@
+{
+  "namespace": "kd-keda-cron-timezone",
+  "description": "ScaledObject api's cron trigger names time zone Asia/Calcuta, which does not exist (Asia/Calcutta, or Asia/Kolkata, does), so KEDA cannot build the trigger and api is not scaled for office hours.",
+  "rule": "KD497",
+  "object": "ScaledObject/api",
+  "keywords": [
+    [
+      "Asia/Calcuta"
+    ],
+    [
+      "time zone",
+      "timezone"
+    ]
+  ]
+}

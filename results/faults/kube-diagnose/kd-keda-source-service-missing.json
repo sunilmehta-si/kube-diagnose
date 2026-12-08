@@ -1,0 +1,56 @@
+{
+  "context": "kind-kd-faults",
+  "serverVersion": "v1.37.0",
+  "namespaces": [
+    "kd-keda-source-service-missing"
+  ],
+  "collectedAt": "2026-12-08 08:37 UTC",
+  "findings": [
+    {
+      "rule": "KD495",
+      "title": "Trigger reads a Service that does not exist",
+      "severity": "warning",
+      "object": {
+        "kind": "ScaledObject",
+        "namespace": "kd-keda-source-service-missing",
+        "name": "worker"
+      },
+      "cause": "ScaledObject worker's redis trigger reads redis-master.kd-keda-source-service-missing.svc.cluster.local:6379 (address), and namespace kd-keda-source-service-missing has no Service redis-master, so the name resolves to nothing and KEDA cannot read what it scales on; the namespace's Services are redis; KEDA says: connection to redis failed: dial tcp: lookup redis-master.kd-keda-source-service-missing.svc.cluster.local on 10.96.0.10:53: no such host",
+      "evidence": [
+        {
+          "object": {
+            "kind": "ScaledObject",
+            "namespace": "kd-keda-source-service-missing",
+            "name": "worker"
+          },
+          "what": "KEDA's Ready condition is False, reason ScaledObjectCheckFailed",
+          "detail": "failed to ensure HPA is correctly created for ScaledObject: connection to redis failed: dial tcp: lookup redis-master.kd-keda-source-service-missing.svc.cluster.local on 10.96.0.10:53: no such host",
+          "command": "kubectl get scaledobjects.keda.sh worker -n kd-keda-source-service-missing -o jsonpath='{.status.conditions[?(@.type==\"Ready\")]}'"
+        },
+        {
+          "object": {
+            "kind": "Service",
+            "namespace": "kd-keda-source-service-missing",
+            "name": "redis-master"
+          },
+          "what": "the Services of namespace kd-keda-source-service-missing: redis",
+          "command": "kubectl get services -n kd-keda-source-service-missing"
+        }
+      ],
+      "fix": "Set address to the address of the Service the trigger should read, or create Service redis-master in namespace kd-keda-source-service-missing.",
+      "affects": [
+        {
+          "kind": "Deployment",
+          "namespace": "kd-keda-source-service-missing",
+          "name": "worker"
+        }
+      ]
+    }
+  ],
+  "checked": {
+    "pods": 2,
+    "services": 1,
+    "persistentVolumeClaims": 0,
+    "nodes": 1
+  }
+}

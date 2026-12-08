@@ -4,7 +4,7 @@
   "namespaces": [
     "kd-kueue-request-exceeds-quota"
   ],
-  "collectedAt": "2026-12-07 07:01 UTC",
+  "collectedAt": "2026-12-08 08:38 UTC",
   "findings": [
     {
       "rule": "KD476",
@@ -15,7 +15,7 @@
         "namespace": "kd-kueue-request-exceeds-quota",
         "name": "sweep"
       },
-      "cause": "Job sweep has waited 13m0s for Kueue to admit it from LocalQueue small, and it asks for more than ClusterQueue kd-small can ever give: 4 of cpu in flavor kd-small-nodes, where the queue can give at most 2 (nominalQuota 2). This is not a wait for others to finish: the Job would not fit in an empty queue",
+      "cause": "Job sweep has waited 11m0s for Kueue to admit it from LocalQueue small, and it asks for more than ClusterQueue kd-small can ever give: 4 of cpu in flavor kd-small-nodes, where the queue can give at most 2 (nominalQuota 2). This is not a wait for others to finish: the Job would not fit in an empty queue",
       "evidence": [
         {
           "object": {
@@ -30,11 +30,11 @@
           "object": {
             "kind": "Workload",
             "namespace": "kd-kueue-request-exceeds-quota",
-            "name": "job-sweep-38bae"
+            "name": "job-sweep-712bb"
           },
           "what": "Kueue's Workload for the Job has no quota reserved",
           "detail": "couldn't assign flavors to pod set main: insufficient quota for cpu in flavor kd-small-nodes, previously considered podsets requests (0) + current podset request (4) \u003e maximum capacity (2)",
-          "command": "kubectl get workloads.kueue.x-k8s.io job-sweep-38bae -n kd-kueue-request-exceeds-quota -o jsonpath='{.status.conditions[?(@.type==\"QuotaReserved\")]}'"
+          "command": "kubectl get workloads.kueue.x-k8s.io job-sweep-712bb -n kd-kueue-request-exceeds-quota -o jsonpath='{.status.conditions[?(@.type==\"QuotaReserved\")]}'"
         },
         {
           "object": {

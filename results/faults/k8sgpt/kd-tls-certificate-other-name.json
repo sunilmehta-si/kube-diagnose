@@ -5,19 +5,6 @@
   "problems": 2,
   "results": [
     {
-      "kind": "Pod",
-      "name": "kd-tls-certificate-other-name/web-5bf4b7445c-c2rbv",
-      "error": [
-        {
-          "Text": "the termination reason is Error exitCode=1 container=web pod=web-5bf4b7445c-c2rbv",
-          "KubernetesDoc": "",
-          "Sensitive": []
-        }
-      ],
-      "details": "",
-      "parentObject": "Deployment/web"
-    },
-    {
       "kind": "Deployment",
       "name": "kd-tls-certificate-other-name/web",
       "error": [
@@ -27,17 +14,30 @@
           "Sensitive": [
             {
               "Unmasked": "kd-tls-certificate-other-name",
-              "Masked": "WjBKN1NacUxFb08zU1lkTjFWZD92e0N4V3ZtQ3A="
+              "Masked": "Vj8iWWxdJjBLNzZ9KHY2XlhReiFuZjVkdGMtVDQ="
             },
             {
               "Unmasked": "web",
-              "Masked": "eG8n"
+              "Masked": "R2Uz"
             }
           ]
         }
       ],
       "details": "",
       "parentObject": ""
+    },
+    {
+      "kind": "Pod",
+      "name": "kd-tls-certificate-other-name/web-5bf4b7445c-fp64f",
+      "error": [
+        {
+          "Text": "the termination reason is Error exitCode=1 container=web pod=web-5bf4b7445c-fp64f",
+          "KubernetesDoc": "",
+          "Sensitive": []
+        }
+      ],
+      "details": "",
+      "parentObject": "Deployment/web"
     }
   ]
 }

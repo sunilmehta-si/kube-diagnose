@@ -6,10 +6,10 @@
   "results": [
     {
       "kind": "Pod",
-      "name": "kd-subdomain-no-headless-service/train-0-rg5rs",
+      "name": "kd-subdomain-no-headless-service/train-0-7zlg2",
       "error": [
         {
-          "Text": "the termination reason is Error exitCode=1 container=worker pod=train-0-rg5rs",
+          "Text": "the termination reason is Error exitCode=1 container=worker pod=train-0-7zlg2",
           "KubernetesDoc": "",
           "Sensitive": []
         }
@@ -19,10 +19,10 @@
     },
     {
       "kind": "Pod",
-      "name": "kd-subdomain-no-headless-service/train-1-bz2k7",
+      "name": "kd-subdomain-no-headless-service/train-0-hzg85",
       "error": [
         {
-          "Text": "the termination reason is Error exitCode=1 container=worker pod=train-1-bz2k7",
+          "Text": "the termination reason is Error exitCode=1 container=worker pod=train-0-hzg85",
           "KubernetesDoc": "",
           "Sensitive": []
         }
@@ -32,10 +32,10 @@
     },
     {
       "kind": "Pod",
-      "name": "kd-subdomain-no-headless-service/train-1-qtd98",
+      "name": "kd-subdomain-no-headless-service/train-1-vt6hm",
       "error": [
         {
-          "Text": "the termination reason is Error exitCode=1 container=worker pod=train-1-qtd98",
+          "Text": "the termination reason is Error exitCode=1 container=worker pod=train-1-vt6hm",
           "KubernetesDoc": "",
           "Sensitive": []
         }
@@ -53,11 +53,11 @@
           "Sensitive": [
             {
               "Unmasked": "kd-subdomain-no-headless-service",
-              "Masked": "VS1aR1Zkb0pGI04iKlQ3a2EzfXxyNXUlJ0FpfSNEdFM="
+              "Masked": "VGNCey5IM0JNXWptMEMiQkd0Zkl0cFgmMSZmIiJTQ2E="
             },
             {
               "Unmasked": "train",
-              "Masked": "Q3QpWVQ="
+              "Masked": "V2opSzA="
             }
           ]
         }

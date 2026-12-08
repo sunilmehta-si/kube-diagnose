@@ -4,7 +4,7 @@
   "namespaces": [
     "kd-kueue-localqueue-missing"
   ],
-  "collectedAt": "2026-12-07 07:01 UTC",
+  "collectedAt": "2026-12-08 08:38 UTC",
   "findings": [
     {
       "rule": "KD187",
@@ -15,7 +15,7 @@
         "namespace": "kd-kueue-localqueue-missing",
         "name": "train"
       },
-      "cause": "Job train has waited 13m0s, suspended, for Kueue to admit it from LocalQueue team-a, and namespace kd-kueue-localqueue-missing has no LocalQueue team-a, so Kueue never admits it",
+      "cause": "Job train has waited 11m0s, suspended, for Kueue to admit it from LocalQueue team-a, and namespace kd-kueue-localqueue-missing has no LocalQueue team-a, so Kueue never admits it",
       "evidence": [
         {
           "object": {

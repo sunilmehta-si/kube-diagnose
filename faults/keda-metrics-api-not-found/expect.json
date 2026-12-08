@@ -1,0 +1,16 @@
+{
+  "namespace": "kd-keda-metrics-api-not-found",
+  "description": "ScaledObject worker's metrics-api trigger reads http://stats.kd-keda-metrics-api-not-found.svc.cluster.local/api/queue, and the stats server serves /api/queues, so it answers 404 and KEDA has nothing to scale worker on.",
+  "rule": "KD498",
+  "object": "ScaledObject/worker",
+  "keywords": [
+    [
+      "404",
+      "not found"
+    ],
+    [
+      "/api/queue",
+      "stats"
+    ]
+  ]
+}

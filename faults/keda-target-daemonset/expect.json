@@ -1,0 +1,14 @@
+{
+  "namespace": "kd-keda-target-daemonset",
+  "description": "ScaledObject agent scales DaemonSet agent. A DaemonSet runs one pod per node and has no scale subresource, so KEDA cannot scale it.",
+  "rule": "KD491",
+  "object": "ScaledObject/agent",
+  "keywords": [
+    [
+      "DaemonSet"
+    ],
+    [
+      "scale"
+    ]
+  ]
+}

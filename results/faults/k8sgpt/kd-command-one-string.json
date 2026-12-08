@@ -14,11 +14,11 @@
           "Sensitive": [
             {
               "Unmasked": "kd-command-one-string",
-              "Masked": "LzNhd3ZmZ0F7L0ViNkk0QVZYL0s9"
+              "Masked": "IyohIVRMYy8jdmh9cjJIdmNnVFdk"
             },
             {
               "Unmasked": "worker",
-              "Masked": "MFdEJTdx"
+              "Masked": "Q0JZN1dT"
             }
           ]
         }
@@ -28,10 +28,10 @@
     },
     {
       "kind": "Pod",
-      "name": "kd-command-one-string/worker-66444d4765-n6t4j",
+      "name": "kd-command-one-string/worker-66444d4765-2zdfc",
       "error": [
         {
-          "Text": "the last termination reason is StartError container=worker pod=worker-66444d4765-n6t4j",
+          "Text": "the last termination reason is StartError container=worker pod=worker-66444d4765-2zdfc",
           "KubernetesDoc": "",
           "Sensitive": []
         }
