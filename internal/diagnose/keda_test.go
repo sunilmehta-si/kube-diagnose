@@ -785,3 +785,40 @@ func TestScaledObjectPausedWithItsWorkloadAtZero(t *testing.T) {
 		t.Errorf("findings %+v", r.Findings)
 	}
 }
+
+func TestScaledObjectsWorkloadIsAlreadyScaledByAnHPA(t *testing.T) {
+	// KEDA v2.21.1's words, from the fault suite's cluster.
+	s := kedaWorker("ScaledObjectCheckFailed", `failed to update ScaledObject with scaledObjectName label: admission webhook "vscaledobject.kb.io" denied the request: the workload 'worker' of type 'apps/v1.Deployment' is already managed by the hpa 'worker-cpu'`)
+	var h kube.HorizontalPodAutoscaler
+	h.Metadata = kube.ObjectMeta{Name: "worker-cpu", Namespace: "shop"}
+	h.Spec.ScaleTargetRef.Kind, h.Spec.ScaleTargetRef.Name, h.Spec.MaxReplicas = "Deployment", "worker", 6
+	s.HPAs = []kube.HorizontalPodAutoscaler{h}
+	f := only(t, Diagnose(s))
+	expect(t, f, "KD501", "ScaledObject shop/worker", "ScaledObject worker and HPA worker-cpu both scale Deployment worker.", "so KEDA refuses the ScaledObject and scales nothing on its triggers; HPA worker-cpu goes on scaling the Deployment",
+		"KEDA says: admission webhook")
+	if !strings.Contains(f.Fix, "delete HPA worker-cpu") || !strings.Contains(f.Fix, "transfer-hpa-ownership") || len(f.Evidence) != 2 || !strings.Contains(f.Evidence[1].Command, "kubectl get hpa worker-cpu -n shop") {
+		t.Errorf("fix %q evidence %+v", f.Fix, f.Evidence)
+	}
+	// Before KEDA has said so, the two objects are enough.
+	s = kedaWorker("", "")
+	s.HPAs = []kube.HorizontalPodAutoscaler{h}
+	expect(t, only(t, Diagnose(s)), "KD501", "ScaledObject shop/worker", "ScaledObject worker and HPA worker-cpu both scale Deployment worker")
+	// KEDA's own HPA for the ScaledObject is no second autoscaler, by the name in the status or by its owner.
+	s.HPAs[0].Metadata.Name = "keda-hpa-worker"
+	if r := Diagnose(s); len(r.Findings) != 0 {
+		t.Errorf("findings %+v", r.Findings)
+	}
+	s.ScaledObjects[0].Status.HPAName = ""
+	s.HPAs[0].Metadata.OwnerReferences = []kube.OwnerReference{{Kind: "ScaledObject", Name: "worker", Controller: yes()}}
+	if r := Diagnose(s); len(r.Findings) != 0 {
+		t.Errorf("findings %+v", r.Findings)
+	}
+	// An HPA on another workload is none of the ScaledObject's business.
+	s.HPAs[0].Metadata.OwnerReferences = nil
+	s.HPAs[0].Spec.ScaleTargetRef.Name = "api"
+	for _, f := range Diagnose(s).Findings {
+		if f.Rule == "KD501" {
+			t.Errorf("KD501 for an HPA on another workload: %s", f.Cause)
+		}
+	}
+}

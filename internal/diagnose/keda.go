@@ -40,6 +40,7 @@ type scaled struct {
 var kedaRules = []func(*scaled) *Finding{
 	scaleTargetMissing,
 	scaleTargetNotScalable,
+	scaleTargetHasHPA,
 	triggerAuthMissing,
 	triggerAuthSourceMissing,
 	triggerEnvMissing,
@@ -1227,4 +1228,62 @@ func pausedAtZero(k *scaled) *Finding {
 	return k.finding("KD500", "ScaledObject is paused with its workload at zero", Critical, cause, fix,
 		Evidence{Object: k.obj, What: "the ScaledObject's pause annotations and KEDA's Paused condition", Detail: c.Message, Command: cmdGet(resScaledObject, k.ns, k.obj.Name, "{.metadata.annotations}")},
 		Evidence{Object: k.target.Ref(), What: fmt.Sprintf("%s has 0 replicas", k.scales()), Command: cmdGet(strings.ToLower(k.target.Kind), k.ns, k.target.Metadata.Name, "{.spec.replicas}")})
+}
+
+// reKedaManagedByHPA is KEDA's webhook refusing a ScaledObject whose workload an HPA already scales.
+var reKedaManagedByHPA = regexp.MustCompile(`is already managed by the hpa '([^']+)'`)
+
+// kedaHPA finds the ScaledObject an HPA was made for by KEDA: the one whose status names it, or that owns it.
+func (ix *index) kedaHPA(h kube.HorizontalPodAutoscaler) (so *kube.ScaledObject, ok bool) {
+	for i := range ix.s.ScaledObjects {
+		o := &ix.s.ScaledObjects[i]
+		if o.Metadata.Namespace != h.Metadata.Namespace {
+			continue
+		}
+		if o.Status.HPAName != "" && o.Status.HPAName == h.Metadata.Name {
+			return o, true
+		}
+		for _, ref := range h.Metadata.OwnerReferences {
+			if ref.Kind == "ScaledObject" && ref.Name == o.Metadata.Name {
+				return o, true
+			}
+		}
+	}
+	return nil, false
+}
+
+// scaleTargetHasHPA is KD501: an HPA someone made scales the workload the ScaledObject scales. KEDA scales
+// through an HPA of its own, and two HPAs on one workload work against each other, so KEDA's webhook refuses the
+// ScaledObject (at creation, or at KEDA's first update of it when the HPA came a moment earlier) and KEDA scales
+// nothing.
+func scaleTargetHasHPA(k *scaled) *Finding {
+	if k.so == nil {
+		return nil
+	}
+	kind, name := k.so.TargetKind(), k.so.Spec.ScaleTargetRef.Name
+	hpa := ""
+	if m := reKedaManagedByHPA.FindStringSubmatch(k.said); m != nil {
+		hpa = m[1]
+	}
+	var ev []Evidence
+	for _, h := range k.ix.s.HPAs {
+		if h.Metadata.Namespace != k.ns || h.Spec.ScaleTargetRef.Kind != kind || h.Spec.ScaleTargetRef.Name != name {
+			continue
+		}
+		if _, own := k.ix.kedaHPA(h); own {
+			continue
+		}
+		if hpa == "" || hpa == h.Metadata.Name {
+			hpa = h.Metadata.Name
+			ev = append(ev, Evidence{Object: h.Ref(), What: fmt.Sprintf("HPA %s scales %s %s too", hpa, kind, name), Command: cmdGet("hpa", k.ns, hpa, "{.spec.scaleTargetRef}")})
+		}
+	}
+	if hpa == "" {
+		return nil
+	}
+	cause := fmt.Sprintf("%s and HPA %s both scale %s %s. KEDA scales through an HPA of its own, and two HPAs on one workload work against each other, so KEDA refuses the ScaledObject and scales nothing on its triggers; HPA %s goes on scaling the %s",
+		k.name(), hpa, kind, name, hpa, kind)
+	fix := fmt.Sprintf("Keep one of them. To scale with KEDA, delete HPA %s (a cpu or memory trigger in the ScaledObject does what it did), or have KEDA take it over: name it in spec.advanced.horizontalPodAutoscalerConfig.name of %s and annotate the ScaledObject scaledobject.keda.sh/transfer-hpa-ownership: \"true\". Otherwise delete the ScaledObject.",
+		hpa, k.name())
+	return k.finding("KD501", "ScaledObject's workload is already scaled by an HPA", Warning, k.andSaid(cause), fix, ev...)
 }

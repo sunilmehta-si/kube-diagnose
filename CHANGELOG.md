@@ -35,6 +35,8 @@
     Service and is refused; the callers are listed under the ScaledObject's finding in place of their own (KD499);
   - a ScaledObject left paused with its workload at zero while a container calls its Service, with the command that
     removes the annotation (KD500);
+  - a ScaledObject whose workload an HPA of someone's making already scales, with how to keep one or hand the HPA to
+    KEDA (KD501);
 
 ### Changed
 - `--redact` covers KEDA's objects: the names of ScaledObjects, ScaledJobs, TriggerAuthentications and the Secrets
