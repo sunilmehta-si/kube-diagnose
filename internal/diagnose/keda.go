@@ -1,0 +1,199 @@
+package diagnose
+
+import (
+	"fmt"
+	"regexp"
+	"sort"
+	"strings"
+
+	"github.com/sunilmehta-si/kube-diagnose/internal/kube"
+)
+
+// KEDA's resources, as kubectl names them.
+const (
+	resScaledObject       = "scaledobjects.keda.sh"
+	resScaledJob          = "scaledjobs.keda.sh"
+	resTriggerAuth        = "triggerauthentications.keda.sh"
+	resClusterTriggerAuth = "clustertriggerauthentications.keda.sh"
+)
+
+// scaled is one KEDA ScaledObject or ScaledJob, with what the rules read about it.
+type scaled struct {
+	ix  *index
+	obj kube.Ref
+	ns  string
+	// so is the ScaledObject; nil for a ScaledJob.
+	so       *kube.ScaledObject
+	sj       *kube.ScaledJob
+	triggers []kube.ScaleTrigger
+	conds    []kube.Condition
+	// target is the workload a ScaledObject scales, when the snapshot has it.
+	target *kube.Workload
+	// said is what KEDA last said went wrong, and saidEv where it said so; "" when KEDA reports no failure now.
+	said   string
+	saidEv Evidence
+}
+
+// kedaRules are tried in order on each ScaledObject and ScaledJob; the first that applies is its finding.
+var kedaRules = []func(*scaled) *Finding{
+	scaleTargetMissing,
+}
+
+// kedaFindings reports the ScaledObjects and ScaledJobs that KEDA cannot scale, and those it holds where their
+// workload does no work.
+func kedaFindings(ix *index) []Finding {
+	var all []*scaled
+	for i := range ix.s.ScaledObjects {
+		so := &ix.s.ScaledObjects[i]
+		k := &scaled{ix: ix, obj: so.Ref(), ns: so.Metadata.Namespace, so: so, triggers: so.Spec.Triggers, conds: so.Status.Conditions}
+		k.target = ix.workloads[kube.Ref{Kind: so.TargetKind(), Namespace: k.ns, Name: so.Spec.ScaleTargetRef.Name}]
+		all = append(all, k)
+	}
+	for i := range ix.s.ScaledJobs {
+		sj := &ix.s.ScaledJobs[i]
+		all = append(all, &scaled{ix: ix, obj: sj.Ref(), ns: sj.Metadata.Namespace, sj: sj, triggers: sj.Spec.Triggers, conds: sj.Status.Conditions})
+	}
+	var out []Finding
+	for _, k := range all {
+		k.listen()
+		for _, rule := range kedaRules {
+			if f := rule(k); f != nil {
+				out = append(out, *f)
+				break
+			}
+		}
+	}
+	return out
+}
+
+// kedaPrefixes are what KEDA puts before the error itself in a Ready condition's message.
+var kedaPrefixes = []string{
+	"failed to ensure HPA is correctly created for ScaledObject: ",
+	"ScaledObject doesn't have correct scaleTargetRef specification: ",
+	"failed to update ScaledObject with scaledObjectName label: ",
+}
+
+// failing reports whether KEDA says, now, that it cannot scale on the object's triggers: its Ready condition is not
+// True, a trigger runs on the fallback, or a metric's health is Failing. An event alone is not enough: KEDA sends one
+// for a read that failed once, while the source was still starting.
+func (k *scaled) failing() bool {
+	if c, ok := kube.FindCondition(k.conds, "Ready"); ok && c.Status != "True" && c.Reason != "" {
+		return true
+	}
+	if c, ok := kube.FindCondition(k.conds, "Fallback"); ok && c.Status == "True" {
+		return true
+	}
+	if k.so != nil {
+		for _, h := range k.so.Status.Health {
+			if h.Status == "Failing" {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// listen finds what KEDA last said went wrong. The Ready condition carries the error itself when KEDA could not set
+// the object up; when a trigger fails later the condition only says that one does, and the error is in the newest
+// KEDAScalerFailed event.
+func (k *scaled) listen() {
+	if !k.failing() {
+		return
+	}
+	res := resScaledObject
+	if k.sj != nil {
+		res = resScaledJob
+	}
+	if c, ok := kube.FindCondition(k.conds, "Ready"); ok && c.Status == "False" && strings.HasSuffix(c.Reason, "CheckFailed") {
+		msg := c.Message
+		for _, p := range kedaPrefixes {
+			msg = strings.TrimPrefix(msg, p)
+		}
+		if msg != c.Message {
+			k.said = msg
+			k.saidEv = Evidence{Object: k.obj, What: "KEDA's Ready condition is False, reason " + c.Reason, Detail: c.Message,
+				Command: cmdGet(res, k.ns, k.obj.Name, `{.status.conditions[?(@.type=="Ready")]}`)}
+			return
+		}
+	}
+	if evs := k.ix.eventsFor(k.obj, "KEDAScalerFailed"); len(evs) > 0 {
+		k.said = evs[0].Message
+		k.saidEv = Evidence{Object: k.obj, What: "KEDA's newest KEDAScalerFailed event on the " + k.obj.Kind, Detail: evs[0].Message, Command: cmdEvents(k.obj)}
+		return
+	}
+	if c, ok := kube.FindCondition(k.conds, "Ready"); ok && c.Status != "True" {
+		k.said = c.Message
+		k.saidEv = Evidence{Object: k.obj, What: "KEDA's Ready condition is " + c.Status + ", reason " + c.Reason, Detail: c.Message,
+			Command: cmdGet(res, k.ns, k.obj.Name, `{.status.conditions[?(@.type=="Ready")]}`)}
+	}
+}
+
+// name is the object in a sentence: "ScaledObject worker".
+func (k *scaled) name() string { return k.obj.Kind + " " + k.obj.Name }
+
+// scales is what the object scales, in a sentence: "Deployment worker", or "its Jobs" for a ScaledJob.
+func (k *scaled) scales() string {
+	if k.so == nil {
+		return "its Jobs"
+	}
+	return k.so.TargetKind() + " " + k.so.Spec.ScaleTargetRef.Name
+}
+
+// finding makes the object's finding, with what KEDA said as its first evidence.
+func (k *scaled) finding(rule, title string, sev Severity, cause, fix string, more ...Evidence) *Finding {
+	var ev []Evidence
+	if k.said != "" {
+		ev = append(ev, k.saidEv)
+	}
+	f := &Finding{Rule: rule, Title: title, Severity: sev, Object: k.obj, Cause: cause, Evidence: append(ev, more...), Fix: fix}
+	if k.target != nil {
+		f.Affects = []kube.Ref{k.target.Ref()}
+	}
+	return f
+}
+
+// workloadResource is the resource kubectl lists a workload kind under, for the kinds the snapshot holds.
+var workloadResource = map[string]string{"Deployment": "deployments.apps", "StatefulSet": "statefulsets.apps"}
+
+// reKedaNotFound is the API server's answer KEDA quotes when the workload it should scale is not there.
+var reKedaNotFound = regexp.MustCompile(`^\S+ "([^"]+)" not found$`)
+
+// scaleTargetMissing is KD490: the ScaledObject's scaleTargetRef names a workload the namespace does not have, so
+// KEDA makes no HPA and scales nothing. KEDA says so itself; where it has not yet, the snapshot's own list of
+// Deployments or StatefulSets does.
+func scaleTargetMissing(k *scaled) *Finding {
+	if k.so == nil || k.target != nil {
+		return nil
+	}
+	kind, name := k.so.TargetKind(), k.so.Spec.ScaleTargetRef.Name
+	res, held := workloadResource[kind]
+	said := reKedaNotFound.MatchString(k.said)
+	listed := held && k.ix.read(res) && k.ix.nsRead(k.ns)
+	if name == "" || !said && !listed {
+		return nil
+	}
+	var have []string
+	for ref := range k.ix.workloads {
+		if ref.Kind == kind && ref.Namespace == k.ns {
+			have = append(have, ref.Name)
+		}
+	}
+	sort.Strings(have)
+	cause := fmt.Sprintf("%s scales %s %s, and namespace %s has no %s of that name, so KEDA makes no HPA for it and scales nothing", k.name(), kind, name, k.ns, kind)
+	fix := fmt.Sprintf("Set spec.scaleTargetRef.name of %s to the %s it should scale, or create %s %s.", k.name(), kind, kind, name)
+	what := fmt.Sprintf("namespace %s has no %ss", k.ns, kind)
+	if len(have) > 0 {
+		what = fmt.Sprintf("the namespace's %ss: %s", kind, strings.Join(have, ", "))
+	}
+	if near := nearestName(name, have); near != "" {
+		cause += fmt.Sprintf("; there is a %s %s, which is probably the one meant", kind, near)
+		fix = fmt.Sprintf("Set spec.scaleTargetRef.name of %s to %s.", k.name(), near)
+	} else if len(have) == 1 {
+		cause += fmt.Sprintf("; the namespace's only %s is %s", kind, have[0])
+	}
+	list := Evidence{Object: kube.Ref{Kind: kind, Namespace: k.ns, Name: "*"}, What: what, Command: "kubectl get " + strings.ToLower(kind) + "s" + nsFlag(k.ns)}
+	if !held {
+		return k.finding("KD490", "ScaledObject scales a workload that does not exist", Warning, cause, fix)
+	}
+	return k.finding("KD490", "ScaledObject scales a workload that does not exist", Warning, cause, fix, list)
+}

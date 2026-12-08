@@ -5,6 +5,10 @@
 ### Added
 - Where the cluster serves KEDA, the collector also reads the namespace's ScaledObjects, ScaledJobs and
   TriggerAuthentications and the cluster's ClusterTriggerAuthentications; a cluster without KEDA is no gap.
+- Why KEDA does not scale a workload. Where the cluster serves KEDA, each ScaledObject and ScaledJob that KEDA cannot
+  scale gets a finding with the reason, from what KEDA wrote on it and from what its triggers name:
+  - a ScaledObject whose scaleTargetRef names a workload the namespace does not have, with the workload of a near
+    name that was probably meant (KD490);
 
 ### Changed
 - `--redact` covers KEDA's objects: the names of ScaledObjects, ScaledJobs, TriggerAuthentications and the Secrets
