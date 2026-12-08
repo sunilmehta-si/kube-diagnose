@@ -2,6 +2,13 @@
 
 ## [Unreleased]
 
+## [0.26.0] - 2026-12-08
+
+- The fault suite's committed run (48019321516): kube-diagnose names the root cause in its first finding, with the
+  exact rule and object, for 354 of 356 faults and raises no false alarm; k8sgpt v0.4.41 names 36, 9 of them first.
+  The two misses are the MongoDB scenarios, whose server refuses the runner's kernel (KD446). Of the 20 KEDA
+  scenarios kube-diagnose names 20 and k8sgpt none.
+
 ### Added
 - Where the cluster serves KEDA, the collector also reads the namespace's ScaledObjects, ScaledJobs and
   TriggerAuthentications and the cluster's ClusterTriggerAuthentications; a cluster without KEDA is no gap.
@@ -40,7 +47,7 @@
   - any other failure KEDA reports on a trigger, quoted, with a Service behind the trigger's address that has no
     ready pods named when that is why (KD502);
   - a ScaledObject or ScaledJob that KEDA's operator has not picked up, minutes after its creation: the operator is
-    down, not installed, or watches other namespaces (KD506);
+    down, not installed, or watches other namespaces (KD506).
 
 ### Changed
 - The HPA rules know the HPAs KEDA makes. One at zero replicas is no longer reported as switched off (KD290): KEDA
