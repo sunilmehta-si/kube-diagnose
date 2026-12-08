@@ -38,6 +38,7 @@ type scaled struct {
 var kedaRules = []func(*scaled) *Finding{
 	scaleTargetMissing,
 	scaleTargetNotScalable,
+	triggerAuthMissing,
 }
 
 // kedaFindings reports the ScaledObjects and ScaledJobs that KEDA cannot scale, and those it holds where their
@@ -241,6 +242,87 @@ func scaleTargetNotScalable(k *scaled) *Finding {
 		cause := fmt.Sprintf("%s scales %s %s, and that kind has no scale subresource, so KEDA cannot scale it and makes no HPA", k.name(), kind, name)
 		fix := fmt.Sprintf("Point %s at a Deployment, a StatefulSet, or a custom resource whose CRD declares the scale subresource (subresources.scale, with the paths of its replica counts).", k.name())
 		return k.finding("KD491", title, Warning, cause, fix)
+	}
+	return nil
+}
+
+// triggerName is a trigger in a sentence: "redis trigger", or "redis trigger backlog" when it has a name.
+func triggerName(t kube.ScaleTrigger) string {
+	if t.Name != "" {
+		return t.Type + " trigger " + t.Name
+	}
+	return t.Type + " trigger"
+}
+
+// authOf finds the TriggerAuthentication, or ClusterTriggerAuthentication, a trigger names. known is false when the
+// snapshot cannot tell whether it exists: the list was not read.
+func (k *scaled) authOf(t kube.ScaleTrigger) (auth *kube.TriggerAuthentication, known bool) {
+	list, res, ns := k.ix.s.TriggerAuthentications, resTriggerAuth, k.ns
+	if t.AuthKind() == "ClusterTriggerAuthentication" {
+		list, res, ns = k.ix.s.ClusterTriggerAuthentications, resClusterTriggerAuth, ""
+	}
+	for i := range list {
+		if list[i].Metadata.Name == t.AuthName() && list[i].Metadata.Namespace == ns {
+			return &list[i], true
+		}
+	}
+	return nil, k.ix.read(res) && (ns == "" || k.ix.nsRead(ns))
+}
+
+// andSaid ends a cause with KEDA's own error, when it has reported one.
+func (k *scaled) andSaid(cause string) string {
+	if k.said == "" {
+		return cause
+	}
+	return cause + "; KEDA says: " + strings.TrimSuffix(clip(k.said, 220), ".")
+}
+
+// triggerAuthMissing is KD492: a trigger names a TriggerAuthentication that does not exist. KEDA logs that and
+// runs the trigger without credentials, so what it reports is the source's refusal, not the missing object.
+func triggerAuthMissing(k *scaled) *Finding {
+	for _, t := range k.triggers {
+		kind, name := t.AuthKind(), t.AuthName()
+		if kind != "TriggerAuthentication" && kind != "ClusterTriggerAuthentication" {
+			continue
+		}
+		if auth, known := k.authOf(t); auth != nil || !known {
+			continue
+		}
+		where := "namespace " + k.ns
+		list, other, otherList := k.ix.s.TriggerAuthentications, "ClusterTriggerAuthentication", k.ix.s.ClusterTriggerAuthentications
+		res := resTriggerAuth + nsFlag(k.ns)
+		if kind == "ClusterTriggerAuthentication" {
+			where, list, other, otherList, res = "the cluster", k.ix.s.ClusterTriggerAuthentications, "TriggerAuthentication", k.ix.s.TriggerAuthentications, resClusterTriggerAuth
+		}
+		var have []string
+		for _, a := range list {
+			if kind == "ClusterTriggerAuthentication" || a.Metadata.Namespace == k.ns {
+				have = append(have, a.Metadata.Name)
+			}
+		}
+		sort.Strings(have)
+		cause := fmt.Sprintf("%s's %s takes its credentials from %s %s, and %s has no %s of that name, so KEDA runs the trigger without them", k.name(), triggerName(t), kind, name, where, kind)
+		fix := fmt.Sprintf("Create %s %s, or set the trigger's authenticationRef.name to the one that exists.", kind, name)
+		what := where + " has no " + kind + "s"
+		if len(have) > 0 {
+			what = fmt.Sprintf("the %ss of %s: %s", kind, where, strings.Join(have, ", "))
+		}
+		wrongKind := false
+		for _, a := range otherList {
+			wrongKind = wrongKind || a.Metadata.Name == name && (other == "ClusterTriggerAuthentication" || a.Metadata.Namespace == k.ns)
+		}
+		switch near := nearestName(name, have); {
+		case wrongKind:
+			cause += fmt.Sprintf("; there is a %s %s, and the reference says kind %s", other, name, kind)
+			fix = fmt.Sprintf("Set the trigger's authenticationRef.kind to %s (without a kind, a reference means a TriggerAuthentication of the namespace).", other)
+		case near != "":
+			cause += fmt.Sprintf("; there is a %s %s, which is probably the one meant", kind, near)
+			fix = fmt.Sprintf("Set authenticationRef.name of the %s of %s to %s.", triggerName(t), k.name(), near)
+		case len(have) == 1:
+			cause += fmt.Sprintf("; the only %s of %s is %s", kind, where, have[0])
+		}
+		return k.finding("KD492", "Trigger names a TriggerAuthentication that does not exist", Warning, k.andSaid(cause), fix,
+			Evidence{Object: kube.Ref{Kind: kind, Namespace: map[bool]string{true: k.ns}[kind == "TriggerAuthentication"], Name: name}, What: what, Command: "kubectl get " + res})
 	}
 	return nil
 }

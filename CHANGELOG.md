@@ -11,6 +11,8 @@
     name that was probably meant (KD490);
   - a ScaledObject that targets a DaemonSet, a Job, a CronJob, a custom resource without the scale subresource, or a
     kind the cluster does not serve (KD491);
+  - a trigger whose authenticationRef names a TriggerAuthentication that does not exist, with the one of a near name,
+    or the ClusterTriggerAuthentication the reference should say it is (KD492);
 
 ### Changed
 - `--redact` covers KEDA's objects: the names of ScaledObjects, ScaledJobs, TriggerAuthentications and the Secrets

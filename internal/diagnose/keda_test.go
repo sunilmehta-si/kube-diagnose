@@ -126,3 +126,83 @@ func TestScaledObjectTargetsAKindThatCannotBeScaled(t *testing.T) {
 	f = only(t, Diagnose(s))
 	expect(t, f, "KD491", "ScaledObject shop/worker", `ScaledObject worker scales Deploymnet worker of apps/v1, and the cluster serves no such kind`, `no matches for kind "Deploymnet"`)
 }
+
+// kedaAuth gives ScaledObject worker's trigger the TriggerAuthentication named ref, and the namespace the
+// TriggerAuthentication named have, which reads parameter password from key password of Secret redis.
+func kedaAuth(s *snapshot.Snapshot, ref, have string) {
+	s.ScaledObjects[0].Spec.Triggers[0].AuthenticationRef = &struct {
+		Name string `json:"name"`
+		Kind string `json:"kind,omitempty"`
+	}{Name: ref}
+	var ta kube.TriggerAuthentication
+	ta.Metadata = kube.ObjectMeta{Name: have, Namespace: "shop"}
+	ta.Spec.SecretTargetRef = []kube.AuthTargetRef{{Parameter: "password", Name: "redis", Key: "password"}}
+	s.TriggerAuthentications = []kube.TriggerAuthentication{ta}
+	s.Secrets = []kube.KeySet{{Namespace: "shop", Name: "redis", Keys: []string{"password"}}}
+}
+
+// What Redis answers KEDA v2.21.1 when it logs in without a password, as the fault suite's cluster recorded it.
+const kedaNoAuth = "failed to ensure HPA is correctly created for ScaledObject: connection to redis failed: NOAUTH Authentication required."
+
+func TestTriggerNamesATriggerAuthenticationThatDoesNotExist(t *testing.T) {
+	s := kedaWorker("ScaledObjectCheckFailed", kedaNoAuth)
+	kedaAuth(s, "redis-auth", "redis-credentials")
+	f := only(t, Diagnose(s))
+	expect(t, f, "KD492", "ScaledObject shop/worker", "ScaledObject worker's redis trigger takes its credentials from TriggerAuthentication redis-auth, and namespace shop has no TriggerAuthentication of that name, so KEDA runs the trigger without them; the only TriggerAuthentication of namespace shop is redis-credentials; KEDA says: connection to redis failed: NOAUTH Authentication required")
+	if f.Fix != "Create TriggerAuthentication redis-auth, or set the trigger's authenticationRef.name to the one that exists." {
+		t.Errorf("fix %q", f.Fix)
+	}
+	// A name a letter away from one that exists is a typo.
+	s.TriggerAuthentications[0].Metadata.Name = "redis-auths"
+	f = only(t, Diagnose(s))
+	expect(t, f, "KD492", "ScaledObject shop/worker", "there is a TriggerAuthentication redis-auths, which is probably the one meant")
+	if f.Fix != "Set authenticationRef.name of the redis trigger of ScaledObject worker to redis-auths." {
+		t.Errorf("fix %q", f.Fix)
+	}
+	s.TriggerAuthentications[0].Metadata.Name = "redis-credentials"
+	if len(f.Evidence) != 2 || f.Evidence[1].Command != "kubectl get triggerauthentications.keda.sh -n shop" || f.Evidence[1].What != "the TriggerAuthentications of namespace shop: redis-auths" {
+		t.Errorf("evidence %+v", f.Evidence)
+	}
+	// It is a ClusterTriggerAuthentication, and the reference does not say so.
+	s.ClusterTriggerAuthentications = []kube.TriggerAuthentication{{Metadata: kube.ObjectMeta{Name: "redis-auth"}}}
+	f = only(t, Diagnose(s))
+	expect(t, f, "KD492", "ScaledObject shop/worker", "there is a ClusterTriggerAuthentication redis-auth, and the reference says kind TriggerAuthentication")
+	if !strings.Contains(f.Fix, "authenticationRef.kind to ClusterTriggerAuthentication") {
+		t.Errorf("fix %q", f.Fix)
+	}
+	// The other way round: a reference to a ClusterTriggerAuthentication the cluster does not have.
+	s.ClusterTriggerAuthentications = nil
+	s.ScaledObjects[0].Spec.Triggers[0].AuthenticationRef.Kind = "ClusterTriggerAuthentication"
+	s.ScaledObjects[0].Spec.Triggers[0].Name = "backlog"
+	f = only(t, Diagnose(s))
+	expect(t, f, "KD492", "ScaledObject shop/worker", "ScaledObject worker's redis trigger backlog takes its credentials from ClusterTriggerAuthentication redis-auth, and the cluster has no ClusterTriggerAuthentication of that name")
+	if f.Evidence[1].Command != "kubectl get clustertriggerauthentications.keda.sh" || f.Evidence[1].Object.Namespace != "" {
+		t.Errorf("evidence %+v", f.Evidence[1])
+	}
+	// TriggerAuthentications that could not be read: no claim that one is missing. (KEDA's refusal is left to the
+	// rules that read it.)
+	s = kedaWorker("", "")
+	kedaAuth(s, "redis-auth", "redis-credentials")
+	s.TriggerAuthentications = nil
+	s.Gaps = []snapshot.Gap{{Resource: "triggerauthentications.keda.sh", Error: "forbidden"}}
+	if r := Diagnose(s); len(r.Findings) != 0 {
+		t.Errorf("findings %+v", r.Findings)
+	}
+	// A ScaledJob's trigger is read the same way.
+	s = kedaWorker("", "")
+	kedaAuth(s, "queue-auth", "redis-auth")
+	var sj kube.ScaledJob
+	sj.Metadata = kube.ObjectMeta{Name: "resize", Namespace: "shop"}
+	sj.Spec.Triggers = s.ScaledObjects[0].Spec.Triggers
+	sj.Status.Conditions = []kube.Condition{{Type: "Ready", Status: "False", Reason: "ScaledJobCheckFailed", Message: "Failed to ensure ScaledJob is correctly created"}}
+	s.ScaledObjects, s.ScaledJobs = nil, []kube.ScaledJob{sj}
+	last := t0.Add(-time.Minute)
+	e := kube.Event{Type: "Warning", Reason: "KEDAScalerFailed", Message: "connection to redis failed: NOAUTH Authentication required.", LastTimestamp: &last}
+	e.InvolvedObject.Kind, e.InvolvedObject.Namespace, e.InvolvedObject.Name = "ScaledJob", "shop", "resize"
+	s.Events = []kube.Event{e}
+	f = only(t, Diagnose(s))
+	expect(t, f, "KD492", "ScaledJob shop/resize", "ScaledJob resize's redis trigger takes its credentials from TriggerAuthentication queue-auth", "the only TriggerAuthentication of namespace shop is redis-auth", "KEDA says: connection to redis failed: NOAUTH Authentication required")
+	if !strings.Contains(f.Evidence[0].What, "KEDAScalerFailed event on the ScaledJob") {
+		t.Errorf("evidence %+v", f.Evidence[0])
+	}
+}
