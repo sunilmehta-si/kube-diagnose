@@ -551,3 +551,67 @@ func TestTriggerSourceAnswersWithNothingToScaleOn(t *testing.T) {
 	expect(t, only(t, Diagnose(kedaFailing(prom, `prometheus query api returned error. status: 400 response: {"status":"error","errorType":"bad_data","error":"invalid parameter \"query\": 1:5: parse error"}`))),
 		"KD498", "ScaledObject shop/worker", "the server answers 400: it rejects the request: for Prometheus, a query that does not parse")
 }
+
+func TestTriggerReadsAPortItsServiceDoesNotExpose(t *testing.T) {
+	s := kedaWorker("ScaledObjectCheckFailed", "failed to ensure HPA is correctly created for ScaledObject: connection to redis failed: dial tcp 10.96.14.2:6380: i/o timeout")
+	s.Services[0].Spec.Type, s.Services[0].Spec.ExternalName, s.Services[0].Spec.ClusterIP = "", "", "10.96.14.2"
+	s.Services[0].Spec.Ports = []kube.ServicePort{{Port: 6379, TargetPort: kube.IntOrString{Int: 6380}}}
+	s.ScaledObjects[0].Spec.Triggers[0].Metadata["address"] = "redis.shop.svc.cluster.local:6380"
+	var found *Finding
+	for _, f := range Diagnose(s).Findings {
+		if f.Rule == "KD504" {
+			found = &f
+		}
+	}
+	if found == nil {
+		t.Fatalf("no KD504 in %+v", Diagnose(s).Findings)
+	}
+	expect(t, *found, "KD504", "ScaledObject shop/worker", "ScaledObject worker's redis trigger reads redis.shop.svc.cluster.local:6380 (address), and Service redis exposes port 6379, not 6380, so KEDA's connection reaches nothing",
+		"6380 is the port of the pods behind it (the Service's targetPort)", "KEDA says: connection to redis failed: dial tcp 10.96.14.2:6380: i/o timeout")
+	if found.Fix != "Set address to redis.shop.svc.cluster.local:6379." || !strings.Contains(found.Evidence[1].Command, "kubectl get service redis -n shop") {
+		t.Errorf("fix %q evidence %+v", found.Fix, found.Evidence)
+	}
+	// The right port, a headless Service (whose pods are reached on their own ports), and a URL on its scheme's port.
+	for _, ok := range []func(){
+		func() { s.ScaledObjects[0].Spec.Triggers[0].Metadata["address"] = "redis.shop.svc.cluster.local:6379" },
+		func() {
+			s.ScaledObjects[0].Spec.Triggers[0].Metadata["address"] = "redis.shop.svc.cluster.local:6380"
+			s.Services[0].Spec.ClusterIP = "None"
+		},
+		func() {
+			s.Services[0].Spec.ClusterIP = "10.96.14.2"
+			s.Services[0].Spec.Ports = []kube.ServicePort{{Port: 80, TargetPort: kube.IntOrString{Int: 9090}}, {Port: 9093, TargetPort: kube.IntOrString{Int: 9093}}}
+			s.ScaledObjects[0].Spec.Triggers[0] = kube.ScaleTrigger{Type: "prometheus", Metadata: map[string]string{"serverAddress": "http://redis.shop.svc", "query": "up", "threshold": "1"}}
+		},
+	} {
+		ok()
+		for _, f := range Diagnose(s).Findings {
+			if f.Rule == "KD504" {
+				t.Errorf("KD504 for a port that is right: %s", f.Cause)
+			}
+		}
+	}
+	// Several ports, none of them the one asked for.
+	s.ScaledObjects[0].Spec.Triggers[0].Metadata["serverAddress"] = "http://redis.shop.svc:9090"
+	for _, f := range Diagnose(s).Findings {
+		if f.Rule == "KD504" {
+			expect(t, f, "KD504", "ScaledObject shop/worker", "Service redis exposes ports 80, 9093, not 9090")
+			if f.Fix != "Set the port in serverAddress to one Service redis exposes (80, 9093)." {
+				t.Errorf("fix %q", f.Fix)
+			}
+			found = nil
+		}
+	}
+	if found != nil {
+		t.Errorf("no KD504 for a port of several: %+v", Diagnose(s).Findings)
+	}
+}
+
+func TestPortOfAnAddress(t *testing.T) {
+	for addr, want := range map[string]int32{"redis:6379": 6379, "redis.shop.svc": 0, "http://prometheus.shop.svc/x": 80, "https://prometheus.shop.svc": 443, "http://prometheus.shop.svc:9090/api?x=1:2": 9090,
+		"amqp://u:p@rabbit.shop.svc:5672/vhost": 5672, "amqp://u:p@rabbit.shop.svc/vhost": 0, "kafka.shop.svc:port": 0} {
+		if got := portOf(addr); got != want {
+			t.Errorf("portOf(%q) = %d; want %d", addr, got, want)
+		}
+	}
+}

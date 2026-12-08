@@ -5,6 +5,7 @@ import (
 	"regexp"
 	"slices"
 	"sort"
+	"strconv"
 	"strings"
 
 	"github.com/sunilmehta-si/kube-diagnose/internal/kube"
@@ -45,6 +46,7 @@ var kedaRules = []func(*scaled) *Finding{
 	triggerSettingsInvalid,
 	triggerSourceMissing,
 	triggerSourceShortName,
+	triggerSourcePort,
 	triggerCredentialsRefused,
 	triggerSourceAnswersNothing,
 }
@@ -907,6 +909,104 @@ func triggerSourceAnswersNothing(k *scaled) *Finding {
 			fix = "Correct the path in the trigger's address to one the server serves; fetch it from a pod of the cluster to see the answer KEDA gets."
 		}
 		return k.finding("KD498", title, Warning, k.andSaid(cause), fix)
+	}
+	return nil
+}
+
+// portOf takes the port out of an address: 6379 of redis:6379, 9090 of http://prometheus.shop.svc:9090/x, and the
+// scheme's own for an http or https URL that names none. 0 when the address does not say.
+func portOf(addr string) int32 {
+	scheme := ""
+	if i := strings.Index(addr, "://"); i >= 0 {
+		scheme, addr = strings.ToLower(addr[:i]), addr[i+3:]
+	}
+	if i := strings.IndexAny(addr, "/?"); i >= 0 {
+		addr = addr[:i]
+	}
+	if i := strings.LastIndex(addr, "@"); i >= 0 {
+		addr = addr[i+1:]
+	}
+	if i := strings.LastIndex(addr, ":"); i >= 0 {
+		if n, err := strconv.Atoi(addr[i+1:]); err == nil && n > 0 && n < 65536 {
+			return int32(n)
+		}
+		return 0
+	}
+	switch scheme {
+	case "http":
+		return 80
+	case "https":
+		return 443
+	}
+	return 0
+}
+
+// sourceService is a Service of the cluster that one of the triggers' addresses names, with the port the address
+// asks for (0 when it names none).
+type sourceService struct {
+	triggerHost
+	svc  kube.Service
+	port int32
+}
+
+// sourceServices lists the Services the triggers' addresses name by their cluster DNS names, of the namespaces the
+// snapshot holds.
+func (k *scaled) sourceServices() []sourceService {
+	var out []sourceService
+	for _, h := range k.hosts() {
+		name, ns, ok := clusterName(h.host)
+		if !ok {
+			continue
+		}
+		for _, svc := range k.ix.s.Services {
+			if svc.Metadata.Namespace != ns || svc.Metadata.Name != name {
+				continue
+			}
+			port := int32(0)
+			for _, part := range strings.FieldsFunc(h.value, func(r rune) bool { return r == ',' || r == ';' || r == ' ' }) {
+				if hostOf(part) == h.host {
+					port = portOf(part)
+				}
+			}
+			out = append(out, sourceService{h, svc, port})
+		}
+	}
+	return out
+}
+
+// triggerSourcePort is KD504: a trigger's address names a Service and a port the Service does not expose. A
+// connection to a Service's cluster IP on any other port goes nowhere, so KEDA's read times out or is refused.
+func triggerSourcePort(k *scaled) *Finding {
+	for _, src := range k.sourceServices() {
+		svc := src.svc
+		if src.port == 0 || len(svc.Spec.Ports) == 0 || svc.Spec.ClusterIP == "None" || svc.Spec.Type == "ExternalName" {
+			continue
+		}
+		var ports []string
+		exposed := false
+		for _, p := range svc.Spec.Ports {
+			exposed = exposed || p.Port == src.port
+			ports = append(ports, strconv.Itoa(int(p.Port)))
+		}
+		if exposed {
+			continue
+		}
+		has := "exposes port " + ports[0]
+		if len(ports) > 1 {
+			has = "exposes ports " + strings.Join(ports, ", ")
+		}
+		cause := fmt.Sprintf("%s's %s reads %s (%s), and Service %s %s, not %d, so KEDA's connection reaches nothing and it cannot read what it scales on",
+			k.name(), triggerName(src.trigger), src.value, src.setting, svc.Metadata.Name, has, src.port)
+		fix := fmt.Sprintf("Set the port in %s to one Service %s exposes (%s).", src.setting, svc.Metadata.Name, strings.Join(ports, ", "))
+		if len(ports) == 1 {
+			fix = fmt.Sprintf("Set %s to %s.", src.setting, strings.Replace(src.value, ":"+strconv.Itoa(int(src.port)), ":"+ports[0], 1))
+			// A targetPort written where the Service's own port belongs is the usual slip.
+			if tp := svc.Spec.Ports[0].TargetPort; !tp.IsName && tp.Int == src.port {
+				cause += fmt.Sprintf("; %d is the port of the pods behind it (the Service's targetPort)", src.port)
+			}
+		}
+		return k.finding("KD504", "Trigger reads a port its Service does not expose", Warning, k.andSaid(cause), fix,
+			Evidence{Object: svc.Ref(), What: fmt.Sprintf("Service %s %s", svc.Metadata.Name, has), Command: cmdGet("service", svc.Metadata.Namespace, svc.Metadata.Name, "{.spec.ports}")})
 	}
 	return nil
 }

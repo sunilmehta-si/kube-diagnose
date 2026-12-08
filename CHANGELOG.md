@@ -27,6 +27,8 @@
     none (KD496);
   - a trigger whose source answers with nothing to scale on: a 404, a query that matches no series or several, an
     answer without a number at valueLocation (KD498);
+  - a trigger that reads a port its Service does not expose, with the Service's ports and the address to write
+    (KD504);
 
 ### Changed
 - `--redact` covers KEDA's objects: the names of ScaledObjects, ScaledJobs, TriggerAuthentications and the Secrets
