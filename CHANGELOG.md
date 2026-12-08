@@ -61,6 +61,7 @@
   - settings and answers: keda-cron-timezone and keda-trigger-setting-missing (KD497), keda-prometheus-empty, keda-
     metrics-api-not-found and keda-fallback-running (KD498);
   - held at zero: keda-scaled-to-zero (KD499), keda-paused-at-zero (KD500);
+  - a ScaledJob: keda-scaledjob-auth-missing (KD492).
 
 ## [0.25.0] - 2026-12-07
 

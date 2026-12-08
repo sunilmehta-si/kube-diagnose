@@ -1,0 +1,16 @@
+{
+  "namespace": "kd-keda-scaledjob-auth-missing",
+  "description": "ScaledJob resize's redis trigger takes its password from TriggerAuthentication queue-auth, and the namespace's is redis-auth, so KEDA cannot build the trigger and starts no Job for the images that wait in the list.",
+  "rule": "KD492",
+  "object": "ScaledJob/resize",
+  "keywords": [
+    [
+      "queue-auth"
+    ],
+    [
+      "does not exist",
+      "no TriggerAuthentication",
+      "not found"
+    ]
+  ]
+}
