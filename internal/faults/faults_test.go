@@ -81,6 +81,30 @@ func TestManifestsUseThePinnedImages(t *testing.T) {
 	}
 }
 
+// TestReadmeNamesThePinnedVersions holds the versions the README gives for the committed run to faults/versions.env:
+// the run is of what the file pins, and a pin that moves without a new run leaves the README wrong.
+func TestReadmeNamesThePinnedVersions(t *testing.T) {
+	env, err := os.ReadFile("../../faults/versions.env")
+	if err != nil {
+		t.Fatal(err)
+	}
+	pin := map[string]string{}
+	for _, line := range strings.Split(string(env), "\n") {
+		if k, v, ok := strings.Cut(line, "="); ok && !strings.HasPrefix(k, "#") {
+			pin[k] = v
+		}
+	}
+	node := regexp.MustCompile(`^kindest/node:(v[0-9.]+)@`).FindStringSubmatch(pin["KIND_NODE_IMAGE"])
+	if node == nil || pin["KIND_VERSION"] == "" || pin["KUEUE_VERSION"] == "" || pin["KEDA_VERSION"] == "" || pin["K8SGPT_VERSION"] == "" {
+		t.Fatalf("versions.env lacks a pin the README names: %v", pin)
+	}
+	want := fmt.Sprintf("Kubernetes %s on kind %s with Kueue %s and KEDA v%s, k8sgpt %s)", node[1], pin["KIND_VERSION"], pin["KUEUE_VERSION"], pin["KEDA_VERSION"], pin["K8SGPT_VERSION"])
+	readme, _ := os.ReadFile("../../README.md")
+	if !strings.Contains(strings.Join(strings.Fields(string(readme)), " "), want) {
+		t.Errorf("README's committed run should say %q", want)
+	}
+}
+
 func TestNames(t *testing.T) {
 	s := Scenario{Keywords: [][]string{{"liveness"}, {"9090"}}}
 	if !s.Names("Container web fails its LIVENESS probe (GET / on port 9090)") {
