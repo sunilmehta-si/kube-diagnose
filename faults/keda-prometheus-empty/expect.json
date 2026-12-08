@@ -1,0 +1,19 @@
+{
+  "namespace": "kd-keda-prometheus-empty",
+  "description": "ScaledObject api's prometheus trigger runs a query that matches no series (the metric is http_request_total, not http_requests_total), and with ignoreNullValues false KEDA treats the empty answer as an error, so api is not scaled. A static server stands in for Prometheus and answers every query with an empty result.",
+  "rule": "KD498",
+  "object": "ScaledObject/api",
+  "keywords": [
+    [
+      "empty",
+      "no series",
+      "no data",
+      "no result",
+      "nothing"
+    ],
+    [
+      "query",
+      "prometheus"
+    ]
+  ]
+}

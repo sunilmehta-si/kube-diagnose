@@ -1,0 +1,14 @@
+{
+  "namespace": "kd-keda-fallback-running",
+  "description": "ScaledObject worker's metrics-api trigger reads jobs.pending from the stats server's answer, which has pending at the top level, so every read fails and KEDA holds worker at its fallback of 3 replicas whatever the queue.",
+  "rule": "KD498",
+  "object": "ScaledObject/worker",
+  "keywords": [
+    [
+      "jobs.pending"
+    ],
+    [
+      "fallback"
+    ]
+  ]
+}

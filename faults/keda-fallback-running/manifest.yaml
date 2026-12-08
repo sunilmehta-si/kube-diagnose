@@ -1,0 +1,93 @@
+# ScaledObject worker's metrics-api trigger reads jobs.pending from the stats server's answer, which has pending at the top level, so every read fails and KEDA holds worker at its fallback of 3 replicas whatever the queue.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: kd-keda-fallback-running
+
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: stats
+  namespace: kd-keda-fallback-running
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: stats
+  template:
+    metadata:
+      labels:
+        app: stats
+    spec:
+      containers:
+        - name: stats
+          image: docker.io/library/busybox:1.37.0@sha256:a7dbc319b1438115a207e11930dc4bb3e643dcb3ec0bdd694bb36cd8fad289ec
+          command: ["sh", "-c", "mkdir -p /www/api && echo '{\"pending\": 40}' > /www/api/queue && exec httpd -f -p 8080 -h /www"]
+          ports:
+            - containerPort: 8080
+          resources:
+            requests:
+              cpu: 10m
+              memory: 16Mi
+            limits:
+              memory: 64Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: stats
+  namespace: kd-keda-fallback-running
+spec:
+  selector:
+    app: stats
+  ports:
+    - port: 80
+      targetPort: 8080
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: worker
+  namespace: kd-keda-fallback-running
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: worker
+  template:
+    metadata:
+      labels:
+        app: worker
+    spec:
+      containers:
+        - name: worker
+          image: docker.io/library/busybox:1.37.0@sha256:a7dbc319b1438115a207e11930dc4bb3e643dcb3ec0bdd694bb36cd8fad289ec
+          command: ["sh", "-c", "echo worker waits for jobs; sleep 3600"]
+          resources:
+            requests:
+              cpu: 10m
+              memory: 16Mi
+            limits:
+              memory: 64Mi
+---
+apiVersion: keda.sh/v1alpha1
+kind: ScaledObject
+metadata:
+  name: worker
+  namespace: kd-keda-fallback-running
+spec:
+  scaleTargetRef:
+    name: worker
+  minReplicaCount: 1
+  maxReplicaCount: 5
+  pollingInterval: 10
+  fallback:
+    failureThreshold: 3
+    replicas: 3
+  triggers:
+    - type: metrics-api
+      metadata:
+        url: "http://stats.kd-keda-fallback-running.svc.cluster.local/api/queue"
+        valueLocation: "jobs.pending"
+        targetValue: "10"
