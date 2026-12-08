@@ -820,6 +820,21 @@ project's domains are kept now. The scenario of a Job queued on a cluster withou
 cluster has it. The rules for what happens after admission (KD479 to KD483: a deactivated Workload, eviction for pods
 that are not ready, preemption, a pending admission check, a controller that is down) and KD484 need a second step, a
 Kueue configuration that would change every other scenario, or a broken Kueue, and are held by unit tests.
+The 20 added for 0.26.0, on a cluster that now runs KEDA as well, were named first, with the exact rule and object, on
+their first run; k8sgpt named none of them. The rules were written from what KEDA v2.21.1 wrote in a recording run of
+the scenarios, because what tells the faults apart is not in its messages: a TriggerAuthentication that does not
+exist, a Secret that does not, a key the Secret lacks and a variable the container does not set all end as Redis's
+"NOAUTH Authentication required", and the rules find which it is from what the trigger names. That run retired one
+rule before it was written, for replica bounds that contradict each other, which KEDA's webhook refuses at admission,
+and the scenario with an HPA of someone's making beside the ScaledObject: kind has no metrics server, so that HPA's
+own finding comes first. KD501, KD502 and KD506 (an operator that never picked the object up, which needs a broken
+KEDA) are held by unit tests. The first full run found two things that are not KEDA's. It landed on a slow runner and
+was cut off at 60 minutes with 292 scenarios done, because the suite read every namespace twice, once to diagnose and
+once to record; it reads once now and diagnoses the recording, and a full run takes 22 minutes. And on that machine
+PostgreSQL took four seconds to initialise where it takes a sixth of one, long enough for the scenario's readiness
+probe to ask for a database the entrypoint had not made yet. The server logged the refusal, and KD411 took that line
+for the cause of what was the init script's failure (KD445); a refusal the image goes on to make good is passed over
+now.
 The TLS scenarios issue their certificates when they start (an init container runs openssl), so the repository holds
 no private key; the one certificate it does hold, a throwaway encoded twice for KD337, is public. The seven model-server
 rules (KD340 to KD346) have no scenario: a kind cluster has no GPU, and their tests are the servers' own messages.
