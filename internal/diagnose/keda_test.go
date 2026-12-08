@@ -90,3 +90,39 @@ func TestScaledObjectScalesAWorkloadThatDoesNotExist(t *testing.T) {
 		t.Errorf("evidence %+v", f.Evidence)
 	}
 }
+
+func TestScaledObjectTargetsAKindThatCannotBeScaled(t *testing.T) {
+	// A DaemonSet: KEDA v2.21.1's words, from the fault suite's cluster.
+	s := kedaWorker("ScaledObjectCheckFailed", "ScaledObject doesn't have correct scaleTargetRef specification: the server could not find the requested resource")
+	s.Workloads = []kube.Workload{{Kind: "DaemonSet", Metadata: kube.ObjectMeta{Name: "agent", Namespace: "shop"}}}
+	so := &s.ScaledObjects[0]
+	so.Spec.ScaleTargetRef.APIVersion, so.Spec.ScaleTargetRef.Kind, so.Spec.ScaleTargetRef.Name = "apps/v1", "DaemonSet", "agent"
+	f := only(t, Diagnose(s))
+	expect(t, f, "KD491", "ScaledObject shop/worker", "ScaledObject worker scales DaemonSet agent, and a DaemonSet has no scale subresource (it runs one pod on each node, not a number of replicas), so KEDA cannot scale it and makes no HPA")
+	if !strings.Contains(f.Fix, "Run the pods as a Deployment") || len(f.Affects) != 1 || f.Affects[0].Kind != "DaemonSet" {
+		t.Errorf("fix %q affects %v", f.Fix, f.Affects)
+	}
+	// A CronJob: a ScaledJob is what was wanted.
+	so.Spec.ScaleTargetRef.Kind, so.Spec.ScaleTargetRef.APIVersion = "CronJob", "batch/v1"
+	f = only(t, Diagnose(s))
+	expect(t, f, "KD491", "ScaledObject shop/worker", "a CronJob has no scale subresource (it starts Jobs on a schedule)")
+	if !strings.Contains(f.Fix, "use a ScaledJob") {
+		t.Errorf("fix %q", f.Fix)
+	}
+	// A custom resource without the subresource: KEDA's event says so.
+	so.Spec.ScaleTargetRef.Kind, so.Spec.ScaleTargetRef.APIVersion = "Consumer", "queues.example.com/v1"
+	last := t0.Add(-time.Minute)
+	e := kube.Event{Type: "Warning", Reason: "ScaledObjectCheckFailed", Message: "Target resource doesn't expose /scale subresource", LastTimestamp: &last}
+	e.InvolvedObject.Kind, e.InvolvedObject.Namespace, e.InvolvedObject.Name = "ScaledObject", "shop", "worker"
+	s.Events = []kube.Event{e}
+	f = only(t, Diagnose(s))
+	expect(t, f, "KD491", "ScaledObject shop/worker", "ScaledObject worker scales Consumer agent, and that kind has no scale subresource")
+	if !strings.Contains(f.Fix, "subresources.scale") {
+		t.Errorf("fix %q", f.Fix)
+	}
+	// A kind the cluster does not serve: a typo, or a CRD that is not installed.
+	s = kedaWorker("ScaledObjectCheckFailed", `ScaledObject doesn't have correct scaleTargetRef specification: no matches for kind "Deploymnet" in version "apps/v1"`)
+	s.ScaledObjects[0].Spec.ScaleTargetRef.Kind = "Deploymnet"
+	f = only(t, Diagnose(s))
+	expect(t, f, "KD491", "ScaledObject shop/worker", `ScaledObject worker scales Deploymnet worker of apps/v1, and the cluster serves no such kind`, `no matches for kind "Deploymnet"`)
+}

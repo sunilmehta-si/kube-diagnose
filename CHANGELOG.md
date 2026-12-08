@@ -9,6 +9,8 @@
   scale gets a finding with the reason, from what KEDA wrote on it and from what its triggers name:
   - a ScaledObject whose scaleTargetRef names a workload the namespace does not have, with the workload of a near
     name that was probably meant (KD490);
+  - a ScaledObject that targets a DaemonSet, a Job, a CronJob, a custom resource without the scale subresource, or a
+    kind the cluster does not serve (KD491);
 
 ### Changed
 - `--redact` covers KEDA's objects: the names of ScaledObjects, ScaledJobs, TriggerAuthentications and the Secrets

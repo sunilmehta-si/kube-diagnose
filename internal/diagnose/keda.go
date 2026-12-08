@@ -37,6 +37,7 @@ type scaled struct {
 // kedaRules are tried in order on each ScaledObject and ScaledJob; the first that applies is its finding.
 var kedaRules = []func(*scaled) *Finding{
 	scaleTargetMissing,
+	scaleTargetNotScalable,
 }
 
 // kedaFindings reports the ScaledObjects and ScaledJobs that KEDA cannot scale, and those it holds where their
@@ -196,4 +197,50 @@ func scaleTargetMissing(k *scaled) *Finding {
 		return k.finding("KD490", "ScaledObject scales a workload that does not exist", Warning, cause, fix)
 	}
 	return k.finding("KD490", "ScaledObject scales a workload that does not exist", Warning, cause, fix, list)
+}
+
+// unscalable are the kinds that have no scale subresource, and why not.
+var unscalable = map[string]string{
+	"DaemonSet": "it runs one pod on each node, not a number of replicas",
+	"Job":       "it runs to completion, with the pods its parallelism and completions say",
+	"CronJob":   "it starts Jobs on a schedule",
+	"Pod":       "it is one pod",
+}
+
+// scaleTargetNotScalable is KD491: the ScaledObject's scaleTargetRef names a kind KEDA cannot scale. KEDA scales
+// through the scale subresource, which Deployments, StatefulSets and the custom resources that declare one have; a
+// DaemonSet has none, and a kind the cluster does not serve has nothing at all.
+func scaleTargetNotScalable(k *scaled) *Finding {
+	if k.so == nil {
+		return nil
+	}
+	const title = "ScaledObject's target is of a kind that cannot be scaled"
+	kind, name := k.so.TargetKind(), k.so.Spec.ScaleTargetRef.Name
+	noScale := false
+	for _, e := range k.ix.eventsFor(k.obj, "ScaledObjectCheckFailed") {
+		noScale = noScale || strings.Contains(e.Message, "doesn't expose /scale subresource")
+	}
+	if why, ok := unscalable[kind]; ok {
+		cause := fmt.Sprintf("%s scales %s %s, and a %s has no scale subresource (%s), so KEDA cannot scale it and makes no HPA", k.name(), kind, name, kind, why)
+		fix := fmt.Sprintf("Run the pods as a Deployment or StatefulSet and point %s at that. For work that should run as Jobs, one for each event, use a ScaledJob in place of the ScaledObject.", k.name())
+		if kind == "DaemonSet" {
+			fix = fmt.Sprintf("Run the pods as a Deployment (with a topology spread or anti-affinity, if they should stay on separate nodes) and point %s at it; a DaemonSet's size is the number of nodes, which nothing scales.", k.name())
+		}
+		return k.finding("KD491", title, Warning, cause, fix)
+	}
+	if strings.Contains(k.said, "no matches for kind") {
+		api := k.so.Spec.ScaleTargetRef.APIVersion
+		if api == "" {
+			api = "apps/v1"
+		}
+		cause := fmt.Sprintf("%s scales %s %s of %s, and the cluster serves no such kind, so KEDA cannot scale it and makes no HPA: %s", k.name(), kind, name, api, clip(k.said, 200))
+		fix := fmt.Sprintf("Correct spec.scaleTargetRef of %s: apiVersion and kind as kubectl api-resources lists them (apps/v1 Deployment, apps/v1 StatefulSet, argoproj.io/v1alpha1 Rollout). If the kind is a custom resource, install its CRD.", k.name())
+		return k.finding("KD491", title, Warning, cause, fix)
+	}
+	if noScale || strings.Contains(k.said, "could not find the requested resource") && k.saidEv.What != "" && strings.Contains(k.saidEv.Detail, "scaleTargetRef") {
+		cause := fmt.Sprintf("%s scales %s %s, and that kind has no scale subresource, so KEDA cannot scale it and makes no HPA", k.name(), kind, name)
+		fix := fmt.Sprintf("Point %s at a Deployment, a StatefulSet, or a custom resource whose CRD declares the scale subresource (subresources.scale, with the paths of its replica counts).", k.name())
+		return k.finding("KD491", title, Warning, cause, fix)
+	}
+	return nil
 }
