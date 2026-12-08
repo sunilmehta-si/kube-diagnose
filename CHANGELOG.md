@@ -4,7 +4,7 @@
 
 ## [0.26.1] - 2026-12-08
 
-The same rules and the same binary as 0.26.0, released because 0.26.0 could not be.
+The same rules and the same code as 0.26.0, released because 0.26.0 could not be: only the tests changed.
 
 ### Fixed
 - The release job tests the tagged commit before it builds, and on the v0.26.0 tag the tests ran out of time twice:
