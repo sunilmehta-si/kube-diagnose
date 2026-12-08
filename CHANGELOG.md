@@ -64,6 +64,10 @@
     keda-metrics-api-not-found and keda-fallback-running (KD498);
   - held at zero: keda-scaled-to-zero (KD499), keda-paused-at-zero (KD500);
   - a ScaledJob: keda-scaledjob-auth-missing (KD492).
+- The runner reads each namespace once: it records the snapshot and diagnoses the recording, where it read the
+  namespace twice, once for each. The committed result is now of the committed recording, read at one moment, and
+  the cluster is asked half as much. A full run with KEDA's twenty namespaces added had landed on a slow runner and
+  was cut off at 60 minutes with 292 scenarios done.
 
 ### Fixed
 - A PostgreSQL container that exits while its image initialises is no longer diagnosed from a client that asked too

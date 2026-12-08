@@ -294,7 +294,8 @@ architecture, and more) and an `expect.json` with the words that name its root c
 scenarios that queue their work with it and KEDA for those it scales, lets them run for two and a half
 minutes, and runs each tool on each namespace:
 
-- **kube-diagnose** as above, and it records each namespace's snapshot;
+- **kube-diagnose**, which reads each namespace once into a snapshot (`record`) and diagnoses the snapshot, so the
+  committed result is of the committed recording;
 - **k8sgpt** `analyze` with its default analyzers and no AI backend, as installed;
 - **HolmesGPT** `ask`, when the workflow is started by hand with a model and the repository has that provider's key.
 

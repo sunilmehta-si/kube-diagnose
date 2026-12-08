@@ -186,4 +186,9 @@ func TestReadmeDescribesTheSuite(t *testing.T) {
 	if !strings.Contains(string(runner), `fs.Duration("settle", 150*time.Second`) {
 		t.Error("the README's two and a half minutes is faultsuite's default settle time")
 	}
+	// The README says kube-diagnose's result is of the recording: the runner records, then diagnoses the snapshot.
+	rec, diag := strings.Index(string(runner), `*kd, "record", "-n", ns, "-o", snap)`), strings.Index(string(runner), `*kd, "--snapshot", snap, "-o", "json")`)
+	if !strings.Contains(string(readme), "reads each namespace once into a snapshot (`record`) and diagnoses the snapshot") || rec < 0 || diag < rec {
+		t.Error("the README says the runner records each namespace and diagnoses the recording, and the runner should")
+	}
 }
