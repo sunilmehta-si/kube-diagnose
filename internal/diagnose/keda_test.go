@@ -822,3 +822,52 @@ func TestScaledObjectsWorkloadIsAlreadyScaledByAnHPA(t *testing.T) {
 		}
 	}
 }
+
+func TestKEDACannotScaleOnATrigger(t *testing.T) {
+	// A connection that reached no server, to a Service whose pods are not ready.
+	s := kedaWorker("ScaledObjectCheckFailed", "failed to ensure HPA is correctly created for ScaledObject: connection to redis failed: dial tcp 10.96.14.2:6379: connect: connection refused")
+	s.Services[0].Spec.Type, s.Services[0].Spec.ExternalName, s.Services[0].Spec.ClusterIP = "", "", "10.96.14.2"
+	s.Services[0].Spec.Selector = map[string]string{"app": "redis"}
+	s.Services[0].Spec.Ports = []kube.ServicePort{{Port: 6379, TargetPort: kube.IntOrString{Int: 6379}}}
+	redis := pod("redis-0", "")
+	redis.Metadata.Labels = map[string]string{"app": "redis"}
+	redis.Status.Conditions = []kube.Condition{{Type: "PodScheduled", Status: "True"}, {Type: "Ready", Status: "False"}}
+	redis.Status.ContainerStatuses[0].Ready = false
+	s.Pods = []kube.Pod{redis}
+	var found *Finding
+	for _, f := range Diagnose(s).Findings {
+		if f.Rule == "KD502" {
+			found = &f
+		}
+	}
+	if found == nil {
+		t.Fatalf("no KD502 in %+v", Diagnose(s).Findings)
+	}
+	expect(t, *found, "KD502", "ScaledObject shop/worker", "ScaledObject worker's redis trigger reads redis.shop.svc.cluster.local:6379 (address), and Service redis has no ready pods (it selects 1 pods and none is ready), so KEDA reaches no server and scales nothing on it",
+		"KEDA says: connection to redis failed: dial tcp 10.96.14.2:6379: connect: connection refused")
+	// A server outside the cluster that cannot be reached.
+	s = kedaWorker("ScaledObjectCheckFailed", "failed to ensure HPA is correctly created for ScaledObject: connection to redis failed: dial tcp 203.0.113.9:6379: connect: no route to host")
+	s.ScaledObjects[0].Spec.Triggers[0].Metadata["address"] = "redis.internal.example.com:6379"
+	f := only(t, Diagnose(s))
+	expect(t, f, "KD502", "ScaledObject shop/worker", "KEDA cannot reach the server ScaledObject worker's redis trigger reads, so it scales nothing on it", "no route to host")
+	if !strings.Contains(f.Fix, "from a pod of KEDA's namespace") {
+		t.Errorf("fix %q", f.Fix)
+	}
+	// Anything else KEDA says is quoted.
+	s = kedaFailing(kube.ScaleTrigger{Type: "kafka", Metadata: map[string]string{"bootstrapServers": "kafka.example.com:9092", "consumerGroup": "orders", "topic": "orders", "lagThreshold": "50"}},
+		"error listing consumer group offsets: kafka server: The group coordinator is not available")
+	f = only(t, Diagnose(s))
+	expect(t, f, "KD502", "ScaledObject shop/worker", "KEDA cannot scale on ScaledObject worker's kafka trigger, so it scales nothing on it; KEDA says: error listing consumer group offsets: kafka server: The group coordinator is not available")
+	if !strings.Contains(f.Fix, "kubectl logs -n keda deploy/keda-operator") {
+		t.Errorf("fix %q", f.Fix)
+	}
+	// A ScaledJob that KEDA could not set up starts no Jobs.
+	var sj kube.ScaledJob
+	sj.Metadata = kube.ObjectMeta{Name: "resize", Namespace: "shop"}
+	sj.Spec.Triggers = []kube.ScaleTrigger{{Type: "aws-sqs-queue", Metadata: map[string]string{"queueURL": "https://sqs.eu-west-1.amazonaws.com/000000000000/images", "awsRegion": "eu-west-1"}}}
+	sj.Status.Conditions = []kube.Condition{{Type: "Ready", Status: "False", Reason: "ScaledJobCheckFailed", Message: "Failed to ensure ScaledJob is correctly created"}}
+	s = snap()
+	s.ScaledJobs = []kube.ScaledJob{sj}
+	f = only(t, Diagnose(s))
+	expect(t, f, "KD502", "ScaledJob shop/resize", "KEDA cannot scale on ScaledJob resize's aws-sqs-queue trigger, so it starts no Job for it; KEDA says: Failed to ensure ScaledJob is correctly created")
+}

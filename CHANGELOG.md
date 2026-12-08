@@ -37,6 +37,8 @@
     removes the annotation (KD500);
   - a ScaledObject whose workload an HPA of someone's making already scales, with how to keep one or hand the HPA to
     KEDA (KD501);
+  - any other failure KEDA reports on a trigger, quoted, with a Service behind the trigger's address that has no
+    ready pods named when that is why (KD502);
 
 ### Changed
 - `--redact` covers KEDA's objects: the names of ScaledObjects, ScaledJobs, TriggerAuthentications and the Secrets

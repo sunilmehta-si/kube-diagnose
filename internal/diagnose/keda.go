@@ -51,6 +51,7 @@ var kedaRules = []func(*scaled) *Finding{
 	triggerSourceBehindPolicy,
 	triggerCredentialsRefused,
 	triggerSourceAnswersNothing,
+	triggerFails,
 }
 
 // kedaFindings reports the ScaledObjects and ScaledJobs that KEDA cannot scale, and those it holds where their
@@ -1286,4 +1287,57 @@ func scaleTargetHasHPA(k *scaled) *Finding {
 	fix := fmt.Sprintf("Keep one of them. To scale with KEDA, delete HPA %s (a cpu or memory trigger in the ScaledObject does what it did), or have KEDA take it over: name it in spec.advanced.horizontalPodAutoscalerConfig.name of %s and annotate the ScaledObject scaledobject.keda.sh/transfer-hpa-ownership: \"true\". Otherwise delete the ScaledObject.",
 		hpa, k.name())
 	return k.finding("KD501", "ScaledObject's workload is already scaled by an HPA", Warning, k.andSaid(cause), fix, ev...)
+}
+
+// reKedaUnreachable is a connection of KEDA's that reached no server.
+var reKedaUnreachable = regexp.MustCompile(`connection refused|no such host|no route to host|network is unreachable|connection reset`)
+
+// triggerFails is KD502, the rule for what the others do not name: KEDA says a trigger fails, or that it could not
+// set the object up, and the finding quotes it. Where the error is a connection that reached no server and the
+// trigger's address is a Service of the namespace without a ready pod, that is said.
+func triggerFails(k *scaled) *Finding {
+	if !k.failing() || k.said == "" {
+		return nil
+	}
+	const title = "KEDA cannot scale on a trigger"
+	does := "scales nothing on it"
+	if k.sj != nil {
+		does = "starts no Job for it"
+	}
+	if reKedaUnreachable.MatchString(k.said) || reKedaTimeout.MatchString(k.said) {
+		for _, src := range k.sourceServices() {
+			svc := src.svc
+			if len(svc.Spec.Selector) == 0 {
+				continue
+			}
+			matching, ready := 0, 0
+			for _, p := range k.ix.s.Pods {
+				if p.Metadata.Namespace == svc.Metadata.Namespace && kube.MatchesMap(svc.Spec.Selector, p.Metadata.Labels) && p.Status.Phase != "Succeeded" && p.Status.Phase != "Failed" {
+					matching++
+					if p.Ready() {
+						ready++
+					}
+				}
+			}
+			if ready > 0 || !k.ix.read("pods") {
+				continue
+			}
+			why := fmt.Sprintf("it selects %d pods and none is ready", matching)
+			if matching == 0 {
+				why = "no pod has its selector's labels " + kube.FormatMap(svc.Spec.Selector)
+			}
+			cause := fmt.Sprintf("%s's %s reads %s (%s), and Service %s has no ready pods (%s), so KEDA reaches no server and %s", k.name(), triggerName(src.trigger), src.value, src.setting, svc.Metadata.Name, why, does)
+			fix := fmt.Sprintf("Bring up the pods of Service %s (their own findings, if any, say why they are not ready); KEDA reads the trigger again at its next poll.", svc.Metadata.Name)
+			return k.finding("KD502", title, Warning, k.andSaid(cause), fix,
+				Evidence{Object: svc.Ref(), What: fmt.Sprintf("Service %s has no ready pods: %s", svc.Metadata.Name, why), Command: "kubectl get endpointslices" + nsFlag(svc.Metadata.Namespace) + " -l kubernetes.io/service-name=" + svc.Metadata.Name})
+		}
+		cause := fmt.Sprintf("KEDA cannot reach the server %s reads, so it %s", k.itsTrigger(), does)
+		fix := "Check the trigger's address from a pod of KEDA's namespace, where the operator connects from: the name must resolve there, the port must be the server's, and nothing between the two (a NetworkPolicy, a firewall, a mesh) may drop the connection."
+		return k.finding("KD502", title, Warning, k.andSaid(cause), fix)
+	}
+	cause := fmt.Sprintf("KEDA cannot scale on %s, so it %s", k.itsTrigger(), does)
+	if _, ok := k.blamed(); !ok && len(k.triggers) > 1 {
+		cause = fmt.Sprintf("KEDA cannot scale on a trigger of %s, so it %s", k.name(), does)
+	}
+	return k.finding("KD502", title, Warning, k.andSaid(cause), "Correct what KEDA's error names; the scaler's page in KEDA's documentation lists each setting, and the operator's log (kubectl logs -n keda deploy/keda-operator) has the error in full.")
 }
