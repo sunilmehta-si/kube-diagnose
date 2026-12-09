@@ -1,0 +1,18 @@
+{
+  "namespace": "kd-prom-monitor-label-missing",
+  "description": "ServiceMonitor web carries no release label, and the cluster's Prometheus picks up only ServiceMonitors labelled release: kd, so Deployment web's metrics are not scraped though the monitor, the Service and the pods are all in order.",
+  "rule": "KD510",
+  "object": "ServiceMonitor/web",
+  "keywords": [
+    [
+      "release"
+    ],
+    [
+      "kd"
+    ],
+    [
+      "k8s",
+      "Prometheus"
+    ]
+  ]
+}

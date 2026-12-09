@@ -1,0 +1,17 @@
+{
+  "namespace": "kd-prom-podmonitor-label-wrong",
+  "description": "PodMonitor worker is labelled release: prometheus, as the chart it was copied from had it, and the cluster's Prometheus picks up only PodMonitors labelled release: kd, so Deployment worker's metrics are not scraped.",
+  "rule": "KD510",
+  "object": "PodMonitor/worker",
+  "keywords": [
+    [
+      "release"
+    ],
+    [
+      "kd"
+    ],
+    [
+      "prometheus"
+    ]
+  ]
+}

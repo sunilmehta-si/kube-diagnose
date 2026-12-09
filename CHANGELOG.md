@@ -77,6 +77,11 @@
   that lets it find the Services and pods there. A default scrape class tells it to read a target that sends no
   Content-Type as plain text, which the scenarios' busybox apps are, so that a target is down for its scenario's
   reason only.
+- New scenarios, each named by no rule but its own:
+  - three ways a monitor is not picked up by the cluster's Prometheus: a ServiceMonitor without the label the
+    Prometheus selects (`prom-monitor-label-missing`), a PodMonitor with another release's label (`prom-podmonitor-
+    label-wrong`), and a ServiceMonitor in a namespace that lacks the label the Prometheus looks for (`prom-namespace-
+    not-labelled`);
 
 ## [0.26.1] - 2026-12-08
 
