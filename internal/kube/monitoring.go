@@ -42,11 +42,23 @@ type ScrapeEndpoint struct {
 		ClientID     SecretOrConfigMap `json:"clientId"`
 		ClientSecret *KeyRef           `json:"clientSecret,omitempty"`
 	} `json:"oauth2,omitempty"`
-	TLSConfig *struct {
+	// Relabelings rewrite a target's labels before the scrape, MetricRelabelings the series' labels after it.
+	Relabelings       []RelabelConfig `json:"relabelings,omitempty"`
+	MetricRelabelings []RelabelConfig `json:"metricRelabelings,omitempty"`
+	TLSConfig         *struct {
 		CA        SecretOrConfigMap `json:"ca"`
 		Cert      SecretOrConfigMap `json:"cert"`
 		KeySecret *KeyRef           `json:"keySecret,omitempty"`
 	} `json:"tlsConfig,omitempty"`
+}
+
+// RelabelConfig is one relabelling step: Prometheus matches Regex, anchored at both ends, against the values of
+// the source labels joined by the separator.
+type RelabelConfig struct {
+	SourceLabels []string `json:"sourceLabels,omitempty"`
+	Regex        string   `json:"regex,omitempty"`
+	Action       string   `json:"action,omitempty"`
+	TargetLabel  string   `json:"targetLabel,omitempty"`
 }
 
 // MonitorBinding is what the operator writes on a monitor or rule for each Prometheus that selects it (operators

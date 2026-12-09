@@ -566,3 +566,44 @@ func TestScrapeClassOnAPodMonitorThatOneOfTwoPrometheusObjectsDefines(t *testing
 	f := only(t, Diagnose(s))
 	expect(t, f, "KD525", "PodMonitor shop/web", "Prometheus k8s of namespace monitoring, which selects it, defines no scrape classes at all", "1 of the 2 Prometheus objects that select it do define the class and scrape it")
 }
+
+func TestMonitorWithARelabelRegexThatDoesNotCompile(t *testing.T) {
+	s := scraped(t)
+	s.ServiceMonitors[0] = parse[kube.ServiceMonitor](t, `{"metadata":{"name":"web","namespace":"shop","labels":{"release":"prom"}},"spec":{"selector":{"matchLabels":{"app":"web"}},
+		"endpoints":[{"port":"http","metricRelabelings":[{"sourceLabels":["__name__"],"regex":"web_(debug|trace_.*","action":"drop"}]}]}}`)
+	s.Events = []kube.Event{event("ServiceMonitor", "web", "InvalidConfiguration", "\"shop/web\" was rejected due to invalid configuration: endpoints[0]: metricRelabelConfigs: [0]: invalid regex web_(debug|trace_.* for relabel configuration: error parsing regexp: missing closing ): `^(?s:web_(debug|trace_.*)$`", 60)}
+	f := only(t, Diagnose(s))
+	expect(t, f, "KD527", "ServiceMonitor shop/web", "ServiceMonitor web has a relabelling step whose regex does not compile: endpoints[0].metricRelabelings[0] is web_(debug|trace_.*, and Prometheus's regex engine says missing closing )",
+		"leaves all of it out, so nothing it selects is scraped")
+	if f.Severity != Warning || !strings.Contains(f.Fix, "Close the group in the regex at endpoints[0].metricRelabelings[0]") || len(f.Evidence) != 2 {
+		t.Errorf("%v %s %+v", f.Severity, f.Fix, f.Evidence)
+	}
+	// The monitor alone says it, when the event has aged out.
+	s.Events = nil
+	if f = only(t, Diagnose(s)); f.Rule != "KD527" || len(f.Evidence) != 1 {
+		t.Errorf("%s %+v", f.Rule, f.Evidence)
+	}
+	// A lookahead is valid in other engines and not in Prometheus's.
+	s.ServiceMonitors[0].Spec.Endpoints[0].MetricRelabelings[0].Regex = "web_(?!debug).*"
+	f = only(t, Diagnose(s))
+	expect(t, f, "KD527", "ServiceMonitor shop/web", "invalid or unsupported Perl syntax")
+	if !strings.Contains(f.Fix, "lookaheads") {
+		t.Error(f.Fix)
+	}
+	// A regex that compiles is no one's business.
+	s.ServiceMonitors[0].Spec.Endpoints[0].MetricRelabelings[0].Regex = "web_(debug|trace)_.*"
+	if r := Diagnose(s); len(r.Findings) != 0 {
+		t.Errorf("%+v", r.Findings)
+	}
+}
+
+func TestMonitorTheOperatorRejectedForAnotherReason(t *testing.T) {
+	// A reason no rule knows: the operator's own words are the finding.
+	s := podMonitored(t)
+	s.Events = []kube.Event{event("PodMonitor", "web", "InvalidConfiguration", `"shop/web" was rejected due to invalid configuration: endpoints[0]: proxyURL: parse "http://proxy:80:80": invalid port`, 60)}
+	f := only(t, Diagnose(s))
+	expect(t, f, "KD527", "PodMonitor shop/web", `the operator rejected PodMonitor web: endpoints[0]: proxyURL: parse "http://proxy:80:80": invalid port`, "leaves all of it out")
+	if !strings.Contains(f.Evidence[0].Command, "reason=InvalidConfiguration") {
+		t.Errorf("%+v", f.Evidence)
+	}
+}

@@ -35,6 +35,8 @@
   - a monitor endpoint whose basic-auth, token, OAuth2 or TLS reference names a Secret or ConfigMap the namespace
     lacks, or a key it lacks, which makes the operator drop the whole monitor (KD517);
   - a monitor that names a scrape class the Prometheus which selects it does not define (KD525);
+  - a monitor the operator rejected: a relabelling regex that does not compile, found from the monitor itself with
+    the engine's error, or any other reason in the operator's own words from its event (KD527);
 
 ### Changed
 

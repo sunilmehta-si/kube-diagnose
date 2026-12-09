@@ -2,6 +2,7 @@ package diagnose
 
 import (
 	"fmt"
+	"regexp"
 	"slices"
 	"sort"
 	"strconv"
@@ -988,6 +989,65 @@ func scrapeClassUnknown(m *monitored) *Finding {
 	return f
 }
 
+// badRelabelRegex finds the first relabelling step of a monitor whose regex Prometheus cannot compile. Prometheus
+// anchors the regex and compiles it with RE2, as Go's regexp does, so the error here is the one it gives.
+func badRelabelRegex(eps []kube.ScrapeEndpoint) (field, regex, problem string, ok bool) {
+	for i, e := range eps {
+		for _, list := range []struct {
+			name  string
+			steps []kube.RelabelConfig
+		}{{"relabelings", e.Relabelings}, {"metricRelabelings", e.MetricRelabelings}} {
+			for j, step := range list.steps {
+				if step.Regex == "" {
+					continue
+				}
+				if _, err := regexp.Compile("^(?s:" + step.Regex + ")$"); err != nil {
+					problem = err.Error()
+					if k := strings.Index(problem, ": "); k >= 0 {
+						problem = problem[k+2:]
+					}
+					if k := strings.Index(problem, ": `"); k >= 0 {
+						problem = problem[:k]
+					}
+					return fmt.Sprintf("endpoints[%d].%s[%d]", i, list.name, j), step.Regex, problem, true
+				}
+			}
+		}
+	}
+	return "", "", "", false
+}
+
+// rejected is KD527: the operator left the monitor out of the configuration for a reason the rules above do not
+// name. It says so only in an event on the monitor and in its own log; the monitor looks like any other. A
+// relabelling regex that does not compile is found from the monitor itself, event or not.
+func rejected(m *monitored) *Finding {
+	_, _, eps := m.spec()
+	name, ns := m.obj.Name, m.obj.Namespace
+	f := &Finding{Rule: "KD527", Title: ruleTitle("KD527"), Severity: Warning, Object: m.obj}
+	tail := fmt.Sprintf("The operator rejects a %s it cannot turn into valid configuration and leaves all of it out, so nothing it selects is scraped", m.k.kind)
+	if field, regex, problem, ok := badRelabelRegex(eps); ok {
+		f.Cause = fmt.Sprintf("%s %s has a relabelling step whose regex does not compile: %s is %s, and Prometheus's regex engine says %s. %s", m.k.kind, name, field, regex, problem, tail)
+		f.Evidence = append([]Evidence{{Object: m.obj, What: fmt.Sprintf("%s.regex is %s", field, regex), Command: cmdGet(m.k.kind, ns, name, "{.spec."+map[bool]string{true: "endpoints", false: "podMetricsEndpoints"}[m.sm != nil]+"[*]}")}}, m.rejectionEvidence()...)
+		f.Fix = fmt.Sprintf("Correct the regex at %s. Prometheus uses RE2 syntax and anchors the expression at both ends: close every group, escape a literal ( or [ with a backslash, and do not use lookaheads or backreferences, which RE2 does not have.", field)
+		if strings.Contains(problem, "missing closing )") {
+			f.Fix = fmt.Sprintf("Close the group in the regex at %s (a ) is missing), or escape the ( with a backslash if it is meant literally.", field)
+		}
+		return f
+	}
+	e, ok := m.rejection()
+	if !ok || len(m.by) == 0 {
+		return nil
+	}
+	reason := e.Message
+	if i := strings.Index(reason, "invalid configuration: "); i >= 0 {
+		reason = reason[i+len("invalid configuration: "):]
+	}
+	f.Cause = fmt.Sprintf("the operator rejected %s %s: %s. %s", m.k.kind, name, clip(reason, 300), tail)
+	f.Evidence = m.rejectionEvidence()
+	f.Fix = fmt.Sprintf("Correct what the operator names in %s %s; it takes the monitor up again by itself within seconds. Its log has the same message for each Prometheus that selects the monitor (kubectl logs deployment/prometheus-operator, in the operator's namespace).", m.k.kind, name)
+	return f
+}
+
 // monitorRules are tried in order on each ServiceMonitor and PodMonitor; the first that applies is its finding.
 var monitorRules = []func(*monitored) *Finding{
 	func(m *monitored) *Finding { return m.namespaceUnselected() },
@@ -999,6 +1059,7 @@ var monitorRules = []func(*monitored) *Finding{
 	portNotOnService,
 	selectsNoPod,
 	portNotOnPods,
+	rejected,
 }
 
 // monitoringFindings reports the ServiceMonitors and PodMonitors of the namespaces read that scrape nothing, with
