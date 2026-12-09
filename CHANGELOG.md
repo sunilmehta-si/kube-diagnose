@@ -103,6 +103,9 @@
     missing`), one in a namespace it loads no rules from (`prom-rule-namespace-not-labelled`), one with an unclosed
     parenthesis in an expression (`prom-rule-bad-expression`), and one whose annotation calls a template function that
     does not exist (`prom-rule-template-error`);
+  - two Prometheus objects of a team's own: one whose additionalScrapeConfigs names a Secret that does not exist, so
+    the operator never creates its pods (`prom-extra-config-secret-missing`), and one told to send its alerts to an
+    Alertmanager Service that is not there (`prom-alertmanager-missing`);
 
 ## [0.26.1] - 2026-12-08
 

@@ -1,0 +1,18 @@
+{
+  "namespace": "kd-prom-extra-config-secret-missing",
+  "description": "Prometheus team appends hand-written scrape configuration from key jobs.yaml of Secret extra-scrape-configs, and the namespace has no such Secret, so the operator cannot build the Prometheus's configuration and never creates its pods.",
+  "rule": "KD523",
+  "object": "Prometheus/team",
+  "keywords": [
+    [
+      "extra-scrape-configs"
+    ],
+    [
+      "Secret"
+    ],
+    [
+      "team",
+      "Prometheus"
+    ]
+  ]
+}
