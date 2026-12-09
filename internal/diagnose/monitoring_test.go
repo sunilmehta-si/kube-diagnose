@@ -289,3 +289,41 @@ func TestServiceMonitorIsNotJudgedOnNamespacesNotRead(t *testing.T) {
 		t.Errorf("ignoreNamespaceSelectors: %+v", r.Findings)
 	}
 }
+
+func TestMonitorCopiedWithAnotherNamespacesMatchNames(t *testing.T) {
+	s := scraped(t)
+	s.ServiceMonitors[0].Spec.NamespaceSelector.MatchNames = []string{"staging"}
+	f := only(t, Diagnose(s))
+	expect(t, f, "KD513", "ServiceMonitor shop/web", "ServiceMonitor web looks for Services only in the namespaces its namespaceSelector names (matchNames: staging), and its own namespace shop is not among them",
+		"a monitor with matchNames no longer looks in its own namespace", "Service web, which its selector (app=web) matches, is beside it in shop", "the cluster has no namespace staging")
+	if f.Severity != Warning || !strings.Contains(f.Fix, "Remove namespaceSelector from ServiceMonitor web") || !strings.Contains(f.Fix, "add shop to its matchNames") {
+		t.Errorf("%v %s", f.Severity, f.Fix)
+	}
+	// A namespace that exists is not said to be missing.
+	s.ServiceMonitors[0].Spec.NamespaceSelector.MatchNames = []string{"monitoring"}
+	if f = only(t, Diagnose(s)); f.Rule != "KD513" || strings.Contains(f.Cause, "the cluster has no namespace") {
+		t.Errorf("%s: %s", f.Rule, f.Cause)
+	}
+	// Its own namespace in the list, or any: true, looks at home too.
+	s.ServiceMonitors[0].Spec.NamespaceSelector.MatchNames = []string{"monitoring", "shop"}
+	if r := Diagnose(s); len(r.Findings) != 0 {
+		t.Errorf("%+v", r.Findings)
+	}
+	// A list that leaves home out for a reason: nothing the selector matches is there.
+	s.ServiceMonitors[0].Spec.NamespaceSelector.MatchNames = []string{"monitoring"}
+	s.Services[0].Metadata.Labels = map[string]string{"app": "other"}
+	for _, f := range Diagnose(s).Findings {
+		if f.Rule == "KD513" {
+			t.Errorf("nothing at home: %s", f.Cause)
+		}
+	}
+}
+
+func TestPodMonitorCopiedWithAnotherNamespacesMatchNames(t *testing.T) {
+	s := podMonitored(t)
+	s.PodMonitors[0].Spec.NamespaceSelector.MatchNames = []string{"pay", "staging"}
+	s.NamespaceObjects = append(s.NamespaceObjects, kube.Namespace{Metadata: kube.ObjectMeta{Name: "pay"}})
+	f := only(t, Diagnose(s))
+	expect(t, f, "KD513", "PodMonitor shop/web", "PodMonitor web looks for pods only in the namespaces its namespaceSelector names (matchNames: pay, staging)",
+		"The pods of Deployment web, which its selector (app=web) matches, are beside it in shop, and so not selected and not scraped", "the cluster has no namespace staging")
+}

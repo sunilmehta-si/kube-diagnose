@@ -24,6 +24,8 @@
   - a ServiceMonitor whose selector matches no Service where it looks, with the Service that was meant (the one in
     front of the pods that carry the selector's labels, or the nearest by its own labels) and the label to add
     (KD512);
+  - a ServiceMonitor or PodMonitor whose namespaceSelector names other namespaces and so no longer looks in its own,
+    where the Service or pods it matches are (KD513);
 
 ### Changed
 

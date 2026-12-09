@@ -2,6 +2,7 @@ package diagnose
 
 import (
 	"fmt"
+	"slices"
 	"sort"
 	"strings"
 
@@ -418,10 +419,92 @@ func selectsNoService(m *monitored) *Finding {
 	return f
 }
 
+// matchNamesLeavesHomeOut is KD513: a monitor whose namespaceSelector lists namespaces, its own not among them,
+// while what its selector matches sits beside it. A monitor without a namespaceSelector looks in its own namespace;
+// one with matchNames looks in those namespaces only, which surprises whoever copied the monitor from another
+// namespace, or added a second namespace to the list and lost the first.
+func matchNamesLeavesHomeOut(m *monitored) *Finding {
+	sel, in, _ := m.spec()
+	name, ns := m.obj.Name, m.obj.Namespace
+	if in.Any || len(in.MatchNames) == 0 || in.LooksInNamespace(ns, ns) {
+		return nil
+	}
+	if effective, _ := m.lookedIn(); len(effective.MatchNames) == 0 {
+		return nil // a Prometheus that ignores namespace selectors keeps the monitor home
+	}
+	// What its selector matches in its own namespace, where it does not look.
+	what, beside, is := "Services", "", "is"
+	var besideRef kube.Ref
+	if m.sm != nil {
+		if len(m.services()) > 0 {
+			return nil
+		}
+		for _, svc := range m.ix.s.Services {
+			if svc.Metadata.Namespace == ns && sel.Matches(svc.Metadata.Labels) {
+				beside, besideRef = "Service "+svc.Metadata.Name, svc.Ref()
+				break
+			}
+		}
+	} else {
+		what, is = "pods", "are"
+		if len(m.pods()) > 0 {
+			return nil
+		}
+		for _, p := range m.ix.s.Pods {
+			if p.Metadata.Namespace == ns && sel.Matches(p.Metadata.Labels) {
+				besideRef = m.ix.owner(p)
+				beside = "the pods of " + besideRef.Kind + " " + besideRef.Name
+				break
+			}
+		}
+	}
+	if beside == "" {
+		return nil
+	}
+	var gone []string
+	if len(m.ix.s.NamespaceObjects) > 0 {
+		for _, n := range in.MatchNames {
+			if !slices.ContainsFunc(m.ix.s.NamespaceObjects, func(o kube.Namespace) bool { return o.Metadata.Name == n }) {
+				gone = append(gone, n)
+			}
+		}
+	}
+	f := &Finding{Rule: "KD513", Title: ruleTitle("KD513"), Severity: Warning, Object: m.obj}
+	f.Cause = fmt.Sprintf("%s %s looks for %s only in the namespaces its namespaceSelector names (matchNames: %s), and its own namespace %s is not among them: a monitor with matchNames no longer looks in its own namespace. %s, which its selector (%s) matches, %s beside it in %s, and so not selected and not scraped",
+		m.k.kind, name, what, strings.Join(in.MatchNames, ", "), ns, strings.ToUpper(beside[:1])+beside[1:], selectorString(sel), is, ns)
+	switch len(gone) {
+	case 0:
+	case 1:
+		f.Cause += fmt.Sprintf("; the cluster has no namespace %s", gone[0])
+	default:
+		f.Cause += fmt.Sprintf("; the cluster has no namespaces %s", strings.Join(gone, ", "))
+	}
+	f.Evidence = []Evidence{
+		{Object: m.obj, What: fmt.Sprintf("%s %s's namespaceSelector names %s", m.k.kind, name, strings.Join(in.MatchNames, ", ")), Command: m.specCmd()},
+		{Object: besideRef, What: fmt.Sprintf("%s is in namespace %s and carries the labels the monitor selects", beside, ns), Command: fmt.Sprintf("kubectl get %s -n %s --show-labels", strings.ToLower(what), ns)},
+	}
+	f.Fix = fmt.Sprintf("Remove namespaceSelector from %s %s to have it look in its own namespace, or add %s to its matchNames.", m.k.kind, name, ns)
+	return f
+}
+
+// pods are the pods, of those read, that a PodMonitor selects.
+func (m *monitored) pods() []kube.Pod {
+	sel, _, _ := m.spec()
+	in, _ := m.lookedIn()
+	var out []kube.Pod
+	for _, p := range m.ix.s.Pods {
+		if in.LooksInNamespace(m.obj.Namespace, p.Metadata.Namespace) && sel.Matches(p.Metadata.Labels) {
+			out = append(out, p)
+		}
+	}
+	return out
+}
+
 // monitorRules are tried in order on each ServiceMonitor and PodMonitor; the first that applies is its finding.
 var monitorRules = []func(*monitored) *Finding{
 	func(m *monitored) *Finding { return m.namespaceUnselected() },
 	func(m *monitored) *Finding { return m.labelMismatch() },
+	matchNamesLeavesHomeOut,
 	selectsNoService,
 }
 
