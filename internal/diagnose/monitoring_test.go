@@ -160,3 +160,66 @@ func TestUnselectedMonitorIsNotReportedOnWhatWasNotRead(t *testing.T) {
 		t.Errorf("another namespace: %+v", r.Findings)
 	}
 }
+
+func TestMonitorInANamespaceThePrometheusDoesNotLookIn(t *testing.T) {
+	s := scraped(t)
+	s.NamespaceObjects[0].Metadata.Labels = map[string]string{"kubernetes.io/metadata.name": "shop", "team": "shop"}
+	f := only(t, Diagnose(s))
+	expect(t, f, "KD511", "ServiceMonitor shop/web", "ServiceMonitor web is in a namespace no Prometheus takes ServiceMonitors from: Prometheus k8s of namespace monitoring looks only in namespaces labelled monitoring=enabled (its serviceMonitorNamespaceSelector)",
+		"the namespace has no label monitoring (namespace shop's labels: kubernetes.io/metadata.name=shop,team=shop)", "the Services it selects are not scraped")
+	if f.Severity != Warning || !strings.Contains(f.Fix, "kubectl label namespace shop monitoring=enabled --overwrite") || strings.Contains(f.Cause, "nor would") {
+		t.Errorf("%v %s %s", f.Severity, f.Fix, f.Cause)
+	}
+	if f.Evidence[0].Object.String() != "Namespace shop" || !strings.Contains(f.Evidence[1].Command, ".spec.serviceMonitorNamespaceSelector") {
+		t.Errorf("evidence %+v", f.Evidence)
+	}
+	// The label is there with another value.
+	s.NamespaceObjects[0].Metadata.Labels["monitoring"] = "disabled"
+	if f = only(t, Diagnose(s)); !strings.Contains(f.Cause, "the namespace's label monitoring is disabled") {
+		t.Error(f.Cause)
+	}
+}
+
+func TestPrometheusWithoutANamespaceSelectorLooksOnlyAtHome(t *testing.T) {
+	s := podMonitored(t)
+	s.Prometheuses[0].Spec.PodMonitorNamespaceSelector = nil
+	f := only(t, Diagnose(s))
+	expect(t, f, "KD511", "PodMonitor shop/web", "PodMonitor web is in a namespace no Prometheus takes PodMonitors from: Prometheus k8s of namespace monitoring has no podMonitorNamespaceSelector, and without one it looks only in its own namespace")
+	if !strings.Contains(f.Fix, "podMonitorNamespaceSelector: {}") || !strings.Contains(f.Fix, "keep the PodMonitor in namespace monitoring") {
+		t.Error(f.Fix)
+	}
+	// A monitor beside its Prometheus is in the one namespace such a Prometheus looks in.
+	s.Namespaces = []string{"monitoring"}
+	s.PodMonitors[0].Metadata.Namespace = "monitoring"
+	for _, f := range Diagnose(s).Findings {
+		if f.Rule == "KD511" || f.Rule == "KD510" {
+			t.Errorf("%s: %s", f.Rule, f.Cause)
+		}
+	}
+}
+
+func TestMonitorThatNeitherNamespaceNorLabelsLetIn(t *testing.T) {
+	// The namespace is the first gate, and the finding says the labels are the second.
+	s := scraped(t)
+	s.NamespaceObjects[0].Metadata.Labels = nil
+	s.ServiceMonitors[0].Metadata.Labels = map[string]string{"app": "web"}
+	f := only(t, Diagnose(s))
+	expect(t, f, "KD511", "ServiceMonitor shop/web", "(namespace shop's labels: none)", "nor would that Prometheus select the ServiceMonitor once it looked here: it takes those labelled release=prom, and it has no label release")
+	if !strings.Contains(f.Fix, "kubectl label namespace shop monitoring=enabled") || !strings.Contains(f.Fix, "The ServiceMonitor's own labels need release=prom as well") {
+		t.Error(f.Fix)
+	}
+}
+
+func TestNamespaceSelectorIsNotJudgedWithoutTheNamespaces(t *testing.T) {
+	// A user who may not list namespaces: their labels are not known, so nothing is said about them, and a
+	// selector that asks for labels is taken to match.
+	s := scraped(t)
+	s.NamespaceObjects = nil
+	if r := Diagnose(s); len(r.Findings) != 0 {
+		t.Errorf("%+v", r.Findings)
+	}
+	s.ServiceMonitors[0].Metadata.Labels = nil
+	if f := only(t, Diagnose(s)); f.Rule != "KD510" {
+		t.Errorf("%s: %s", f.Rule, f.Cause)
+	}
+}

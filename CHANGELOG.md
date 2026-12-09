@@ -19,6 +19,8 @@
   ServiceMonitor and PodMonitor that scrapes nothing gets a finding that names the link:
   - a ServiceMonitor or PodMonitor whose labels no Prometheus selects, with the Prometheus that takes monitors from
     its namespace, the labels that Prometheus asks for and the command that adds them (KD510);
+  - a ServiceMonitor or PodMonitor in a namespace no Prometheus takes monitors from, with the label the namespace
+    lacks, or that the Prometheus has no namespace selector and so looks only in its own (KD511);
 
 ### Changed
 

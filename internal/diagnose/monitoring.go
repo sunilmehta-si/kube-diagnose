@@ -29,6 +29,7 @@ type pickKind struct {
 	field, nsField string // the Prometheus's selector fields, as its spec names them
 	sel, nsSel     func(*kube.Prometheus) *kube.LabelSelector
 	labelRule      string // its labels match no Prometheus
+	nsRule         string // no Prometheus takes the kind from its namespace
 	// verb is what a Prometheus does with the kind ("picks up", "loads"), and lost what follows when none does.
 	verb string
 }
@@ -37,11 +38,11 @@ var (
 	pickServiceMonitor = pickKind{kind: "ServiceMonitor", plural: "ServiceMonitors", field: "serviceMonitorSelector", nsField: "serviceMonitorNamespaceSelector",
 		sel:       func(p *kube.Prometheus) *kube.LabelSelector { return p.Spec.ServiceMonitorSelector },
 		nsSel:     func(p *kube.Prometheus) *kube.LabelSelector { return p.Spec.ServiceMonitorNamespaceSelector },
-		labelRule: "KD510", verb: "picks up"}
+		labelRule: "KD510", nsRule: "KD511", verb: "picks up"}
 	pickPodMonitor = pickKind{kind: "PodMonitor", plural: "PodMonitors", field: "podMonitorSelector", nsField: "podMonitorNamespaceSelector",
 		sel:       func(p *kube.Prometheus) *kube.LabelSelector { return p.Spec.PodMonitorSelector },
 		nsSel:     func(p *kube.Prometheus) *kube.LabelSelector { return p.Spec.PodMonitorNamespaceSelector },
-		labelRule: "KD510", verb: "picks up"}
+		labelRule: "KD510", nsRule: "KD511", verb: "picks up"}
 )
 
 // picked is one ServiceMonitor, PodMonitor or PrometheusRule of a namespace that was read, with what the
@@ -198,6 +199,69 @@ func (m *picked) labelMismatch() *Finding {
 	return f
 }
 
+// namespaceUnselected is KD511 for a monitor (KD521 for a rule): no Prometheus takes the kind from the object's
+// namespace. A Prometheus without a namespace selector for the kind looks only in its own namespace, and one with
+// a selector only in namespaces that carry its labels, which a new namespace does not until someone adds them.
+func (m *picked) namespaceUnselected() *Finding {
+	if !m.unselected() || !m.nsKnown {
+		return nil
+	}
+	// The Prometheus whose label selector takes the object, if one does: its namespace selector is then the one
+	// thing in the way. Else the first that selects the kind at all.
+	var best *kube.Prometheus
+	labelsFit := false
+	for i := range m.ix.s.Prometheuses {
+		p := &m.ix.s.Prometheuses[i]
+		if m.looks(p) {
+			return nil // one looks here: the labels are what to fix
+		}
+		sel := m.k.sel(p)
+		if sel == nil {
+			continue
+		}
+		if fit := sel.Matches(m.labels); best == nil || fit && !labelsFit {
+			best, labelsFit = p, fit
+		}
+	}
+	if best == nil {
+		return nil
+	}
+	name, ns := m.obj.Name, m.obj.Namespace
+	f := &Finding{Rule: m.k.nsRule, Severity: Warning, Object: m.obj}
+	f.Title = ruleTitle(f.Rule)
+	nsSel := m.k.nsSel(best)
+	ev := Evidence{Object: best.Ref(), What: fmt.Sprintf("%s selects the namespaces it takes %s from by %s", promName(best), m.k.plural, m.k.nsField),
+		Command: cmdGet("prometheus", best.Metadata.Namespace, best.Metadata.Name, fmt.Sprintf("{.spec.%s}{\"\\n\"}{.spec.%s}", m.k.nsField, m.k.field))}
+	if nsSel == nil {
+		f.Cause = fmt.Sprintf("%s %s is in a namespace no Prometheus takes %s from: %s has no %s, and without one it looks only in its own namespace, so %s",
+			m.k.kind, name, m.k.plural, promName(best), m.k.nsField, m.lost)
+		f.Fix = fmt.Sprintf("Let the Prometheus look beyond its namespace: %s: {} in the spec of Prometheus %s takes %s from every namespace, and matchLabels under it from the namespaces that carry the labels. Or keep the %s in namespace %s.",
+			m.k.nsField, best.Metadata.Name, m.k.plural, m.k.kind, best.Metadata.Namespace)
+		f.Evidence = []Evidence{ev}
+	} else {
+		gap, add := selectorGap(*nsSel, m.nsLabels)
+		gap = strings.ReplaceAll(strings.ReplaceAll(gap, "its labels", "the namespace's labels"), "its label", "the namespace's label")
+		gap = strings.ReplaceAll(gap, "it has no label", "the namespace has no label")
+		f.Cause = fmt.Sprintf("%s %s is in a namespace no Prometheus takes %s from: %s looks only in namespaces labelled %s (its %s), and %s (namespace %s's labels: %s), so %s",
+			m.k.kind, name, m.k.plural, promName(best), selectorString(*nsSel), m.k.nsField, gap, ns, labelsOrNone(m.nsLabels), m.lost)
+		if len(add) > 0 {
+			f.Fix = fmt.Sprintf("Label the namespace as the Prometheus asks: kubectl label namespace %s %s --overwrite. Where the namespace comes from a manifest or a chart, add the label there too.", ns, strings.ReplaceAll(kube.FormatMap(add), ",", " "))
+		} else {
+			f.Fix = fmt.Sprintf("Change namespace %s's labels so that they satisfy %s of Prometheus %s (%s), or widen that selector.", ns, m.k.nsField, best.Metadata.Name, selectorString(*nsSel))
+		}
+		f.Evidence = []Evidence{{Object: kube.Ref{Kind: "Namespace", Name: ns}, What: fmt.Sprintf("namespace %s has labels: %s", ns, labelsOrNone(m.nsLabels)), Command: "kubectl get namespace " + ns + " --show-labels"}, ev}
+	}
+	if !labelsFit {
+		if sel := m.k.sel(best); sel != nil {
+			if gap, _ := selectorGap(*sel, m.labels); gap != "" {
+				f.Cause += fmt.Sprintf("; nor would that Prometheus select the %s once it looked here: it takes those labelled %s, and %s", m.k.kind, selectorString(*sel), gap)
+				f.Fix += fmt.Sprintf(" The %s's own labels need %s as well.", m.k.kind, selectorString(*sel))
+			}
+		}
+	}
+	return f
+}
+
 // monitored is one ServiceMonitor or PodMonitor with what the rules read about it.
 type monitored struct {
 	*picked
@@ -207,6 +271,7 @@ type monitored struct {
 
 // monitorRules are tried in order on each ServiceMonitor and PodMonitor; the first that applies is its finding.
 var monitorRules = []func(*monitored) *Finding{
+	func(m *monitored) *Finding { return m.namespaceUnselected() },
 	func(m *monitored) *Finding { return m.labelMismatch() },
 }
 
