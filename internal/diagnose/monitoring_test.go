@@ -1,0 +1,162 @@
+package diagnose
+
+import (
+	"encoding/json"
+	"strings"
+	"testing"
+
+	"github.com/sunilmehta-si/kube-diagnose/internal/kube"
+	"github.com/sunilmehta-si/kube-diagnose/internal/snapshot"
+)
+
+// parse reads an object as the API prints it: the monitoring objects are easier to read whole than field by field.
+func parse[T any](t *testing.T, doc string) T {
+	t.Helper()
+	var v T
+	if err := json.Unmarshal([]byte(doc), &v); err != nil {
+		t.Fatal(err)
+	}
+	return v
+}
+
+// scraped is namespace shop with Deployment web, one ready pod that serves metrics on its port named http (8080),
+// Service web in front of it with port http, and ServiceMonitor web that selects the Service and scrapes that port.
+// Prometheus k8s of namespace monitoring takes monitors and rules labelled release=prom from namespaces labelled
+// monitoring=enabled, and both carry their label: everything is in order.
+func scraped(t *testing.T) *snapshot.Snapshot {
+	t.Helper()
+	s := snap()
+	deployment(s, "web", 1, 1)
+	s.Pods = []kube.Pod{pod("web-1", "web")}
+	svc := service("web", map[string]string{"app": "web"}, kube.IntOrString{Int: 8080})
+	svc.Metadata.Labels = map[string]string{"app": "web"}
+	svc.Spec.Ports[0].Name, svc.Spec.Ports[0].Port = "http", 8080
+	s.Services = []kube.Service{svc}
+	s.EndpointSlices = []kube.EndpointSlice{slice("web", 1)}
+	s.NamespaceObjects = []kube.Namespace{
+		{Metadata: kube.ObjectMeta{Name: "shop", Labels: map[string]string{"kubernetes.io/metadata.name": "shop", "monitoring": "enabled"}}},
+		{Metadata: kube.ObjectMeta{Name: "monitoring", Labels: map[string]string{"kubernetes.io/metadata.name": "monitoring"}}},
+	}
+	s.MonitoringAPI, s.MonitoringWide = "served", true
+	s.Prometheuses = []kube.Prometheus{parse[kube.Prometheus](t, `{"metadata":{"name":"k8s","namespace":"monitoring"},"spec":{"serviceAccountName":"prometheus-k8s",
+		"serviceMonitorSelector":{"matchLabels":{"release":"prom"}},"serviceMonitorNamespaceSelector":{"matchLabels":{"monitoring":"enabled"}},
+		"podMonitorSelector":{"matchLabels":{"release":"prom"}},"podMonitorNamespaceSelector":{"matchLabels":{"monitoring":"enabled"}},
+		"ruleSelector":{"matchLabels":{"release":"prom"}},"ruleNamespaceSelector":{"matchLabels":{"monitoring":"enabled"}}},
+		"status":{"availableReplicas":1,"conditions":[{"type":"Available","status":"True"},{"type":"Reconciled","status":"True"}]}}`)}
+	s.ServiceMonitors = []kube.ServiceMonitor{parse[kube.ServiceMonitor](t, `{"metadata":{"name":"web","namespace":"shop","labels":{"release":"prom"}},
+		"spec":{"selector":{"matchLabels":{"app":"web"}},"endpoints":[{"port":"http","interval":"30s"}]}}`)}
+	return s
+}
+
+// podMonitored is scraped with PodMonitor web in place of the ServiceMonitor.
+func podMonitored(t *testing.T) *snapshot.Snapshot {
+	t.Helper()
+	s := scraped(t)
+	s.ServiceMonitors = nil
+	s.PodMonitors = []kube.PodMonitor{parse[kube.PodMonitor](t, `{"metadata":{"name":"web","namespace":"shop","labels":{"release":"prom"}},
+		"spec":{"selector":{"matchLabels":{"app":"web"}},"podMetricsEndpoints":[{"port":"http"}]}}`)}
+	return s
+}
+
+func TestScrapedAppHasNoFinding(t *testing.T) {
+	for name, s := range map[string]*snapshot.Snapshot{"ServiceMonitor": scraped(t), "PodMonitor": podMonitored(t)} {
+		if r := Diagnose(s); len(r.Findings) != 0 {
+			t.Errorf("%s: findings %+v", name, r.Findings)
+		}
+	}
+}
+
+func TestMonitorWithoutTheLabelThePrometheusAsksFor(t *testing.T) {
+	s := scraped(t)
+	s.ServiceMonitors[0].Metadata.Labels = map[string]string{"app": "web"}
+	f := only(t, Diagnose(s))
+	expect(t, f, "KD510", "ServiceMonitor shop/web", "ServiceMonitor web is selected by no Prometheus: Prometheus k8s of namespace monitoring takes ServiceMonitors from this namespace, but only those labelled release=prom (its serviceMonitorSelector)",
+		"it has no label release (its labels: app=web)", "the Services it selects are not scraped")
+	if f.Severity != Warning || !strings.Contains(f.Fix, "kubectl label servicemonitor web -n shop release=prom --overwrite") {
+		t.Errorf("%v %s", f.Severity, f.Fix)
+	}
+	if f.Evidence[1].Object.String() != "Prometheus monitoring/k8s" || !strings.Contains(f.Evidence[1].Command, "kubectl get prometheus k8s -n monitoring") || !strings.Contains(f.Evidence[1].Command, ".spec.serviceMonitorSelector") {
+		t.Errorf("evidence %+v", f.Evidence)
+	}
+	// A monitor with no labels at all says so.
+	s.ServiceMonitors[0].Metadata.Labels = nil
+	if f = only(t, Diagnose(s)); !strings.Contains(f.Cause, "(its labels: none)") {
+		t.Error(f.Cause)
+	}
+}
+
+func TestMonitorWithAnotherReleasesLabel(t *testing.T) {
+	// A PodMonitor copied from a chart of another release: the key is right and the value is not.
+	s := podMonitored(t)
+	s.PodMonitors[0].Metadata.Labels = map[string]string{"release": "kube-prometheus-stack"}
+	f := only(t, Diagnose(s))
+	expect(t, f, "KD510", "PodMonitor shop/web", "PodMonitor web is selected by no Prometheus", "only those labelled release=prom (its podMonitorSelector)", "its label release is kube-prometheus-stack",
+		"the pods it selects are not scraped")
+	if !strings.Contains(f.Fix, "kubectl label podmonitor web -n shop release=prom --overwrite") {
+		t.Error(f.Fix)
+	}
+}
+
+func TestMonitorThatAnExpressionLeavesOut(t *testing.T) {
+	s := scraped(t)
+	s.Prometheuses[0].Spec.ServiceMonitorSelector = &kube.LabelSelector{MatchExpressions: []kube.LabelSelectorRequirement{{Key: "team", Operator: "In", Values: []string{"shop", "pay"}}}}
+	f := only(t, Diagnose(s))
+	expect(t, f, "KD510", "ServiceMonitor shop/web", "only those labelled team In (shop,pay)", "its labels do not satisfy team In (shop,pay)")
+	// No one label to add is known for sure, so no command pretends to be.
+	if strings.Contains(f.Fix, "kubectl label") || !strings.Contains(f.Fix, "serviceMonitorSelector of Prometheus k8s") {
+		t.Error(f.Fix)
+	}
+}
+
+func TestPrometheusWithNoSelectorForTheKind(t *testing.T) {
+	// A Prometheus that selects ServiceMonitors and has no podMonitorSelector takes no PodMonitor, whatever its labels.
+	s := podMonitored(t)
+	s.Prometheuses[0].Spec.PodMonitorSelector = nil
+	f := only(t, Diagnose(s))
+	expect(t, f, "KD510", "PodMonitor shop/web", "Prometheus k8s of namespace monitoring takes PodMonitors from this namespace but has no podMonitorSelector at all, and a Prometheus without one picks up none")
+	if !strings.Contains(f.Fix, "podMonitorSelector: {}") {
+		t.Error(f.Fix)
+	}
+}
+
+func TestMonitorIsJudgedAgainstTheNearestOfSeveralPrometheusObjects(t *testing.T) {
+	s := scraped(t)
+	s.ServiceMonitors[0].Metadata.Labels = map[string]string{"team": "shop"}
+	far := s.Prometheuses[0]
+	far.Metadata.Name = "long-term"
+	far.Spec.ServiceMonitorSelector = &kube.LabelSelector{MatchLabels: map[string]string{"release": "prom", "tier": "platform", "retention": "long"}}
+	s.Prometheuses = append([]kube.Prometheus{far}, s.Prometheuses...)
+	f := only(t, Diagnose(s))
+	expect(t, f, "KD510", "ServiceMonitor shop/web", "Prometheus k8s of namespace monitoring", "the 1 other Prometheus objects that look in this namespace do not select it either")
+	// One Prometheus that selects it is enough.
+	s.Prometheuses[1].Spec.ServiceMonitorSelector = &kube.LabelSelector{}
+	if r := Diagnose(s); len(r.Findings) != 0 {
+		t.Errorf("%+v", r.Findings)
+	}
+}
+
+func TestUnselectedMonitorIsNotReportedOnWhatWasNotRead(t *testing.T) {
+	unlabelled := func() *snapshot.Snapshot {
+		s := scraped(t)
+		s.ServiceMonitors[0].Metadata.Labels = nil
+		return s
+	}
+	// The Prometheus objects of other namespaces were not read: the one that selects it may be among them.
+	s := unlabelled()
+	s.MonitoringWide = false
+	if r := Diagnose(s); len(r.Findings) != 0 {
+		t.Errorf("not read cluster-wide: %+v", r.Findings)
+	}
+	// A cluster with the operator's API and no Prometheus object: something else may read the monitors.
+	s = unlabelled()
+	s.Prometheuses = nil
+	if r := Diagnose(s); len(r.Findings) != 0 {
+		t.Errorf("no Prometheus: %+v", r.Findings)
+	}
+	// A monitor of a namespace that was not asked for is not this diagnosis's to judge.
+	s = unlabelled()
+	s.ServiceMonitors[0].Metadata.Namespace = "pay"
+	if r := Diagnose(s); len(r.Findings) != 0 {
+		t.Errorf("another namespace: %+v", r.Findings)
+	}
+}

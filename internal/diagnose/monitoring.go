@@ -1,0 +1,242 @@
+package diagnose
+
+import (
+	"fmt"
+	"sort"
+	"strings"
+
+	"github.com/sunilmehta-si/kube-diagnose/internal/kube"
+)
+
+// Why an app is not scraped, or a rule not loaded, on a cluster where the Prometheus Operator runs. Nothing there
+// fails loudly: a Prometheus object picks up ServiceMonitors, PodMonitors and PrometheusRules by label and by
+// namespace, a monitor picks Services or pods by label and a port by name, and a link that does not match leaves
+// the app out of Prometheus's configuration without an error on any object. KD510 and on follow the links from the
+// monitor or rule and name the one that breaks.
+
+// The Prometheus Operator's resources, as kubectl names them.
+const (
+	resPrometheus     = "prometheuses.monitoring.coreos.com"
+	resServiceMonitor = "servicemonitors.monitoring.coreos.com"
+	resPodMonitor     = "podmonitors.monitoring.coreos.com"
+	resPrometheusRule = "prometheusrules.monitoring.coreos.com"
+)
+
+// pickKind is one of the kinds a Prometheus picks up by label: how the Prometheus's spec selects it, and the rules
+// that say it is not selected.
+type pickKind struct {
+	kind, plural   string
+	field, nsField string // the Prometheus's selector fields, as its spec names them
+	sel, nsSel     func(*kube.Prometheus) *kube.LabelSelector
+	labelRule      string // its labels match no Prometheus
+	// verb is what a Prometheus does with the kind ("picks up", "loads"), and lost what follows when none does.
+	verb string
+}
+
+var (
+	pickServiceMonitor = pickKind{kind: "ServiceMonitor", plural: "ServiceMonitors", field: "serviceMonitorSelector", nsField: "serviceMonitorNamespaceSelector",
+		sel:       func(p *kube.Prometheus) *kube.LabelSelector { return p.Spec.ServiceMonitorSelector },
+		nsSel:     func(p *kube.Prometheus) *kube.LabelSelector { return p.Spec.ServiceMonitorNamespaceSelector },
+		labelRule: "KD510", verb: "picks up"}
+	pickPodMonitor = pickKind{kind: "PodMonitor", plural: "PodMonitors", field: "podMonitorSelector", nsField: "podMonitorNamespaceSelector",
+		sel:       func(p *kube.Prometheus) *kube.LabelSelector { return p.Spec.PodMonitorSelector },
+		nsSel:     func(p *kube.Prometheus) *kube.LabelSelector { return p.Spec.PodMonitorNamespaceSelector },
+		labelRule: "KD510", verb: "picks up"}
+)
+
+// picked is one ServiceMonitor, PodMonitor or PrometheusRule of a namespace that was read, with what the
+// Prometheus objects make of it.
+type picked struct {
+	ix     *index
+	k      pickKind
+	obj    kube.Ref
+	labels map[string]string
+	// nsLabels are the labels of its namespace; nsKnown is false when the cluster's namespaces were not read.
+	nsLabels map[string]string
+	nsKnown  bool
+	// by are the Prometheus objects that select it.
+	by []*kube.Prometheus
+	// lost is what does not happen when no Prometheus selects it, as a clause after "so".
+	lost string
+}
+
+// newPicked works out which Prometheus objects select an object of the kind.
+func newPicked(ix *index, k pickKind, obj kube.Ref, labels map[string]string, lost string) *picked {
+	m := &picked{ix: ix, k: k, obj: obj, labels: labels, lost: lost}
+	m.nsLabels, m.nsKnown = ix.namespaceLabels(obj.Namespace)
+	for i := range ix.s.Prometheuses {
+		p := &ix.s.Prometheuses[i]
+		if sel := k.sel(p); sel != nil && sel.Matches(labels) && m.looks(p) {
+			m.by = append(m.by, p)
+		}
+	}
+	return m
+}
+
+// looks reports whether a Prometheus takes objects of the kind from the object's namespace. When the namespaces'
+// labels are not known, a selector that asks for labels is taken to match: nothing says it does not.
+func (m *picked) looks(p *kube.Prometheus) bool {
+	nsSel := m.k.nsSel(p)
+	if nsSel == nil {
+		return p.Metadata.Namespace == m.obj.Namespace
+	}
+	return !m.nsKnown || nsSel.Matches(m.nsLabels)
+}
+
+// unselected reports whether it is known that no Prometheus selects the object: there are Prometheus objects, those
+// of every namespace were read, and none takes it. A cluster with none may feed its monitors to something else
+// that reads the same objects (an agent, another vendor's collector), which the snapshot does not show.
+func (m *picked) unselected() bool {
+	return len(m.by) == 0 && len(m.ix.s.Prometheuses) > 0 && m.ix.s.MonitoringWide && m.ix.read(resPrometheus)
+}
+
+// ruleTitle is a rule's title in the catalogue.
+func ruleTitle(id string) string {
+	r, _ := RuleByID(id)
+	return r.Title
+}
+
+// promName names a Prometheus with its namespace, which is rarely the one being diagnosed.
+func promName(p *kube.Prometheus) string {
+	return fmt.Sprintf("Prometheus %s of namespace %s", p.Metadata.Name, p.Metadata.Namespace)
+}
+
+// selectorGap says what of a selector an object's labels do not satisfy, and the labels that would satisfy it when
+// labels alone can ("" when an expression is among what fails).
+func selectorGap(sel kube.LabelSelector, labels map[string]string) (gap string, add map[string]string) {
+	add = map[string]string{}
+	var parts []string
+	for _, key := range sortedKeys(sel.MatchLabels) {
+		want := sel.MatchLabels[key]
+		switch got, has := labels[key]; {
+		case !has:
+			parts = append(parts, fmt.Sprintf("it has no label %s", key))
+			add[key] = want
+		case got != want:
+			parts = append(parts, fmt.Sprintf("its label %s is %s", key, got))
+			add[key] = want
+		}
+	}
+	for _, e := range sel.MatchExpressions {
+		if !(kube.LabelSelector{MatchExpressions: []kube.LabelSelectorRequirement{e}}).Matches(labels) {
+			parts = append(parts, fmt.Sprintf("its labels do not satisfy %s %s (%s)", e.Key, e.Operator, strings.Join(e.Values, ",")))
+			add = nil
+		}
+	}
+	return strings.Join(parts, " and "), add
+}
+
+// labelsOrNone prints an object's labels, or says that it has none.
+func labelsOrNone(labels map[string]string) string {
+	if len(labels) == 0 {
+		return "none"
+	}
+	return kube.FormatMap(labels)
+}
+
+// labelMismatch is KD510 for a monitor (KD520 for a rule): Prometheus objects take the kind from the object's
+// namespace, but none of them by the labels the object carries. The usual case is the label a Helm release of
+// kube-prometheus-stack asks for (release: <name>), which a monitor written by hand or by another chart lacks.
+func (m *picked) labelMismatch() *Finding {
+	if !m.unselected() {
+		return nil
+	}
+	// Of the Prometheus objects that look in this namespace, the one whose selector the labels come nearest to.
+	var best *kube.Prometheus
+	var bestGap string
+	var bestAdd map[string]string
+	others := 0
+	for i := range m.ix.s.Prometheuses {
+		p := &m.ix.s.Prometheuses[i]
+		if !m.looks(p) {
+			continue
+		}
+		others++
+		sel := m.k.sel(p)
+		if sel == nil {
+			if best == nil {
+				best, bestGap, bestAdd = p, "", nil
+			}
+			continue
+		}
+		gap, add := selectorGap(*sel, m.labels)
+		if best == nil || m.k.sel(best) == nil || len(add) > 0 && (bestAdd == nil || len(add) < len(bestAdd)) {
+			best, bestGap, bestAdd = p, gap, add
+		}
+	}
+	if best == nil {
+		return nil // no Prometheus looks in this namespace at all: the namespace is what to fix
+	}
+	name, ns := m.obj.Name, m.obj.Namespace
+	lower := strings.ToLower(m.k.kind)
+	f := &Finding{Rule: m.k.labelRule, Severity: Warning, Object: m.obj}
+	f.Title = ruleTitle(f.Rule)
+	sel := m.k.sel(best)
+	if sel == nil {
+		f.Cause = fmt.Sprintf("%s %s is selected by no Prometheus: %s takes %s from this namespace but has no %s at all, and a Prometheus without one %s none, so %s",
+			m.k.kind, name, promName(best), m.k.plural, m.k.field, m.k.verb, m.lost)
+		f.Fix = fmt.Sprintf("Give the Prometheus a selector: %s: {} in the spec of Prometheus %s takes every %s of the namespaces it looks in; matchLabels under it takes those that carry the labels.",
+			m.k.field, best.Metadata.Name, m.k.kind)
+	} else {
+		f.Cause = fmt.Sprintf("%s %s is selected by no Prometheus: %s takes %s from this namespace, but only those labelled %s (its %s), and %s (its labels: %s), so %s",
+			m.k.kind, name, promName(best), m.k.plural, selectorString(*sel), m.k.field, bestGap, labelsOrNone(m.labels), m.lost)
+		if len(bestAdd) > 0 {
+			f.Fix = fmt.Sprintf("Label the %s as the Prometheus asks: kubectl label %s %s -n %s %s --overwrite. Where a Helm chart makes it, set the label through the chart's value for the monitor's labels, or the next upgrade removes it. Or widen %s on Prometheus %s.",
+				m.k.kind, lower, name, ns, strings.ReplaceAll(kube.FormatMap(bestAdd), ",", " "), m.k.field, best.Metadata.Name)
+		} else {
+			f.Fix = fmt.Sprintf("Change the %s's labels so that they satisfy %s of Prometheus %s (%s), or widen that selector.", m.k.kind, m.k.field, best.Metadata.Name, selectorString(*sel))
+		}
+	}
+	if others > 1 {
+		f.Cause += fmt.Sprintf("; the %d other Prometheus objects that look in this namespace do not select it either", others-1)
+	}
+	f.Evidence = []Evidence{
+		{Object: m.obj, What: fmt.Sprintf("%s %s has labels: %s", m.k.kind, name, labelsOrNone(m.labels)), Command: fmt.Sprintf("kubectl get %s %s -n %s --show-labels", lower, name, ns)},
+		{Object: best.Ref(), What: fmt.Sprintf("%s selects %s by %s", promName(best), m.k.plural, m.k.field),
+			Command: cmdGet("prometheus", best.Metadata.Namespace, best.Metadata.Name, fmt.Sprintf("{.spec.%s}{\"\\n\"}{.spec.%s}", m.k.field, m.k.nsField))},
+	}
+	return f
+}
+
+// monitored is one ServiceMonitor or PodMonitor with what the rules read about it.
+type monitored struct {
+	*picked
+	sm *kube.ServiceMonitor // nil for a PodMonitor
+	pm *kube.PodMonitor
+}
+
+// monitorRules are tried in order on each ServiceMonitor and PodMonitor; the first that applies is its finding.
+var monitorRules = []func(*monitored) *Finding{
+	func(m *monitored) *Finding { return m.labelMismatch() },
+}
+
+// monitoringFindings reports the ServiceMonitors and PodMonitors of the namespaces read that scrape nothing, with
+// the link that breaks.
+func monitoringFindings(ix *index) []Finding {
+	var all []*monitored
+	for i := range ix.s.ServiceMonitors {
+		sm := &ix.s.ServiceMonitors[i]
+		if ix.nsRead(sm.Metadata.Namespace) {
+			all = append(all, &monitored{sm: sm, picked: newPicked(ix, pickServiceMonitor, sm.Ref(), sm.Metadata.Labels,
+				"the operator leaves it out of every Prometheus's configuration and the Services it selects are not scraped")})
+		}
+	}
+	for i := range ix.s.PodMonitors {
+		pm := &ix.s.PodMonitors[i]
+		if ix.nsRead(pm.Metadata.Namespace) {
+			all = append(all, &monitored{pm: pm, picked: newPicked(ix, pickPodMonitor, pm.Ref(), pm.Metadata.Labels,
+				"the operator leaves it out of every Prometheus's configuration and the pods it selects are not scraped")})
+		}
+	}
+	sort.SliceStable(all, func(i, j int) bool { return all[i].obj.String() < all[j].obj.String() })
+	var out []Finding
+	for _, m := range all {
+		for _, rule := range monitorRules {
+			if f := rule(m); f != nil {
+				out = append(out, *f)
+				break
+			}
+		}
+	}
+	return out
+}

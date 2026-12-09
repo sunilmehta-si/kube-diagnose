@@ -13,6 +13,13 @@
   scrape classes, Alertmanagers, Secrets and ConfigMaps they name, and a rule's groups, alerts and recorded series;
   the names quoted inside a rule's expression change with them.
 
+- Why an app is not scraped. Where the cluster runs the Prometheus Operator, nothing fails loudly: a Prometheus
+  picks up monitors by label and by namespace, a monitor picks Services or pods by label and a port by name, and a
+  link that does not match leaves the app out of Prometheus's configuration with no error on any object. Each
+  ServiceMonitor and PodMonitor that scrapes nothing gets a finding that names the link:
+  - a ServiceMonitor or PodMonitor whose labels no Prometheus selects, with the Prometheus that takes monitors from
+    its namespace, the labels that Prometheus asks for and the command that adds them (KD510);
+
 ### Changed
 
 ### Fault suite
