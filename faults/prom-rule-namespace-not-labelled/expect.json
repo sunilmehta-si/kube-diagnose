@@ -1,0 +1,17 @@
+{
+  "namespace": "kd-prom-rule-namespace-not-labelled",
+  "description": "PrometheusRule web-alerts has the label the cluster's Prometheus asks for, but its namespace lacks the label monitoring: enabled, and the Prometheus loads rules only from namespaces that carry it, so the WebDown alert is never evaluated.",
+  "rule": "KD521",
+  "object": "PrometheusRule/web-alerts",
+  "keywords": [
+    [
+      "monitoring"
+    ],
+    [
+      "enabled"
+    ],
+    [
+      "namespace"
+    ]
+  ]
+}

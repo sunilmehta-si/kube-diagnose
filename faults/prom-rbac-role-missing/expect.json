@@ -1,0 +1,19 @@
+{
+  "namespace": "kd-prom-rbac-role-missing",
+  "description": "ServiceMonitor web is picked up by the cluster's Prometheus, but nothing in the namespace lets Prometheus's ServiceAccount (prometheus-k8s of namespace monitoring) list its Services, Endpoints and pods, so Prometheus's discovery is refused and Deployment web's metrics are not scraped.",
+  "rule": "KD518",
+  "object": "ServiceMonitor/web",
+  "keywords": [
+    [
+      "prometheus-k8s"
+    ],
+    [
+      "list",
+      "watch"
+    ],
+    [
+      "endpoints",
+      "Endpoints"
+    ]
+  ]
+}

@@ -6,7 +6,7 @@
   "results": [
     {
       "kind": "Pod",
-      "name": "kd-kueue-flavor-labels-no-node/train-9srv2",
+      "name": "kd-kueue-flavor-labels-no-node/train-frlfm",
       "error": [
         {
           "Text": "0/1 nodes are available: 1 node(s) didn't match Pod's node affinity/selector. preemption: 0/1 nodes are available: 1 Preemption is not helpful for scheduling.",

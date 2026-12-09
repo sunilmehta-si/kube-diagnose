@@ -1,0 +1,48 @@
+{
+  "context": "kind-kd-faults",
+  "serverVersion": "v1.37.0",
+  "namespaces": [
+    "kd-prom-matchnames-stale"
+  ],
+  "collectedAt": "2026-12-09 07:25 UTC",
+  "findings": [
+    {
+      "rule": "KD513",
+      "title": "Monitor's namespace list leaves out its own namespace",
+      "severity": "warning",
+      "object": {
+        "kind": "ServiceMonitor",
+        "namespace": "kd-prom-matchnames-stale",
+        "name": "web"
+      },
+      "cause": "ServiceMonitor web looks for Services only in the namespaces its namespaceSelector names (matchNames: staging), and its own namespace kd-prom-matchnames-stale is not among them: a monitor with matchNames no longer looks in its own namespace. Service web, which its selector (app=web) matches, is beside it in kd-prom-matchnames-stale, and so not selected and not scraped; the cluster has no namespace staging",
+      "evidence": [
+        {
+          "object": {
+            "kind": "ServiceMonitor",
+            "namespace": "kd-prom-matchnames-stale",
+            "name": "web"
+          },
+          "what": "ServiceMonitor web's namespaceSelector names staging",
+          "command": "kubectl get servicemonitor web -n kd-prom-matchnames-stale -o jsonpath='{.spec.selector}{\"\\n\"}{.spec.namespaceSelector}'"
+        },
+        {
+          "object": {
+            "kind": "Service",
+            "namespace": "kd-prom-matchnames-stale",
+            "name": "web"
+          },
+          "what": "Service web is in namespace kd-prom-matchnames-stale and carries the labels the monitor selects",
+          "command": "kubectl get services -n kd-prom-matchnames-stale --show-labels"
+        }
+      ],
+      "fix": "Remove namespaceSelector from ServiceMonitor web to have it look in its own namespace, or add kd-prom-matchnames-stale to its matchNames."
+    }
+  ],
+  "checked": {
+    "pods": 1,
+    "services": 1,
+    "persistentVolumeClaims": 0,
+    "nodes": 1
+  }
+}

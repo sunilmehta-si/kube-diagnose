@@ -14,11 +14,11 @@
           "Sensitive": [
             {
               "Unmasked": "kd-device-plugin-missing",
-              "Masked": "djQhUDR6IyVSSkxtMWJ5MW1hZWNRJy0w"
+              "Masked": "WGJWfDQiMl1QV1giKmY4TSJYKVZMIS1e"
             },
             {
               "Unmasked": "train",
-              "Masked": "clVZWjI="
+              "Masked": "Zk96XVM="
             }
           ]
         }
@@ -28,7 +28,7 @@
     },
     {
       "kind": "Pod",
-      "name": "kd-device-plugin-missing/train-f5cfdd7f-gp7gr",
+      "name": "kd-device-plugin-missing/train-f5cfdd7f-nqpf7",
       "error": [
         {
           "Text": "0/1 nodes are available: 1 Insufficient example.com/accelerator. preemption: 0/1 nodes are available: 1 Preemption is not helpful for scheduling.",

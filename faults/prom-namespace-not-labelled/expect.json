@@ -1,0 +1,17 @@
+{
+  "namespace": "kd-prom-namespace-not-labelled",
+  "description": "ServiceMonitor web has the label the cluster's Prometheus asks for, but its namespace lacks the label monitoring: enabled, and the Prometheus looks for ServiceMonitors only in namespaces that carry it, so Deployment web's metrics are not scraped.",
+  "rule": "KD511",
+  "object": "ServiceMonitor/web",
+  "keywords": [
+    [
+      "monitoring"
+    ],
+    [
+      "enabled"
+    ],
+    [
+      "namespace"
+    ]
+  ]
+}

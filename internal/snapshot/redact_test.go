@@ -723,3 +723,216 @@ func TestRedactCoversKEDAsObjects(t *testing.T) {
 		t.Errorf("%s %+v", rso.Status.HPAName, rta.Spec.SecretTargetRef)
 	}
 }
+
+func TestRedactCoversThePrometheusOperatorsObjects(t *testing.T) {
+	var p kube.Prometheus
+	var sm kube.ServiceMonitor
+	var pm kube.PodMonitor
+	var pr kube.PrometheusRule
+	var outside kube.ServiceMonitor
+	for v, doc := range map[any]string{
+		&outside: `{"metadata":{"name":"fleet-wide","namespace":"observability","labels":{"release":"platform-stack"}},"spec":{"selector":{"matchLabels":{"tier":"edge-proxy"}},"namespaceSelector":{"any":true}}}`,
+		&p: `{"metadata":{"name":"platform-prom","namespace":"observability"},"spec":{"serviceAccountName":"prom-reader",
+			"serviceMonitorSelector":{"matchLabels":{"release":"platform-stack"}},"serviceMonitorNamespaceSelector":{"matchLabels":{"scrape":"tenant-a"}},
+			"scrapeClasses":[{"name":"mesh-mtls"}],"additionalScrapeConfigs":{"name":"extra-scrapes","key":"jobs.yaml"},
+			"alerting":{"alertmanagers":[{"namespace":"observability","name":"pager-am","port":"web"}]}},
+			"status":{"conditions":[{"type":"Reconciled","status":"False","reason":"ReconciliationFailed","message":"secret extra-scrapes not found in observability"}]}}`,
+		&sm: `{"metadata":{"name":"checkout-metrics","namespace":"shop","labels":{"release":"platform-stack"}},
+			"spec":{"selector":{"matchLabels":{"app":"checkout"}},"namespaceSelector":{"matchNames":["shop","payments-prod"]},"scrapeClass":"mesh-mtls",
+			"endpoints":[{"port":"metrics","basicAuth":{"username":{"name":"scrape-login","key":"user"},"password":{"name":"scrape-login","key":"pass"}},
+				"tlsConfig":{"ca":{"configMap":{"name":"corp-ca","key":"ca.crt"}},"keySecret":{"name":"scrape-key","key":"tls.key"}}}]},
+			"status":{"bindings":[{"resource":"prometheuses","namespace":"observability","name":"platform-prom","conditions":[{"type":"Accepted","status":"False","reason":"InvalidConfiguration","message":"secret scrape-login not found"}]}]}}`,
+		&pm: `{"metadata":{"name":"batch-metrics","namespace":"shop"},"spec":{"selector":{"matchLabels":{"app":"batch"}},
+			"podMetricsEndpoints":[{"port":"metrics","authorization":{"credentials":{"name":"batch-token","key":"token"}}}]}}`,
+		&pr: `{"metadata":{"name":"checkout-alerts","namespace":"shop"},"spec":{"groups":[{"name":"checkout.availability","rules":[
+			{"alert":"CheckoutDown","expr":"up{job=\"checkout\",namespace=\"shop\"} == 0","for":"5m"},{"record":"checkout:requests:rate5m","expr":"sum(rate(http_requests_total{job=\"checkout\"}[5m]))"}]}]}}`,
+	} {
+		if err := json.Unmarshal([]byte(doc), v); err != nil {
+			t.Fatal(err)
+		}
+	}
+	s := &Snapshot{SchemaVersion: SchemaVersion, Namespaces: []string{"shop"}, MonitoringAPI: "served", MonitoringWide: true,
+		Prometheuses: []kube.Prometheus{p}, ServiceMonitors: []kube.ServiceMonitor{sm}, PodMonitors: []kube.PodMonitor{pm}, PrometheusRules: []kube.PrometheusRule{pr},
+		OutsideMonitorsRead: true, OutsideServiceMonitors: []kube.ServiceMonitor{outside},
+		PrometheusAccess: &kube.ClusterAccess{
+			Grants: []kube.ClusterGrant{
+				{Binding: "platform-prom-scrape", ClusterRole: "tenant-metrics-reader", Subject: kube.Subject{Kind: "ServiceAccount", Namespace: "observability", Name: "prom-reader"}},
+				{Binding: "system:basic-user", ClusterRole: "system:basic-user", Subject: kube.Subject{Kind: "Group", Name: "system:authenticated"}},
+			},
+			Roles: []kube.Role{{Metadata: kube.ObjectMeta{Name: "tenant-metrics-reader"}, Rules: []kube.PolicyRule{{APIGroups: []string{""}, Resources: []string{"pods", "endpoints"}, ResourceNames: []string{"ledger-db"}, Verbs: []string{"list"}}}}},
+		}}
+	red, err := redactWithKey(s, []byte("k"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, _ := json.Marshal(red)
+	// The account a grant names is still the Prometheus's, the groups and roles that are Kubernetes' own keep
+	// their names, and a rule still grants the same verbs on the same resources.
+	if g := red.PrometheusAccess.Grants; !g[0].Subject.NamesAccount("", red.Prometheuses[0].Metadata.Namespace, red.Prometheuses[0].ServiceAccount()) || g[0].ClusterRole != red.PrometheusAccess.Roles[0].Metadata.Name ||
+		g[1].Subject.Name != "system:authenticated" || g[1].ClusterRole != "system:basic-user" || red.PrometheusAccess.Roles[0].Rules[0].Resources[1] != "endpoints" {
+		t.Errorf("redacted access %+v", red.PrometheusAccess)
+	}
+	for _, leak := range []string{"platform-prom", "observability", "prom-reader", "platform-stack", "tenant-a", "mesh-mtls", "extra-scrapes", "pager-am", "checkout", "payments-prod",
+		"scrape-login", "corp-ca", "scrape-key", "batch-metrics", "batch-token", "CheckoutDown", "shop", "tenant-metrics-reader", "ledger-db", "fleet-wide", "edge-proxy"} {
+		if strings.Contains(string(b), leak) {
+			t.Errorf("%q left in the redacted snapshot: %s", leak, b)
+		}
+	}
+	// What the rules read still holds: the Prometheus selects the monitor as before, the binding names the
+	// Prometheus, the endpoint its port, and the rule is still an alert with its wait.
+	rp, rsm, rpr := red.Prometheuses[0], red.ServiceMonitors[0], red.PrometheusRules[0]
+	if !rp.Spec.ServiceMonitorSelector.Matches(rsm.Metadata.Labels) || rp.Spec.ServiceMonitorNamespaceSelector.Matches(map[string]string{"scrape": "tenant-a"}) {
+		t.Errorf("selection changed: %+v %+v", rp.Spec.ServiceMonitorSelector, rsm.Metadata.Labels)
+	}
+	if bind := rsm.Status.Bindings[0]; bind.Name != rp.Metadata.Name || bind.Namespace != rp.Metadata.Namespace || bind.Conditions[0].Reason != "InvalidConfiguration" ||
+		!strings.Contains(bind.Conditions[0].Message, rsm.Spec.Endpoints[0].BasicAuth.Password.Name) {
+		t.Errorf("binding %+v", bind)
+	}
+	if e := rsm.Spec.Endpoints[0]; e.Port != "metrics" || e.BasicAuth.Password.Key != "pass" || rsm.Spec.ScrapeClass != rp.Spec.ScrapeClasses[0].Name || rsm.Spec.NamespaceSelector.MatchNames[0] != rsm.Metadata.Namespace {
+		t.Errorf("endpoint %+v", rsm.Spec)
+	}
+	if g := rpr.Spec.Groups[0]; g.Rules[0].Alert == "" || g.Rules[0].For != "5m" || !strings.Contains(g.Rules[0].Expr.Str, "up{job=") || g.Rules[1].Record == "" {
+		t.Errorf("rule %+v", g)
+	}
+}
+
+func TestRedactRenamesTheOperatorsRuleFiles(t *testing.T) {
+	// The rule files of a Prometheus name rules of namespaces the snapshot does not hold.
+	s := &Snapshot{SchemaVersion: SchemaVersion, Namespaces: []string{"observability"}, ConfigMaps: []kube.KeySet{{Namespace: "observability", Name: "prometheus-platform-rulefiles-0",
+		Keys: []string{"payments-prod-ledger-alerts-420a6d38-9652-49e0-ab4d-a04645977774.yaml", "observability-node-rules-0c1d2e3f-0000-4aaa-8bbb-123456789abc.yaml", "notes.yaml"}}}}
+	red, err := redactWithKey(s, []byte("k"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, _ := json.Marshal(red)
+	for _, leak := range []string{"payments-prod", "ledger-alerts", "node-rules", "420a6d38"} {
+		if strings.Contains(string(b), leak) {
+			t.Errorf("%q left in the redacted snapshot: %s", leak, b)
+		}
+	}
+	keys := red.ConfigMaps[0].Keys
+	if len(keys) != 3 || !strings.HasPrefix(keys[0], "rulefile-") || !strings.HasSuffix(keys[0], ".yaml") || keys[0] == keys[1] || keys[2] != "notes.yaml" {
+		t.Errorf("keys %v", keys)
+	}
+}
+
+func TestRedactKeepsTheNamesEveryClusterHas(t *testing.T) {
+	// Namespace default carries its own name as a label value. That is no reason to rename "default": a RoleBinding
+	// that names ServiceAccount default must still name the account of a Prometheus that sets none.
+	s := &Snapshot{SchemaVersion: SchemaVersion, Namespaces: []string{"shop"},
+		NamespaceObjects: []kube.Namespace{
+			{Metadata: kube.ObjectMeta{Name: "default", Labels: map[string]string{"kubernetes.io/metadata.name": "default"}}},
+			{Metadata: kube.ObjectMeta{Name: "kube-system", Labels: map[string]string{"kubernetes.io/metadata.name": "kube-system"}}},
+			{Metadata: kube.ObjectMeta{Name: "shop", Labels: map[string]string{"kubernetes.io/metadata.name": "shop"}}},
+		},
+		RoleBindings: []kube.RoleBinding{{Metadata: kube.ObjectMeta{Name: "prometheus", Namespace: "shop"},
+			Subjects: []kube.Subject{{Kind: "ServiceAccount", Name: "default", Namespace: "shop"}, {Kind: "ServiceAccount", Name: "coredns", Namespace: "kube-system"}}}},
+	}
+	red, err := redactWithKey(s, []byte("k"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	subs := red.RoleBindings[0].Subjects
+	if subs[0].Name != "default" || subs[1].Namespace != "kube-system" {
+		t.Errorf("subjects %+v", subs)
+	}
+	if subs[0].Namespace == "shop" || subs[1].Name == "coredns" {
+		t.Errorf("names of this cluster kept: %+v", subs)
+	}
+	for _, n := range red.NamespaceObjects {
+		if v := n.Metadata.Labels["kubernetes.io/metadata.name"]; v != n.Metadata.Name {
+			t.Errorf("namespace %s is labelled %s", n.Metadata.Name, v)
+		}
+	}
+}
+
+func TestRedactKeepsExtendedResourceNamesWhole(t *testing.T) {
+	// A pod labelled vendor: nvidia makes "nvidia" a name to replace. The resource it asks for is nvidia.com/gpu, a
+	// key of its requests and of the node's allocatable, which are kept; the scheduler's message must go on naming
+	// that resource, or the request and the message are of two things.
+	var pod kube.Pod
+	if err := json.Unmarshal([]byte(`{"metadata":{"name":"train-0","namespace":"ml","labels":{"vendor":"nvidia","team":"acme"}},
+		"spec":{"containers":[{"name":"train","image":"registry.acme.example/train:1","resources":{"limits":{"nvidia.com/gpu":"2","acme.example/fpga":"1"}}}]},
+		"status":{"phase":"Pending","conditions":[{"type":"PodScheduled","status":"False","reason":"Unschedulable",
+		"message":"0/1 nodes are available: 1 Insufficient nvidia.com/gpu, 1 Insufficient acme.example/fpga. nvidia drivers are acme's to install."}]}}`), &pod); err != nil {
+		t.Fatal(err)
+	}
+	var node kube.Node
+	if err := json.Unmarshal([]byte(`{"metadata":{"name":"gpu-node-1"},"status":{"allocatable":{"cpu":"8","nvidia.com/gpu":"1"}}}`), &node); err != nil {
+		t.Fatal(err)
+	}
+	s := &Snapshot{SchemaVersion: SchemaVersion, Namespaces: []string{"ml"}, Pods: []kube.Pod{pod}, Nodes: []kube.Node{node}}
+	red, err := redactWithKey(s, []byte("k"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	msg := red.Pods[0].Status.Conditions[0].Message
+	if !strings.Contains(msg, "Insufficient nvidia.com/gpu, 1 Insufficient acme.example/fpga.") {
+		t.Errorf("the message no longer names the resources: %s", msg)
+	}
+	// Outside a resource's name, the label values are replaced as before.
+	if strings.Contains(msg, "nvidia drivers") || strings.Contains(msg, "acme's") {
+		t.Errorf("label values left in the message: %s", msg)
+	}
+	if _, ok := red.Nodes[0].Status.Allocatable["nvidia.com/gpu"]; !ok {
+		t.Errorf("allocatable %v", red.Nodes[0].Status.Allocatable)
+	}
+	if red.Pods[0].Metadata.Labels["vendor"] == "nvidia" {
+		t.Error("the label value should be replaced")
+	}
+}
+
+func TestRedactKeepsTheShapeOfARulesTemplates(t *testing.T) {
+	var pr kube.PrometheusRule
+	if err := json.Unmarshal([]byte(`{"metadata":{"name":"checkout-alerts","namespace":"shop"},"spec":{"groups":[{"name":"checkout","rules":[
+		{"alert":"CheckoutErrors","expr":"rate(http_errors_total[5m]) > 0.05","labels":{"severity":"page","team":"{{ $labels.team | toUpper }}"}}]}]}}`), &pr); err != nil {
+		t.Fatal(err)
+	}
+	pr.Spec.Groups[0].Rules[0].Annotations = map[string]string{
+		"summary":     `{{ $value | humanizePercent }} of requests to checkout at Acme fail`,
+		"description": "Pod {{ $labels.pod }} of {{ query \"up{job='payments-prod'}\" | first | value }} is down, see {{ printf `https://wiki.acme.example/%s` $labels.alertname }}",
+		"runbook":     `https://wiki.acme.example/runbooks/checkout`,
+		"broken":      `{{ $value | printf "%.2f at Acme HQ }}`,
+		"open":        `errors at Acme: {{ $value`,
+	}
+	s := &Snapshot{SchemaVersion: SchemaVersion, Namespaces: []string{"shop"}, PrometheusRules: []kube.PrometheusRule{pr}}
+	red, err := redactWithKey(s, []byte("k"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, _ := json.Marshal(red)
+	for _, leak := range []string{"Acme", "acme", "payments-prod", "wiki", "checkout", "requests to"} {
+		if strings.Contains(string(b), leak) {
+			t.Errorf("%q left in the redacted snapshot: %s", leak, b)
+		}
+	}
+	rule := red.PrometheusRules[0].Spec.Groups[0].Rules[0]
+	const w = `text-[0-9a-f]{8}`
+	for key, shape := range map[string]string{
+		"summary":     `^\{\{ \$value \| humanizePercent \}\} ` + w + `$`,
+		"description": `^` + w + ` \{\{ \$labels\.pod \}\} ` + w + ` \{\{ query "` + w + `" \| first \| value \}\} ` + w + " \\{\\{ printf `" + w + "` \\$labels\\.alertname \\}\\}$",
+		"runbook":     `^annotation-[0-9a-f]{8}$`,
+		// A string that is not closed stays not closed, and an action that is not closed stays open.
+		"broken": `^\{\{ \$value \| printf "` + w + `\}\}$`,
+		"open":   `^` + w + ` \{\{ \$value$`,
+	} {
+		if got := rule.Annotations[key]; !regexp.MustCompile(shape).MatchString(got) {
+			t.Errorf("%s: %q", key, got)
+		}
+	}
+	if got := rule.Labels["team"]; got != "{{ $labels.team | toUpper }}" {
+		t.Errorf("label team: %q", got)
+	}
+	if rule.Labels["severity"] == "page" {
+		t.Error("a label value that is no template is replaced as elsewhere")
+	}
+	// Only rules are read as templates: braces in another object's annotation are someone's text.
+	pod := kube.Pod{Metadata: kube.ObjectMeta{Name: "web-1", Namespace: "shop", Annotations: map[string]string{"notes": `{{ ask "jo@acme.example" }}`}}}
+	red, err = redactWithKey(&Snapshot{SchemaVersion: SchemaVersion, Namespaces: []string{"shop"}, Pods: []kube.Pod{pod}}, []byte("k"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := red.Pods[0].Metadata.Annotations["notes"]; !regexp.MustCompile(`^annotation-[0-9a-f]{8}$`).MatchString(got) {
+		t.Errorf("a pod's annotation: %q", got)
+	}
+}

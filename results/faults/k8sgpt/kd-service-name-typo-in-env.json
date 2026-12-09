@@ -5,6 +5,19 @@
   "problems": 2,
   "results": [
     {
+      "kind": "Pod",
+      "name": "kd-service-name-typo-in-env/api-7d955fcdc-wnbxt",
+      "error": [
+        {
+          "Text": "the termination reason is Error exitCode=1 container=api pod=api-7d955fcdc-wnbxt",
+          "KubernetesDoc": "",
+          "Sensitive": []
+        }
+      ],
+      "details": "",
+      "parentObject": "Deployment/api"
+    },
+    {
       "kind": "Deployment",
       "name": "kd-service-name-typo-in-env/api",
       "error": [
@@ -14,30 +27,17 @@
           "Sensitive": [
             {
               "Unmasked": "kd-service-name-typo-in-env",
-              "Masked": "VmkjeEB1TEBneWo3JSZvUnI1SFojKSp9I0NK"
+              "Masked": "N2Q7QTF8ZDJBO1ViSE1mTypVTkNyRS8/UlJT"
             },
             {
               "Unmasked": "api",
-              "Masked": "NT1u"
+              "Masked": "dUNm"
             }
           ]
         }
       ],
       "details": "",
       "parentObject": ""
-    },
-    {
-      "kind": "Pod",
-      "name": "kd-service-name-typo-in-env/api-7d955fcdc-8q598",
-      "error": [
-        {
-          "Text": "the last termination reason is Error container=api pod=api-7d955fcdc-8q598",
-          "KubernetesDoc": "",
-          "Sensitive": []
-        }
-      ],
-      "details": "",
-      "parentObject": "Deployment/api"
     }
   ]
 }

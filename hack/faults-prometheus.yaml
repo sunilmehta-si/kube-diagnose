@@ -1,0 +1,59 @@
+# The fault suite's Prometheus: one server in the namespace monitoring, run by the Prometheus Operator, as a cluster
+# with kube-prometheus has. hack/faults.sh applies it after the operator, with the image and version of
+# faults/versions.env in place of PROMETHEUS_IMAGE and PROMETHEUS_VERSION.
+#
+# It picks up the ServiceMonitors, PodMonitors and PrometheusRules that carry the label release: kd, from the
+# namespaces that carry monitoring: enabled. Its ServiceAccount is granted nothing here: as with kube-prometheus,
+# each namespace it is to scrape has a Role and RoleBinding of its own that let it find the Services and pods there,
+# and the scenarios bring theirs.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: monitoring
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: prometheus-k8s
+  namespace: monitoring
+---
+apiVersion: monitoring.coreos.com/v1
+kind: Prometheus
+metadata:
+  name: k8s
+  namespace: monitoring
+spec:
+  image: PROMETHEUS_IMAGE
+  version: PROMETHEUS_VERSION
+  replicas: 1
+  serviceAccountName: prometheus-k8s
+  scrapeInterval: 30s
+  serviceMonitorSelector:
+    matchLabels:
+      release: kd
+  serviceMonitorNamespaceSelector:
+    matchLabels:
+      monitoring: enabled
+  podMonitorSelector:
+    matchLabels:
+      release: kd
+  podMonitorNamespaceSelector:
+    matchLabels:
+      monitoring: enabled
+  ruleSelector:
+    matchLabels:
+      release: kd
+  ruleNamespaceSelector:
+    matchLabels:
+      monitoring: enabled
+  # The scenarios' apps are a shell one-liner behind busybox's httpd, which sends no Content-Type with /metrics.
+  # Prometheus 3 refuses such a scrape unless told what to take it for, and this default scrape class tells it, so a
+  # scenario's target is down for the scenario's reason and no other.
+  scrapeClasses:
+    - name: plain-text
+      default: true
+      fallbackScrapeProtocol: PrometheusText0.0.4
+  resources:
+    requests:
+      cpu: 50m
+      memory: 200Mi

@@ -129,6 +129,28 @@ kubectl --kubeconfig "$work/kubeconfig" get apiservices.apiregistration.k8s.io v
   -o jsonpath='{.metadata.name}{" Available="}{.status.conditions[?(@.type=="Available")].status}{" "}{.status.conditions[?(@.type=="Available")].reason}{"\n"}' |
   sed 's/^/faults.sh: aggregated API /' >&2
 
+# The Prometheus Operator goes in too, and with it one Prometheus in the namespace monitoring
+# (hack/faults-prometheus.yaml), for the scenarios with a ServiceMonitor, a PodMonitor or a PrometheusRule. The
+# operator has no webhook here, as its bundle has none: what it does not accept it skips, and says so in an event.
+po="$work/prometheus-operator-$PROMETHEUS_OPERATOR_VERSION.yaml"
+[ -f "$po" ] || fetch "https://github.com/prometheus-operator/prometheus-operator/releases/download/$PROMETHEUS_OPERATOR_VERSION/bundle.yaml" "$PROMETHEUS_OPERATOR_SHA256" "$po"
+sed -e "s#image: quay.io/prometheus-operator/prometheus-operator:$PROMETHEUS_OPERATOR_VERSION\$#image: $PROMETHEUS_OPERATOR_IMAGE#" \
+  -e "s#--prometheus-config-reloader=quay.io/prometheus-operator/prometheus-config-reloader:$PROMETHEUS_OPERATOR_VERSION\$#--prometheus-config-reloader=$PROMETHEUS_CONFIG_RELOADER_IMAGE#" \
+  "$po" > "$work/prometheus-operator-pinned.yaml"
+grep -q "image: $PROMETHEUS_OPERATOR_IMAGE\$" "$work/prometheus-operator-pinned.yaml" &&
+  grep -q -- "--prometheus-config-reloader=$PROMETHEUS_CONFIG_RELOADER_IMAGE\$" "$work/prometheus-operator-pinned.yaml" ||
+  { echo "faults.sh: the Prometheus Operator's bundle does not name the images $PROMETHEUS_OPERATOR_VERSION is pinned from" >&2; exit 1; }
+if grep -E 'quay.io/prometheus-operator/' "$work/prometheus-operator-pinned.yaml" | grep -E '^ +(image:|- --)' | grep -qv '@sha256:'; then
+  echo "faults.sh: the Prometheus Operator's bundle runs an image that is not pinned by digest" >&2; exit 1
+fi
+kubectl --kubeconfig "$work/kubeconfig" apply --server-side -f "$work/prometheus-operator-pinned.yaml" >/dev/null
+kubectl --kubeconfig "$work/kubeconfig" wait --for condition=Established --timeout 120s \
+  crd/prometheuses.monitoring.coreos.com crd/servicemonitors.monitoring.coreos.com crd/podmonitors.monitoring.coreos.com crd/prometheusrules.monitoring.coreos.com >/dev/null
+kubectl --kubeconfig "$work/kubeconfig" -n default rollout status deployment/prometheus-operator --timeout 300s >/dev/null
+sed -e "s#PROMETHEUS_IMAGE\$#$PROMETHEUS_IMAGE#" -e "s#PROMETHEUS_VERSION\$#$PROMETHEUS_VERSION#" hack/faults-prometheus.yaml |
+  kubectl --kubeconfig "$work/kubeconfig" apply -f - >/dev/null
+kubectl --kubeconfig "$work/kubeconfig" -n monitoring wait --for condition=Available --timeout 300s prometheus/k8s >/dev/null ||
+  { kubectl --kubeconfig "$work/kubeconfig" -n monitoring get prometheus,statefulset,pods -o wide >&2; echo "faults.sh: Prometheus k8s is not available after five minutes" >&2; exit 1; }
 
 make build
 gpt_args=()

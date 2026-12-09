@@ -1,0 +1,61 @@
+# Deployment web's pods ask to be scraped with the prometheus.io/scrape annotations, and the cluster's Prometheus is run by the Prometheus Operator, which configures scraping from ServiceMonitors and PodMonitors and reads no annotations; no monitor selects the pods, so their metrics are not scraped.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: kd-prom-annotations-only
+  labels:
+    monitoring: enabled
+
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: web
+  namespace: kd-prom-annotations-only
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: web
+  template:
+    metadata:
+      labels:
+        app: web
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "8080"
+        prometheus.io/path: /metrics
+    spec:
+      containers:
+        - name: web
+          image: docker.io/library/busybox:1.37.0@sha256:a7dbc319b1438115a207e11930dc4bb3e643dcb3ec0bdd694bb36cd8fad289ec
+          # Serves one metric at /metrics on port 8080.
+          command: ["sh", "-c", "mkdir -p /www && printf 'web_requests_total 1\n' > /www/metrics && exec httpd -f -p 8080 -h /www"]
+          ports:
+            - name: metrics
+              containerPort: 8080
+          readinessProbe:
+            httpGet:
+              path: /metrics
+              port: 8080
+          resources:
+            requests:
+              cpu: 10m
+              memory: 16Mi
+            limits:
+              memory: 64Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: web
+  namespace: kd-prom-annotations-only
+  labels:
+    app: web
+spec:
+  selector:
+    app: web
+  ports:
+    - port: 8080
+      name: metrics
+      targetPort: 8080

@@ -1,0 +1,48 @@
+{
+  "context": "kind-kd-faults",
+  "serverVersion": "v1.37.0",
+  "namespaces": [
+    "kd-prom-scrape-behind-policy"
+  ],
+  "collectedAt": "2026-12-09 07:26 UTC",
+  "findings": [
+    {
+      "rule": "KD519",
+      "title": "NetworkPolicy keeps Prometheus from the scrape target",
+      "severity": "warning",
+      "object": {
+        "kind": "ServiceMonitor",
+        "namespace": "kd-prom-scrape-behind-policy",
+        "name": "web"
+      },
+      "cause": "ServiceMonitor web is picked up by Prometheus k8s of namespace monitoring and matches its targets, but NetworkPolicy web-clients, which selects the pods behind Service web, admits no traffic from namespace monitoring on port 8080. Prometheus scrapes from there, so its scrapes are dropped: the targets show as down with a timeout (context deadline exceeded) in Prometheus, while callers the policy admits get through",
+      "evidence": [
+        {
+          "object": {
+            "kind": "NetworkPolicy",
+            "namespace": "kd-prom-scrape-behind-policy",
+            "name": "web-clients"
+          },
+          "what": "NetworkPolicy web-clients selects the pods behind Service web and admits nothing from namespace monitoring on port 8080",
+          "command": "kubectl get networkpolicy web-clients -n kd-prom-scrape-behind-policy -o jsonpath='{.spec}'"
+        },
+        {
+          "object": {
+            "kind": "Prometheus",
+            "namespace": "monitoring",
+            "name": "k8s"
+          },
+          "what": "Prometheus k8s of namespace monitoring scrapes from namespace monitoring",
+          "command": "kubectl get pods -n monitoring -l app.kubernetes.io/name=prometheus -o wide"
+        }
+      ],
+      "fix": "Add an ingress rule to NetworkPolicy web-clients (or a policy of its own for the same pods) that admits Prometheus on port 8080: from a namespaceSelector with kubernetes.io/metadata.name: monitoring and, to admit only Prometheus, a podSelector with app.kubernetes.io/name: prometheus in the same from entry."
+    }
+  ],
+  "checked": {
+    "pods": 1,
+    "services": 1,
+    "persistentVolumeClaims": 0,
+    "nodes": 1
+  }
+}

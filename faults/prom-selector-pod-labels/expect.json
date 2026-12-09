@@ -1,0 +1,19 @@
+{
+  "namespace": "kd-prom-selector-pod-labels",
+  "description": "ServiceMonitor web selects app: web, which is the label of Deployment web's pods; Service web itself carries no labels, and a ServiceMonitor selects Services by the Service's own labels, so it selects nothing and web's metrics are not scraped.",
+  "rule": "KD512",
+  "object": "ServiceMonitor/web",
+  "keywords": [
+    [
+      "Service web"
+    ],
+    [
+      "no labels",
+      "own labels",
+      "carries no"
+    ],
+    [
+      "app"
+    ]
+  ]
+}

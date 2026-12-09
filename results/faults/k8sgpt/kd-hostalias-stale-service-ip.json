@@ -14,11 +14,11 @@
           "Sensitive": [
             {
               "Unmasked": "kd-hostalias-stale-service-ip",
-              "Masked": "cys3dnJUTGgrVDExVn0xTGVSfCVKLyV6SCNhYmU="
+              "Masked": "OU0jT18tNmU8Z3I+PUZAQShuQStLM08wKldFNXQ="
             },
             {
               "Unmasked": "api",
-              "Masked": "WGNe"
+              "Masked": "Wy5e"
             }
           ]
         }
@@ -28,10 +28,10 @@
     },
     {
       "kind": "Pod",
-      "name": "kd-hostalias-stale-service-ip/api-698bb55b9f-vlm6g",
+      "name": "kd-hostalias-stale-service-ip/api-698bb55b9f-cplpw",
       "error": [
         {
-          "Text": "the last termination reason is Error container=api pod=api-698bb55b9f-vlm6g",
+          "Text": "the last termination reason is Error container=api pod=api-698bb55b9f-cplpw",
           "KubernetesDoc": "",
           "Sensitive": []
         }

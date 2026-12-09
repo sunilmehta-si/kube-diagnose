@@ -1,0 +1,19 @@
+{
+  "namespace": "kd-prom-rule-label-missing",
+  "description": "PrometheusRule web-alerts carries no release label, and the cluster's Prometheus loads only PrometheusRules labelled release: kd, so the WebDown alert is never evaluated and can never fire.",
+  "rule": "KD520",
+  "object": "PrometheusRule/web-alerts",
+  "keywords": [
+    [
+      "release"
+    ],
+    [
+      "kd"
+    ],
+    [
+      "WebDown",
+      "rule",
+      "alert"
+    ]
+  ]
+}

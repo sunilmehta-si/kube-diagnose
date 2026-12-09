@@ -14,11 +14,11 @@
           "Sensitive": [
             {
               "Unmasked": "kd-localhost-for-service",
-              "Masked": "J1ZGeUdMVG9TS2YqaUxHOjhqQnJ5XlhO"
+              "Masked": "c2dOMilEb3Y1LnJQKG1TM1d5ZkpMWXNU"
             },
             {
               "Unmasked": "worker",
-              "Masked": "RXg5JEhs"
+              "Masked": "dG12PjY5"
             }
           ]
         }
@@ -28,10 +28,10 @@
     },
     {
       "kind": "Pod",
-      "name": "kd-localhost-for-service/worker-59b4bbb7cd-9fbcj",
+      "name": "kd-localhost-for-service/worker-59b4bbb7cd-ghhd6",
       "error": [
         {
-          "Text": "the termination reason is Error exitCode=1 container=worker pod=worker-59b4bbb7cd-9fbcj",
+          "Text": "the termination reason is Error exitCode=1 container=worker pod=worker-59b4bbb7cd-ghhd6",
           "KubernetesDoc": "",
           "Sensitive": []
         }

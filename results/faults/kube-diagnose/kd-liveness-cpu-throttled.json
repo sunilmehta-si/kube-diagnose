@@ -4,7 +4,7 @@
   "namespaces": [
     "kd-liveness-cpu-throttled"
   ],
-  "collectedAt": "2026-12-08 08:38 UTC",
+  "collectedAt": "2026-12-09 07:22 UTC",
   "findings": [
     {
       "rule": "KD112",
@@ -21,21 +21,21 @@
           "object": {
             "kind": "Pod",
             "namespace": "kd-liveness-cpu-throttled",
-            "name": "web-865fcc8898-gsjrh"
+            "name": "web-865fcc8898-lcqg7"
           },
           "what": "event Unhealthy (21 times)",
           "detail": "Liveness probe failed: command timed out: \"sh -c i=0; while [ $i -lt 100000 ]; do i=$((i+1)); done\" timed out after 2s",
-          "command": "kubectl get events -n kd-liveness-cpu-throttled --field-selector involvedObject.kind=Pod,involvedObject.name=web-865fcc8898-gsjrh"
+          "command": "kubectl get events -n kd-liveness-cpu-throttled --field-selector involvedObject.kind=Pod,involvedObject.name=web-865fcc8898-lcqg7"
         },
         {
           "object": {
             "kind": "Pod",
             "namespace": "kd-liveness-cpu-throttled",
-            "name": "web-865fcc8898-gsjrh"
+            "name": "web-865fcc8898-lcqg7"
           },
           "what": "event Killing (6 times)",
           "detail": "Container web failed liveness probe, will be restarted",
-          "command": "kubectl get events -n kd-liveness-cpu-throttled --field-selector involvedObject.kind=Pod,involvedObject.name=web-865fcc8898-gsjrh"
+          "command": "kubectl get events -n kd-liveness-cpu-throttled --field-selector involvedObject.kind=Pod,involvedObject.name=web-865fcc8898-lcqg7"
         }
       ],
       "fix": "Raise the container's CPU limit above 20m (or remove it and keep the request), then see whether the probe still times out. Raise the probe's timeoutSeconds above how long the check takes under load (it is 2s), keep the health endpoint cheap, or find why the app stops answering.",
@@ -43,7 +43,7 @@
         {
           "kind": "Pod",
           "namespace": "kd-liveness-cpu-throttled",
-          "name": "web-865fcc8898-gsjrh"
+          "name": "web-865fcc8898-lcqg7"
         }
       ]
     }

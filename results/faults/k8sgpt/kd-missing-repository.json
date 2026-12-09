@@ -14,11 +14,11 @@
           "Sensitive": [
             {
               "Unmasked": "kd-missing-repository",
-              "Masked": "UDdGX2syWj04I2NWTV1JMSM/bCRH"
+              "Masked": "WyEmRGJaRFljOy96dVJBQml1JVlh"
             },
             {
               "Unmasked": "web",
-              "Masked": "aWhu"
+              "Masked": "WGNI"
             }
           ]
         },
@@ -28,11 +28,11 @@
           "Sensitive": [
             {
               "Unmasked": "kd-missing-repository",
-              "Masked": "aUNLdDJZIU0iJmlUOUZGVW5BRldx"
+              "Masked": "YXFBVll7ZD4hKkgpWGFtaj4rO2M4"
             },
             {
               "Unmasked": "web",
-              "Masked": "e3Qp"
+              "Masked": "fGki"
             }
           ]
         }
@@ -42,10 +42,10 @@
     },
     {
       "kind": "Pod",
-      "name": "kd-missing-repository/web-ffc979654-22tkc",
+      "name": "kd-missing-repository/web-ffc979654-wjmdt",
       "error": [
         {
-          "Text": "Back-off pulling image \"ghcr.io/sunilmehta-si/kube-diagnose-missing:1.0.0\": ErrImagePull: failed to pull and unpack image \"ghcr.io/sunilmehta-si/kube-diagnose-missing:1.0.0\": failed to resolve reference \"ghcr.io/sunilmehta-si/kube-diagnose-missing:1.0.0\": failed to authorize: failed to fetch anonymous token: unexpected status from GET request to https://ghcr.io/token?scope=repository%3Asunilmehta-si%2Fkube-diagnose-missing%3Apull\u0026service=ghcr.io: 403 Forbidden",
+          "Text": "failed to pull and unpack image \"ghcr.io/sunilmehta-si/kube-diagnose-missing:1.0.0\": failed to resolve reference \"ghcr.io/sunilmehta-si/kube-diagnose-missing:1.0.0\": failed to authorize: failed to fetch anonymous token: unexpected status from GET request to https://ghcr.io/token?scope=repository%3Asunilmehta-si%2Fkube-diagnose-missing%3Apull\u0026service=ghcr.io: 403 Forbidden",
           "KubernetesDoc": "",
           "Sensitive": []
         }

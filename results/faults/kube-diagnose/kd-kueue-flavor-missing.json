@@ -4,7 +4,7 @@
   "namespaces": [
     "kd-kueue-flavor-missing"
   ],
-  "collectedAt": "2026-12-08 08:38 UTC",
+  "collectedAt": "2026-12-09 07:21 UTC",
   "findings": [
     {
       "rule": "KD471",
@@ -15,7 +15,7 @@
         "namespace": "kd-kueue-flavor-missing",
         "name": "train"
       },
-      "cause": "Job train has waited 10m0s for Kueue to admit it from LocalQueue batch, and its ClusterQueue kd-batch is inactive: it counts quota in ResourceFlavor kd-on-demand, which the cluster does not have, and a ClusterQueue with a flavor missing admits nothing; there is a ResourceFlavor kd-ondemand, which is probably the one meant",
+      "cause": "Job train has waited 11m0s for Kueue to admit it from LocalQueue batch, and its ClusterQueue kd-batch is inactive: it counts quota in ResourceFlavor kd-on-demand, which the cluster does not have, and a ClusterQueue with a flavor missing admits nothing; there is a ResourceFlavor kd-ondemand, which is probably the one meant",
       "evidence": [
         {
           "object": {
@@ -30,11 +30,11 @@
           "object": {
             "kind": "Workload",
             "namespace": "kd-kueue-flavor-missing",
-            "name": "job-train-3a4db"
+            "name": "job-train-026ad"
           },
           "what": "Kueue's Workload for the Job has no quota reserved",
           "detail": "ClusterQueue kd-batch is inactive",
-          "command": "kubectl get workloads.kueue.x-k8s.io job-train-3a4db -n kd-kueue-flavor-missing -o jsonpath='{.status.conditions[?(@.type==\"QuotaReserved\")]}'"
+          "command": "kubectl get workloads.kueue.x-k8s.io job-train-026ad -n kd-kueue-flavor-missing -o jsonpath='{.status.conditions[?(@.type==\"QuotaReserved\")]}'"
         },
         {
           "object": {

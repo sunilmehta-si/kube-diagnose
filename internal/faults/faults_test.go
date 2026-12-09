@@ -60,14 +60,20 @@ func TestManifestsUseThePinnedImages(t *testing.T) {
 		t.Fatal(err)
 	}
 	pins := map[string]bool{}
+	promVersion := ""
 	for _, line := range strings.Split(string(env), "\n") {
-		// The kind node's image, Kueue's and KEDA's are the cluster's, not a scenario's.
-		if k, v, ok := strings.Cut(line, "="); ok && strings.HasSuffix(k, "_IMAGE") && !strings.HasPrefix(k, "KIND") && !strings.HasPrefix(k, "KUEUE") && !strings.HasPrefix(k, "KEDA") {
+		// The kind node's image, Kueue's, KEDA's and the Prometheus Operator's are the cluster's, not a scenario's.
+		// Prometheus's own is both: the suite runs one, and a scenario may ask the operator for another.
+		if k, v, ok := strings.Cut(line, "="); ok && strings.HasSuffix(k, "_IMAGE") && !strings.HasPrefix(k, "KIND") && !strings.HasPrefix(k, "KUEUE") && !strings.HasPrefix(k, "KEDA") &&
+			!strings.HasPrefix(k, "PROMETHEUS_OPERATOR") && !strings.HasPrefix(k, "PROMETHEUS_CONFIG_RELOADER") {
 			pins[v] = true
 		}
+		if k, v, ok := strings.Cut(line, "="); ok && k == "PROMETHEUS_VERSION" {
+			promVersion = v
+		}
 	}
-	if len(pins) != 10 {
-		t.Fatalf("versions.env image pins: %v", pins)
+	if len(pins) != 11 || promVersion == "" {
+		t.Fatalf("versions.env image pins: %v, Prometheus %q", pins, promVersion)
 	}
 	paths, _ := filepath.Glob("../../faults/*/manifest.yaml")
 	re := regexp.MustCompile(`image: (\S+@sha256:\S+)`)
@@ -78,6 +84,53 @@ func TestManifestsUseThePinnedImages(t *testing.T) {
 				t.Errorf("%s: image %s is not one of the pinned images", p, m[1])
 			}
 		}
+		// A Prometheus object tells the operator its version beside the image, and the two must agree.
+		for _, doc := range strings.Split(string(b), "\n---") {
+			if !strings.Contains(doc, "\nkind: Prometheus\n") {
+				continue
+			}
+			if !strings.Contains(doc, "\n  version: "+promVersion+"\n") || !regexp.MustCompile(`\n  image: \S+/prometheus:`+regexp.QuoteMeta(promVersion)+`@sha256:`).MatchString(doc) {
+				t.Errorf("%s: its Prometheus should run the pinned image and name version %s", p, promVersion)
+			}
+		}
+	}
+}
+
+// TestTheSuitesPrometheusIsPinned holds the suite's Prometheus Operator and Prometheus to faults/versions.env: each
+// image by digest and of the version beside it, the bundle by checksum, and hack/faults.sh and the Prometheus's
+// manifest reading them from there and nowhere else.
+func TestTheSuitesPrometheusIsPinned(t *testing.T) {
+	env, _ := os.ReadFile("../../faults/versions.env")
+	pin := map[string]string{}
+	for _, line := range strings.Split(string(env), "\n") {
+		if k, v, ok := strings.Cut(line, "="); ok && strings.HasPrefix(k, "PROMETHEUS") {
+			pin[k] = v
+		}
+	}
+	if len(pin) != 6 || len(pin["PROMETHEUS_OPERATOR_SHA256"]) != 64 {
+		t.Fatalf("versions.env: %v", pin)
+	}
+	for image, version := range map[string]string{"PROMETHEUS_OPERATOR_IMAGE": "PROMETHEUS_OPERATOR_VERSION", "PROMETHEUS_CONFIG_RELOADER_IMAGE": "PROMETHEUS_OPERATOR_VERSION", "PROMETHEUS_IMAGE": "PROMETHEUS_VERSION"} {
+		if !regexp.MustCompile(`^quay\.io/[a-z/-]+:` + regexp.QuoteMeta(pin[version]) + `@sha256:[0-9a-f]{64}$`).MatchString(pin[image]) {
+			t.Errorf("%s=%s is not version %s by digest", image, pin[image], pin[version])
+		}
+	}
+	script, _ := os.ReadFile("../../hack/faults.sh")
+	for k := range pin {
+		if !strings.Contains(string(script), "$"+k) {
+			t.Errorf("hack/faults.sh does not use %s", k)
+		}
+	}
+	manifest, _ := os.ReadFile("../../hack/faults-prometheus.yaml")
+	for _, want := range []string{"image: PROMETHEUS_IMAGE\n", "version: PROMETHEUS_VERSION\n", "release: kd\n", "monitoring: enabled\n", "serviceAccountName: prometheus-k8s\n",
+		// The scenarios' apps send no Content-Type, and without this every target is down whatever the scenario.
+		"default: true\n      fallbackScrapeProtocol: PrometheusText0.0.4\n"} {
+		if !strings.Contains(string(manifest), want) {
+			t.Errorf("hack/faults-prometheus.yaml lacks %q", want)
+		}
+	}
+	if strings.Contains(string(manifest), "quay.io") || regexp.MustCompile(`@sha256:[0-9a-f]{8}`).Match(script) {
+		t.Error("an image is written outside faults/versions.env")
 	}
 }
 
@@ -95,10 +148,11 @@ func TestReadmeNamesThePinnedVersions(t *testing.T) {
 		}
 	}
 	node := regexp.MustCompile(`^kindest/node:(v[0-9.]+)@`).FindStringSubmatch(pin["KIND_NODE_IMAGE"])
-	if node == nil || pin["KIND_VERSION"] == "" || pin["KUEUE_VERSION"] == "" || pin["KEDA_VERSION"] == "" || pin["K8SGPT_VERSION"] == "" {
+	if node == nil || pin["KIND_VERSION"] == "" || pin["KUEUE_VERSION"] == "" || pin["KEDA_VERSION"] == "" || pin["PROMETHEUS_OPERATOR_VERSION"] == "" || pin["PROMETHEUS_VERSION"] == "" || pin["K8SGPT_VERSION"] == "" {
 		t.Fatalf("versions.env lacks a pin the README names: %v", pin)
 	}
-	want := fmt.Sprintf("Kubernetes %s on kind %s with Kueue %s and KEDA v%s, k8sgpt %s)", node[1], pin["KIND_VERSION"], pin["KUEUE_VERSION"], pin["KEDA_VERSION"], pin["K8SGPT_VERSION"])
+	want := fmt.Sprintf("Kubernetes %s on kind %s with Kueue %s, KEDA v%s and the Prometheus Operator %s (Prometheus %s), k8sgpt %s)",
+		node[1], pin["KIND_VERSION"], pin["KUEUE_VERSION"], pin["KEDA_VERSION"], pin["PROMETHEUS_OPERATOR_VERSION"], pin["PROMETHEUS_VERSION"], pin["K8SGPT_VERSION"])
 	readme, _ := os.ReadFile("../../README.md")
 	if !strings.Contains(strings.Join(strings.Fields(string(readme)), " "), want) {
 		t.Errorf("README's committed run should say %q", want)
@@ -201,7 +255,7 @@ func TestReadmeDescribesTheSuite(t *testing.T) {
 	}
 	readme, _ := os.ReadFile("../../README.md")
 	for _, want := range []string{fmt.Sprintf("breaks a kind cluster in %d ways", broken), fmt.Sprintf("holds %d broken namespaces and one healthy one", broken),
-		"lets them run for two and a half\nminutes"} {
+		"lets them run for two and a half\nminutes", "the Prometheus Operator with one Prometheus\nfor those about scraping and alerts"} {
 		if !strings.Contains(string(readme), want) {
 			t.Errorf("README lacks %q", want)
 		}
@@ -214,5 +268,56 @@ func TestReadmeDescribesTheSuite(t *testing.T) {
 	rec, diag := strings.Index(string(runner), `*kd, "record", "-n", ns, "-o", snap)`), strings.Index(string(runner), `*kd, "--snapshot", snap, "-o", "json")`)
 	if !strings.Contains(string(readme), "reads each namespace once into a snapshot (`record`) and diagnoses the snapshot") || rec < 0 || diag < rec {
 		t.Error("the README says the runner records each namespace and diagnoses the recording, and the runner should")
+	}
+}
+
+// TestNoScenarioCountsOnANamespaceTheSuiteMakes holds the scenarios whose fault is a namespace that does not exist
+// to one that does not: the suite's cluster gains namespaces as it gains operators (monitoring came with the
+// Prometheus Operator's Prometheus, and a KEDA scenario had counted on its absence).
+func TestNoScenarioCountsOnANamespaceTheSuiteMakes(t *testing.T) {
+	// What the cluster has before any scenario: Kubernetes's and kind's own, those of the manifests faults.sh
+	// installs (it waits on Kueue in kueue-system and on KEDA in keda), and those of the suite's own manifests.
+	made := map[string]bool{"default": true, "kube-system": true, "kube-public": true, "kube-node-lease": true, "local-path-storage": true, "kueue-system": true, "keda": true}
+	script, err := os.ReadFile("../../hack/faults.sh")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for ns := range made {
+		if ns == "kueue-system" || ns == "keda" {
+			if !strings.Contains(string(script), "-n "+ns+" ") {
+				t.Errorf("faults.sh no longer waits on anything in %s: is it still a namespace of the suite's cluster?", ns)
+			}
+		}
+	}
+	own, _ := filepath.Glob("../../hack/*.yaml")
+	reNS := regexp.MustCompile(`(?m)^kind: Namespace\nmetadata:\n(?:  .*\n)*?  name: (\S+)`)
+	for _, f := range own {
+		b, _ := os.ReadFile(f)
+		for _, m := range reNS.FindAllStringSubmatch(string(b), -1) {
+			made[m[1]] = true
+		}
+	}
+	if !made["monitoring"] {
+		t.Fatalf("the suite's Prometheus should be in namespace monitoring: %v", made)
+	}
+	scenarios, err := Load("../../faults")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, s := range scenarios {
+		made[s.Namespace] = true
+	}
+	reNone := regexp.MustCompile(`(?:has no|is no|no such) namespace ([a-z0-9-]+)`)
+	found := 0
+	for _, s := range scenarios {
+		for _, m := range reNone.FindAllStringSubmatch(s.Description, -1) {
+			found++
+			if made[m[1]] {
+				t.Errorf("%s says the cluster has no namespace %s, and the suite's cluster has one", s.Name, m[1])
+			}
+		}
+	}
+	if found == 0 {
+		t.Error("no scenario's description says a namespace does not exist: has the wording changed?")
 	}
 }

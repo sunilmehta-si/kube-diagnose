@@ -1,0 +1,20 @@
+{
+  "namespace": "kd-prom-rule-bad-expression",
+  "description": "PrometheusRule web-alerts holds an alert whose expression has an opening parenthesis that is never closed. No webhook checks rules in this cluster, so the API server stored it; the operator cannot load it, and none of the object's alerts is evaluated.",
+  "rule": "KD522",
+  "object": "PrometheusRule/web-alerts",
+  "keywords": [
+    [
+      "WebErrors"
+    ],
+    [
+      "paren",
+      "expression",
+      "expr"
+    ],
+    [
+      "web-alerts",
+      "PrometheusRule"
+    ]
+  ]
+}

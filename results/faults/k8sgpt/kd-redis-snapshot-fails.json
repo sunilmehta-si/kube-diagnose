@@ -14,11 +14,11 @@
           "Sensitive": [
             {
               "Unmasked": "kd-redis-snapshot-fails",
-              "Masked": "OGxEMmdQJXQoZHw8TDJPXnIxdUIzMlk="
+              "Masked": "TF13dDBbTWZ1Vy9YbTQlR0soQXwmeic="
             },
             {
               "Unmasked": "api",
-              "Masked": "aFFZ"
+              "Masked": "alB1"
             }
           ]
         }
@@ -28,10 +28,10 @@
     },
     {
       "kind": "Pod",
-      "name": "kd-redis-snapshot-fails/api-6699b876c-8m79l",
+      "name": "kd-redis-snapshot-fails/api-6699b876c-gv6kl",
       "error": [
         {
-          "Text": "the last termination reason is Error container=api pod=api-6699b876c-8m79l",
+          "Text": "the last termination reason is Error container=api pod=api-6699b876c-gv6kl",
           "KubernetesDoc": "",
           "Sensitive": []
         }

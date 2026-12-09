@@ -1,0 +1,48 @@
+{
+  "context": "kind-kd-faults",
+  "serverVersion": "v1.37.0",
+  "namespaces": [
+    "kd-prom-rbac-role-missing"
+  ],
+  "collectedAt": "2026-12-09 07:26 UTC",
+  "findings": [
+    {
+      "rule": "KD518",
+      "title": "Prometheus may not list the namespace's Services and pods",
+      "severity": "warning",
+      "object": {
+        "kind": "ServiceMonitor",
+        "namespace": "kd-prom-rbac-role-missing",
+        "name": "web"
+      },
+      "cause": "ServiceMonitor web is picked up by Prometheus k8s of namespace monitoring, but that Prometheus runs as ServiceAccount prometheus-k8s of namespace monitoring, which may not list and watch services, endpoints, pods in namespace kd-prom-rbac-role-missing: no RoleBinding of namespace kd-prom-rbac-role-missing names the account, and none of its ClusterRoleBindings grants that across the cluster. The API server refuses Prometheus's discovery there (its log says: is forbidden), so it never learns of the Services' pods and scrapes nothing the monitor selects",
+      "evidence": [
+        {
+          "object": {
+            "kind": "Prometheus",
+            "namespace": "monitoring",
+            "name": "k8s"
+          },
+          "what": "Prometheus k8s of namespace monitoring runs as ServiceAccount prometheus-k8s",
+          "command": "kubectl get prometheus k8s -n monitoring -o jsonpath='{.spec.serviceAccountName}'"
+        },
+        {
+          "object": {
+            "kind": "RoleBinding",
+            "namespace": "kd-prom-rbac-role-missing",
+            "name": "*"
+          },
+          "what": "the RoleBindings of namespace kd-prom-rbac-role-missing and the subjects they name",
+          "command": "kubectl get rolebindings -n kd-prom-rbac-role-missing -o wide"
+        }
+      ],
+      "fix": "Grant the Prometheus's ServiceAccount the namespace: kubectl create role prometheus-discovery -n kd-prom-rbac-role-missing --verb=get,list,watch --resource=services,endpoints,pods \u0026\u0026 kubectl create rolebinding prometheus-discovery -n kd-prom-rbac-role-missing --role=prometheus-discovery --serviceaccount=monitoring:prometheus-k8s. Where the Prometheus comes from kube-prometheus or a chart, add the namespace to its list of namespaces instead, so the grant is kept."
+    }
+  ],
+  "checked": {
+    "pods": 1,
+    "services": 1,
+    "persistentVolumeClaims": 0,
+    "nodes": 1
+  }
+}

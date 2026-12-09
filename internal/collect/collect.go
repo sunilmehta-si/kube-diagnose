@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"regexp"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -185,6 +186,7 @@ func Collect(ctx context.Context, r Runner, o Options) (*snapshot.Snapshot, erro
 		func(g *snapshot.Snapshot) error {
 			return list(ctx, r, g, "clustertriggerauthentications.keda.sh", "", nil, &s.ClusterTriggerAuthentications)
 		},
+		func(g *snapshot.Snapshot) error { return monitoring(ctx, r, g, s, ns, scope) },
 	}
 	// The reads are independent, each a kubectl process and one API request, so a few run at once. Every step
 	// writes its own field of the snapshot and collects its gaps apart, which are then added in the steps' order: the
@@ -208,6 +210,12 @@ func Collect(ctx context.Context, r Runner, o Options) (*snapshot.Snapshot, erro
 			return nil, errs[i]
 		}
 		s.Gaps = append(s.Gaps, gaps[i].Gaps...)
+	}
+	if err := prometheusAccess(ctx, r, s); err != nil {
+		return nil, err
+	}
+	if err := outsideMonitors(ctx, r, s); err != nil {
+		return nil, err
 	}
 	logs(ctx, r, s, o.LogLines, o.MaxLogs)
 	return s, nil
@@ -249,9 +257,9 @@ func namespaces(ctx context.Context, r Runner, s *snapshot.Snapshot, out *[]kube
 }
 
 // optionalAPI reports whether a resource belongs to an API a cluster may not serve at all, the Gateway API's or an
-// operator's (cert-manager, External Secrets Operator, KEDA), whose absence is no gap.
+// operator's (cert-manager, External Secrets Operator, KEDA, the Prometheus Operator), whose absence is no gap.
 func optionalAPI(resource string) bool {
-	for _, g := range []string{".gateway.networking.k8s.io", ".cert-manager.io", ".external-secrets.io", ".keda.sh"} {
+	for _, g := range []string{".gateway.networking.k8s.io", ".cert-manager.io", ".external-secrets.io", ".keda.sh", ".monitoring.coreos.com"} {
 		if strings.HasSuffix(resource, g) {
 			return true
 		}
@@ -345,6 +353,175 @@ func kueue(ctx context.Context, r Runner, g, s *snapshot.Snapshot, ns string, sc
 		return err
 	}
 	return list(ctx, r, g, "admissionchecks.kueue.x-k8s.io", "", nil, &s.AdmissionChecks)
+}
+
+// monitoring reads the Prometheus Operator's objects, where the cluster serves them: the namespace's ServiceMonitors,
+// PodMonitors and PrometheusRules, and the Prometheus objects of every namespace. A Prometheus runs in a namespace
+// of its own and picks up monitors from others by label, so whether an app is scraped is decided by an object
+// outside the app's namespace; of those only the name, the namespace and the spec the rules read are kept, as of
+// the cluster's namespaces only names and labels are. A user who may not list them in every namespace gets those
+// of the namespaces asked for, and MonitoringWide stays false, so no rule concludes from what was not read.
+func monitoring(ctx context.Context, r Runner, g, s *snapshot.Snapshot, ns string, scope []string) error {
+	const proms = "prometheuses.monitoring.coreos.com"
+	b, err := r.Run(ctx, "get", proms, "-o", "json", "-A")
+	switch {
+	case err != nil && ctx.Err() != nil:
+		return ctx.Err()
+	case err != nil && notServed(err):
+		s.MonitoringAPI = "absent"
+		return nil
+	case err != nil:
+		g.Gaps = append(g.Gaps, snapshot.Gap{Resource: proms, Error: firstLine(err.Error())})
+		if scope[0] != "-A" {
+			var quiet snapshot.Snapshot // the gap is noted already
+			if err := list(ctx, r, &quiet, proms, ns, scope, &s.Prometheuses); err != nil {
+				return err
+			}
+		}
+	default:
+		var l kube.List[kube.Prometheus]
+		if err := json.Unmarshal(b, &l); err != nil {
+			return fmt.Errorf("kubectl get %s: unexpected output: %w", proms, err)
+		}
+		s.Prometheuses, s.MonitoringWide = l.Items, true
+	}
+	for i := range s.Prometheuses {
+		m := s.Prometheuses[i].Metadata
+		s.Prometheuses[i].Metadata = kube.ObjectMeta{Name: m.Name, Namespace: m.Namespace, CreationTimestamp: m.CreationTimestamp}
+	}
+	s.MonitoringAPI = "served"
+	if err := list(ctx, r, g, "servicemonitors.monitoring.coreos.com", ns, scope, &s.ServiceMonitors); err != nil {
+		return err
+	}
+	if err := list(ctx, r, g, "podmonitors.monitoring.coreos.com", ns, scope, &s.PodMonitors); err != nil {
+		return err
+	}
+	return list(ctx, r, g, "prometheusrules.monitoring.coreos.com", ns, scope, &s.PrometheusRules)
+}
+
+// prometheusAccess reads what RBAC grants the ServiceAccounts the Prometheus objects run as, when there are
+// ServiceMonitors or PodMonitors to judge, or pods that ask by annotation to be scraped: a Prometheus may scrape a namespace only if it may list its Services,
+// Endpoints and pods, and the grant is usually a ClusterRoleBinding. Of the cluster's ClusterRoleBindings it keeps
+// those that name such an account, or a group every ServiceAccount is in, and of the ClusterRoles the rules of
+// those these bindings, and the RoleBindings read, grant to the accounts. It runs after the other reads, which it
+// builds on.
+func prometheusAccess(ctx context.Context, r Runner, s *snapshot.Snapshot) error {
+	asks := slices.ContainsFunc(s.Pods, func(p kube.Pod) bool { return p.Metadata.Annotations[ScrapeAnnotation] == "true" })
+	if len(s.Prometheuses) == 0 || len(s.ServiceMonitors)+len(s.PodMonitors) == 0 && !asks {
+		return nil
+	}
+	named := func(sub kube.Subject, bindingNS string) bool {
+		for _, p := range s.Prometheuses {
+			if sub.NamesAccount(bindingNS, p.Metadata.Namespace, p.ServiceAccount()) {
+				return true
+			}
+		}
+		return false
+	}
+	var bindings []kube.RoleBinding
+	before := len(s.Gaps)
+	if err := list(ctx, r, s, "clusterrolebindings.rbac.authorization.k8s.io", "", nil, &bindings); err != nil {
+		return err
+	}
+	if len(s.Gaps) > before {
+		return nil // not allowed to list them: what Prometheus may do is not known, and the gap says so
+	}
+	access := &kube.ClusterAccess{}
+	roles := map[string]bool{}
+	for _, b := range bindings {
+		for _, sub := range b.Subjects {
+			if b.RoleRef.Kind == "ClusterRole" && named(sub, "") {
+				access.Grants = append(access.Grants, kube.ClusterGrant{Binding: b.Metadata.Name, ClusterRole: b.RoleRef.Name, Subject: sub})
+				roles[b.RoleRef.Name] = true
+			}
+		}
+	}
+	for _, b := range s.RoleBindings {
+		if b.RoleRef.Kind == "ClusterRole" && slices.ContainsFunc(b.Subjects, func(sub kube.Subject) bool { return named(sub, b.Metadata.Namespace) }) {
+			roles[b.RoleRef.Name] = true
+		}
+	}
+	if len(roles) > 0 {
+		wanted := make([]string, 0, len(roles))
+		for name := range roles {
+			wanted = append(wanted, name)
+		}
+		sort.Strings(wanted)
+		args := append([]string{"get", "clusterroles.rbac.authorization.k8s.io"}, wanted...)
+		b, err := r.Run(ctx, append(args, "--ignore-not-found", "-o", "json")...)
+		if err != nil {
+			if ctx.Err() != nil {
+				return ctx.Err()
+			}
+			s.Gaps = append(s.Gaps, snapshot.Gap{Resource: "clusterroles.rbac.authorization.k8s.io (rules)", Error: firstLine(err.Error())})
+			return nil
+		}
+		// kubectl prints one object as itself and several as a list.
+		var l kube.List[kube.Role]
+		var one kube.Role
+		if err := json.Unmarshal(b, &l); len(bytes.TrimSpace(b)) > 0 && err != nil {
+			return fmt.Errorf("kubectl get clusterroles: unexpected output: %w", err)
+		}
+		if len(l.Items) == 0 && len(bytes.TrimSpace(b)) > 0 && json.Unmarshal(b, &one) == nil && one.Metadata.Name != "" {
+			l.Items = []kube.Role{one}
+		}
+		for _, role := range l.Items {
+			access.Roles = append(access.Roles, kube.Role{Metadata: kube.ObjectMeta{Name: role.Metadata.Name}, Rules: role.Rules})
+		}
+	}
+	s.PrometheusAccess = access
+	return nil
+}
+
+// ScrapeAnnotation is the annotation by which a pod asks to be scraped, a convention of Prometheus's example
+// configuration that many charts follow and that a Prometheus run by the operator does not read.
+const ScrapeAnnotation = "prometheus.io/scrape"
+
+// outsideMonitors reads the ServiceMonitors and PodMonitors of the namespaces that were not asked for which look
+// into the ones that were, when pods there ask by annotation to be scraped: whether a monitor selects such pods
+// cannot be told from their own namespace, since a monitor may sit beside its Prometheus and look everywhere. Of
+// each it keeps the name, namespace, labels, selector and where it looks, and nothing of how it scrapes.
+func outsideMonitors(ctx context.Context, r Runner, s *snapshot.Snapshot) error {
+	if s.MonitoringAPI != "served" || len(s.Prometheuses) == 0 || len(s.Namespaces) == 0 ||
+		!slices.ContainsFunc(s.Pods, func(p kube.Pod) bool { return p.Metadata.Annotations[ScrapeAnnotation] == "true" }) {
+		return nil
+	}
+	looksIn := func(ns string, in kube.MonitorNamespaces) bool {
+		if slices.Contains(s.Namespaces, ns) {
+			return false // read already, whole
+		}
+		return in.Any || slices.ContainsFunc(in.MatchNames, func(n string) bool { return slices.Contains(s.Namespaces, n) })
+	}
+	before := len(s.Gaps)
+	var sms []kube.ServiceMonitor
+	var pms []kube.PodMonitor
+	if err := list(ctx, r, s, "servicemonitors.monitoring.coreos.com", "", []string{"-A"}, &sms); err != nil {
+		return err
+	}
+	if err := list(ctx, r, s, "podmonitors.monitoring.coreos.com", "", []string{"-A"}, &pms); err != nil {
+		return err
+	}
+	if len(s.Gaps) > before {
+		return nil
+	}
+	for _, m := range sms {
+		if looksIn(m.Metadata.Namespace, m.Spec.NamespaceSelector) {
+			var kept kube.ServiceMonitor
+			kept.Metadata = kube.ObjectMeta{Name: m.Metadata.Name, Namespace: m.Metadata.Namespace, Labels: m.Metadata.Labels}
+			kept.Spec.Selector, kept.Spec.NamespaceSelector = m.Spec.Selector, m.Spec.NamespaceSelector
+			s.OutsideServiceMonitors = append(s.OutsideServiceMonitors, kept)
+		}
+	}
+	for _, m := range pms {
+		if looksIn(m.Metadata.Namespace, m.Spec.NamespaceSelector) {
+			var kept kube.PodMonitor
+			kept.Metadata = kube.ObjectMeta{Name: m.Metadata.Name, Namespace: m.Metadata.Namespace, Labels: m.Metadata.Labels}
+			kept.Spec.Selector, kept.Spec.NamespaceSelector = m.Spec.Selector, m.Spec.NamespaceSelector
+			s.OutsidePodMonitors = append(s.OutsidePodMonitors, kept)
+		}
+	}
+	s.OutsideMonitorsRead = true
+	return nil
 }
 
 // notServed reports whether kubectl failed because the API server does not serve the resource at all: its CRD is

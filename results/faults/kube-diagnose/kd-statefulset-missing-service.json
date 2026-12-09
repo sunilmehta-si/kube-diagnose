@@ -4,7 +4,7 @@
   "namespaces": [
     "kd-statefulset-missing-service"
   ],
-  "collectedAt": "2026-12-08 08:45 UTC",
+  "collectedAt": "2026-12-09 07:30 UTC",
   "findings": [
     {
       "rule": "KD182",

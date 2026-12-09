@@ -1,0 +1,17 @@
+{
+  "namespace": "kd-prom-alertmanager-missing",
+  "description": "Prometheus team is told to send its alerts to Service alertmanager-main of its own namespace, port web, and the namespace has no such Service, so the alerts its rules fire reach no Alertmanager and nobody is paged.",
+  "rule": "KD524",
+  "object": "Prometheus/team",
+  "keywords": [
+    [
+      "alertmanager-main"
+    ],
+    [
+      "Service"
+    ],
+    [
+      "alert"
+    ]
+  ]
+}

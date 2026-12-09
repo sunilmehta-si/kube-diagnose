@@ -70,7 +70,7 @@ The second line it prints is the report, as the model would get it: KD112, a liv
 | `-n`, `--namespace` | The namespace `diagnose` reads when the model names none (default: the kubectl context's). |
 | `-A`, `--all-namespaces` | Read every namespace when the model names none. |
 | `--context` | The kubectl context every call uses. |
-| `--allow-namespaces` | The only namespaces the model may read, comma-separated. Others, and every namespace at once, are refused, and the tool's description tells the model the list. Without `-n`, the first listed is the default. |
+| `--allow-namespaces` | The only namespaces the model may read, comma-separated. Others, and every namespace at once, are refused, and the tool's description tells the model the list. Without `-n`, the first listed is the default. What a read of one namespace takes from outside it is unchanged: the cluster's own objects (nodes, namespaces' names and labels and the like) and, where the Prometheus Operator runs, the Prometheus objects' selectors, what RBAC grants their ServiceAccounts, and the selectors of monitors elsewhere that look into the namespace. |
 | `--redact` | Replace names, images and IP addresses with pseudonyms and drop logs before a report leaves the server, as `record --redact` does, for a model you do not want to show your cluster's names. The tool's description tells the model the names are not real. |
 | `--snapshot` | Serve a recording (`kube-diagnose record`) instead of a cluster; no kubectl runs. A call that names one of its namespaces gets the findings about that namespace. |
 | `--kubectl` | The absolute path of kubectl. |

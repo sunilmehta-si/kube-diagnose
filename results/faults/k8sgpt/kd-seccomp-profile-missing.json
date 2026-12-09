@@ -14,11 +14,11 @@
           "Sensitive": [
             {
               "Unmasked": "kd-seccomp-profile-missing",
-              "Masked": "NXl1eChudDgiOnw/ckkpK1BhNCR7XnlyLE0="
+              "Masked": "UFg8ZVRiWkxzIjJfUlcvZ2Z0Z2ZvOjUlUmE="
             },
             {
               "Unmasked": "api",
-              "Masked": "NXtF"
+              "Masked": "M2tN"
             }
           ]
         },
@@ -28,11 +28,11 @@
           "Sensitive": [
             {
               "Unmasked": "kd-seccomp-profile-missing",
-              "Masked": "Vm57RjVvemJiajYpZHBNWkAweHEvRkEyOFU="
+              "Masked": "LzVXZHNLdXN2TzpKVkFxb3V5bUI4W0JhR2g="
             },
             {
               "Unmasked": "api",
-              "Masked": "YVR8"
+              "Masked": "VTlJ"
             }
           ]
         }
@@ -42,7 +42,7 @@
     },
     {
       "kind": "Pod",
-      "name": "kd-seccomp-profile-missing/api-69c86f6c44-x7bjt",
+      "name": "kd-seccomp-profile-missing/api-69c86f6c44-4jq9h",
       "error": [
         {
           "Text": "failed to create containerd container: cannot load seccomp profile \"/var/lib/kubelet/seccomp/profiles/kd-hardened.json\": open /var/lib/kubelet/seccomp/profiles/kd-hardened.json: no such file or directory",

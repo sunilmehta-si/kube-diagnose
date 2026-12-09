@@ -14,11 +14,11 @@
           "Sensitive": [
             {
               "Unmasked": "kd-runtimeclass-handler-missing",
-              "Masked": "b0FBZmd5ZUphN01pVVJya0ReWyVKZS9MckRhPDNDYg=="
+              "Masked": "blhyR3oxeUlNVWM3MlhWMiRKImkxd2ZVRl9rXzxtXg=="
             },
             {
               "Unmasked": "infer",
-              "Masked": "Q0UmZzA="
+              "Masked": "MVJUJEA="
             }
           ]
         },
@@ -28,11 +28,11 @@
           "Sensitive": [
             {
               "Unmasked": "kd-runtimeclass-handler-missing",
-              "Masked": "OS9HcF5ZJCUwPjpLd1poTG9RYyJlQS1MWCN0TDlOcA=="
+              "Masked": "aTVyVTk3NlBXN1ojSmVvUU0jKGc/LHdDNmo5eE1wWg=="
             },
             {
               "Unmasked": "infer",
-              "Masked": "aiZ9XmY="
+              "Masked": "SGolTCQ="
             }
           ]
         }
@@ -42,10 +42,10 @@
     },
     {
       "kind": "Pod",
-      "name": "kd-runtimeclass-handler-missing/infer-59c655c685-2h54l",
+      "name": "kd-runtimeclass-handler-missing/infer-59c655c685-vdbh6",
       "error": [
         {
-          "Text": "(combined from similar events): Failed to create pod sandbox: rpc error: code = Unknown desc = unable to get OCI runtime for sandbox \"59176d12ce5c66abe3ca911bd93f5fa0901b97a12cbff19ca3bc507daebd81b9\": no runtime for \"nvidia\" is configured",
+          "Text": "(combined from similar events): Failed to create pod sandbox: rpc error: code = Unknown desc = unable to get OCI runtime for sandbox \"786e8cf1febe192bcac2031ea8a122f1df36e8275d459524a9892087b583290b\": no runtime for \"nvidia\" is configured",
           "KubernetesDoc": "",
           "Sensitive": []
         }

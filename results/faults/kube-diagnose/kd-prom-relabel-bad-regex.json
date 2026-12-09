@@ -1,0 +1,48 @@
+{
+  "context": "kind-kd-faults",
+  "serverVersion": "v1.37.0",
+  "namespaces": [
+    "kd-prom-relabel-bad-regex"
+  ],
+  "collectedAt": "2026-12-09 07:26 UTC",
+  "findings": [
+    {
+      "rule": "KD527",
+      "title": "The operator rejected the monitor",
+      "severity": "warning",
+      "object": {
+        "kind": "ServiceMonitor",
+        "namespace": "kd-prom-relabel-bad-regex",
+        "name": "web"
+      },
+      "cause": "ServiceMonitor web has a relabelling step whose regex does not compile: endpoints[0].metricRelabelings[0] is web_(debug|trace_.*, and Prometheus's regex engine says missing closing ). The operator rejects a ServiceMonitor it cannot turn into valid configuration and leaves all of it out, so nothing it selects is scraped",
+      "evidence": [
+        {
+          "object": {
+            "kind": "ServiceMonitor",
+            "namespace": "kd-prom-relabel-bad-regex",
+            "name": "web"
+          },
+          "what": "endpoints[0].metricRelabelings[0].regex is web_(debug|trace_.*",
+          "command": "kubectl get servicemonitor web -n kd-prom-relabel-bad-regex -o jsonpath='{.spec.endpoints[*]}'"
+        },
+        {
+          "object": {
+            "kind": "ServiceMonitor",
+            "namespace": "kd-prom-relabel-bad-regex",
+            "name": "web"
+          },
+          "what": "the operator's event: \"kd-prom-relabel-bad-regex/web\" was rejected due to invalid configuration: endpoints[0]: metricRelabelConfigs: [0]: invalid regex web_(debug|trace_.* for relabel configuration: error parsing regexp: missing closing ): `^(?s:web_(debug|trace_.*)$`",
+          "command": "kubectl get events -n kd-prom-relabel-bad-regex --field-selector involvedObject.name=web,reason=InvalidConfiguration"
+        }
+      ],
+      "fix": "Close the group in the regex at endpoints[0].metricRelabelings[0] (a ) is missing), or escape the ( with a backslash if it is meant literally."
+    }
+  ],
+  "checked": {
+    "pods": 1,
+    "services": 1,
+    "persistentVolumeClaims": 0,
+    "nodes": 1
+  }
+}

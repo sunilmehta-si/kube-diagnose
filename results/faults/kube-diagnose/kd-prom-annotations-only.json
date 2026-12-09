@@ -1,0 +1,48 @@
+{
+  "context": "kind-kd-faults",
+  "serverVersion": "v1.37.0",
+  "namespaces": [
+    "kd-prom-annotations-only"
+  ],
+  "collectedAt": "2026-12-09 07:25 UTC",
+  "findings": [
+    {
+      "rule": "KD526",
+      "title": "Pods ask by annotation for a scrape the operator's Prometheus does not make",
+      "severity": "info",
+      "object": {
+        "kind": "Deployment",
+        "namespace": "kd-prom-annotations-only",
+        "name": "web"
+      },
+      "cause": "the pods of Deployment web ask to be scraped by annotation (prometheus.io/scrape: \"true\", port 8080), which a Prometheus reads only if its configuration has a job written for the annotations. The cluster's 3 Prometheus objects (Prometheus k8s of namespace monitoring among them) are run by the Prometheus Operator, which builds the scrape configuration from ServiceMonitors and PodMonitors and reads no annotations, and no ServiceMonitor or PodMonitor selects these pods, so unless another collector reads the annotations, their metrics are not collected",
+      "evidence": [
+        {
+          "object": {
+            "kind": "Pod",
+            "namespace": "kd-prom-annotations-only",
+            "name": "web-85566cdd57-ts9bk"
+          },
+          "what": "pod web-85566cdd57-ts9bk is annotated prometheus.io/scrape: \"true\", port 8080",
+          "command": "kubectl get pod web-85566cdd57-ts9bk -n kd-prom-annotations-only -o jsonpath='{.metadata.annotations}'"
+        },
+        {
+          "object": {
+            "kind": "Prometheus",
+            "namespace": "monitoring",
+            "name": "k8s"
+          },
+          "what": "Prometheus k8s of namespace monitoring is run by the operator and scrapes what the monitors it selects name",
+          "command": "kubectl get prometheus k8s -n monitoring -o jsonpath='{.spec.additionalScrapeConfigs}{.spec.scrapeConfigSelector}'"
+        }
+      ],
+      "fix": "Create a PodMonitor in namespace kd-prom-annotations-only, labelled release=kd as Prometheus k8s asks, that selects the pods (matchLabels: app=web) and names the metrics port by the name the container gives it (the containers declare metrics (8080)). Where a chart made the workload, it usually has a value that creates the monitor (serviceMonitor.enabled or podMonitor.enabled). The annotations can stay; this Prometheus ignores them."
+    }
+  ],
+  "checked": {
+    "pods": 1,
+    "services": 1,
+    "persistentVolumeClaims": 0,
+    "nodes": 1
+  }
+}

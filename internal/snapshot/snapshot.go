@@ -74,6 +74,27 @@ type Snapshot struct {
 	ScaledJobs                    []kube.ScaledJob             `json:"scaledJobs,omitempty"`
 	TriggerAuthentications        []kube.TriggerAuthentication `json:"triggerAuthentications,omitempty"`
 	ClusterTriggerAuthentications []kube.TriggerAuthentication `json:"clusterTriggerAuthentications,omitempty"`
+	// The Prometheus Operator's objects. MonitoringAPI is "served" when the cluster serves them, "absent" when it
+	// does not, and empty when that is not known (snapshots recorded before 0.27.0). The monitors and rules are those
+	// of the namespaces asked for. MonitoringWide says the Prometheus objects of every namespace were read, not
+	// only those of the namespaces asked for: then a monitor that no Prometheus selects is known to be selected by
+	// none.
+	MonitoringAPI   string                `json:"monitoringAPI,omitempty"`
+	MonitoringWide  bool                  `json:"monitoringWide,omitempty"`
+	Prometheuses    []kube.Prometheus     `json:"prometheuses,omitempty"`
+	ServiceMonitors []kube.ServiceMonitor `json:"serviceMonitors,omitempty"`
+	PodMonitors     []kube.PodMonitor     `json:"podMonitors,omitempty"`
+	PrometheusRules []kube.PrometheusRule `json:"prometheusRules,omitempty"`
+	// OutsideServiceMonitors and OutsidePodMonitors are the monitors of namespaces that were not read which look
+	// into the ones that were (namespaceSelector any, or naming one), by name, labels, selector and where they
+	// look. They are read only when pods ask by annotation to be scraped and it must be known whether a monitor
+	// anywhere selects them; OutsideMonitorsRead says that the read was made.
+	OutsideServiceMonitors []kube.ServiceMonitor `json:"outsideServiceMonitors,omitempty"`
+	OutsidePodMonitors     []kube.PodMonitor     `json:"outsidePodMonitors,omitempty"`
+	OutsideMonitorsRead    bool                  `json:"outsideMonitorsRead,omitempty"`
+	// PrometheusAccess is what RBAC grants the Prometheus objects' ServiceAccounts across the cluster; nil when it
+	// was not read (no Prometheus, no monitor to judge, or the ClusterRoleBindings may not be listed).
+	PrometheusAccess *kube.ClusterAccess `json:"prometheusAccess,omitempty"`
 	// BackendTLSPolicies: empty in snapshots recorded before 0.17.0.
 	BackendTLSPolicies []kube.BackendTLSPolicy `json:"backendTLSPolicies,omitempty"`
 	// cert-manager's and External Secrets Operator's objects: empty when the cluster does not serve them, and in

@@ -4,46 +4,46 @@
   "namespaces": [
     "kd-npm-no-package-json"
   ],
-  "collectedAt": "2026-12-08 08:40 UTC",
+  "collectedAt": "2026-12-09 07:24 UTC",
   "findings": [
     {
       "rule": "KD466",
       "title": "Package manager finds no package.json or script to run",
-      "severity": "warning",
+      "severity": "critical",
       "object": {
         "kind": "Deployment",
         "namespace": "kd-npm-no-package-json",
         "name": "web"
       },
-      "cause": "container web exits because its package manager looks for package.json in /, its working directory, and there is none: the container sets no workingDir and the image's WORKDIR is not where the app is; the container runs \"npm start\"; its log says: \"npm error enoent Could not read package.json: Error: ENOENT: no such file or directory, open '/package.json'\"; Deployment web has 1 of 1 replicas ready",
+      "cause": "container web exits because its package manager looks for package.json in /, its working directory, and there is none: the container sets no workingDir and the image's WORKDIR is not where the app is; the container runs \"npm start\"; its log says: \"npm error enoent Could not read package.json: Error: ENOENT: no such file or directory, open '/package.json'\"; Deployment web has 0 of 1 replicas ready",
       "evidence": [
         {
           "object": {
             "kind": "Pod",
             "namespace": "kd-npm-no-package-json",
-            "name": "web-664cc94fd5-nq62m"
+            "name": "web-664cc94fd5-76sxp"
           },
           "what": "container web exited with code 254 (Error), restarted 7 times",
-          "command": "kubectl get pod web-664cc94fd5-nq62m -n kd-npm-no-package-json -o jsonpath='{.status.containerStatuses[?(@.name==\"web\")].lastState.terminated}'"
+          "command": "kubectl get pod web-664cc94fd5-76sxp -n kd-npm-no-package-json -o jsonpath='{.status.containerStatuses[?(@.name==\"web\")].state.terminated}'"
         },
         {
           "object": {
             "kind": "Pod",
             "namespace": "kd-npm-no-package-json",
-            "name": "web-664cc94fd5-nq62m"
+            "name": "web-664cc94fd5-76sxp"
           },
           "what": "last lines of container web's log (current run)",
-          "detail": "npm error path /package.json\nnpm error errno -2\nnpm error enoent Could not read package.json: Error: ENOENT: no such file or directory, open '/package.json'\nnpm error enoent This is related to npm not being able to find a file.\nnpm error enoent\nnpm error A complete log of this run can be found in: /root/.npm/_logs/2026-12-08T08_40_29_532Z-debug-0.log",
-          "command": "kubectl logs web-664cc94fd5-nq62m -n kd-npm-no-package-json -c web --tail=20"
+          "detail": "npm error path /package.json\nnpm error errno -2\nnpm error enoent Could not read package.json: Error: ENOENT: no such file or directory, open '/package.json'\nnpm error enoent This is related to npm not being able to find a file.\nnpm error enoent\nnpm error A complete log of this run can be found in: /root/.npm/_logs/2026-12-09T07_23_26_615Z-debug-0.log",
+          "command": "kubectl logs web-664cc94fd5-76sxp -n kd-npm-no-package-json -c web --tail=20"
         },
         {
           "object": {
             "kind": "Pod",
             "namespace": "kd-npm-no-package-json",
-            "name": "web-664cc94fd5-nq62m"
+            "name": "web-664cc94fd5-76sxp"
           },
           "what": "container web's variables and where they come from",
-          "command": "kubectl get pod web-664cc94fd5-nq62m -n kd-npm-no-package-json -o jsonpath='{.spec.containers[?(@.name==\"web\")].env}'"
+          "command": "kubectl get pod web-664cc94fd5-76sxp -n kd-npm-no-package-json -o jsonpath='{.spec.containers[?(@.name==\"web\")].env}'"
         }
       ],
       "fix": "Set workingDir to the directory the image keeps the app in (the Dockerfile's WORKDIR, where package.json is), or run node on the app's entry file by its full path.",
@@ -51,7 +51,7 @@
         {
           "kind": "Pod",
           "namespace": "kd-npm-no-package-json",
-          "name": "web-664cc94fd5-nq62m"
+          "name": "web-664cc94fd5-76sxp"
         }
       ]
     }

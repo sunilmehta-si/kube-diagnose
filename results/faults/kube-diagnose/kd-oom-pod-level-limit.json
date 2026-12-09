@@ -4,7 +4,7 @@
   "namespaces": [
     "kd-oom-pod-level-limit"
   ],
-  "collectedAt": "2026-12-08 08:40 UTC",
+  "collectedAt": "2026-12-09 07:24 UTC",
   "findings": [
     {
       "rule": "KD111",
@@ -21,19 +21,19 @@
           "object": {
             "kind": "Pod",
             "namespace": "kd-oom-pod-level-limit",
-            "name": "indexer-695d56ddf9-jqd6d"
+            "name": "indexer-695d56ddf9-nm2p7"
           },
           "what": "container indexer exited with code 137 (OOMKilled), restarted 7 times",
-          "command": "kubectl get pod indexer-695d56ddf9-jqd6d -n kd-oom-pod-level-limit -o jsonpath='{.status.containerStatuses[?(@.name==\"indexer\")].state.terminated}'"
+          "command": "kubectl get pod indexer-695d56ddf9-nm2p7 -n kd-oom-pod-level-limit -o jsonpath='{.status.containerStatuses[?(@.name==\"indexer\")].lastState.terminated}'"
         },
         {
           "object": {
             "kind": "Pod",
             "namespace": "kd-oom-pod-level-limit",
-            "name": "indexer-695d56ddf9-jqd6d"
+            "name": "indexer-695d56ddf9-nm2p7"
           },
           "what": "the pod has memory limit 64Mi, and container indexer has none",
-          "command": "kubectl get pod indexer-695d56ddf9-jqd6d -n kd-oom-pod-level-limit -o jsonpath='{.spec.resources}{\" \"}{.spec.containers[?(@.name==\"indexer\")].resources}'"
+          "command": "kubectl get pod indexer-695d56ddf9-nm2p7 -n kd-oom-pod-level-limit -o jsonpath='{.spec.resources}{\" \"}{.spec.containers[?(@.name==\"indexer\")].resources}'"
         }
       ],
       "fix": "Raise the pod-level memory limit (spec.resources.limits.memory, now 64Mi) to what all the pod's containers use together at peak, or give indexer a limit of its own inside it so that one container's growth is told apart.",
@@ -41,7 +41,7 @@
         {
           "kind": "Pod",
           "namespace": "kd-oom-pod-level-limit",
-          "name": "indexer-695d56ddf9-jqd6d"
+          "name": "indexer-695d56ddf9-nm2p7"
         }
       ]
     }

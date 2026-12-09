@@ -5,32 +5,6 @@
   "problems": 3,
   "results": [
     {
-      "kind": "Pod",
-      "name": "kd-job-backoff/report-48ztb",
-      "error": [
-        {
-          "Text": "the termination reason is Error exitCode=3 container=report pod=report-48ztb",
-          "KubernetesDoc": "",
-          "Sensitive": []
-        }
-      ],
-      "details": "",
-      "parentObject": ""
-    },
-    {
-      "kind": "Pod",
-      "name": "kd-job-backoff/report-cccnp",
-      "error": [
-        {
-          "Text": "the termination reason is Error exitCode=3 container=report pod=report-cccnp",
-          "KubernetesDoc": "",
-          "Sensitive": []
-        }
-      ],
-      "details": "",
-      "parentObject": ""
-    },
-    {
       "kind": "Job",
       "name": "kd-job-backoff/report",
       "error": [
@@ -40,13 +14,39 @@
           "Sensitive": [
             {
               "Unmasked": "kd-job-backoff",
-              "Masked": "LFlxMEtCKWN5d3BRZjU="
+              "Masked": "ZyltQi4mazMoLjdaeTY="
             },
             {
               "Unmasked": "report",
-              "Masked": "djlIbDVH"
+              "Masked": "KSYhNChY"
             }
           ]
+        }
+      ],
+      "details": "",
+      "parentObject": ""
+    },
+    {
+      "kind": "Pod",
+      "name": "kd-job-backoff/report-4ttnd",
+      "error": [
+        {
+          "Text": "the termination reason is Error exitCode=3 container=report pod=report-4ttnd",
+          "KubernetesDoc": "",
+          "Sensitive": []
+        }
+      ],
+      "details": "",
+      "parentObject": ""
+    },
+    {
+      "kind": "Pod",
+      "name": "kd-job-backoff/report-kh95q",
+      "error": [
+        {
+          "Text": "the termination reason is Error exitCode=3 container=report pod=report-kh95q",
+          "KubernetesDoc": "",
+          "Sensitive": []
         }
       ],
       "details": "",

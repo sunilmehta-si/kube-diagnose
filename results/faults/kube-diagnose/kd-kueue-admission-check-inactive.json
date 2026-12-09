@@ -4,7 +4,7 @@
   "namespaces": [
     "kd-kueue-admission-check-inactive"
   ],
-  "collectedAt": "2026-12-08 08:37 UTC",
+  "collectedAt": "2026-12-09 07:21 UTC",
   "findings": [
     {
       "rule": "KD473",
@@ -15,7 +15,7 @@
         "namespace": "kd-kueue-admission-check-inactive",
         "name": "train"
       },
-      "cause": "Job train has waited 10m0s for Kueue to admit it from LocalQueue budgeted, and its ClusterQueue kd-budgeted is inactive (AdmissionCheckInactive): a check it names is not active, and Kueue admits nothing through an inactive check: AdmissionCheck kd-budget-check, which controller kd.example.com/budget-controller answers, has no Active condition: no controller has taken it, so that controller is not running or not installed",
+      "cause": "Job train has waited 11m0s for Kueue to admit it from LocalQueue budgeted, and its ClusterQueue kd-budgeted is inactive (AdmissionCheckInactive): a check it names is not active, and Kueue admits nothing through an inactive check: AdmissionCheck kd-budget-check, which controller kd.example.com/budget-controller answers, has no Active condition: no controller has taken it, so that controller is not running or not installed",
       "evidence": [
         {
           "object": {
@@ -30,11 +30,11 @@
           "object": {
             "kind": "Workload",
             "namespace": "kd-kueue-admission-check-inactive",
-            "name": "job-train-74c26"
+            "name": "job-train-23c00"
           },
           "what": "Kueue's Workload for the Job has no quota reserved",
           "detail": "ClusterQueue kd-budgeted is inactive",
-          "command": "kubectl get workloads.kueue.x-k8s.io job-train-74c26 -n kd-kueue-admission-check-inactive -o jsonpath='{.status.conditions[?(@.type==\"QuotaReserved\")]}'"
+          "command": "kubectl get workloads.kueue.x-k8s.io job-train-23c00 -n kd-kueue-admission-check-inactive -o jsonpath='{.status.conditions[?(@.type==\"QuotaReserved\")]}'"
         },
         {
           "object": {

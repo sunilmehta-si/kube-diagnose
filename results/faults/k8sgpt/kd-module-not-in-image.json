@@ -14,11 +14,11 @@
           "Sensitive": [
             {
               "Unmasked": "kd-module-not-in-image",
-              "Masked": "dWg5ZjZSfVhhfHNdT29ZV2YjPilWfQ=="
+              "Masked": "R09lM01raC0mSFFjNFUjajZeanlOWg=="
             },
             {
               "Unmasked": "worker",
-              "Masked": "Ty1rUEJh"
+              "Masked": "OF1Jdmck"
             }
           ]
         }
@@ -28,10 +28,10 @@
     },
     {
       "kind": "Pod",
-      "name": "kd-module-not-in-image/worker-df6b9fd56-4j7c2",
+      "name": "kd-module-not-in-image/worker-df6b9fd56-4w7tm",
       "error": [
         {
-          "Text": "the termination reason is Error exitCode=1 container=worker pod=worker-df6b9fd56-4j7c2",
+          "Text": "the termination reason is Error exitCode=1 container=worker pod=worker-df6b9fd56-4w7tm",
           "KubernetesDoc": "",
           "Sensitive": []
         }

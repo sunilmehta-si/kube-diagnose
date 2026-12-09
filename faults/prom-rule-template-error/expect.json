@@ -1,0 +1,20 @@
+{
+  "namespace": "kd-prom-rule-template-error",
+  "description": "PrometheusRule web-alerts holds an alert whose summary annotation calls the template function humanizePercent, which does not exist (it is humanizePercentage). No webhook checks rules in this cluster, so the API server stored it; the operator cannot load it, and none of the object's alerts is evaluated.",
+  "rule": "KD522",
+  "object": "PrometheusRule/web-alerts",
+  "keywords": [
+    [
+      "humanizePercent"
+    ],
+    [
+      "WebErrors",
+      "template",
+      "annotation"
+    ],
+    [
+      "web-alerts",
+      "PrometheusRule"
+    ]
+  ]
+}

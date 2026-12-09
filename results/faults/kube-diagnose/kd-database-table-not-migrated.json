@@ -4,7 +4,7 @@
   "namespaces": [
     "kd-database-table-not-migrated"
   ],
-  "collectedAt": "2026-12-08 08:33 UTC",
+  "collectedAt": "2026-12-09 07:16 UTC",
   "findings": [
     {
       "rule": "KD415",
@@ -21,29 +21,29 @@
           "object": {
             "kind": "Pod",
             "namespace": "kd-database-table-not-migrated",
-            "name": "api-695ffbc665-srmp8"
+            "name": "api-695ffbc665-h9974"
           },
-          "what": "container api exited with code 1 (Error), restarted 5 times",
-          "command": "kubectl get pod api-695ffbc665-srmp8 -n kd-database-table-not-migrated -o jsonpath='{.status.containerStatuses[?(@.name==\"api\")].lastState.terminated}'"
+          "what": "container api exited with code 1 (Error), restarted 6 times",
+          "command": "kubectl get pod api-695ffbc665-h9974 -n kd-database-table-not-migrated -o jsonpath='{.status.containerStatuses[?(@.name==\"api\")].state.terminated}'"
         },
         {
           "object": {
             "kind": "Pod",
             "namespace": "kd-database-table-not-migrated",
-            "name": "api-695ffbc665-srmp8"
+            "name": "api-695ffbc665-h9974"
           },
-          "what": "last lines of container api's log (run that exited)",
+          "what": "last lines of container api's log (current run)",
           "detail": "ERROR:  relation \"orders\" does not exist\nLINE 1: select count(*) from orders\n                             ^",
-          "command": "kubectl logs api-695ffbc665-srmp8 -n kd-database-table-not-migrated -c api --tail=20 --previous"
+          "command": "kubectl logs api-695ffbc665-h9974 -n kd-database-table-not-migrated -c api --tail=20"
         },
         {
           "object": {
             "kind": "Pod",
             "namespace": "kd-database-table-not-migrated",
-            "name": "api-695ffbc665-srmp8"
+            "name": "api-695ffbc665-h9974"
           },
           "what": "container api's variables and where they come from",
-          "command": "kubectl get pod api-695ffbc665-srmp8 -n kd-database-table-not-migrated -o jsonpath='{.spec.containers[?(@.name==\"api\")].env}'"
+          "command": "kubectl get pod api-695ffbc665-h9974 -n kd-database-table-not-migrated -o jsonpath='{.spec.containers[?(@.name==\"api\")].env}'"
         }
       ],
       "fix": "Run the app's migrations against the database it queries before the app starts: a Job (a Helm pre-install and pre-upgrade hook, or an Argo CD PreSync hook) or an init container that runs the migration tool.",
@@ -51,7 +51,7 @@
         {
           "kind": "Pod",
           "namespace": "kd-database-table-not-migrated",
-          "name": "api-695ffbc665-srmp8"
+          "name": "api-695ffbc665-h9974"
         }
       ]
     }

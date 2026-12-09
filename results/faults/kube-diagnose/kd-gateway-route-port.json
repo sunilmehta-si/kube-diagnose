@@ -4,7 +4,7 @@
   "namespaces": [
     "kd-gateway-route-port"
   ],
-  "collectedAt": "2026-12-08 08:34 UTC",
+  "collectedAt": "2026-12-09 07:18 UTC",
   "findings": [
     {
       "rule": "KD363",

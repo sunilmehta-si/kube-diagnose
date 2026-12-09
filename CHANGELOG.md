@@ -1,6 +1,143 @@
 # Changelog
 
-## [Unreleased]
+## [0.27.0] - 2026-12-09
+
+- The fault suite's committed run (48249288356): kube-diagnose names the root cause in its first finding, with the
+  exact rule and object, for 379 of 381 faults and raises no false alarm; k8sgpt v0.4.41 names 36, 8 of them first.
+  The two misses are the MongoDB scenarios, whose server refuses the runner's kernel (KD446). Of the 25 Prometheus
+  Operator scenarios kube-diagnose names 25 and k8sgpt none.
+
+### Added
+- Where the cluster serves the Prometheus Operator's API, the collector also reads the namespace's ServiceMonitors,
+  PodMonitors and PrometheusRules, and the Prometheus objects of every namespace: a Prometheus picks up monitors from
+  other namespaces by label, so what decides whether an app is scraped lives outside the app's namespace. Of each
+  Prometheus only the name, the namespace and the spec and conditions are kept. A cluster without the operator costs
+  one read and is no gap; a user who may not list the Prometheus objects of every namespace gets those of the
+  namespace asked for, and the report says the others were not read.
+- `record --redact` renames them like the rest: the Prometheus objects, monitors and rules, the ServiceAccount,
+  scrape classes, Alertmanagers, Secrets and ConfigMaps they name, and a rule's groups, alerts and recorded series;
+  the names quoted inside a rule's expression change with them.
+
+- Where there are ServiceMonitors or PodMonitors to judge, or pods that ask by annotation to be scraped, the collector reads what RBAC grants the ServiceAccounts
+  the Prometheus objects run as: the ClusterRoleBindings that name them (or a group every ServiceAccount is in) and
+  the rules of the ClusterRoles those bindings, and the namespace's RoleBindings, grant them. Bindings that name
+  anyone else are not kept, and `--redact` renames the bindings, roles and accounts.
+- Where pods ask to be scraped by annotation and the cluster's Prometheus is run by the operator, the collector
+  reads the ServiceMonitors and PodMonitors of the other namespaces that look into the one diagnosed (a monitor may
+  sit beside its Prometheus and look everywhere), keeping each one's name, labels, selector and where it looks.
+- Why an app is not scraped. Where the cluster runs the Prometheus Operator, nothing fails loudly: a Prometheus
+  picks up monitors by label and by namespace, a monitor picks Services or pods by label and a port by name, and a
+  link that does not match leaves the app out of Prometheus's configuration with no error on any object. Each
+  ServiceMonitor and PodMonitor that scrapes nothing gets a finding that names the link:
+  - a ServiceMonitor or PodMonitor whose labels no Prometheus selects, with the Prometheus that takes monitors from
+    its namespace, the labels that Prometheus asks for and the command that adds them (KD510);
+  - a ServiceMonitor or PodMonitor in a namespace no Prometheus takes monitors from, with the label the namespace
+    lacks, or that the Prometheus has no namespace selector and so looks only in its own (KD511);
+  - a ServiceMonitor whose selector matches no Service where it looks, with the Service that was meant (the one in
+    front of the pods that carry the selector's labels, or the nearest by its own labels) and the label to add
+    (KD512);
+  - a ServiceMonitor or PodMonitor whose namespaceSelector names other namespaces and so no longer looks in its own,
+    where the Service or pods it matches are (KD513);
+  - a ServiceMonitor endpoint that names a port its Service does not have: the port's number where its name goes, the
+    container's name for the port where the Service has another, a Service whose port has no name, or a misspelling
+    (KD514);
+  - a PodMonitor whose selector matches no pod, with the pods that were meant and the labels they do carry (KD515);
+  - a PodMonitor endpoint that names a port no container of its pods declares, which Prometheus needs although the
+    app listens without it (KD516);
+  - a monitor endpoint whose basic-auth, token, OAuth2 or TLS reference names a Secret or ConfigMap the namespace
+    lacks, or a key it lacks, which makes the operator drop the whole monitor (KD517);
+  - a monitor that names a scrape class the Prometheus which selects it does not define (KD525);
+  - a monitor the operator rejected: a relabelling regex that does not compile, found from the monitor itself with
+    the engine's error, or any other reason in the operator's own words from its event (KD527);
+  - a monitor that a Prometheus picks up but cannot follow, because the Prometheus's ServiceAccount may not list and
+    watch Services, Endpoints or pods in the namespace, with the Role that falls short or the two commands that grant
+    it (KD518);
+  - a monitor whose targets sit behind a NetworkPolicy that admits nothing from Prometheus's namespace on the scrape
+    port, with the ingress rule to add (KD519);
+
+- Why an alert never fires. A PrometheusRule is picked up by label and namespace like a monitor, and one that no
+  Prometheus loads is never evaluated, which nobody learns until the alert was needed:
+  - a PrometheusRule whose labels no Prometheus selects, with the alerts that are therefore never evaluated and the
+    command that adds the label (KD520);
+  - a PrometheusRule in a namespace no Prometheus loads rules from, with the label the namespace lacks (KD521);
+  - a PrometheusRule the operator rejects whole for one rule, with the rule and the mistake it only calls "invalid
+    rule": an unclosed bracket or quote, a template function that does not exist, a rule that is both or neither
+    alert and record (KD522);
+
+- A rejection is also read from the object's own status where the operator keeps one (status.bindings, with an
+  Accepted condition for each Prometheus that selects the object, as the v0.95 CRDs define it): unlike the
+  operator's event it stays as long as the fault does.
+- The Prometheus objects of the namespaces read, and the workloads they should scrape, get findings of their own:
+  - a Prometheus the operator cannot build the configuration of, which has no pods at all when new and silently keeps
+    its old configuration otherwise, with the Secret its spec names that is missing (KD523);
+  - a Prometheus told to send its alerts to a Service that does not exist, or to a port the Service lacks, so that
+    its alerts fire and reach nobody (KD524);
+  - pods that ask to be scraped by the prometheus.io/scrape annotation where the operator-run Prometheus reads none
+    and no monitor selects them, with the PodMonitor to create (KD526);
+
+### Fixed
+- `--redact` left the names of PrometheusRules, and of the namespaces they are in, in the keys of the ConfigMap the
+  operator writes a Prometheus's rule files to (`<namespace>-<name>-<uid>.yaml`): rules of namespaces the snapshot
+  does not otherwise hold, when the namespace recorded is the Prometheus's. Such a key is now renamed whole.
+- `--redact` renamed "default" wherever it is written, because namespace default carries its name as a label value,
+  and not where it is meant without being written: a RoleBinding for ServiceAccount default no longer named the
+  account of a Prometheus that sets no serviceAccountName, and the redacted snapshot got a finding (KD518) the
+  original does not have. The names every cluster has are kept as label values too.
+- `--redact` replaced a name inside an extended resource where a message names it: with a label value nvidia somewhere
+  in the snapshot, the scheduler's "Insufficient nvidia.com/gpu" became a resource no node offers, while the pod's
+  request and the node's allocatable, whose keys are kept, still said nvidia.com/gpu, and the redacted snapshot
+  diagnosed a missing device plugin where the original says the resource is used up. The extended resources the
+  snapshot names as keys are kept whole in text.
+- `--redact` replaced an alerting rule's annotations whole, as it does other annotations, and its templated labels
+  with them, so a rule Prometheus refuses for its template (a function that does not exist, an action left open) was
+  no longer found at fault in the redacted snapshot. In a PrometheusRule the words between a template's actions and
+  the strings its actions quote become pseudonyms, and the actions keep their shape.
+
+### Fault suite
+- The suite's cluster runs the Prometheus Operator v0.95.2, from its release bundle, and through it one Prometheus
+  v3.16.0 in the namespace monitoring (`hack/faults-prometheus.yaml`), every image pinned by digest. The Prometheus
+  picks up monitors and rules labelled `release: kd` from namespaces labelled `monitoring: enabled`, and its
+  ServiceAccount is granted nothing cluster-wide: as with kube-prometheus, each namespace it scrapes brings a Role
+  that lets it find the Services and pods there. A default scrape class tells it to read a target that sends no
+  Content-Type as plain text, which the scenarios' busybox apps are, so that a target is down for its scenario's
+  reason only.
+- New scenarios, each named by no rule but its own:
+  - three ways a monitor is not picked up by the cluster's Prometheus: a ServiceMonitor without the label the
+    Prometheus selects (`prom-monitor-label-missing`), a PodMonitor with another release's label (`prom-podmonitor-
+    label-wrong`), and a ServiceMonitor in a namespace that lacks the label the Prometheus looks for (`prom-namespace-
+    not-labelled`);
+  - three ServiceMonitors that find no Service: one that selects by the pods' labels where the Service object has none
+    (`prom-selector-pod-labels`), one that asks for a label the Service lacks (`prom-selector-extra-label`), and one
+    copied with another namespace's matchNames (`prom-matchnames-stale`);
+  - three ServiceMonitor endpoints that name no port of the Service: the port's number (`prom-port-number`), the
+    container's name for the port (`prom-port-container-name`), and a name where the Service's port has none (`prom-
+    port-unnamed`);
+  - two PodMonitors that scrape nothing: a selector with the recommended label the pods do not carry (`prom-
+    podmonitor-selects-nothing`), and a port the container listens on and never declares (`prom-podmonitor-port-
+    undeclared`);
+  - four monitors the operator rejects and leaves out whole: basic auth from a Secret that does not exist (`prom-
+    basic-auth-secret-missing`), a bearer token under a key the Secret lacks (`prom-token-key-missing`), a scrape
+    class the Prometheus does not define (`prom-scrape-class-unknown`), and a relabelling regex with an unclosed group
+    (`prom-relabel-bad-regex`);
+  - three monitors that are picked up and still scrape nothing: a namespace where nothing lets Prometheus's
+    ServiceAccount list Services and pods (`prom-rbac-role-missing`), a Role that grants Services and pods but not
+    Endpoints (`prom-rbac-no-endpoints`), and a NetworkPolicy that admits the namespace's own pods and not Prometheus
+    (`prom-scrape-behind-policy`);
+  - four PrometheusRules that are never evaluated: one without the label the Prometheus selects (`prom-rule-label-
+    missing`), one in a namespace it loads no rules from (`prom-rule-namespace-not-labelled`), one with an unclosed
+    parenthesis in an expression (`prom-rule-bad-expression`), and one whose annotation calls a template function that
+    does not exist (`prom-rule-template-error`);
+  - two Prometheus objects of a team's own: one whose additionalScrapeConfigs names a Secret that does not exist, so
+    the operator never creates its pods (`prom-extra-config-secret-missing`), and one told to send its alerts to an
+    Alertmanager Service that is not there (`prom-alertmanager-missing`);
+  - pods that ask to be scraped with the prometheus.io/scrape annotations, which the operator's Prometheus does not
+    read (`prom-annotations-only`);
+- keda-source-namespace-missing reads from a Service of namespace observability: its fault is a namespace that does
+  not exist, and it named monitoring, which the suite's cluster has now that its Prometheus runs there (the first
+  full run scored it a miss: with the namespace there, what is missing is the Service, in a namespace not read). A
+  test holds every scenario of that kind to a namespace the suite does not make.
+- The workflow's limit is 90 minutes, not 60: the first full run with the operator landed on a slow runner and took
+  46, twice the usual, as one of 0.26.0's had.
 
 ## [0.26.1] - 2026-12-08
 

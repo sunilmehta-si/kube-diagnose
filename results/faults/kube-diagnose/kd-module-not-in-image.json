@@ -4,7 +4,7 @@
   "namespaces": [
     "kd-module-not-in-image"
   ],
-  "collectedAt": "2026-12-08 08:39 UTC",
+  "collectedAt": "2026-12-09 07:22 UTC",
   "findings": [
     {
       "rule": "KD401",
@@ -21,20 +21,20 @@
           "object": {
             "kind": "Pod",
             "namespace": "kd-module-not-in-image",
-            "name": "worker-df6b9fd56-4j7c2"
+            "name": "worker-df6b9fd56-4w7tm"
           },
           "what": "container worker exited with code 1 (Error), restarted 7 times",
-          "command": "kubectl get pod worker-df6b9fd56-4j7c2 -n kd-module-not-in-image -o jsonpath='{.status.containerStatuses[?(@.name==\"worker\")].state.terminated}'"
+          "command": "kubectl get pod worker-df6b9fd56-4w7tm -n kd-module-not-in-image -o jsonpath='{.status.containerStatuses[?(@.name==\"worker\")].state.terminated}'"
         },
         {
           "object": {
             "kind": "Pod",
             "namespace": "kd-module-not-in-image",
-            "name": "worker-df6b9fd56-4j7c2"
+            "name": "worker-df6b9fd56-4w7tm"
           },
           "what": "last lines of container worker's log (current run)",
           "detail": "Traceback (most recent call last):\n  File \"\u003cstring\u003e\", line 1, in \u003cmodule\u003e\n    import requests\nModuleNotFoundError: No module named 'requests'",
-          "command": "kubectl logs worker-df6b9fd56-4j7c2 -n kd-module-not-in-image -c worker --tail=20"
+          "command": "kubectl logs worker-df6b9fd56-4w7tm -n kd-module-not-in-image -c worker --tail=20"
         }
       ],
       "fix": "Install requests in the image (add it to the app's dependencies, requirements.txt, package.json, Gemfile or the build's classpath, and rebuild), then roll out the new image; a running pod cannot be given it.",
@@ -42,7 +42,7 @@
         {
           "kind": "Pod",
           "namespace": "kd-module-not-in-image",
-          "name": "worker-df6b9fd56-4j7c2"
+          "name": "worker-df6b9fd56-4w7tm"
         }
       ]
     }

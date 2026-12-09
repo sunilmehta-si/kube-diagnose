@@ -1,0 +1,19 @@
+{
+  "namespace": "kd-prom-podmonitor-port-undeclared",
+  "description": "PodMonitor worker scrapes the port named metrics, and Deployment worker's container declares no ports at all though it listens on 8080; Prometheus finds a pod's ports from what its containers declare, so it has no port of that name to scrape.",
+  "rule": "KD516",
+  "object": "PodMonitor/worker",
+  "keywords": [
+    [
+      "metrics"
+    ],
+    [
+      "declare"
+    ],
+    [
+      "8080",
+      "containerPort",
+      "ports"
+    ]
+  ]
+}

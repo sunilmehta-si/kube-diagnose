@@ -8,7 +8,7 @@ that shows it to you. It never changes anything: every kubectl command it runs i
 
 ```text
 $ kubectl diagnose -n kd-liveness-wrong-port
-kube-diagnose · context kind-kd-faults · namespace kd-liveness-wrong-port · 2026-12-08 08:38 UTC
+kube-diagnose · context kind-kd-faults · namespace kd-liveness-wrong-port · 2026-12-09 07:22 UTC
 1 problem: 1 critical.
 
 1. CRITICAL  Liveness probe kills the container  KD112
@@ -17,15 +17,15 @@ kube-diagnose · context kind-kd-faults · namespace kd-liveness-wrong-port · 2
           port 8080), so the kubelet restarts it (7 restarts); Deployment web has 0 of 1 replicas
           ready
    Evidence:
-     [1] Pod kd-liveness-wrong-port/web-67fbcb44db-c7xr4: event Unhealthy (8 times)
-         │ Liveness probe failed: Get "http://10.244.0.174:9090/": dial tcp 10.244.0.174:9090: connect: connection refused
-         $ kubectl get events -n kd-liveness-wrong-port --field-selector involvedObject.kind=Pod,involvedObject.name=web-67fbcb44db-c7xr4
-     [2] Pod kd-liveness-wrong-port/web-67fbcb44db-c7xr4: event Killing (6 times)
+     [1] Pod kd-liveness-wrong-port/web-67fbcb44db-5s6n9: event Unhealthy (8 times)
+         │ Liveness probe failed: Get "http://10.244.0.180:9090/": dial tcp 10.244.0.180:9090: connect: connection refused
+         $ kubectl get events -n kd-liveness-wrong-port --field-selector involvedObject.kind=Pod,involvedObject.name=web-67fbcb44db-5s6n9
+     [2] Pod kd-liveness-wrong-port/web-67fbcb44db-5s6n9: event Killing (6 times)
          │ Container web failed liveness probe, will be restarted
-         $ kubectl get events -n kd-liveness-wrong-port --field-selector involvedObject.kind=Pod,involvedObject.name=web-67fbcb44db-c7xr4
+         $ kubectl get events -n kd-liveness-wrong-port --field-selector involvedObject.kind=Pod,involvedObject.name=web-67fbcb44db-5s6n9
    Fix: Point the probe at a port and path the app serves, or give it a startupProbe or longer
         initialDelaySeconds if it starts slowly.
-   Affects: Pod web-67fbcb44db-c7xr4
+   Affects: Pod web-67fbcb44db-5s6n9
 ```
 
 That is a real run: the [fault suite](#the-fault-suite)'s recording of a Deployment whose liveness probe checks the
@@ -49,10 +49,10 @@ wrong port, on kind ([`testdata/faults`](testdata/faults)). A test keeps this bl
   that refuses anything but `get`, `logs`, `version` and two `config` reads, and the tests hold every command the
   tool prints as evidence to the same allowlist. Secrets are read as key names only, through a kubectl template, so
   their values never reach the process.
-- **Measured against real broken clusters.** The [fault suite](#the-fault-suite) breaks a kind cluster in 356 ways on
+- **Measured against real broken clusters.** The [fault suite](#the-fault-suite) breaks a kind cluster in 381 ways on
   every push and scores kube-diagnose, k8sgpt and HolmesGPT by the same test.
 
-It knows 377 rules ([docs/rules.md](docs/rules.md)): images that do not exist, cannot be pulled, are rate-limited, have
+It knows 395 rules ([docs/rules.md](docs/rules.md)): images that do not exist, cannot be pulled, are rate-limited, have
 no build for the node's platform or are not on the node with pull policy Never, pull secrets that are missing (one a ServiceAccount adds to every pod among them) or of
 the wrong type, images named for registry localhost, which on a node is the node itself, commands written as one string, a flag and its value written as one argument, flags written under command
 where args is meant, scripts whose interpreter the image does not have or that were saved with Windows line endings,
@@ -220,6 +220,19 @@ runs on its fallback is said to. A workload that KEDA holds at zero, or that was
 container of the namespace calls its Service and is refused, in place of the caller's own finding: no call wakes a
 workload that KEDA scales on something else.
 
+Where the cluster runs the Prometheus Operator, an app that is not scraped gets a finding that names the link that
+breaks, since none of them fails loudly: a ServiceMonitor or PodMonitor whose labels no Prometheus selects, or whose
+namespace none looks in; a monitor that selects no Service or no pod (by the pods' labels where the Service's own
+count, or with a namespace list that leaves out its own namespace); an endpoint that names a port the Service or the
+container does not have, the port's number where its name goes above all; a Secret or key the endpoint signs in with
+that is not there, a scrape class the Prometheus does not define, or a relabelling regex that does not compile, each
+of which makes the operator drop the whole monitor; a Prometheus whose ServiceAccount may not list the namespace's
+Services, Endpoints and pods; and a NetworkPolicy that admits the app's callers and not Prometheus. An alert that
+can never fire is found the same way: a PrometheusRule no Prometheus loads, or one the operator rejects whole for a
+single rule, with the rule and the mistake the operator only calls invalid. A Prometheus the operator cannot build
+the configuration of, one that sends its alerts to an Alertmanager that is not there, and pods that ask by
+annotation for a scrape the operator's Prometheus does not make, are said to be that.
+
 With more than one namespace read, a ConfigMap, Secret, claim, ServiceAccount or Service that is missing here and
 exists under the very name in another namespace is said to be there, with what follows from it: a Service one
 namespace over is called as db.data, an Ingress cannot reach it, and a Gateway route can with a ReferenceGrant.
@@ -274,8 +287,14 @@ Workloads in the namespace and its ClusterQueues, ResourceFlavors and AdmissionC
 cert-manager runs, it reads
 Certificates and Issuers in the namespace and ClusterIssuers; where External Secrets Operator does, ExternalSecrets and
 SecretStores in the namespace and ClusterSecretStores (of an issuer or a store, only its name and whether it is ready); where KEDA does,
-ScaledObjects, ScaledJobs and TriggerAuthentications in the namespace and ClusterTriggerAuthentications. With less, it diagnoses from
-the rest and lists what it could not read.
+ScaledObjects, ScaledJobs and TriggerAuthentications in the namespace and ClusterTriggerAuthentications; where the
+Prometheus Operator does, ServiceMonitors, PodMonitors and PrometheusRules in the namespace and the Prometheus objects
+of every namespace, the one namespaced kind it reads outside the namespace asked for: a Prometheus picks up monitors
+from other namespaces by label, so what decides whether an app is scraped lives beside the Prometheus (of each, only its name, its namespace and its spec and conditions are kept). Where there are monitors to judge, or pods that ask to be scraped by annotation, it also reads
+the ClusterRoleBindings that name a Prometheus's ServiceAccount, or a group every ServiceAccount is in, and the rules of the
+ClusterRoles they grant: a Prometheus scrapes a namespace only if it may list its Services, Endpoints and pods. Bindings that name anyone else are not kept. And where pods ask to be scraped by annotation (prometheus.io/scrape), it reads
+the monitors of other namespaces that look into this one, to know whether any selects them, keeping each one's name, labels, selector and where it looks.
+With less, it diagnoses from the rest and lists what it could not read.
 
 A snapshot holds object names, labels, annotations, event messages and log lines (never Secret or ConfigMap values,
 nor kubectl's last-applied-configuration annotation, which is a second copy of each manifest) and is
@@ -286,12 +305,13 @@ shows are lost with the logs).
 
 ## The fault suite
 
-[`faults/`](faults) holds 356 broken namespaces and one healthy one. Each broken one is a manifest that breaks it in a
+[`faults/`](faults) holds 381 broken namespaces and one healthy one. Each broken one is a manifest that breaks it in a
 known way (an image tag that does not exist, a liveness probe on the wrong port, a Service selector that matches no
 pod, a claim for a StorageClass that does not exist, a quota that is used up, an image built for another CPU
 architecture, and more) and an `expect.json` with the words that name its root cause. On every push,
 [`faults.yml`](.github/workflows/faults.yml) applies them all to a kind cluster, which also runs Kueue for the
-scenarios that queue their work with it and KEDA for those it scales, lets them run for two and a half
+scenarios that queue their work with it, KEDA for those it scales and the Prometheus Operator with one Prometheus
+for those about scraping and alerts, lets them run for two and a half
 minutes, and runs each tool on each namespace:
 
 - **kube-diagnose**, which reads each namespace once into a snapshot (`record`) and diagnoses the snapshot, so the
@@ -308,13 +328,14 @@ count as false alarms. The workflow's summary shows the table for each run; `hac
 machine with Docker and Go, on its own kind cluster, and `cmd/faultsuite` refuses any kubeconfig context that is not
 kind-*.
 
-The run committed in [`results/faults`](results/faults) ([run 48019321516](https://github.com/sunilmehta-si/kube-diagnose/actions/runs/48019321516),
-8 December 2026, Kubernetes v1.37.0 on kind v0.33.0 with Kueue v0.20.7 and KEDA v2.21.1, k8sgpt v0.4.41):
+The run committed in [`results/faults`](results/faults) ([run 48249288356](https://github.com/sunilmehta-si/kube-diagnose/actions/runs/48249288356),
+9 December 2026, Kubernetes v1.37.0 on kind v0.33.0 with Kueue v0.20.7, KEDA v2.21.1 and the
+Prometheus Operator v0.95.2 (Prometheus v3.16.0), k8sgpt v0.4.41):
 
 | Tool | Named the root cause | In its first finding | False alarms on the healthy namespace | Other findings on the faults |
 |---|---|---|---|---|
-| kube-diagnose | 354 of 356 (exact rule and object: 354) | 354 | 0 | 1 |
-| k8sgpt | 36 of 356 | 9 | 0 | 560 |
+| kube-diagnose | 379 of 381 (exact rule and object: 379) | 379 | 0 | 1 |
+| k8sgpt | 36 of 381 | 8 | 0 | 555 |
 | holmesgpt | not run | | | |
 
 | Scenario | Fault | kube-diagnose | k8sgpt | holmesgpt |
@@ -463,7 +484,7 @@ The run committed in [`results/faults`](results/faults) ([run 48019321516](https
 | keda-scaled-to-zero | ScaledObject api scales Deployment api on the length of a queue, with minReplicaCount 0. The queue is empty, so KEDA holds api at zero replicas, and the client Deployment, which calls Service api over HTTP, is refused: a call does not wake a workload that KEDA scales on something else. | ✅ | ❌ | – |
 | keda-scaledjob-auth-missing | ScaledJob resize's redis trigger takes its password from TriggerAuthentication queue-auth, and the namespace's is redis-auth, so KEDA cannot build the trigger and starts no Job for the images that wait in the list. | ✅ | ❌ | – |
 | keda-source-behind-policy | NetworkPolicy redis-clients admits to the Redis pods only the worker pods of the namespace. KEDA's operator, which reads ScaledObject worker's redis trigger from namespace keda, is dropped, so its reads time out and worker is not scaled. | ✅ | ❌ | – |
-| keda-source-namespace-missing | ScaledObject api's prometheus trigger queries http://prometheus-server.monitoring.svc.cluster.local:9090, and the cluster has no namespace monitoring, so KEDA cannot read the request rate it scales api on. | ✅ | ❌ | – |
+| keda-source-namespace-missing | ScaledObject api's prometheus trigger queries http://prometheus-server.observability.svc.cluster.local:9090, and the cluster has no namespace observability, so KEDA cannot read the request rate it scales api on. | ✅ | ❌ | – |
 | keda-source-port | ScaledObject worker's redis trigger reads redis.kd-keda-source-port.svc.cluster.local:6380, and Service redis exposes port 6379, so KEDA's connection reaches nothing and worker is not scaled. | ✅ | ❌ | – |
 | keda-source-service-missing | ScaledObject worker's redis trigger reads redis-master.kd-keda-source-service-missing.svc.cluster.local:6379, and the namespace's Service is redis, so KEDA cannot reach the list it scales on. | ✅ | ❌ | – |
 | keda-source-short-name | ScaledObject worker's redis trigger reads redis:6379, the short name the worker itself uses. KEDA's operator looks the name up from its own namespace, where there is no Service redis, so the lookup fails and worker is not scaled. | ✅ | ❌ | – |
@@ -567,6 +588,31 @@ The run committed in [`results/faults`](results/faults) ([run 48019321516](https
 | probe-port-differs-from-app | The web Deployment's server listens on port 8000, as its log says, while its containerPort and readiness probe still say 8080, so the probe is refused and the pod never becomes ready. | ✅ | ❌ | – |
 | probe-port-name-missing | A readiness probe names port health, but the container declares only a port named http, so the kubelet cannot run the probe and the pod never becomes ready. | ✅ | ☑️ | – |
 | probe-udp-port | The syslog receiver listens on UDP port 5514, and its readiness probe checks that port with tcpSocket, so the probe is refused and the pod never becomes ready. | ✅ | ❌ | – |
+| prom-alertmanager-missing | Prometheus team is told to send its alerts to Service alertmanager-main of its own namespace, port web, and the namespace has no such Service, so the alerts its rules fire reach no Alertmanager and nobody is paged. | ✅ | ❌ | – |
+| prom-annotations-only | Deployment web's pods ask to be scraped with the prometheus.io/scrape annotations, and the cluster's Prometheus is run by the Prometheus Operator, which configures scraping from ServiceMonitors and PodMonitors and reads no annotations; no monitor selects the pods, so their metrics are not scraped. | ✅ | ❌ | – |
+| prom-basic-auth-secret-missing | ServiceMonitor web's endpoint signs in with the username and password of Secret metrics-auth, and the namespace's Secret is metrics-basic-auth, so the operator leaves the whole monitor out of Prometheus's configuration and Deployment web's metrics are not scraped. | ✅ | ❌ | – |
+| prom-extra-config-secret-missing | Prometheus team appends hand-written scrape configuration from key jobs.yaml of Secret extra-scrape-configs, and the namespace has no such Secret, so the operator cannot build the Prometheus's configuration and never creates its pods. | ✅ | ❌ | – |
+| prom-matchnames-stale | ServiceMonitor web was copied from the staging namespace with its namespaceSelector, which names only staging; a monitor with matchNames looks in those namespaces and no longer in its own, so Service web beside it is not selected and Deployment web's metrics are not scraped. | ✅ | ❌ | – |
+| prom-monitor-label-missing | ServiceMonitor web carries no release label, and the cluster's Prometheus picks up only ServiceMonitors labelled release: kd, so Deployment web's metrics are not scraped though the monitor, the Service and the pods are all in order. | ✅ | ❌ | – |
+| prom-namespace-not-labelled | ServiceMonitor web has the label the cluster's Prometheus asks for, but its namespace lacks the label monitoring: enabled, and the Prometheus looks for ServiceMonitors only in namespaces that carry it, so Deployment web's metrics are not scraped. | ✅ | ❌ | – |
+| prom-podmonitor-label-wrong | PodMonitor worker is labelled release: prometheus, as the chart it was copied from had it, and the cluster's Prometheus picks up only PodMonitors labelled release: kd, so Deployment worker's metrics are not scraped. | ✅ | ❌ | – |
+| prom-podmonitor-port-undeclared | PodMonitor worker scrapes the port named metrics, and Deployment worker's container declares no ports at all though it listens on 8080; Prometheus finds a pod's ports from what its containers declare, so it has no port of that name to scrape. | ✅ | ❌ | – |
+| prom-podmonitor-selects-nothing | PodMonitor worker selects pods labelled app.kubernetes.io/name: worker, and Deployment worker's pods are labelled app: worker, so the monitor selects no pod and worker's metrics are not scraped. | ✅ | ❌ | – |
+| prom-port-container-name | ServiceMonitor web's endpoint names port metrics, which is the name of the container's port; Service web calls its port http, and a ServiceMonitor's port is the Service port's name, so Prometheus keeps none of the Service's endpoints and Deployment web's metrics are not scraped. | ✅ | ❌ | – |
+| prom-port-number | ServiceMonitor web's endpoint says port: "8080", but the field takes the name of the Service's port, and Service web's port 8080 is named http-metrics, so Prometheus keeps none of the Service's endpoints and Deployment web's metrics are not scraped. | ✅ | ❌ | – |
+| prom-port-unnamed | ServiceMonitor web's endpoint names port metrics, and Service web's only port has no name, so there is no port of that name to keep and Deployment web's metrics are not scraped. | ✅ | ❌ | – |
+| prom-rbac-no-endpoints | The Role that lets Prometheus's ServiceAccount into the namespace grants Services and pods but not Endpoints, which is what Prometheus reads to find a Service's pods, so its discovery for ServiceMonitor web is refused and Deployment web's metrics are not scraped. | ✅ | ❌ | – |
+| prom-rbac-role-missing | ServiceMonitor web is picked up by the cluster's Prometheus, but nothing in the namespace lets Prometheus's ServiceAccount (prometheus-k8s of namespace monitoring) list its Services, Endpoints and pods, so Prometheus's discovery is refused and Deployment web's metrics are not scraped. | ✅ | ❌ | – |
+| prom-relabel-bad-regex | ServiceMonitor web's endpoint drops series with a metricRelabelings rule whose regex has an unclosed group, so the operator rejects the monitor and leaves it out of Prometheus's configuration; Deployment web's metrics are not scraped. | ✅ | ❌ | – |
+| prom-rule-bad-expression | PrometheusRule web-alerts holds an alert whose expression has an opening parenthesis that is never closed. No webhook checks rules in this cluster, so the API server stored it; the operator cannot load it, and none of the object's alerts is evaluated. | ✅ | ❌ | – |
+| prom-rule-label-missing | PrometheusRule web-alerts carries no release label, and the cluster's Prometheus loads only PrometheusRules labelled release: kd, so the WebDown alert is never evaluated and can never fire. | ✅ | ❌ | – |
+| prom-rule-namespace-not-labelled | PrometheusRule web-alerts has the label the cluster's Prometheus asks for, but its namespace lacks the label monitoring: enabled, and the Prometheus loads rules only from namespaces that carry it, so the WebDown alert is never evaluated. | ✅ | ❌ | – |
+| prom-rule-template-error | PrometheusRule web-alerts holds an alert whose summary annotation calls the template function humanizePercent, which does not exist (it is humanizePercentage). No webhook checks rules in this cluster, so the API server stored it; the operator cannot load it, and none of the object's alerts is evaluated. | ✅ | ❌ | – |
+| prom-scrape-behind-policy | NetworkPolicy web-clients admits to Deployment web's pods only the pods of their own namespace. Prometheus scrapes from namespace monitoring, so its scrapes of ServiceMonitor web's targets are dropped and time out. | ✅ | ❌ | – |
+| prom-scrape-class-unknown | ServiceMonitor web names the scrape class istio-mtls, as on the cluster it was written for, and the Prometheus that picks it up defines no scrape class of that name, so the operator leaves the monitor out of Prometheus's configuration and Deployment web's metrics are not scraped. | ✅ | ❌ | – |
+| prom-selector-extra-label | ServiceMonitor web selects Services labelled app: web and tier: frontend; Service web is labelled app: web only, so the monitor selects nothing and Deployment web's metrics are not scraped. | ✅ | ❌ | – |
+| prom-selector-pod-labels | ServiceMonitor web selects app: web, which is the label of Deployment web's pods; Service web itself carries no labels, and a ServiceMonitor selects Services by the Service's own labels, so it selects nothing and web's metrics are not scraped. | ✅ | ❌ | – |
+| prom-token-key-missing | ServiceMonitor web's endpoint reads its bearer token from key token of Secret metrics-token, and the Secret holds the token under key bearer, so the operator leaves the whole monitor out of Prometheus's configuration and Deployment web's metrics are not scraped. | ✅ | ❌ | – |
 | proxy-for-cluster-service | The app's env sends HTTP through proxy.corp.example and its no_proxy lists .svc, which does not cover the bare name api it calls, so the request for Service api goes to the proxy, whose name does not resolve, and the app exits. | ✅ | ❌ | – |
 | pull-secret-from-serviceaccount | The web pods run as ServiceAccount web, whose imagePullSecrets name ghcr-creds, a Secret that does not exist; the Deployment names no pull secret, and the API server copies the ServiceAccount's into each pod, so the private image is pulled without credentials. | ✅ | ❌ | – |
 | pull-secret-missing | A private image is pulled with an imagePullSecret that does not exist. | ✅ | ❌ | – |
@@ -582,7 +628,7 @@ The run committed in [`results/faults`](results/faults) ([run 48019321516](https
 | pvc-missing-storageclass | A claim asks for a StorageClass that does not exist, and the pod waits for it. | ✅ | ☑️ | – |
 | pvc-selector-dynamic | Claim data has a selector, tier=fast, and asks StorageClass standard, whose provisioner does not provision for a claim with a selector, so the claim stays Pending. | ✅ | ❌ | – |
 | python-module-removed | The worker Deployment imports an installed package, legacyver, that imports distutils, which Python 3.12 removed from the standard library; the image runs Python 3.14, so it exits with ModuleNotFoundError. | ✅ | ❌ | – |
-| quota-exceeded | A ResourceQuota allows one pod and the Deployment wants three. | ✅ | ✅ | – |
+| quota-exceeded | A ResourceQuota allows one pod and the Deployment wants three. | ✅ | ☑️ | – |
 | quota-requires-limits | A ResourceQuota limits limits.memory in the namespace and a Deployment sets requests only, so the API server refuses its pods for having no memory limit, though the quota is unused. | ✅ | ☑️ | – |
 | rbac-all-namespaces | Role pod-reader, bound by a RoleBinding, lets the app list and watch pods in its own namespace, and the app watches the pods of all namespaces, a request at the cluster scope that only a ClusterRoleBinding grants. | ✅ | ❌ | – |
 | rbac-clusterrole-rolebinding | ClusterRole node-reader, which allows reading nodes, is bound with a RoleBinding, which grants its rules only within the namespace; nodes belong to no namespace, so the API server refuses the tool. | ✅ | ❌ | – |
@@ -835,6 +881,28 @@ PostgreSQL took four seconds to initialise where it takes a sixth of one, long e
 probe to ask for a database the entrypoint had not made yet. The server logged the refusal, and KD411 took that line
 for the cause of what was the init script's failure (KD445); a refusal the image goes on to make good is passed over
 now.
+The 25 added for 0.27.0, on a cluster that now runs the Prometheus Operator and one Prometheus as well, were not all
+named on their first run. The rules were written from a recording run, since the operator says little and in few
+places: a ServiceMonitor it rejects gets an event that names the field, a PrometheusRule it rejects gets "invalid
+rule" and no more, so KD522 finds the rule and the mistake itself, and a Prometheus that may not list a namespace says
+so only in its own log, so KD518 reads what RBAC grants its ServiceAccount. That run also showed a fault of the
+suite's own: the scenarios' web server answers without a Content-Type, which Prometheus 3 refuses, so every healthy
+target was down, and the suite's Prometheus now reads such an answer as text. With the rules written, the first run of
+the 25 named 22. The other three were undone by two scenarios that have a Prometheus of their own, as a team's would
+be: the findings about a namespace no Prometheus looks in (KD511, KD521) named that Prometheus in place of the
+cluster's, and its hand-written scrape jobs silenced the finding about scrape annotations (KD526) for every namespace
+of the cluster. Both were faults of the rules, not of the scenarios, since real clusters have more than one Prometheus
+too. The first full run then scored keda-source-namespace-missing a miss: its fault is a namespace that does not
+exist, it had named monitoring, and that is where the suite's Prometheus lives now. It names another, and a test holds
+scenarios of that kind to namespaces the suite does not make. That run took 46 minutes on a runner where every read
+took twice as long, and the next took 24; the workflow's limit is 90 now. Replaying the recordings through `--redact`
+found four more things. The operator keeps a Prometheus's rules in a ConfigMap whose keys are made of each rule's
+namespace and name, which were left in the clear. "default" was replaced wherever it is written, because namespace
+default carries its name as a label value, so the RoleBinding of a Prometheus that names no ServiceAccount no longer
+granted it anything. The suite's Prometheus selects monitors by release: kd, which made kd a name to replace and
+kd.example.com/slot, the resource of the preemption scenario, another resource in the scheduler's message than in the
+pod's request. And an alerting rule's annotations were replaced whole, template and all, so the rule Prometheus
+refuses for its template could no longer be found at fault. All four are fixed in the redaction.
 The TLS scenarios issue their certificates when they start (an init container runs openssl), so the repository holds
 no private key; the one certificate it does hold, a throwaway encoded twice for KD337, is public. The seven model-server
 rules (KD340 to KD346) have no scenario: a kind cluster has no GPU, and their tests are the servers' own messages.

@@ -4,7 +4,7 @@
   "namespaces": [
     "kd-gateway-route-to-deployment"
   ],
-  "collectedAt": "2026-12-08 08:35 UTC",
+  "collectedAt": "2026-12-09 07:18 UTC",
   "findings": [
     {
       "rule": "KD378",

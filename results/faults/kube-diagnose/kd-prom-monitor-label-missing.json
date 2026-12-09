@@ -1,0 +1,48 @@
+{
+  "context": "kind-kd-faults",
+  "serverVersion": "v1.37.0",
+  "namespaces": [
+    "kd-prom-monitor-label-missing"
+  ],
+  "collectedAt": "2026-12-09 07:25 UTC",
+  "findings": [
+    {
+      "rule": "KD510",
+      "title": "Monitor's labels match no Prometheus",
+      "severity": "warning",
+      "object": {
+        "kind": "ServiceMonitor",
+        "namespace": "kd-prom-monitor-label-missing",
+        "name": "web"
+      },
+      "cause": "ServiceMonitor web is selected by no Prometheus: Prometheus k8s of namespace monitoring takes ServiceMonitors from this namespace, but only those labelled release=kd (its serviceMonitorSelector), and it has no label release (its labels: app=web), so the operator leaves it out of every Prometheus's configuration and the Services it selects are not scraped",
+      "evidence": [
+        {
+          "object": {
+            "kind": "ServiceMonitor",
+            "namespace": "kd-prom-monitor-label-missing",
+            "name": "web"
+          },
+          "what": "ServiceMonitor web has labels: app=web",
+          "command": "kubectl get servicemonitor web -n kd-prom-monitor-label-missing --show-labels"
+        },
+        {
+          "object": {
+            "kind": "Prometheus",
+            "namespace": "monitoring",
+            "name": "k8s"
+          },
+          "what": "Prometheus k8s of namespace monitoring selects ServiceMonitors by serviceMonitorSelector",
+          "command": "kubectl get prometheus k8s -n monitoring -o jsonpath='{.spec.serviceMonitorSelector}{\"\\n\"}{.spec.serviceMonitorNamespaceSelector}'"
+        }
+      ],
+      "fix": "Label the ServiceMonitor as the Prometheus asks: kubectl label servicemonitor web -n kd-prom-monitor-label-missing release=kd --overwrite. Where a Helm chart makes it, set the label through the chart's value for the monitor's labels, or the next upgrade removes it. Or widen serviceMonitorSelector on Prometheus k8s."
+    }
+  ],
+  "checked": {
+    "pods": 1,
+    "services": 1,
+    "persistentVolumeClaims": 0,
+    "nodes": 1
+  }
+}

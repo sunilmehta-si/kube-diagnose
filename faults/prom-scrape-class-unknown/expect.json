@@ -1,0 +1,15 @@
+{
+  "namespace": "kd-prom-scrape-class-unknown",
+  "description": "ServiceMonitor web names the scrape class istio-mtls, as on the cluster it was written for, and the Prometheus that picks it up defines no scrape class of that name, so the operator leaves the monitor out of Prometheus's configuration and Deployment web's metrics are not scraped.",
+  "rule": "KD525",
+  "object": "ServiceMonitor/web",
+  "keywords": [
+    [
+      "istio-mtls"
+    ],
+    [
+      "scrape class",
+      "scrapeClass"
+    ]
+  ]
+}

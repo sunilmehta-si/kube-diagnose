@@ -1,0 +1,48 @@
+{
+  "context": "kind-kd-faults",
+  "serverVersion": "v1.37.0",
+  "namespaces": [
+    "kd-prom-podmonitor-port-undeclared"
+  ],
+  "collectedAt": "2026-12-09 07:25 UTC",
+  "findings": [
+    {
+      "rule": "KD516",
+      "title": "PodMonitor scrapes a port the containers do not declare",
+      "severity": "warning",
+      "object": {
+        "kind": "PodMonitor",
+        "namespace": "kd-prom-podmonitor-port-undeclared",
+        "name": "worker"
+      },
+      "cause": "PodMonitor worker scrapes the port named metrics, and no container of the pods it selects (Deployment worker) declares it: Prometheus learns a pod's ports from what its containers declare, not from what the app listens on, so it keeps no target and scrapes nothing; the containers declare no ports at all",
+      "evidence": [
+        {
+          "object": {
+            "kind": "PodMonitor",
+            "namespace": "kd-prom-podmonitor-port-undeclared",
+            "name": "worker"
+          },
+          "what": "PodMonitor worker's endpoint scrapes the port named metrics",
+          "command": "kubectl get podmonitor worker -n kd-prom-podmonitor-port-undeclared -o jsonpath='{.spec.podMetricsEndpoints}'"
+        },
+        {
+          "object": {
+            "kind": "Pod",
+            "namespace": "kd-prom-podmonitor-port-undeclared",
+            "name": "worker-6d656d8657-vdd7k"
+          },
+          "what": "the pod's containers declare no ports at all",
+          "command": "kubectl get pod worker-6d656d8657-vdd7k -n kd-prom-podmonitor-port-undeclared -o jsonpath='{range .spec.containers[*]}{.name}: {.ports}{\"\\n\"}{end}'"
+        }
+      ],
+      "fix": "Declare the port the app serves its metrics on in the pod template of Deployment worker, with the name the monitor uses: ports: [{name: metrics, containerPort: \u003cthe port\u003e}] under container worker."
+    }
+  ],
+  "checked": {
+    "pods": 1,
+    "services": 0,
+    "persistentVolumeClaims": 0,
+    "nodes": 1
+  }
+}

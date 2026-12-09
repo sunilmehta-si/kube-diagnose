@@ -1,0 +1,19 @@
+{
+  "namespace": "kd-prom-podmonitor-selects-nothing",
+  "description": "PodMonitor worker selects pods labelled app.kubernetes.io/name: worker, and Deployment worker's pods are labelled app: worker, so the monitor selects no pod and worker's metrics are not scraped.",
+  "rule": "KD515",
+  "object": "PodMonitor/worker",
+  "keywords": [
+    [
+      "app.kubernetes.io/name"
+    ],
+    [
+      "app"
+    ],
+    [
+      "no pod",
+      "selects no",
+      "matches no"
+    ]
+  ]
+}

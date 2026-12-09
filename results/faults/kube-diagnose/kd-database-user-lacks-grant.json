@@ -4,7 +4,7 @@
   "namespaces": [
     "kd-database-user-lacks-grant"
   ],
-  "collectedAt": "2026-12-08 08:33 UTC",
+  "collectedAt": "2026-12-09 07:16 UTC",
   "findings": [
     {
       "rule": "KD416",
@@ -15,35 +15,35 @@
         "namespace": "kd-database-user-lacks-grant",
         "name": "api"
       },
-      "cause": "container api exits because PostgreSQL refuses user app (PGUSER) a statement on schema public: the login works and the user lacks the grant; since PostgreSQL 15 only the database's owner may create in schema public, and a user made by an init script is not the owner; the database pod db-7b987fb895-kwglk's image made shop (POSTGRES_USER) the owner; its log says: \"ERROR:  permission denied for schema public\"; Deployment api has 0 of 1 replicas ready",
+      "cause": "container api exits because PostgreSQL refuses user app (PGUSER) a statement on schema public: the login works and the user lacks the grant; since PostgreSQL 15 only the database's owner may create in schema public, and a user made by an init script is not the owner; the database pod db-7b987fb895-fpz7j's image made shop (POSTGRES_USER) the owner; its log says: \"ERROR:  permission denied for schema public\"; Deployment api has 0 of 1 replicas ready",
       "evidence": [
         {
           "object": {
             "kind": "Pod",
             "namespace": "kd-database-user-lacks-grant",
-            "name": "api-57769db4bc-jksfd"
+            "name": "api-57769db4bc-csfp8"
           },
-          "what": "container api exited with code 1 (Error), restarted 5 times",
-          "command": "kubectl get pod api-57769db4bc-jksfd -n kd-database-user-lacks-grant -o jsonpath='{.status.containerStatuses[?(@.name==\"api\")].lastState.terminated}'"
+          "what": "container api exited with code 1 (Error), restarted 6 times",
+          "command": "kubectl get pod api-57769db4bc-csfp8 -n kd-database-user-lacks-grant -o jsonpath='{.status.containerStatuses[?(@.name==\"api\")].state.terminated}'"
         },
         {
           "object": {
             "kind": "Pod",
             "namespace": "kd-database-user-lacks-grant",
-            "name": "api-57769db4bc-jksfd"
+            "name": "api-57769db4bc-csfp8"
           },
-          "what": "last lines of container api's log (run that exited)",
+          "what": "last lines of container api's log (current run)",
           "detail": "ERROR:  permission denied for schema public\nLINE 1: create table orders (id int)\n                     ^",
-          "command": "kubectl logs api-57769db4bc-jksfd -n kd-database-user-lacks-grant -c api --tail=20 --previous"
+          "command": "kubectl logs api-57769db4bc-csfp8 -n kd-database-user-lacks-grant -c api --tail=20"
         },
         {
           "object": {
             "kind": "Pod",
             "namespace": "kd-database-user-lacks-grant",
-            "name": "api-57769db4bc-jksfd"
+            "name": "api-57769db4bc-csfp8"
           },
           "what": "container api's variables and where they come from",
-          "command": "kubectl get pod api-57769db4bc-jksfd -n kd-database-user-lacks-grant -o jsonpath='{.spec.containers[?(@.name==\"api\")].env}'"
+          "command": "kubectl get pod api-57769db4bc-csfp8 -n kd-database-user-lacks-grant -o jsonpath='{.spec.containers[?(@.name==\"api\")].env}'"
         }
       ],
       "fix": "Grant the user what the app does there (GRANT USAGE, CREATE ON SCHEMA ...; GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA ...; and ALTER DEFAULT PRIVILEGES for tables made later), or make it the owner (ALTER DATABASE ... OWNER TO app).",
@@ -51,7 +51,7 @@
         {
           "kind": "Pod",
           "namespace": "kd-database-user-lacks-grant",
-          "name": "api-57769db4bc-jksfd"
+          "name": "api-57769db4bc-csfp8"
         }
       ]
     }

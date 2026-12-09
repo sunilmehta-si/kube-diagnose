@@ -1,0 +1,19 @@
+{
+  "namespace": "kd-prom-matchnames-stale",
+  "description": "ServiceMonitor web was copied from the staging namespace with its namespaceSelector, which names only staging; a monitor with matchNames looks in those namespaces and no longer in its own, so Service web beside it is not selected and Deployment web's metrics are not scraped.",
+  "rule": "KD513",
+  "object": "ServiceMonitor/web",
+  "keywords": [
+    [
+      "matchNames",
+      "namespaceSelector"
+    ],
+    [
+      "staging"
+    ],
+    [
+      "kd-prom-matchnames-stale",
+      "own namespace"
+    ]
+  ]
+}

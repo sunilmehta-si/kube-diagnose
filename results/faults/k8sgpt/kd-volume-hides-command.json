@@ -14,11 +14,11 @@
           "Sensitive": [
             {
               "Unmasked": "kd-volume-hides-command",
-              "Masked": "SG9FcyRkKVhWJ29iNjcybiktMCMlQDE="
+              "Masked": "NV1wfEREMkhLczdfbilNRUkpW0FzOls="
             },
             {
               "Unmasked": "api",
-              "Masked": "XzMt"
+              "Masked": "OmVq"
             }
           ]
         },
@@ -28,11 +28,11 @@
           "Sensitive": [
             {
               "Unmasked": "kd-volume-hides-command",
-              "Masked": "Mk9XSHRhMl1zRndEMVhaTEBKNyJqPF4="
+              "Masked": "SiVaUExmJkJpdyt5U3tuUH1hOylfR3k="
             },
             {
               "Unmasked": "api",
-              "Masked": "SG9b"
+              "Masked": "bUpY"
             }
           ]
         }
@@ -42,10 +42,10 @@
     },
     {
       "kind": "Pod",
-      "name": "kd-volume-hides-command/api-544f5fbdf4-4jwgz",
+      "name": "kd-volume-hides-command/api-544f5fbdf4-9tk5q",
       "error": [
         {
-          "Text": "failed to create containerd task: failed to create shim task: OCI runtime create failed: runc create failed: unable to start container process: error during container init: exec: \"/bin/sleep\": stat /bin/sleep: no such file or directory",
+          "Text": "the last termination reason is StartError container=api pod=api-544f5fbdf4-9tk5q",
           "KubernetesDoc": "",
           "Sensitive": []
         }

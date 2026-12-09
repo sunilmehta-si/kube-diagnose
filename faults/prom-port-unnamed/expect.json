@@ -1,0 +1,19 @@
+{
+  "namespace": "kd-prom-port-unnamed",
+  "description": "ServiceMonitor web's endpoint names port metrics, and Service web's only port has no name, so there is no port of that name to keep and Deployment web's metrics are not scraped.",
+  "rule": "KD514",
+  "object": "ServiceMonitor/web",
+  "keywords": [
+    [
+      "metrics"
+    ],
+    [
+      "no name",
+      "unnamed",
+      "not named"
+    ],
+    [
+      "Service web"
+    ]
+  ]
+}

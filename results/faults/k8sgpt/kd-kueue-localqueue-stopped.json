@@ -14,11 +14,11 @@
           "Sensitive": [
             {
               "Unmasked": "kd-kueue-localqueue-stopped",
-              "Masked": "X3k+fUBDMkpXYldZR100KmpsVGZlXjREakIz"
+              "Masked": "bidScDhpWkt5e2pXODl7ZlI2LmZ6alUhIUgi"
             },
             {
               "Unmasked": "train",
-              "Masked": "QXhWSVQ="
+              "Masked": "N0hjbS0="
             }
           ]
         }

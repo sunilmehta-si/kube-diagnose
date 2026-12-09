@@ -4,7 +4,7 @@
   "namespaces": [
     "kd-kueue-deployment-queue-stopped"
   ],
-  "collectedAt": "2026-12-08 08:38 UTC",
+  "collectedAt": "2026-12-09 07:21 UTC",
   "findings": [
     {
       "rule": "KD146",
@@ -15,26 +15,26 @@
         "namespace": "kd-kueue-deployment-queue-stopped",
         "name": "web"
       },
-      "cause": "the pod has waited 10m0s behind Kueue's scheduling gate for Kueue to admit it from LocalQueue serving, and its ClusterQueue kd-serving is stopped: its spec.stopPolicy is Hold, so Kueue admits nothing from it until the policy is None; Deployment web has 0 of 1 replicas ready",
+      "cause": "the pod has waited 11m0s behind Kueue's scheduling gate for Kueue to admit it from LocalQueue serving, and its ClusterQueue kd-serving is stopped: its spec.stopPolicy is Hold, so Kueue admits nothing from it until the policy is None; Deployment web has 0 of 1 replicas ready",
       "evidence": [
         {
           "object": {
             "kind": "Pod",
             "namespace": "kd-kueue-deployment-queue-stopped",
-            "name": "web-fcd6cf4c5-bzzr5"
+            "name": "web-fcd6cf4c5-sh59s"
           },
           "what": "pod is not scheduled: SchedulingGated, with gates kueue.x-k8s.io/admission, kueue.x-k8s.io/topology",
-          "command": "kubectl get pod web-fcd6cf4c5-bzzr5 -n kd-kueue-deployment-queue-stopped -o jsonpath='{.spec.schedulingGates}{\"\\n\"}{.status.conditions[?(@.type==\"PodScheduled\")]}'"
+          "command": "kubectl get pod web-fcd6cf4c5-sh59s -n kd-kueue-deployment-queue-stopped -o jsonpath='{.spec.schedulingGates}{\"\\n\"}{.status.conditions[?(@.type==\"PodScheduled\")]}'"
         },
         {
           "object": {
             "kind": "Workload",
             "namespace": "kd-kueue-deployment-queue-stopped",
-            "name": "pod-web-fcd6cf4c5-bzzr5-dfadc"
+            "name": "pod-web-fcd6cf4c5-sh59s-db254"
           },
           "what": "Kueue's Workload for the pod has no quota reserved",
           "detail": "ClusterQueue kd-serving is inactive",
-          "command": "kubectl get workloads.kueue.x-k8s.io pod-web-fcd6cf4c5-bzzr5-dfadc -n kd-kueue-deployment-queue-stopped -o jsonpath='{.status.conditions[?(@.type==\"QuotaReserved\")]}'"
+          "command": "kubectl get workloads.kueue.x-k8s.io pod-web-fcd6cf4c5-sh59s-db254 -n kd-kueue-deployment-queue-stopped -o jsonpath='{.status.conditions[?(@.type==\"QuotaReserved\")]}'"
         },
         {
           "object": {
@@ -50,7 +50,7 @@
         {
           "kind": "Pod",
           "namespace": "kd-kueue-deployment-queue-stopped",
-          "name": "web-fcd6cf4c5-bzzr5"
+          "name": "web-fcd6cf4c5-sh59s"
         }
       ]
     }

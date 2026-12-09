@@ -4,12 +4,12 @@
   "namespaces": [
     "kd-sidecar-startup-probe"
   ],
-  "collectedAt": "2026-12-08 08:45 UTC",
+  "collectedAt": "2026-12-09 07:29 UTC",
   "findings": [
     {
       "rule": "KD112",
       "title": "Liveness probe kills the container",
-      "severity": "warning",
+      "severity": "critical",
       "object": {
         "kind": "Deployment",
         "namespace": "kd-sidecar-startup-probe",
@@ -21,21 +21,21 @@
           "object": {
             "kind": "Pod",
             "namespace": "kd-sidecar-startup-probe",
-            "name": "web-6cf79ccb5b-f2dxn"
+            "name": "web-6cf79ccb5b-xjnlc"
           },
-          "what": "event Unhealthy (25 times)",
-          "detail": "Startup probe failed: Get \"http://10.244.1.81:15021/ready\": dial tcp 10.244.1.81:15021: connect: connection refused",
-          "command": "kubectl get events -n kd-sidecar-startup-probe --field-selector involvedObject.kind=Pod,involvedObject.name=web-6cf79ccb5b-f2dxn"
+          "what": "event Unhealthy (26 times)",
+          "detail": "Startup probe failed: Get \"http://10.244.1.125:15021/ready\": dial tcp 10.244.1.125:15021: connect: connection refused",
+          "command": "kubectl get events -n kd-sidecar-startup-probe --field-selector involvedObject.kind=Pod,involvedObject.name=web-6cf79ccb5b-xjnlc"
         },
         {
           "object": {
             "kind": "Pod",
             "namespace": "kd-sidecar-startup-probe",
-            "name": "web-6cf79ccb5b-f2dxn"
+            "name": "web-6cf79ccb5b-xjnlc"
           },
           "what": "event Killing (6 times)",
           "detail": "Init container proxy failed startup probe",
-          "command": "kubectl get events -n kd-sidecar-startup-probe --field-selector involvedObject.kind=Pod,involvedObject.name=web-6cf79ccb5b-f2dxn"
+          "command": "kubectl get events -n kd-sidecar-startup-probe --field-selector involvedObject.kind=Pod,involvedObject.name=web-6cf79ccb5b-xjnlc"
         }
       ],
       "fix": "Point the probe at a port and path the app serves, or give it a startupProbe or longer initialDelaySeconds if it starts slowly.",
@@ -43,7 +43,7 @@
         {
           "kind": "Pod",
           "namespace": "kd-sidecar-startup-probe",
-          "name": "web-6cf79ccb5b-f2dxn"
+          "name": "web-6cf79ccb5b-xjnlc"
         }
       ]
     }

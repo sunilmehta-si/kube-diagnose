@@ -4,7 +4,7 @@
   "namespaces": [
     "kd-rbac-wrong-api-group"
   ],
-  "collectedAt": "2026-12-08 08:42 UTC",
+  "collectedAt": "2026-12-09 07:27 UTC",
   "findings": [
     {
       "rule": "KD300",
@@ -21,20 +21,20 @@
           "object": {
             "kind": "Pod",
             "namespace": "kd-rbac-wrong-api-group",
-            "name": "rollout-watcher-868db6486d-s7mbw"
+            "name": "rollout-watcher-868db6486d-8dtmf"
           },
           "what": "container watcher exited with code 1 (Error), restarted 7 times",
-          "command": "kubectl get pod rollout-watcher-868db6486d-s7mbw -n kd-rbac-wrong-api-group -o jsonpath='{.status.containerStatuses[?(@.name==\"watcher\")].lastState.terminated}'"
+          "command": "kubectl get pod rollout-watcher-868db6486d-8dtmf -n kd-rbac-wrong-api-group -o jsonpath='{.status.containerStatuses[?(@.name==\"watcher\")].lastState.terminated}'"
         },
         {
           "object": {
             "kind": "Pod",
             "namespace": "kd-rbac-wrong-api-group",
-            "name": "rollout-watcher-868db6486d-s7mbw"
+            "name": "rollout-watcher-868db6486d-8dtmf"
           },
           "what": "last lines of container watcher's log (run that exited)",
           "detail": "Error from server (Forbidden): deployments.apps is forbidden: User \"system:serviceaccount:kd-rbac-wrong-api-group:deployer\" cannot list resource \"deployments\" in API group \"apps\" in the namespace \"kd-rbac-wrong-api-group\"",
-          "command": "kubectl logs rollout-watcher-868db6486d-s7mbw -n kd-rbac-wrong-api-group -c watcher --tail=20 --previous"
+          "command": "kubectl logs rollout-watcher-868db6486d-8dtmf -n kd-rbac-wrong-api-group -c watcher --tail=20 --previous"
         },
         {
           "object": {
@@ -60,7 +60,7 @@
         {
           "kind": "Pod",
           "namespace": "kd-rbac-wrong-api-group",
-          "name": "rollout-watcher-868db6486d-s7mbw"
+          "name": "rollout-watcher-868db6486d-8dtmf"
         }
       ]
     }

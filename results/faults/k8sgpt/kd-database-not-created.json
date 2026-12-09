@@ -14,11 +14,11 @@
           "Sensitive": [
             {
               "Unmasked": "kd-database-not-created",
-              "Masked": "PzpHX0l6XlhjZz0oeFQhWmlvQnEtJmM="
+              "Masked": "aDd4dUZ1a2hOOl19SCVzSCVIezZrcUI="
             },
             {
               "Unmasked": "api",
-              "Masked": "M1kt"
+              "Masked": "RSd0"
             }
           ]
         }
@@ -28,10 +28,10 @@
     },
     {
       "kind": "Pod",
-      "name": "kd-database-not-created/api-6897dff94f-lkpln",
+      "name": "kd-database-not-created/api-6897dff94f-r9nn8",
       "error": [
         {
-          "Text": "the last termination reason is Error container=api pod=api-6897dff94f-lkpln",
+          "Text": "the last termination reason is Error container=api pod=api-6897dff94f-r9nn8",
           "KubernetesDoc": "",
           "Sensitive": []
         }

@@ -1,0 +1,47 @@
+{
+  "context": "kind-kd-faults",
+  "serverVersion": "v1.37.0",
+  "namespaces": [
+    "kd-prom-namespace-not-labelled"
+  ],
+  "collectedAt": "2026-12-09 07:25 UTC",
+  "findings": [
+    {
+      "rule": "KD511",
+      "title": "Monitor is in a namespace no Prometheus looks in",
+      "severity": "warning",
+      "object": {
+        "kind": "ServiceMonitor",
+        "namespace": "kd-prom-namespace-not-labelled",
+        "name": "web"
+      },
+      "cause": "ServiceMonitor web is in a namespace no Prometheus takes ServiceMonitors from: Prometheus k8s of namespace monitoring looks only in namespaces labelled monitoring=enabled (its serviceMonitorNamespaceSelector), and the namespace has no label monitoring (namespace kd-prom-namespace-not-labelled's labels: kubernetes.io/metadata.name=kd-prom-namespace-not-labelled,team=shop), so the operator leaves it out of every Prometheus's configuration and the Services it selects are not scraped",
+      "evidence": [
+        {
+          "object": {
+            "kind": "Namespace",
+            "name": "kd-prom-namespace-not-labelled"
+          },
+          "what": "namespace kd-prom-namespace-not-labelled has labels: kubernetes.io/metadata.name=kd-prom-namespace-not-labelled,team=shop",
+          "command": "kubectl get namespace kd-prom-namespace-not-labelled --show-labels"
+        },
+        {
+          "object": {
+            "kind": "Prometheus",
+            "namespace": "monitoring",
+            "name": "k8s"
+          },
+          "what": "Prometheus k8s of namespace monitoring selects the namespaces it takes ServiceMonitors from by serviceMonitorNamespaceSelector",
+          "command": "kubectl get prometheus k8s -n monitoring -o jsonpath='{.spec.serviceMonitorNamespaceSelector}{\"\\n\"}{.spec.serviceMonitorSelector}'"
+        }
+      ],
+      "fix": "Label the namespace as the Prometheus asks: kubectl label namespace kd-prom-namespace-not-labelled monitoring=enabled --overwrite. Where the namespace comes from a manifest or a chart, add the label there too."
+    }
+  ],
+  "checked": {
+    "pods": 1,
+    "services": 1,
+    "persistentVolumeClaims": 0,
+    "nodes": 1
+  }
+}

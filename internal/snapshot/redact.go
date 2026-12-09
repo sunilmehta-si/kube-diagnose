@@ -44,6 +44,14 @@ func redactWithKey(s *Snapshot, key []byte) (*Snapshot, error) {
 	}
 	r.gatherLabels(tree, false)
 	r.gatherFinalizers(tree)
+	seen := map[string]bool{}
+	r.gatherResources(tree, false, seen)
+	for name := range seen {
+		r.resources = append(r.resources, name)
+	}
+	sort.Slice(r.resources, func(i, j int) bool {
+		return len(r.resources[i]) > len(r.resources[j]) || len(r.resources[i]) == len(r.resources[j]) && r.resources[i] < r.resources[j]
+	})
 	r.build()
 	tree = r.walk(tree)
 	b, err = json.Marshal(tree)
@@ -77,7 +85,18 @@ type redactor struct {
 	claimRe       *regexp.Regexp
 	// svcRe finds a name in a cluster DNS name, service.namespace.svc, where a dot comes before it.
 	svcRe *regexp.Regexp
+	// resources are the extended resources that pods ask for and nodes offer (nvidia.com/gpu), longest first.
+	// They are the keys of requests, limits and a node's allocatable, and keys are kept; a name inside one (a pod
+	// labelled vendor: nvidia) must not be replaced where a message names the resource, or the pod's request and
+	// the node's offer are no longer of one thing.
+	resources []string
+	// inRules is set while the PrometheusRules are rewritten: their annotations and labels are templates.
+	inRules bool
 }
+
+// reRuleFile is the key the Prometheus Operator gives a PrometheusRule in a Prometheus's rule-file ConfigMap:
+// <namespace>-<name>-<uid>.yaml.
+var reRuleFile = regexp.MustCompile(`^.+-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.yaml$`)
 
 func (r *redactor) pseudonym(prefix, value string) string {
 	m := hmac.New(sha256.New, r.key)
@@ -85,8 +104,14 @@ func (r *redactor) pseudonym(prefix, value string) string {
 	return prefix + "-" + hex.EncodeToString(m.Sum(nil))[:8]
 }
 
+// everyClusters reports whether a name is one every cluster has, which says nothing about this one and which the
+// rules read: the default namespace and its default ServiceAccount, kube-system, and the wildcard.
+func everyClusters(name string) bool {
+	return name == "" || name == "*" || name == "default" || name == "kube-system"
+}
+
 func (r *redactor) addName(prefix, name string) {
-	if name == "" || name == "*" || name == "default" || name == "kube-system" {
+	if everyClusters(name) {
 		return
 	}
 	if _, ok := r.names[name]; !ok {
@@ -427,6 +452,85 @@ func (r *redactor) collect(s *Snapshot) {
 			}
 		}
 	}
+	// The Prometheus Operator's objects: a Prometheus names its ServiceAccount and the Alertmanagers it sends to; a
+	// monitor names the namespaces it looks in and the Secrets and ConfigMaps it signs in with; a rule's groups,
+	// alerts and recorded series are named by people, and its expressions quote the names above.
+	for _, x := range s.Prometheuses {
+		r.addName("ns", x.Metadata.Namespace)
+		r.addName("prom", x.Metadata.Name)
+		r.addName("sa", x.Spec.ServiceAccountName)
+		for _, c := range x.Spec.ScrapeClasses {
+			r.addName("scrapeclass", c.Name)
+		}
+		if ref := x.Spec.AdditionalScrapeConfigs; ref != nil {
+			r.addName("secret", ref.Name)
+		}
+		if a := x.Spec.Alerting; a != nil {
+			for _, am := range a.Alertmanagers {
+				r.addName("ns", am.Namespace)
+				r.addName("svc", am.Name)
+			}
+		}
+	}
+	monitor := func(prefix, name, class string, in kube.MonitorNamespaces, eps []kube.ScrapeEndpoint) {
+		r.addName(prefix, name)
+		r.addName("scrapeclass", class)
+		for _, n := range in.MatchNames {
+			r.addName("ns", n)
+		}
+		for _, e := range eps {
+			var secrets []*kube.KeyRef
+			var either []kube.SecretOrConfigMap
+			secrets = append(secrets, e.BearerTokenSecret)
+			if e.BasicAuth != nil {
+				secrets = append(secrets, e.BasicAuth.Username, e.BasicAuth.Password)
+			}
+			if e.Authorization != nil {
+				secrets = append(secrets, e.Authorization.Credentials)
+			}
+			if e.OAuth2 != nil {
+				secrets, either = append(secrets, e.OAuth2.ClientSecret), append(either, e.OAuth2.ClientID)
+			}
+			if e.TLSConfig != nil {
+				secrets, either = append(secrets, e.TLSConfig.KeySecret), append(either, e.TLSConfig.CA, e.TLSConfig.Cert)
+			}
+			for _, x := range either {
+				secrets = append(secrets, x.Secret)
+				if x.ConfigMap != nil {
+					r.addName("cm", x.ConfigMap.Name)
+				}
+			}
+			for _, ref := range secrets {
+				if ref != nil {
+					r.addName("secret", ref.Name)
+				}
+			}
+		}
+	}
+	for _, x := range s.ServiceMonitors {
+		monitor("sm", x.Metadata.Name, x.Spec.ScrapeClass, x.Spec.NamespaceSelector, x.Spec.Endpoints)
+	}
+	for _, x := range s.PodMonitors {
+		monitor("pm", x.Metadata.Name, x.Spec.ScrapeClass, x.Spec.NamespaceSelector, x.Spec.PodMetricsEndpoints)
+	}
+	for _, x := range s.OutsideServiceMonitors {
+		r.addName("ns", x.Metadata.Namespace)
+		monitor("sm", x.Metadata.Name, "", x.Spec.NamespaceSelector, nil)
+	}
+	for _, x := range s.OutsidePodMonitors {
+		r.addName("ns", x.Metadata.Namespace)
+		monitor("pm", x.Metadata.Name, "", x.Spec.NamespaceSelector, nil)
+	}
+	for _, x := range s.PrometheusRules {
+		r.addName("promrule", x.Metadata.Name)
+		for _, g := range x.Spec.Groups {
+			r.addName("group", g.Name)
+			for _, rule := range g.Rules {
+				r.addName("alert", rule.Alert)
+				r.addName("series", rule.Record)
+			}
+		}
+	}
 	for _, x := range s.BackendTLSPolicies {
 		r.addName("btls", x.Metadata.Name)
 		for _, t := range x.Spec.TargetRefs {
@@ -556,8 +660,42 @@ func (r *redactor) collect(s *Snapshot) {
 			r.addName("role", x)
 		}
 	}
+	// What RBAC grants the Prometheus objects' ServiceAccounts: bindings and roles are named by people, and so are
+	// the accounts; the groups every ServiceAccount is in are Kubernetes' own and stay.
+	if a := s.PrometheusAccess; a != nil {
+		for _, g := range a.Grants {
+			if !builtinClusterRole(g.Binding) {
+				r.addName("rolebinding", g.Binding)
+			}
+			if !builtinClusterRole(g.ClusterRole) {
+				r.addName("role", g.ClusterRole)
+			}
+			r.addName("ns", g.Subject.Namespace)
+			if !strings.HasPrefix(g.Subject.Name, "system:") {
+				r.addName("subject", g.Subject.Name)
+			}
+		}
+		for _, role := range a.Roles {
+			if !builtinClusterRole(role.Metadata.Name) {
+				r.addName("role", role.Metadata.Name)
+			}
+			for _, rule := range role.Rules {
+				for _, n := range rule.ResourceNames {
+					r.addName("name", n)
+				}
+			}
+		}
+	}
 	for _, x := range s.ConfigMaps {
 		r.addName("cm", x.Name)
+		// The Prometheus Operator writes each PrometheusRule a Prometheus loads into a ConfigMap of the Prometheus's
+		// namespace, under a key made of the rule's namespace, its name and its UID. The rule may be of a namespace
+		// that was not read, so the key is the only place its name is, and it is renamed whole.
+		for _, k := range x.Keys {
+			if reRuleFile.MatchString(k) {
+				r.addName("rulefile", strings.TrimSuffix(k, ".yaml"))
+			}
+		}
 	}
 	for _, x := range s.Secrets {
 		r.addName("secret", x.Name)
@@ -636,7 +774,11 @@ func (r *redactor) gatherLabels(v any, inLabels bool) {
 	case map[string]any:
 		for k, val := range x {
 			if s, ok := val.(string); ok && inLabels {
-				if _, known := r.names[s]; !known && s != "" {
+				// Not the names every cluster has: namespace default is labelled kubernetes.io/metadata.name:
+				// default, and that made "default" a name to replace wherever it is written, while what is
+				// default without being written (the ServiceAccount of a pod or a Prometheus that names
+				// none) stayed.
+				if _, known := r.names[s]; !known && !everyClusters(s) {
 					r.names[s] = r.pseudonym("label", s)
 				}
 				continue
@@ -655,6 +797,28 @@ func (r *redactor) gatherLabels(v any, inLabels bool) {
 func ownFinalizer(f string) bool {
 	domain, _, _ := strings.Cut(f, "/")
 	return !strings.Contains(domain, ".") || strings.HasSuffix(domain, "kubernetes.io") || strings.HasSuffix(domain, "k8s.io")
+}
+
+// resourceMaps are the maps whose keys are resource names: what a container asks for, what a node has and offers,
+// and what a quota or a LimitRange counts.
+var resourceMaps = map[string]bool{"requests": true, "limits": true, "allocatable": true, "capacity": true}
+
+// gatherResources notes the extended resources named as keys of those maps: the names with a domain, as
+// nvidia.com/gpu, which cpu, memory and the like have not.
+func (r *redactor) gatherResources(v any, inResources bool, seen map[string]bool) {
+	switch x := v.(type) {
+	case map[string]any:
+		for k, val := range x {
+			if domain, _, ok := strings.Cut(k, "/"); inResources && ok && strings.Contains(domain, ".") {
+				seen[k] = true
+			}
+			r.gatherResources(val, resourceMaps[k], seen)
+		}
+	case []any:
+		for _, e := range x {
+			r.gatherResources(e, false, seen)
+		}
+	}
 }
 
 // gatherFinalizers pseudonymises the finalizers that objects carry, other than Kubernetes' own: an operator's
@@ -846,6 +1010,13 @@ func (r *redactor) text(s string) string {
 		own = append(own, m)
 		return ownToken(len(own) - 1)
 	})
+	// And so are the extended resources the snapshot's pods and nodes name as keys, which are kept there.
+	for _, name := range r.resources {
+		if strings.Contains(s, name) {
+			s = strings.ReplaceAll(s, name, ownToken(len(own)))
+			own = append(own, name)
+		}
+	}
 	// A match consumes its delimiters, so run until nothing changes to catch adjacent names.
 	for i := 0; i < 4; i++ {
 		next := r.nameRe.ReplaceAllStringFunc(s, func(m string) string {
@@ -902,6 +1073,12 @@ func (r *redactor) walk(v any) any {
 				out[k] = r.triggers(val)
 				continue
 			}
+			if k == "prometheusRules" {
+				r.inRules = true
+				out[k] = r.walk(val)
+				r.inRules = false
+				continue
+			}
 			out[k] = r.walk(val)
 		}
 		return out
@@ -942,11 +1119,82 @@ func (r *redactor) annotations(v any) any {
 			out[k] = r.walk(val)
 		case rePlainValue.MatchString(s) || s == "":
 			out[k] = s
+		case r.inRules && strings.Contains(s, "{{"):
+			out[k] = r.template(s)
 		default:
 			out[k] = r.pseudonym("annotation", s)
 		}
 	}
 	return out
+}
+
+// template redacts an annotation or label of an alerting rule that is a template, as most are ("{{ $value |
+// humanizePercentage }} of requests to {{ $labels.service }} fail"). The words between the actions become
+// pseudonyms, and so does every string an action quotes, a query above all. What is left of an action is its
+// shape, the functions it calls and the labels it reads, which is what Prometheus refuses a rule for (KD522):
+// a function that does not exist, an action that is not closed.
+func (r *redactor) template(s string) string {
+	var b strings.Builder
+	words := func(t string) {
+		trimmed := strings.TrimSpace(t)
+		if trimmed == "" {
+			b.WriteString(t)
+			return
+		}
+		i := strings.Index(t, trimmed)
+		b.WriteString(t[:i] + r.pseudonym("text", trimmed) + t[i+len(trimmed):])
+	}
+	for {
+		i := strings.Index(s, "{{")
+		if i < 0 {
+			words(s)
+			return b.String()
+		}
+		words(s[:i])
+		action, rest := s[i:], ""
+		if j := strings.Index(action, "}}"); j >= 0 {
+			action, rest = action[:j+2], action[j+2:]
+		}
+		for k := 0; k < len(action); k++ {
+			q := action[k]
+			if q != '"' && q != '`' {
+				b.WriteByte(q)
+				continue
+			}
+			// The string runs to its closing quote, or, when it has none, to the end of the action.
+			end := k + 1
+			for end < len(action) && action[end] != q {
+				if q == '"' && action[end] == '\\' {
+					end++
+				}
+				end++
+			}
+			closed := end < len(action)
+			if !closed {
+				end = len(action)
+				if strings.HasSuffix(action, "}}") {
+					end -= 2
+				}
+			}
+			b.WriteByte(q)
+			if inner := action[k+1 : min(end, len(action))]; inner != "" {
+				b.WriteString(r.pseudonym("text", inner))
+			}
+			if closed {
+				b.WriteByte(q)
+				k = end
+			} else {
+				k = end - 1
+			}
+		}
+		if rest == "" && !strings.HasSuffix(action, "}}") {
+			return b.String()
+		}
+		s = rest
+		if s == "" {
+			return b.String()
+		}
+	}
 }
 
 func (r *redactor) labels(v any) any {
@@ -956,6 +1204,10 @@ func (r *redactor) labels(v any) any {
 	}
 	out := make(map[string]any, len(m))
 	for k, val := range m {
+		if s, ok := val.(string); ok && r.inRules && strings.Contains(s, "{{") {
+			out[k] = r.template(s)
+			continue
+		}
 		if s, ok := val.(string); ok && r.names[s] != "" {
 			out[k] = r.names[s]
 			continue

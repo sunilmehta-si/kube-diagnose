@@ -169,6 +169,7 @@ func TestCollect(t *testing.T) {
 			c[1] != "deviceclasses.resource.k8s.io" && c[1] != "resourceslices.resource.k8s.io" && c[1] != "runtimeclasses.node.k8s.io" && c[1] != "priorityclasses.scheduling.k8s.io" &&
 			c[1] != "clusterissuers.cert-manager.io" && c[1] != "clustersecretstores.external-secrets.io" &&
 			c[1] != "clusterqueues.kueue.x-k8s.io" && c[1] != "resourceflavors.kueue.x-k8s.io" && c[1] != "admissionchecks.kueue.x-k8s.io" && c[1] != "clustertriggerauthentications.keda.sh" &&
+			c[1] != "prometheuses.monitoring.coreos.com" &&
 			!(c[len(c)-2] == "-n" && c[len(c)-1] == "shop") {
 			t.Errorf("namespaced read not scoped to the namespace: %v", c)
 		}
@@ -667,5 +668,214 @@ func TestCollectReadsKEDAsObjects(t *testing.T) {
 	f = &fake{errs: map[string]error{"get scaledobjects.keda.sh": errors.New(`Error from server (Forbidden): scaledobjects.keda.sh is forbidden`)}}
 	if s, _ = Collect(context.Background(), f, Options{Namespace: "shop"}); len(s.Gaps) != 1 || s.Gaps[0].Resource != "scaledobjects.keda.sh" {
 		t.Errorf("%+v", s.Gaps)
+	}
+}
+
+func TestCollectReadsThePrometheusOperatorsObjects(t *testing.T) {
+	f := &fake{answers: map[string]string{
+		"get prometheuses.monitoring.coreos.com": `{"items":[{"metadata":{"name":"k8s","namespace":"monitoring","labels":{"team":"platform"},"annotations":{"owner":"sre"}},
+			"spec":{"serviceAccountName":"prometheus-k8s","serviceMonitorSelector":{"matchLabels":{"release":"prom"}},"serviceMonitorNamespaceSelector":{},
+				"ruleSelector":{"matchLabels":{"role":"alert-rules"}},"scrapeClasses":[{"name":"mtls","default":true}],
+				"alerting":{"alertmanagers":[{"namespace":"monitoring","name":"alertmanager-main","port":"web"}]}},
+			"status":{"availableReplicas":1,"conditions":[{"type":"Reconciled","status":"True"}]}}]}`,
+		"get servicemonitors.monitoring.coreos.com": `{"items":[{"metadata":{"name":"web","namespace":"shop","labels":{"release":"prom"}},
+			"spec":{"selector":{"matchLabels":{"app":"web"}},"namespaceSelector":{"matchNames":["shop"]},"endpoints":[{"port":"metrics","path":"/metrics","authorization":{"credentials":{"name":"scrape","key":"token"}}}]}}]}`,
+		"get podmonitors.monitoring.coreos.com": `{"items":[{"metadata":{"name":"worker","namespace":"shop"},
+			"spec":{"selector":{"matchLabels":{"app":"worker"}},"podMetricsEndpoints":[{"port":"metrics"},{"portNumber":9100}]}}]}`,
+		"get prometheusrules.monitoring.coreos.com": `{"items":[{"metadata":{"name":"web","namespace":"shop","labels":{"role":"alert-rules"}},
+			"spec":{"groups":[{"name":"web","rules":[{"alert":"WebDown","expr":"up{job=\"web\"} == 0","for":"5m"},{"record":"one","expr":1}]}]}}]}`,
+	}}
+	s, err := Collect(context.Background(), f, Options{Namespace: "shop"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if s.MonitoringAPI != "served" || !s.MonitoringWide || len(s.Prometheuses) != 1 || len(s.ServiceMonitors) != 1 || len(s.PodMonitors) != 1 || len(s.PrometheusRules) != 1 || len(s.Gaps) != 0 {
+		t.Fatalf("%q %v %+v", s.MonitoringAPI, s.MonitoringWide, s.Gaps)
+	}
+	p, sm, pm, pr := s.Prometheuses[0], s.ServiceMonitors[0], s.PodMonitors[0], s.PrometheusRules[0]
+	if p.ServiceAccount() != "prometheus-k8s" || !p.SelectsServiceMonitor(sm.Metadata.Labels, "shop", nil) || p.SelectsPodMonitor(pm.Metadata.Labels, "shop", nil) ||
+		!p.Spec.ScrapeClasses[0].Default || p.Spec.Alerting.Alertmanagers[0].Port.Str != "web" || p.Status.AvailableReplicas != 1 {
+		t.Errorf("prometheus %+v", p)
+	}
+	// A Prometheus of another namespace is kept by name and by what it selects, not by its labels and annotations.
+	if p.Metadata.Namespace != "monitoring" || len(p.Metadata.Labels) != 0 || len(p.Metadata.Annotations) != 0 {
+		t.Errorf("prometheus metadata %+v", p.Metadata)
+	}
+	if e := sm.Spec.Endpoints[0]; e.Port != "metrics" || e.Authorization.Credentials.Key != "token" || !sm.Spec.NamespaceSelector.LooksInNamespace("monitoring", "shop") {
+		t.Errorf("service monitor %+v", sm)
+	}
+	if e := pm.Spec.PodMetricsEndpoints; e[0].Port != "metrics" || e[1].PortNumber != 9100 {
+		t.Errorf("pod monitor %+v", pm)
+	}
+	if g := pr.Spec.Groups[0]; g.Rules[0].Alert != "WebDown" || g.Rules[0].For != "5m" || g.Rules[1].Record != "one" || g.Rules[1].Expr.Int != 1 {
+		t.Errorf("rule %+v", pr)
+	}
+	readme, _ := os.ReadFile("../../README.md")
+	if !strings.Contains(string(readme), "the Prometheus objects\nof every namespace, the one namespaced kind it reads outside the namespace asked for") || !strings.Contains(string(readme), "only its name, its namespace and its spec and conditions are kept") {
+		t.Error("README should say that the Prometheus objects of every namespace are read, and what is kept of them")
+	}
+	// The Prometheus objects are the one namespaced kind read in every namespace; the monitors and rules are read
+	// where asked.
+	for _, c := range f.calls {
+		if c[0] != "get" || !strings.HasSuffix(c[1], ".monitoring.coreos.com") {
+			continue
+		}
+		if wide := c[len(c)-1] == "-A"; wide != (c[1] == "prometheuses.monitoring.coreos.com") {
+			t.Errorf("read in the wrong scope: %v", c)
+		}
+	}
+	// No operator: one read to learn it, nothing more, and no gap.
+	f = &fake{errs: map[string]error{"get prometheuses.monitoring.coreos.com": errors.New(`error: the server doesn't have a resource type "prometheuses"`)}}
+	if s, _ = Collect(context.Background(), f, Options{Namespace: "shop"}); s.MonitoringAPI != "absent" || len(s.Gaps) != 0 {
+		t.Errorf("%q %+v", s.MonitoringAPI, s.Gaps)
+	}
+	for _, c := range f.calls {
+		if c[0] == "get" && strings.HasSuffix(c[1], ".monitoring.coreos.com") && c[1] != "prometheuses.monitoring.coreos.com" {
+			t.Errorf("read on a cluster without the operator: %v", c)
+		}
+	}
+	// A user who may not list the Prometheus objects of every namespace: a gap, those of the namespace asked for,
+	// and the snapshot says the others were not read.
+	scoped := &fakeScoped{fake: fake{answers: map[string]string{"get prometheuses.monitoring.coreos.com": `{"items":[{"metadata":{"name":"own","namespace":"shop"},"spec":{}}]}`}}}
+	if s, _ = Collect(context.Background(), scoped, Options{Namespace: "shop"}); s.MonitoringAPI != "served" || s.MonitoringWide || len(s.Prometheuses) != 1 || len(s.Gaps) != 1 || s.Gaps[0].Resource != "prometheuses.monitoring.coreos.com" {
+		t.Errorf("%q %v %+v %+v", s.MonitoringAPI, s.MonitoringWide, s.Prometheuses, s.Gaps)
+	}
+}
+
+// fakeScoped refuses the Prometheus objects of every namespace, as a Role in one namespace does.
+type fakeScoped struct{ fake }
+
+func (f *fakeScoped) Run(ctx context.Context, args ...string) ([]byte, error) {
+	if len(args) > 1 && args[1] == "prometheuses.monitoring.coreos.com" && args[len(args)-1] == "-A" {
+		return nil, &CommandError{Message: `Error from server (Forbidden): prometheuses.monitoring.coreos.com is forbidden: User "dev" cannot list resource "prometheuses" at the cluster scope`}
+	}
+	return f.fake.Run(ctx, args...)
+}
+
+func TestCollectReadsWhatRBACGrantsThePrometheusAccounts(t *testing.T) {
+	answers := map[string]string{
+		"get prometheuses.monitoring.coreos.com":    `{"items":[{"metadata":{"name":"k8s","namespace":"monitoring"},"spec":{"serviceAccountName":"prometheus-k8s","serviceMonitorSelector":{}}}]}`,
+		"get servicemonitors.monitoring.coreos.com": `{"items":[{"metadata":{"name":"web","namespace":"shop"},"spec":{"selector":{},"endpoints":[{"port":"metrics"}]}}]}`,
+		"get rolebindings.rbac.authorization.k8s.io": `{"items":[
+			{"metadata":{"name":"prom-view","namespace":"shop"},"roleRef":{"kind":"ClusterRole","name":"view"},"subjects":[{"kind":"ServiceAccount","name":"prometheus-k8s","namespace":"monitoring"}]},
+			{"metadata":{"name":"ci-edit","namespace":"shop"},"roleRef":{"kind":"ClusterRole","name":"edit"},"subjects":[{"kind":"ServiceAccount","name":"ci"}]}]}`,
+		"get clusterrolebindings.rbac.authorization.k8s.io": `{"items":[
+			{"metadata":{"name":"prometheus-k8s"},"roleRef":{"kind":"ClusterRole","name":"prometheus-k8s"},"subjects":[{"kind":"ServiceAccount","name":"prometheus-k8s","namespace":"monitoring"}]},
+			{"metadata":{"name":"cluster-admins"},"roleRef":{"kind":"ClusterRole","name":"cluster-admin"},"subjects":[{"kind":"User","name":"alice@example.com"}]},
+			{"metadata":{"name":"system:basic-user"},"roleRef":{"kind":"ClusterRole","name":"system:basic-user"},"subjects":[{"kind":"Group","name":"system:authenticated"}]},
+			{"metadata":{"name":"other-prom"},"roleRef":{"kind":"ClusterRole","name":"cluster-admin"},"subjects":[{"kind":"ServiceAccount","name":"prometheus-k8s","namespace":"staging"}]}]}`,
+		"get clusterroles.rbac.authorization.k8s.io": `{"items":[
+			{"metadata":{"name":"prometheus-k8s","labels":{"app":"prometheus"}},"rules":[{"apiGroups":[""],"resources":["nodes/metrics"],"verbs":["get"]},{"nonResourceURLs":["/metrics"],"verbs":["get"]}]},
+			{"metadata":{"name":"system:basic-user"},"rules":[{"apiGroups":["authorization.k8s.io"],"resources":["selfsubjectaccessreviews"],"verbs":["create"]}]},
+			{"metadata":{"name":"view"},"rules":[{"apiGroups":[""],"resources":["pods","services","endpoints"],"verbs":["get","list","watch"]}]}]}`,
+	}
+	f := &fake{answers: answers}
+	s, err := Collect(context.Background(), f, Options{Namespace: "shop"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	a := s.PrometheusAccess
+	if a == nil || len(a.Grants) != 2 || a.Grants[0].Binding != "prometheus-k8s" || a.Grants[0].ClusterRole != "prometheus-k8s" || a.Grants[1].Subject.Name != "system:authenticated" {
+		t.Fatalf("grants %+v", a)
+	}
+	// Bindings that name other people and other accounts are not kept: a snapshot is shared.
+	b, _ := json.Marshal(s)
+	for _, leak := range []string{"alice@example.com", "cluster-admins", "other-prom"} {
+		if strings.Contains(string(b), leak) {
+			t.Errorf("%q kept in the snapshot", leak)
+		}
+	}
+	if len(a.Roles) != 3 || a.Roles[0].Rules[0].Resources[0] != "nodes/metrics" || len(a.Roles[0].Metadata.Labels) != 0 {
+		t.Errorf("roles %+v", a.Roles)
+	}
+	// The ClusterRoles are asked for by name: those the bindings grant the accounts, cluster-wide or through a
+	// RoleBinding of the namespace, and no others.
+	var asked []string
+	for _, c := range f.calls {
+		if c[0] == "get" && c[1] == "clusterroles.rbac.authorization.k8s.io" && len(c) > 4 {
+			asked = c[2 : len(c)-3]
+		}
+	}
+	if strings.Join(asked, " ") != "prometheus-k8s system:basic-user view" {
+		t.Errorf("asked for %v", asked)
+	}
+	// Pods that ask by annotation are reason enough without a monitor: whether a Prometheus with scrape jobs of
+	// its own may list them decides whether it could be reading the annotations.
+	saved := answers["get servicemonitors.monitoring.coreos.com"]
+	delete(answers, "get servicemonitors.monitoring.coreos.com")
+	answers["get pods"] = `{"items":[{"metadata":{"name":"web-1","namespace":"shop","annotations":{"prometheus.io/scrape":"true"}},"spec":{"containers":[{"name":"web","image":"nginx"}]},"status":{"phase":"Running"}}]}`
+	f = &fake{answers: answers}
+	if s, err = Collect(context.Background(), f, Options{Namespace: "shop"}); err != nil || s.PrometheusAccess == nil {
+		t.Fatalf("pods that ask: %v %+v", err, s.PrometheusAccess)
+	}
+	delete(answers, "get pods")
+	answers["get servicemonitors.monitoring.coreos.com"] = saved
+	// No monitor to judge: nothing more is read.
+	delete(answers, "get servicemonitors.monitoring.coreos.com")
+	f = &fake{answers: answers}
+	if s, err = Collect(context.Background(), f, Options{Namespace: "shop"}); err != nil || s.PrometheusAccess != nil {
+		t.Fatalf("%v %+v", err, s.PrometheusAccess)
+	}
+	for _, c := range f.calls {
+		if c[1] == "clusterrolebindings.rbac.authorization.k8s.io" {
+			t.Errorf("read without a monitor: %v", c)
+		}
+	}
+	// A user who may not list ClusterRoleBindings gets a gap, and no claim about what Prometheus may do.
+	answers["get servicemonitors.monitoring.coreos.com"] = `{"items":[{"metadata":{"name":"web","namespace":"shop"},"spec":{"selector":{}}}]}`
+	f = &fake{answers: answers, errs: map[string]error{"get clusterrolebindings.rbac.authorization.k8s.io": errors.New(`Error from server (Forbidden): clusterrolebindings.rbac.authorization.k8s.io is forbidden: User "dev" cannot list resource`)}}
+	if s, err = Collect(context.Background(), f, Options{Namespace: "shop"}); err != nil || s.PrometheusAccess != nil || len(s.Gaps) != 1 || s.Gaps[0].Resource != "clusterrolebindings.rbac.authorization.k8s.io" {
+		t.Fatalf("%v %+v %+v", err, s.PrometheusAccess, s.Gaps)
+	}
+	readme, _ := os.ReadFile("../../README.md")
+	if !strings.Contains(string(readme), "the ClusterRoleBindings that name a Prometheus's ServiceAccount") {
+		t.Error("README should say that ClusterRoleBindings are read, and which are kept")
+	}
+}
+
+func TestCollectReadsTheMonitorsThatLookInFromOutside(t *testing.T) {
+	annotated := `{"items":[{"metadata":{"name":"web-1","namespace":"shop","annotations":{"prometheus.io/scrape":"true"}},"spec":{"containers":[{"name":"web","image":"nginx"}]},"status":{"phase":"Running"}}]}`
+	answers := map[string]string{
+		"get pods":                               annotated,
+		"get prometheuses.monitoring.coreos.com": `{"items":[{"metadata":{"name":"k8s","namespace":"monitoring"},"spec":{"serviceMonitorSelector":{}}}]}`,
+		"get servicemonitors.monitoring.coreos.com": `{"items":[
+			{"metadata":{"name":"everything","namespace":"monitoring","labels":{"release":"prom"},"annotations":{"owner":"sre"}},"spec":{"selector":{"matchLabels":{"metrics":"yes"}},"namespaceSelector":{"any":true},
+			 "endpoints":[{"port":"metrics","basicAuth":{"username":{"name":"fleet-login","key":"user"}}}]}},
+			{"metadata":{"name":"shop-and-pay","namespace":"monitoring"},"spec":{"selector":{},"namespaceSelector":{"matchNames":["pay","shop"]}}},
+			{"metadata":{"name":"pay-only","namespace":"pay"},"spec":{"selector":{}}},
+			{"metadata":{"name":"local","namespace":"shop"},"spec":{"selector":{}}}]}`,
+		"get podmonitors.monitoring.coreos.com": `{"items":[{"metadata":{"name":"agents","namespace":"monitoring"},"spec":{"selector":{},"namespaceSelector":{"any":true},"podMetricsEndpoints":[{"port":"metrics"}]}}]}`,
+	}
+	f := &fake{answers: answers}
+	s, err := Collect(context.Background(), f, Options{Namespace: "shop"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !s.OutsideMonitorsRead || len(s.OutsideServiceMonitors) != 2 || len(s.OutsidePodMonitors) != 1 {
+		t.Fatalf("%v %+v %+v", s.OutsideMonitorsRead, s.OutsideServiceMonitors, s.OutsidePodMonitors)
+	}
+	// Kept: who it is, what it selects, where it looks. Not kept: how it scrapes, and with what.
+	m := s.OutsideServiceMonitors[0]
+	if m.Metadata.Name != "everything" || m.Metadata.Labels["release"] != "prom" || m.Spec.Selector.MatchLabels["metrics"] != "yes" || !m.Spec.NamespaceSelector.Any ||
+		len(m.Spec.Endpoints) != 0 || len(m.Metadata.Annotations) != 0 || s.OutsideServiceMonitors[1].Metadata.Name != "shop-and-pay" || len(s.OutsidePodMonitors[0].Spec.PodMetricsEndpoints) != 0 {
+		t.Errorf("kept %+v", s.OutsideServiceMonitors)
+	}
+	if b, _ := json.Marshal(s.OutsideServiceMonitors); strings.Contains(string(b), "fleet-login") || strings.Contains(string(b), "pay-only") {
+		t.Errorf("kept too much: %s", b)
+	}
+	// No pod asks by annotation: the monitors of other namespaces are not read at all.
+	answers["get pods"] = strings.Replace(annotated, `"prometheus.io/scrape":"true"`, `"team":"shop"`, 1)
+	f = &fake{answers: answers}
+	if s, err = Collect(context.Background(), f, Options{Namespace: "shop"}); err != nil || s.OutsideMonitorsRead {
+		t.Fatalf("%v %v", err, s.OutsideMonitorsRead)
+	}
+	for _, c := range f.calls {
+		if (c[1] == "servicemonitors.monitoring.coreos.com" || c[1] == "podmonitors.monitoring.coreos.com") && c[len(c)-1] == "-A" {
+			t.Errorf("read without a pod that asks: %v", c)
+		}
+	}
+	readme, _ := os.ReadFile("../../README.md")
+	if !strings.Contains(string(readme), "the monitors of other namespaces that look into this one") {
+		t.Error("README should say that monitors of other namespaces are read, when, and what is kept")
 	}
 }

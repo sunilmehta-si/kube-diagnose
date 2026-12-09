@@ -1,0 +1,48 @@
+{
+  "context": "kind-kd-faults",
+  "serverVersion": "v1.37.0",
+  "namespaces": [
+    "kd-prom-alertmanager-missing"
+  ],
+  "collectedAt": "2026-12-09 07:25 UTC",
+  "findings": [
+    {
+      "rule": "KD524",
+      "title": "Prometheus sends its alerts to an Alertmanager that is not there",
+      "severity": "warning",
+      "object": {
+        "kind": "Prometheus",
+        "namespace": "kd-prom-alertmanager-missing",
+        "name": "team"
+      },
+      "cause": "Prometheus team is told to send its alerts to the Alertmanager behind Service alertmanager-main of its own namespace (spec.alerting.alertmanagers), and namespace kd-prom-alertmanager-missing has no Service of that name. Prometheus finds no Alertmanager there, which is no error to it: alert WebDown fires in Prometheus and is sent to nobody, so no one is paged",
+      "evidence": [
+        {
+          "object": {
+            "kind": "Prometheus",
+            "namespace": "kd-prom-alertmanager-missing",
+            "name": "team"
+          },
+          "what": "spec.alerting.alertmanagers[0] names Service alertmanager-main of namespace kd-prom-alertmanager-missing, port web",
+          "command": "kubectl get prometheus team -n kd-prom-alertmanager-missing -o jsonpath='{.spec.alerting.alertmanagers}'"
+        },
+        {
+          "object": {
+            "kind": "Service",
+            "namespace": "kd-prom-alertmanager-missing",
+            "name": "alertmanager-main"
+          },
+          "what": "Service alertmanager-main does not exist in namespace kd-prom-alertmanager-missing",
+          "command": "kubectl get services -n kd-prom-alertmanager-missing"
+        }
+      ],
+      "fix": "Name the Service of a running Alertmanager in spec.alerting.alertmanagers of Prometheus team (the operator gives every Alertmanager object the Service alertmanager-operated in its namespace; kubectl get alertmanagers,services -A finds them), or create the Alertmanager."
+    }
+  ],
+  "checked": {
+    "pods": 2,
+    "services": 2,
+    "persistentVolumeClaims": 0,
+    "nodes": 1
+  }
+}

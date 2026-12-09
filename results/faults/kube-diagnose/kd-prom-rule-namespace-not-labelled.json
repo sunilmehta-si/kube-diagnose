@@ -1,0 +1,47 @@
+{
+  "context": "kind-kd-faults",
+  "serverVersion": "v1.37.0",
+  "namespaces": [
+    "kd-prom-rule-namespace-not-labelled"
+  ],
+  "collectedAt": "2026-12-09 07:26 UTC",
+  "findings": [
+    {
+      "rule": "KD521",
+      "title": "PrometheusRule is in a namespace no Prometheus loads rules from",
+      "severity": "warning",
+      "object": {
+        "kind": "PrometheusRule",
+        "namespace": "kd-prom-rule-namespace-not-labelled",
+        "name": "web-alerts"
+      },
+      "cause": "PrometheusRule web-alerts is in a namespace no Prometheus takes PrometheusRules from: Prometheus k8s of namespace monitoring looks only in namespaces labelled monitoring=enabled (its ruleNamespaceSelector), and the namespace has no label monitoring (namespace kd-prom-rule-namespace-not-labelled's labels: kubernetes.io/metadata.name=kd-prom-rule-namespace-not-labelled,team=shop), so no Prometheus loads it and its alert WebDown is never evaluated",
+      "evidence": [
+        {
+          "object": {
+            "kind": "Namespace",
+            "name": "kd-prom-rule-namespace-not-labelled"
+          },
+          "what": "namespace kd-prom-rule-namespace-not-labelled has labels: kubernetes.io/metadata.name=kd-prom-rule-namespace-not-labelled,team=shop",
+          "command": "kubectl get namespace kd-prom-rule-namespace-not-labelled --show-labels"
+        },
+        {
+          "object": {
+            "kind": "Prometheus",
+            "namespace": "monitoring",
+            "name": "k8s"
+          },
+          "what": "Prometheus k8s of namespace monitoring selects the namespaces it takes PrometheusRules from by ruleNamespaceSelector",
+          "command": "kubectl get prometheus k8s -n monitoring -o jsonpath='{.spec.ruleNamespaceSelector}{\"\\n\"}{.spec.ruleSelector}'"
+        }
+      ],
+      "fix": "Label the namespace as the Prometheus asks: kubectl label namespace kd-prom-rule-namespace-not-labelled monitoring=enabled --overwrite. Where the namespace comes from a manifest or a chart, add the label there too."
+    }
+  ],
+  "checked": {
+    "pods": 1,
+    "services": 1,
+    "persistentVolumeClaims": 0,
+    "nodes": 1
+  }
+}

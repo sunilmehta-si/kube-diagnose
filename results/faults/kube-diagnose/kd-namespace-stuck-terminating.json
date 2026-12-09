@@ -4,7 +4,7 @@
   "namespaces": [
     "kd-namespace-stuck-terminating"
   ],
-  "collectedAt": "2026-12-08 08:39 UTC",
+  "collectedAt": "2026-12-09 07:22 UTC",
   "findings": [
     {
       "rule": "KD197",
@@ -21,7 +21,7 @@
             "kind": "Namespace",
             "name": "kd-namespace-stuck-terminating"
           },
-          "what": "namespace was deleted at 2026-12-08T08:27:50Z and its phase is Terminating",
+          "what": "namespace was deleted at 2026-12-09T07:10:34Z and its phase is Terminating",
           "command": "kubectl get namespace kd-namespace-stuck-terminating -o jsonpath='{.metadata.deletionTimestamp}{\"\\n\"}{range .status.conditions[*]}{.type}={.status}: {.message}{\"\\n\"}{end}'"
         },
         {
