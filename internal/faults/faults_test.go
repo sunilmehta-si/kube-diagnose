@@ -254,7 +254,7 @@ func TestReadmeDescribesTheSuite(t *testing.T) {
 	}
 	readme, _ := os.ReadFile("../../README.md")
 	for _, want := range []string{fmt.Sprintf("breaks a kind cluster in %d ways", broken), fmt.Sprintf("holds %d broken namespaces and one healthy one", broken),
-		"lets them run for two and a half\nminutes"} {
+		"lets them run for two and a half\nminutes", "the Prometheus Operator with one Prometheus\nfor those about scraping and alerts"} {
 		if !strings.Contains(string(readme), want) {
 			t.Errorf("README lacks %q", want)
 		}

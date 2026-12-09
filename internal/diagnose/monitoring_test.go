@@ -2,6 +2,8 @@ package diagnose
 
 import (
 	"encoding/json"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -1087,5 +1089,61 @@ func TestAnnotationsAreNotJudgedWhereTheyMayBeRead(t *testing.T) {
 	s.OutsideMonitorsRead, s.Namespaces = false, nil
 	if f := only(t, Diagnose(s)); f.Rule != "KD526" {
 		t.Errorf("%s", f.Rule)
+	}
+}
+
+// TestReadmeDescribesThePrometheusOperatorRules ties each thing the README says is found on a cluster with the
+// Prometheus Operator to the rule that finds it, and each of those rules to a scenario of the fault suite.
+func TestReadmeDescribesThePrometheusOperatorRules(t *testing.T) {
+	b, err := os.ReadFile("../../README.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	readme := strings.Join(strings.Fields(string(b)), " ")
+	expects, _ := filepath.Glob("../../faults/prom-*/expect.json")
+	said := map[string]bool{}
+	for phrase, rules := range map[string][]string{
+		"a ServiceMonitor or PodMonitor whose labels no Prometheus selects":                {"KD510"},
+		"or whose namespace none looks in":                                                 {"KD511"},
+		"a monitor that selects no Service or no pod":                                      {"KD512", "KD515"},
+		"by the pods' labels where the Service's own count":                                {"KD512"},
+		"with a namespace list that leaves out its own namespace":                          {"KD513"},
+		"an endpoint that names a port the Service or the container does not have":         {"KD514", "KD516"},
+		"the port's number where its name goes above all":                                  {"KD514"},
+		"a Secret or key the endpoint signs in with that is not there":                     {"KD517"},
+		"a scrape class the Prometheus does not define":                                    {"KD525"},
+		"a relabelling regex that does not compile":                                        {"KD527"},
+		"a Prometheus whose ServiceAccount may not list the namespace's Services":          {"KD518"},
+		"a NetworkPolicy that admits the app's callers and not Prometheus":                 {"KD519"},
+		"a PrometheusRule no Prometheus loads":                                             {"KD520", "KD521"},
+		"one the operator rejects whole for a single rule":                                 {"KD522"},
+		"A Prometheus the operator cannot build the configuration of":                      {"KD523"},
+		"one that sends its alerts to an Alertmanager that is not there":                   {"KD524"},
+		"pods that ask by annotation for a scrape the operator's Prometheus does not make": {"KD526"},
+	} {
+		if !strings.Contains(readme, phrase) {
+			t.Errorf("README lacks %q (%v)", phrase, rules)
+		}
+		for _, rule := range rules {
+			said[rule] = true
+			if _, ok := RuleByID(rule); !ok {
+				t.Errorf("%s is not in the catalogue", rule)
+			}
+			found := false
+			for _, e := range expects {
+				if doc, _ := os.ReadFile(e); strings.Contains(string(doc), `"rule": "`+rule+`"`) {
+					found = true
+				}
+			}
+			if !found {
+				t.Errorf("no scenario of the fault suite expects %s", rule)
+			}
+		}
+	}
+	// And every rule of the range is one the paragraph speaks of.
+	for _, r := range Rules {
+		if r.ID >= "KD510" && r.ID <= "KD527" && !said[r.ID] {
+			t.Errorf("the README's paragraph has no clause for %s (%s)", r.ID, r.Title)
+		}
 	}
 }

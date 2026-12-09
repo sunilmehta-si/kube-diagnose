@@ -220,6 +220,19 @@ runs on its fallback is said to. A workload that KEDA holds at zero, or that was
 container of the namespace calls its Service and is refused, in place of the caller's own finding: no call wakes a
 workload that KEDA scales on something else.
 
+Where the cluster runs the Prometheus Operator, an app that is not scraped gets a finding that names the link that
+breaks, since none of them fails loudly: a ServiceMonitor or PodMonitor whose labels no Prometheus selects, or whose
+namespace none looks in; a monitor that selects no Service or no pod (by the pods' labels where the Service's own
+count, or with a namespace list that leaves out its own namespace); an endpoint that names a port the Service or the
+container does not have, the port's number where its name goes above all; a Secret or key the endpoint signs in with
+that is not there, a scrape class the Prometheus does not define, or a relabelling regex that does not compile, each
+of which makes the operator drop the whole monitor; a Prometheus whose ServiceAccount may not list the namespace's
+Services, Endpoints and pods; and a NetworkPolicy that admits the app's callers and not Prometheus. An alert that
+can never fire is found the same way: a PrometheusRule no Prometheus loads, or one the operator rejects whole for a
+single rule, with the rule and the mistake the operator only calls invalid. A Prometheus the operator cannot build
+the configuration of, one that sends its alerts to an Alertmanager that is not there, and pods that ask by
+annotation for a scrape the operator's Prometheus does not make, are said to be that.
+
 With more than one namespace read, a ConfigMap, Secret, claim, ServiceAccount or Service that is missing here and
 exists under the very name in another namespace is said to be there, with what follows from it: a Service one
 namespace over is called as db.data, an Ingress cannot reach it, and a Gateway route can with a ReferenceGrant.
@@ -297,7 +310,8 @@ known way (an image tag that does not exist, a liveness probe on the wrong port,
 pod, a claim for a StorageClass that does not exist, a quota that is used up, an image built for another CPU
 architecture, and more) and an `expect.json` with the words that name its root cause. On every push,
 [`faults.yml`](.github/workflows/faults.yml) applies them all to a kind cluster, which also runs Kueue for the
-scenarios that queue their work with it and KEDA for those it scales, lets them run for two and a half
+scenarios that queue their work with it, KEDA for those it scales and the Prometheus Operator with one Prometheus
+for those about scraping and alerts, lets them run for two and a half
 minutes, and runs each tool on each namespace:
 
 - **kube-diagnose**, which reads each namespace once into a snapshot (`record`) and diagnoses the snapshot, so the
