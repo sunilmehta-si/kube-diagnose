@@ -1,0 +1,17 @@
+{
+  "namespace": "kd-prom-port-container-name",
+  "description": "ServiceMonitor web's endpoint names port metrics, which is the name of the container's port; Service web calls its port http, and a ServiceMonitor's port is the Service port's name, so Prometheus keeps none of the Service's endpoints and Deployment web's metrics are not scraped.",
+  "rule": "KD514",
+  "object": "ServiceMonitor/web",
+  "keywords": [
+    [
+      "metrics"
+    ],
+    [
+      "http"
+    ],
+    [
+      "Service web"
+    ]
+  ]
+}

@@ -85,6 +85,9 @@
   - three ServiceMonitors that find no Service: one that selects by the pods' labels where the Service object has none
     (`prom-selector-pod-labels`), one that asks for a label the Service lacks (`prom-selector-extra-label`), and one
     copied with another namespace's matchNames (`prom-matchnames-stale`);
+  - three ServiceMonitor endpoints that name no port of the Service: the port's number (`prom-port-number`), the
+    container's name for the port (`prom-port-container-name`), and a name where the Service's port has none (`prom-
+    port-unnamed`);
 
 ## [0.26.1] - 2026-12-08
 

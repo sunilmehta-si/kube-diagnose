@@ -1,0 +1,17 @@
+{
+  "namespace": "kd-prom-port-number",
+  "description": "ServiceMonitor web's endpoint says port: \"8080\", but the field takes the name of the Service's port, and Service web's port 8080 is named http-metrics, so Prometheus keeps none of the Service's endpoints and Deployment web's metrics are not scraped.",
+  "rule": "KD514",
+  "object": "ServiceMonitor/web",
+  "keywords": [
+    [
+      "8080"
+    ],
+    [
+      "http-metrics"
+    ],
+    [
+      "name"
+    ]
+  ]
+}
