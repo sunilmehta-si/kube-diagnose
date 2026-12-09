@@ -1,0 +1,18 @@
+{
+  "namespace": "kd-prom-annotations-only",
+  "description": "Deployment web's pods ask to be scraped with the prometheus.io/scrape annotations, and the cluster's Prometheus is run by the Prometheus Operator, which configures scraping from ServiceMonitors and PodMonitors and reads no annotations; no monitor selects the pods, so their metrics are not scraped.",
+  "rule": "KD526",
+  "object": "Deployment/web",
+  "keywords": [
+    [
+      "prometheus.io/scrape"
+    ],
+    [
+      "ServiceMonitor",
+      "PodMonitor"
+    ],
+    [
+      "annotation"
+    ]
+  ]
+}

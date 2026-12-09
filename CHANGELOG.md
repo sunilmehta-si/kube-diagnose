@@ -106,6 +106,8 @@
   - two Prometheus objects of a team's own: one whose additionalScrapeConfigs names a Secret that does not exist, so
     the operator never creates its pods (`prom-extra-config-secret-missing`), and one told to send its alerts to an
     Alertmanager Service that is not there (`prom-alertmanager-missing`);
+  - pods that ask to be scraped with the prometheus.io/scrape annotations, which the operator's Prometheus does not
+    read (`prom-annotations-only`);
 
 ## [0.26.1] - 2026-12-08
 
