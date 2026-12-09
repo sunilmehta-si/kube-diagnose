@@ -476,3 +476,57 @@ func TestPodMonitorNamesThePortOtherwiseThanTheContainers(t *testing.T) {
 	f = only(t, Diagnose(s))
 	expect(t, f, "KD516", "PodMonitor shop/web", "PodMonitor web scrapes port 9102", "they declare http (8080)")
 }
+
+func TestEndpointSignsInWithASecretThatDoesNotExist(t *testing.T) {
+	s := scraped(t)
+	s.ServiceMonitors[0] = parse[kube.ServiceMonitor](t, `{"metadata":{"name":"web","namespace":"shop","labels":{"release":"prom"}},"spec":{"selector":{"matchLabels":{"app":"web"}},
+		"endpoints":[{"port":"http","basicAuth":{"username":{"name":"metrics-auth","key":"username"},"password":{"name":"metrics-auth","key":"password"}}}]}}`)
+	s.Secrets = []kube.KeySet{{Namespace: "shop", Name: "metrics-basic-auth", Keys: []string{"password", "username"}}}
+	s.Events = []kube.Event{event("ServiceMonitor", "web", "InvalidConfiguration", `"shop/web" was rejected due to invalid configuration: endpoints[0]: basicAuth: failed to get basic auth username: unable to get secret "metrics-auth": secrets "metrics-auth" not found`, 60)}
+	f := only(t, Diagnose(s))
+	expect(t, f, "KD517", "ServiceMonitor shop/web", "ServiceMonitor web's endpoint reads its basic-auth username from Secret metrics-auth, and namespace shop has no Secret of that name",
+		"leaves the whole ServiceMonitor out, so nothing it selects is scraped", "the namespace does have Secret metrics-basic-auth")
+	if f.Severity != Warning || !strings.Contains(f.Fix, "Name the Secret that exists (metrics-basic-auth) in the endpoint's basicAuth.username") {
+		t.Errorf("%v %s", f.Severity, f.Fix)
+	}
+	if len(f.Evidence) != 3 || !strings.Contains(f.Evidence[2].What, `the operator's event: "shop/web" was rejected`) || !strings.Contains(f.Evidence[0].Command, "{.spec.endpoints[0]}") {
+		t.Errorf("evidence %+v", f.Evidence)
+	}
+	// Without the event the objects still say it.
+	s.Events = nil
+	if f = only(t, Diagnose(s)); f.Rule != "KD517" || len(f.Evidence) != 2 {
+		t.Errorf("%s %+v", f.Rule, f.Evidence)
+	}
+}
+
+func TestEndpointReadsAKeyTheSecretLacks(t *testing.T) {
+	s := podMonitored(t)
+	s.PodMonitors[0] = parse[kube.PodMonitor](t, `{"metadata":{"name":"web","namespace":"shop","labels":{"release":"prom"}},"spec":{"selector":{"matchLabels":{"app":"web"}},
+		"podMetricsEndpoints":[{"port":"http"},{"port":"http","path":"/federate","authorization":{"credentials":{"name":"metrics-token","key":"token"}}}]}}`)
+	s.Secrets = []kube.KeySet{{Namespace: "shop", Name: "metrics-token", Keys: []string{"bearer"}}}
+	f := only(t, Diagnose(s))
+	expect(t, f, "KD517", "PodMonitor shop/web", "PodMonitor web's endpoint reads its bearer token from key token of Secret metrics-token, and the Secret has no such key (its keys: bearer)", "leaves the whole PodMonitor out")
+	if !strings.Contains(f.Fix, "(key: bearer)") || !strings.Contains(f.Evidence[0].What, "endpoints[1].authorization.credentials") || !strings.Contains(f.Evidence[0].Command, "{.spec.podMetricsEndpoints[1]}") {
+		t.Errorf("%s %+v", f.Fix, f.Evidence)
+	}
+}
+
+func TestEndpointCAFromAConfigMapOfAnotherNamespace(t *testing.T) {
+	s := scraped(t)
+	s.ServiceMonitors[0] = parse[kube.ServiceMonitor](t, `{"metadata":{"name":"web","namespace":"shop","labels":{"release":"prom"}},"spec":{"selector":{"matchLabels":{"app":"web"}},
+		"endpoints":[{"port":"http","scheme":"https","tlsConfig":{"ca":{"configMap":{"name":"internal-ca","key":"ca.crt"}}}}]}}`)
+	s.ConfigMaps = []kube.KeySet{{Namespace: "pay", Name: "internal-ca", Keys: []string{"ca.crt"}}}
+	f := only(t, Diagnose(s))
+	expect(t, f, "KD517", "ServiceMonitor shop/web", "reads the CA it checks the target's certificate against from ConfigMap internal-ca, and namespace shop has no ConfigMap of that name",
+		"a ConfigMap of that name is in namespace pay, and a monitor reads only from its own")
+	// What it names is there: no finding. Secrets that could not be read are not known to be missing.
+	s.ConfigMaps[0].Namespace = "shop"
+	if r := Diagnose(s); len(r.Findings) != 0 {
+		t.Errorf("%+v", r.Findings)
+	}
+	s.ConfigMaps = nil
+	s.Gaps = []snapshot.Gap{{Resource: "configmaps", Error: "forbidden"}}
+	if r := Diagnose(s); len(r.Findings) != 0 {
+		t.Errorf("not read: %+v", r.Findings)
+	}
+}

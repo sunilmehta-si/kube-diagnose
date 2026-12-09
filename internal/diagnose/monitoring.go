@@ -814,10 +814,134 @@ func portNotOnPods(m *monitored) *Finding {
 	return nil
 }
 
+// credential is one value an endpoint reads from a Secret or ConfigMap of the monitor's namespace.
+type credential struct {
+	field string // as the monitor's spec names it
+	what  string // what it is for
+	kind  string // "secret" or "configmap"
+	ref   kube.KeyRef
+}
+
+// credentials lists what an endpoint reads from Secrets and ConfigMaps.
+func credentials(e kube.ScrapeEndpoint) []credential {
+	var out []credential
+	add := func(field, what, kind string, r *kube.KeyRef) {
+		if r != nil && r.Name != "" {
+			out = append(out, credential{field, what, kind, *r})
+		}
+	}
+	either := func(field, what string, r kube.SecretOrConfigMap) {
+		add(field+".secret", what, "secret", r.Secret)
+		add(field+".configMap", what, "configmap", r.ConfigMap)
+	}
+	if e.BasicAuth != nil {
+		add("basicAuth.username", "its basic-auth username", "secret", e.BasicAuth.Username)
+		add("basicAuth.password", "its basic-auth password", "secret", e.BasicAuth.Password)
+	}
+	if e.Authorization != nil {
+		add("authorization.credentials", "its bearer token", "secret", e.Authorization.Credentials)
+	}
+	add("bearerTokenSecret", "its bearer token", "secret", e.BearerTokenSecret)
+	if e.OAuth2 != nil {
+		either("oauth2.clientId", "its OAuth2 client ID", e.OAuth2.ClientID)
+		add("oauth2.clientSecret", "its OAuth2 client secret", "secret", e.OAuth2.ClientSecret)
+	}
+	if e.TLSConfig != nil {
+		either("tlsConfig.ca", "the CA it checks the target's certificate against", e.TLSConfig.CA)
+		either("tlsConfig.cert", "its client certificate", e.TLSConfig.Cert)
+		add("tlsConfig.keySecret", "its client key", "secret", e.TLSConfig.KeySecret)
+	}
+	return out
+}
+
+// rejection is the operator's own word that it left a monitor or rule out, when its events are still there.
+func (m *picked) rejection() (kube.Event, bool) {
+	if evs := m.ix.eventsFor(m.obj, "InvalidConfiguration"); len(evs) > 0 {
+		return evs[0], true
+	}
+	return kube.Event{}, false
+}
+
+// rejectionEvidence is the operator's event, as evidence.
+func (m *picked) rejectionEvidence() []Evidence {
+	e, ok := m.rejection()
+	if !ok {
+		return nil
+	}
+	return []Evidence{{Object: m.obj, What: "the operator's event: " + clip(e.Message, 300), Command: fmt.Sprintf("kubectl get events -n %s --field-selector involvedObject.name=%s,reason=InvalidConfiguration", m.obj.Namespace, m.obj.Name)}}
+}
+
+// holderOfKey finds the object a reference most likely meant when no name is near: one of the namespace that has
+// the key asked for and shares a word of the name (metrics-auth for metrics-basic-auth). Only when one does.
+func holderOfKey(ix *index, c credential, ns string) string {
+	words := strings.FieldsFunc(c.ref.Name, func(r rune) bool { return r == '-' || r == '.' || r == '_' })
+	found := ""
+	for _, name := range ix.objectNames(c.kind, ns) {
+		keys, _, _ := ix.keySet(c.kind, ns, name)
+		if !keys.Has(c.ref.Key) || !slices.ContainsFunc(words, func(w string) bool {
+			return slices.Contains(strings.FieldsFunc(name, func(r rune) bool { return r == '-' || r == '.' || r == '_' }), w)
+		}) {
+			continue
+		}
+		if found != "" {
+			return ""
+		}
+		found = name
+	}
+	return found
+}
+
+// credentialMissing is KD517: an endpoint signs in with a Secret (or reads a CA from a ConfigMap) that the
+// monitor's namespace does not have, or that lacks the key. The operator resolves these when it builds the
+// configuration, and one it cannot resolve makes it leave the whole monitor out: every endpoint, not only that one.
+func credentialMissing(m *monitored) *Finding {
+	_, _, eps := m.spec()
+	name, ns := m.obj.Name, m.obj.Namespace
+	for i, e := range eps {
+		for _, c := range credentials(e) {
+			keys, exists, known := m.ix.keySet(c.kind, ns, c.ref.Name)
+			if !known || exists && keys.Has(c.ref.Key) {
+				continue
+			}
+			kindName := map[string]string{"secret": "Secret", "configmap": "ConfigMap"}[c.kind]
+			f := &Finding{Rule: "KD517", Title: ruleTitle("KD517"), Severity: Warning, Object: m.obj}
+			tail := fmt.Sprintf("The operator cannot build the scrape configuration without it and leaves the whole %s out, so nothing it selects is scraped", m.k.kind)
+			f.Evidence = []Evidence{{Object: m.obj, What: fmt.Sprintf("endpoints[%d].%s names %s %s, key %s", i, c.field, kindName, c.ref.Name, c.ref.Key),
+				Command: cmdGet(m.k.kind, ns, name, fmt.Sprintf("{.spec.%s[%d]}", map[bool]string{true: "endpoints", false: "podMetricsEndpoints"}[m.sm != nil], i))}}
+			if !exists {
+				f.Cause = fmt.Sprintf("%s %s's endpoint reads %s from %s %s, and namespace %s has no %s of that name. %s", m.k.kind, name, c.what, kindName, c.ref.Name, ns, kindName, tail)
+				f.Fix = fmt.Sprintf("Create %s %s in namespace %s with key %s (a monitor reads only from its own namespace), or name the %s that holds the value.", kindName, c.ref.Name, ns, c.ref.Key, kindName)
+				meant := nearestName(c.ref.Name, m.ix.objectNames(c.kind, ns))
+				if meant == "" {
+					meant = holderOfKey(m.ix, c, ns)
+				}
+				if meant != "" {
+					f.Cause += fmt.Sprintf("; the namespace does have %s %s", kindName, meant)
+					f.Fix = fmt.Sprintf("Name the %s that exists (%s) in the endpoint's %s, or create %s %s with key %s.", kindName, meant, c.field, kindName, c.ref.Name, c.ref.Key)
+				} else if other := m.ix.elsewhere(c.kind, ns, c.ref.Name); len(other) > 0 {
+					f.Cause += fmt.Sprintf("; a %s of that name is in namespace %s, and a monitor reads only from its own", kindName, strings.Join(other, ", "))
+				}
+				f.Evidence = append(f.Evidence, Evidence{Object: kube.Ref{Kind: kindName, Namespace: ns, Name: c.ref.Name}, What: fmt.Sprintf("%s %s does not exist in namespace %s", kindName, c.ref.Name, ns), Command: fmt.Sprintf("kubectl get %ss -n %s", c.kind, ns)})
+			} else {
+				f.Cause = fmt.Sprintf("%s %s's endpoint reads %s from key %s of %s %s, and the %s has no such key (its keys: %s). %s", m.k.kind, name, c.what, c.ref.Key, kindName, c.ref.Name, kindName, strings.Join(keys.Keys, ", "), tail)
+				f.Fix = fmt.Sprintf("Name a key the %s has in the endpoint's %s, or add key %s to %s %s.", kindName, c.field, c.ref.Key, kindName, c.ref.Name)
+				if len(keys.Keys) == 1 {
+					f.Fix = fmt.Sprintf("Name the key the %s has in the endpoint's %s (key: %s), or add key %s to %s %s.", kindName, c.field, keys.Keys[0], c.ref.Key, kindName, c.ref.Name)
+				}
+				f.Evidence = append(f.Evidence, Evidence{Object: kube.Ref{Kind: kindName, Namespace: ns, Name: c.ref.Name}, What: fmt.Sprintf("%s %s has keys: %s", kindName, c.ref.Name, strings.Join(keys.Keys, ", ")), Command: cmdGet(c.kind, ns, c.ref.Name, "{.data}")})
+			}
+			f.Evidence = append(f.Evidence, m.rejectionEvidence()...)
+			return f
+		}
+	}
+	return nil
+}
+
 // monitorRules are tried in order on each ServiceMonitor and PodMonitor; the first that applies is its finding.
 var monitorRules = []func(*monitored) *Finding{
 	func(m *monitored) *Finding { return m.namespaceUnselected() },
 	func(m *monitored) *Finding { return m.labelMismatch() },
+	credentialMissing,
 	matchNamesLeavesHomeOut,
 	selectsNoService,
 	portNotOnService,

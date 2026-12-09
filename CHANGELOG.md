@@ -32,6 +32,8 @@
   - a PodMonitor whose selector matches no pod, with the pods that were meant and the labels they do carry (KD515);
   - a PodMonitor endpoint that names a port no container of its pods declares, which Prometheus needs although the
     app listens without it (KD516);
+  - a monitor endpoint whose basic-auth, token, OAuth2 or TLS reference names a Secret or ConfigMap the namespace
+    lacks, or a key it lacks, which makes the operator drop the whole monitor (KD517);
 
 ### Changed
 
