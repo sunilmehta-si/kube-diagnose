@@ -1,6 +1,11 @@
 # Changelog
 
-## [Unreleased]
+## [0.27.0] - 2026-12-09
+
+- The fault suite's committed run (48249288356): kube-diagnose names the root cause in its first finding, with the
+  exact rule and object, for 379 of 381 faults and raises no false alarm; k8sgpt v0.4.41 names 36, 8 of them first.
+  The two misses are the MongoDB scenarios, whose server refuses the runner's kernel (KD446). Of the 25 Prometheus
+  Operator scenarios kube-diagnose names 25 and k8sgpt none.
 
 ### Added
 - Where the cluster serves the Prometheus Operator's API, the collector also reads the namespace's ServiceMonitors,
@@ -69,8 +74,6 @@
     its alerts fire and reach nobody (KD524);
   - pods that ask to be scraped by the prometheus.io/scrape annotation where the operator-run Prometheus reads none
     and no monitor selects them, with the PodMonitor to create (KD526);
-
-### Changed
 
 ### Fixed
 - `--redact` left the names of PrometheusRules, and of the namespaces they are in, in the keys of the ConfigMap the
