@@ -766,3 +766,39 @@ func TestPolicyIsNotABlockItCannotProve(t *testing.T) {
 		}
 	}
 }
+
+// alerting is scraped with PrometheusRule web-alerts, which carries the label the Prometheus asks for.
+func alerting(t *testing.T) *snapshot.Snapshot {
+	t.Helper()
+	s := scraped(t)
+	s.PrometheusRules = []kube.PrometheusRule{parse[kube.PrometheusRule](t, `{"metadata":{"name":"web-alerts","namespace":"shop","labels":{"release":"prom"}},"spec":{"groups":[{"name":"web","rules":[
+		{"alert":"WebDown","expr":"up{job=\"web\"} == 0","for":"5m","labels":{"severity":"page"},"annotations":{"summary":"web has been down for {{ $value | humanizeDuration }}"}}]}]}}`)}
+	return s
+}
+
+func TestRuleThatIsLoadedHasNoFinding(t *testing.T) {
+	if r := Diagnose(alerting(t)); len(r.Findings) != 0 {
+		t.Errorf("%+v", r.Findings)
+	}
+}
+
+func TestRuleWithoutTheLabelThePrometheusAsksFor(t *testing.T) {
+	s := alerting(t)
+	s.PrometheusRules[0].Metadata.Labels = map[string]string{"app": "web"}
+	f := only(t, Diagnose(s))
+	expect(t, f, "KD520", "PrometheusRule shop/web-alerts", "PrometheusRule web-alerts is selected by no Prometheus: Prometheus k8s of namespace monitoring takes PrometheusRules from this namespace, but only those labelled release=prom (its ruleSelector)",
+		"it has no label release (its labels: app=web)", "so no Prometheus loads it and its alert WebDown is never evaluated")
+	if f.Severity != Warning || !strings.Contains(f.Fix, "kubectl label prometheusrule web-alerts -n shop release=prom --overwrite") || !strings.Contains(f.Evidence[1].Command, ".spec.ruleSelector") {
+		t.Errorf("%v %s %+v", f.Severity, f.Fix, f.Evidence)
+	}
+	// Several alerts and a recording rule are counted, not listed without end.
+	s.PrometheusRules[0].Spec.Groups[0].Rules = append(s.PrometheusRules[0].Spec.Groups[0].Rules,
+		kube.MetricsRule{Alert: "WebErrors"}, kube.MetricsRule{Alert: "WebSlow"}, kube.MetricsRule{Record: "web:requests:rate5m"})
+	if f = only(t, Diagnose(s)); !strings.Contains(f.Cause, "its 3 alerts (WebDown, WebErrors, WebSlow) and recording rule web:requests:rate5m are never evaluated") {
+		t.Error(f.Cause)
+	}
+	// A Prometheus that loads no rules at all.
+	s.Prometheuses[0].Spec.RuleSelector = nil
+	f = only(t, Diagnose(s))
+	expect(t, f, "KD520", "PrometheusRule shop/web-alerts", "has no ruleSelector at all, and a Prometheus without one loads none")
+}

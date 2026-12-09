@@ -47,6 +47,11 @@
   - a monitor whose targets sit behind a NetworkPolicy that admits nothing from Prometheus's namespace on the scrape
     port, with the ingress rule to add (KD519);
 
+- Why an alert never fires. A PrometheusRule is picked up by label and namespace like a monitor, and one that no
+  Prometheus loads is never evaluated, which nobody learns until the alert was needed:
+  - a PrometheusRule whose labels no Prometheus selects, with the alerts that are therefore never evaluated and the
+    command that adds the label (KD520);
+
 ### Changed
 
 ### Fault suite

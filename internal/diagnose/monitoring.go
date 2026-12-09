@@ -48,6 +48,11 @@ var (
 		labelRule: "KD510", nsRule: "KD511", verb: "picks up"}
 )
 
+var pickRule = pickKind{kind: "PrometheusRule", plural: "PrometheusRules", field: "ruleSelector", nsField: "ruleNamespaceSelector",
+	sel:       func(p *kube.Prometheus) *kube.LabelSelector { return p.Spec.RuleSelector },
+	nsSel:     func(p *kube.Prometheus) *kube.LabelSelector { return p.Spec.RuleNamespaceSelector },
+	labelRule: "KD520", verb: "loads"}
+
 // picked is one ServiceMonitor, PodMonitor or PrometheusRule of a namespace that was read, with what the
 // Prometheus objects make of it.
 type picked struct {
@@ -1391,6 +1396,76 @@ func monitoringFindings(ix *index) []Finding {
 	var out []Finding
 	for _, m := range all {
 		for _, rule := range monitorRules {
+			if f := rule(m); f != nil {
+				out = append(out, *f)
+				break
+			}
+		}
+	}
+	return out
+}
+
+// ruleNames lists the alerts and recorded series of a PrometheusRule for a cause, alerts first ("its alert WebDown",
+// "its 3 alerts (A, B, C)"), and counts them.
+func ruleNames(pr *kube.PrometheusRule) (string, int) {
+	var alerts, records []string
+	for _, g := range pr.Spec.Groups {
+		for _, r := range g.Rules {
+			if r.Alert != "" {
+				alerts = append(alerts, r.Alert)
+			} else if r.Record != "" {
+				records = append(records, r.Record)
+			}
+		}
+	}
+	list := func(names []string, one, many string) string {
+		switch {
+		case len(names) == 1:
+			return one + " " + names[0]
+		case len(names) <= 4:
+			return fmt.Sprintf("%d %s (%s)", len(names), many, strings.Join(names, ", "))
+		}
+		return fmt.Sprintf("%d %s (%s and %d more)", len(names), many, strings.Join(names[:3], ", "), len(names)-3)
+	}
+	n := len(alerts) + len(records)
+	switch {
+	case len(alerts) > 0 && len(records) > 0:
+		return "its " + list(alerts, "alert", "alerts") + " and " + list(records, "recording rule", "recording rules"), n
+	case len(alerts) > 0:
+		return "its " + list(alerts, "alert", "alerts"), n
+	case len(records) > 0:
+		return "its " + list(records, "recording rule", "recording rules"), n
+	}
+	return "its rules", 0
+}
+
+// ruled is one PrometheusRule with what the rules read about it.
+type ruled struct {
+	*picked
+	pr *kube.PrometheusRule
+}
+
+// ruleRules are tried in order on each PrometheusRule; the first that applies is its finding.
+var ruleRules = []func(*ruled) *Finding{
+	func(m *ruled) *Finding { return m.labelMismatch() },
+}
+
+// prometheusRuleFindings reports the PrometheusRules of the namespaces read that no Prometheus evaluates, with the
+// reason: an alert that is never evaluated never fires, and nothing says so until the day it was needed.
+func prometheusRuleFindings(ix *index) []Finding {
+	var out []Finding
+	for i := range ix.s.PrometheusRules {
+		pr := &ix.s.PrometheusRules[i]
+		if !ix.nsRead(pr.Metadata.Namespace) {
+			continue
+		}
+		names, n := ruleNames(pr)
+		lost := "no Prometheus loads it and " + names + " are never evaluated"
+		if n == 1 {
+			lost = "no Prometheus loads it and " + names + " is never evaluated"
+		}
+		m := &ruled{pr: pr, picked: newPicked(ix, pickRule, pr.Ref(), pr.Metadata.Labels, lost)}
+		for _, rule := range ruleRules {
 			if f := rule(m); f != nil {
 				out = append(out, *f)
 				break
