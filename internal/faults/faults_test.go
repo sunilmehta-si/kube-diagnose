@@ -60,14 +60,20 @@ func TestManifestsUseThePinnedImages(t *testing.T) {
 		t.Fatal(err)
 	}
 	pins := map[string]bool{}
+	promVersion := ""
 	for _, line := range strings.Split(string(env), "\n") {
 		// The kind node's image, Kueue's, KEDA's and the Prometheus Operator's are the cluster's, not a scenario's.
-		if k, v, ok := strings.Cut(line, "="); ok && strings.HasSuffix(k, "_IMAGE") && !strings.HasPrefix(k, "KIND") && !strings.HasPrefix(k, "KUEUE") && !strings.HasPrefix(k, "KEDA") && !strings.HasPrefix(k, "PROMETHEUS") {
+		// Prometheus's own is both: the suite runs one, and a scenario may ask the operator for another.
+		if k, v, ok := strings.Cut(line, "="); ok && strings.HasSuffix(k, "_IMAGE") && !strings.HasPrefix(k, "KIND") && !strings.HasPrefix(k, "KUEUE") && !strings.HasPrefix(k, "KEDA") &&
+			!strings.HasPrefix(k, "PROMETHEUS_OPERATOR") && !strings.HasPrefix(k, "PROMETHEUS_CONFIG_RELOADER") {
 			pins[v] = true
 		}
+		if k, v, ok := strings.Cut(line, "="); ok && k == "PROMETHEUS_VERSION" {
+			promVersion = v
+		}
 	}
-	if len(pins) != 10 {
-		t.Fatalf("versions.env image pins: %v", pins)
+	if len(pins) != 11 || promVersion == "" {
+		t.Fatalf("versions.env image pins: %v, Prometheus %q", pins, promVersion)
 	}
 	paths, _ := filepath.Glob("../../faults/*/manifest.yaml")
 	re := regexp.MustCompile(`image: (\S+@sha256:\S+)`)
@@ -76,6 +82,15 @@ func TestManifestsUseThePinnedImages(t *testing.T) {
 		for _, m := range re.FindAllStringSubmatch(string(b), -1) {
 			if !pins[m[1]] {
 				t.Errorf("%s: image %s is not one of the pinned images", p, m[1])
+			}
+		}
+		// A Prometheus object tells the operator its version beside the image, and the two must agree.
+		for _, doc := range strings.Split(string(b), "\n---") {
+			if !strings.Contains(doc, "\nkind: Prometheus\n") {
+				continue
+			}
+			if !strings.Contains(doc, "\n  version: "+promVersion+"\n") || !regexp.MustCompile(`\n  image: \S+/prometheus:`+regexp.QuoteMeta(promVersion)+`@sha256:`).MatchString(doc) {
+				t.Errorf("%s: its Prometheus should run the pinned image and name version %s", p, promVersion)
 			}
 		}
 	}
