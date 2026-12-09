@@ -723,3 +723,59 @@ func TestRedactCoversKEDAsObjects(t *testing.T) {
 		t.Errorf("%s %+v", rso.Status.HPAName, rta.Spec.SecretTargetRef)
 	}
 }
+
+func TestRedactCoversThePrometheusOperatorsObjects(t *testing.T) {
+	var p kube.Prometheus
+	var sm kube.ServiceMonitor
+	var pm kube.PodMonitor
+	var pr kube.PrometheusRule
+	for v, doc := range map[any]string{
+		&p: `{"metadata":{"name":"platform-prom","namespace":"observability"},"spec":{"serviceAccountName":"prom-reader",
+			"serviceMonitorSelector":{"matchLabels":{"release":"platform-stack"}},"serviceMonitorNamespaceSelector":{"matchLabels":{"scrape":"tenant-a"}},
+			"scrapeClasses":[{"name":"mesh-mtls"}],"additionalScrapeConfigs":{"name":"extra-scrapes","key":"jobs.yaml"},
+			"alerting":{"alertmanagers":[{"namespace":"observability","name":"pager-am","port":"web"}]}},
+			"status":{"conditions":[{"type":"Reconciled","status":"False","reason":"ReconciliationFailed","message":"secret extra-scrapes not found in observability"}]}}`,
+		&sm: `{"metadata":{"name":"checkout-metrics","namespace":"shop","labels":{"release":"platform-stack"}},
+			"spec":{"selector":{"matchLabels":{"app":"checkout"}},"namespaceSelector":{"matchNames":["shop","payments-prod"]},"scrapeClass":"mesh-mtls",
+			"endpoints":[{"port":"metrics","basicAuth":{"username":{"name":"scrape-login","key":"user"},"password":{"name":"scrape-login","key":"pass"}},
+				"tlsConfig":{"ca":{"configMap":{"name":"corp-ca","key":"ca.crt"}},"keySecret":{"name":"scrape-key","key":"tls.key"}}}]},
+			"status":{"bindings":[{"resource":"prometheuses","namespace":"observability","name":"platform-prom","conditions":[{"type":"Accepted","status":"False","reason":"InvalidConfiguration","message":"secret scrape-login not found"}]}]}}`,
+		&pm: `{"metadata":{"name":"batch-metrics","namespace":"shop"},"spec":{"selector":{"matchLabels":{"app":"batch"}},
+			"podMetricsEndpoints":[{"port":"metrics","authorization":{"credentials":{"name":"batch-token","key":"token"}}}]}}`,
+		&pr: `{"metadata":{"name":"checkout-alerts","namespace":"shop"},"spec":{"groups":[{"name":"checkout.availability","rules":[
+			{"alert":"CheckoutDown","expr":"up{job=\"checkout\",namespace=\"shop\"} == 0","for":"5m"},{"record":"checkout:requests:rate5m","expr":"sum(rate(http_requests_total{job=\"checkout\"}[5m]))"}]}]}}`,
+	} {
+		if err := json.Unmarshal([]byte(doc), v); err != nil {
+			t.Fatal(err)
+		}
+	}
+	s := &Snapshot{SchemaVersion: SchemaVersion, Namespaces: []string{"shop"}, MonitoringAPI: "served", MonitoringWide: true,
+		Prometheuses: []kube.Prometheus{p}, ServiceMonitors: []kube.ServiceMonitor{sm}, PodMonitors: []kube.PodMonitor{pm}, PrometheusRules: []kube.PrometheusRule{pr}}
+	red, err := redactWithKey(s, []byte("k"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, _ := json.Marshal(red)
+	for _, leak := range []string{"platform-prom", "observability", "prom-reader", "platform-stack", "tenant-a", "mesh-mtls", "extra-scrapes", "pager-am", "checkout", "payments-prod",
+		"scrape-login", "corp-ca", "scrape-key", "batch-metrics", "batch-token", "CheckoutDown", "shop"} {
+		if strings.Contains(string(b), leak) {
+			t.Errorf("%q left in the redacted snapshot: %s", leak, b)
+		}
+	}
+	// What the rules read still holds: the Prometheus selects the monitor as before, the binding names the
+	// Prometheus, the endpoint its port, and the rule is still an alert with its wait.
+	rp, rsm, rpr := red.Prometheuses[0], red.ServiceMonitors[0], red.PrometheusRules[0]
+	if !rp.Spec.ServiceMonitorSelector.Matches(rsm.Metadata.Labels) || rp.Spec.ServiceMonitorNamespaceSelector.Matches(map[string]string{"scrape": "tenant-a"}) {
+		t.Errorf("selection changed: %+v %+v", rp.Spec.ServiceMonitorSelector, rsm.Metadata.Labels)
+	}
+	if bind := rsm.Status.Bindings[0]; bind.Name != rp.Metadata.Name || bind.Namespace != rp.Metadata.Namespace || bind.Conditions[0].Reason != "InvalidConfiguration" ||
+		!strings.Contains(bind.Conditions[0].Message, rsm.Spec.Endpoints[0].BasicAuth.Password.Name) {
+		t.Errorf("binding %+v", bind)
+	}
+	if e := rsm.Spec.Endpoints[0]; e.Port != "metrics" || e.BasicAuth.Password.Key != "pass" || rsm.Spec.ScrapeClass != rp.Spec.ScrapeClasses[0].Name || rsm.Spec.NamespaceSelector.MatchNames[0] != rsm.Metadata.Namespace {
+		t.Errorf("endpoint %+v", rsm.Spec)
+	}
+	if g := rpr.Spec.Groups[0]; g.Rules[0].Alert == "" || g.Rules[0].For != "5m" || !strings.Contains(g.Rules[0].Expr.Str, "up{job=") || g.Rules[1].Record == "" {
+		t.Errorf("rule %+v", g)
+	}
+}

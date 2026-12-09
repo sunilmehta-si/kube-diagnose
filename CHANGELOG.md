@@ -9,6 +9,9 @@
   Prometheus only the name, the namespace and the spec and conditions are kept. A cluster without the operator costs
   one read and is no gap; a user who may not list the Prometheus objects of every namespace gets those of the
   namespace asked for, and the report says the others were not read.
+- `record --redact` renames them like the rest: the Prometheus objects, monitors and rules, the ServiceAccount,
+  scrape classes, Alertmanagers, Secrets and ConfigMaps they name, and a rule's groups, alerts and recorded series;
+  the names quoted inside a rule's expression change with them.
 
 ### Changed
 

@@ -427,6 +427,77 @@ func (r *redactor) collect(s *Snapshot) {
 			}
 		}
 	}
+	// The Prometheus Operator's objects: a Prometheus names its ServiceAccount and the Alertmanagers it sends to; a
+	// monitor names the namespaces it looks in and the Secrets and ConfigMaps it signs in with; a rule's groups,
+	// alerts and recorded series are named by people, and its expressions quote the names above.
+	for _, x := range s.Prometheuses {
+		r.addName("ns", x.Metadata.Namespace)
+		r.addName("prom", x.Metadata.Name)
+		r.addName("sa", x.Spec.ServiceAccountName)
+		for _, c := range x.Spec.ScrapeClasses {
+			r.addName("scrapeclass", c.Name)
+		}
+		if ref := x.Spec.AdditionalScrapeConfigs; ref != nil {
+			r.addName("secret", ref.Name)
+		}
+		if a := x.Spec.Alerting; a != nil {
+			for _, am := range a.Alertmanagers {
+				r.addName("ns", am.Namespace)
+				r.addName("svc", am.Name)
+			}
+		}
+	}
+	monitor := func(prefix, name, class string, in kube.MonitorNamespaces, eps []kube.ScrapeEndpoint) {
+		r.addName(prefix, name)
+		r.addName("scrapeclass", class)
+		for _, n := range in.MatchNames {
+			r.addName("ns", n)
+		}
+		for _, e := range eps {
+			var secrets []*kube.KeyRef
+			var either []kube.SecretOrConfigMap
+			secrets = append(secrets, e.BearerTokenSecret)
+			if e.BasicAuth != nil {
+				secrets = append(secrets, e.BasicAuth.Username, e.BasicAuth.Password)
+			}
+			if e.Authorization != nil {
+				secrets = append(secrets, e.Authorization.Credentials)
+			}
+			if e.OAuth2 != nil {
+				secrets, either = append(secrets, e.OAuth2.ClientSecret), append(either, e.OAuth2.ClientID)
+			}
+			if e.TLSConfig != nil {
+				secrets, either = append(secrets, e.TLSConfig.KeySecret), append(either, e.TLSConfig.CA, e.TLSConfig.Cert)
+			}
+			for _, x := range either {
+				secrets = append(secrets, x.Secret)
+				if x.ConfigMap != nil {
+					r.addName("cm", x.ConfigMap.Name)
+				}
+			}
+			for _, ref := range secrets {
+				if ref != nil {
+					r.addName("secret", ref.Name)
+				}
+			}
+		}
+	}
+	for _, x := range s.ServiceMonitors {
+		monitor("sm", x.Metadata.Name, x.Spec.ScrapeClass, x.Spec.NamespaceSelector, x.Spec.Endpoints)
+	}
+	for _, x := range s.PodMonitors {
+		monitor("pm", x.Metadata.Name, x.Spec.ScrapeClass, x.Spec.NamespaceSelector, x.Spec.PodMetricsEndpoints)
+	}
+	for _, x := range s.PrometheusRules {
+		r.addName("promrule", x.Metadata.Name)
+		for _, g := range x.Spec.Groups {
+			r.addName("group", g.Name)
+			for _, rule := range g.Rules {
+				r.addName("alert", rule.Alert)
+				r.addName("series", rule.Record)
+			}
+		}
+	}
 	for _, x := range s.BackendTLSPolicies {
 		r.addName("btls", x.Metadata.Name)
 		for _, t := range x.Spec.TargetRefs {
