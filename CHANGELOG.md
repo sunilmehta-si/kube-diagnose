@@ -29,6 +29,7 @@
   - a ServiceMonitor endpoint that names a port its Service does not have: the port's number where its name goes, the
     container's name for the port where the Service has another, a Service whose port has no name, or a misspelling
     (KD514);
+  - a PodMonitor whose selector matches no pod, with the pods that were meant and the labels they do carry (KD515);
 
 ### Changed
 

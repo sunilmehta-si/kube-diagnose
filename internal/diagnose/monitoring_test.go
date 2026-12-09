@@ -400,3 +400,39 @@ func TestEndpointPortThatOneSelectedServiceHas(t *testing.T) {
 		t.Errorf("%+v", r.Findings)
 	}
 }
+
+func TestPodMonitorSelectsLabelsThePodsDoNotCarry(t *testing.T) {
+	s := podMonitored(t)
+	s.PodMonitors[0].Spec.Selector.MatchLabels = map[string]string{"app.kubernetes.io/name": "web"}
+	f := only(t, Diagnose(s))
+	expect(t, f, "KD515", "PodMonitor shop/web", "PodMonitor web selects pods labelled app.kubernetes.io/name=web, and no pod of namespace shop (the only one it looks in) carries those labels, so it gives Prometheus nothing to scrape",
+		"the pods of Deployment web come nearest, and they have no label app.kubernetes.io/name (their labels: app=web)")
+	if f.Severity != Warning || !strings.Contains(f.Fix, "selector: {matchLabels: {app: web}} in PodMonitor web") || f.Evidence[1].Object.String() != "Pod shop/web-1" {
+		t.Errorf("%v %s %+v", f.Severity, f.Fix, f.Evidence)
+	}
+}
+
+func TestPodMonitorSelectsByTheDeploymentsOwnLabels(t *testing.T) {
+	// The Deployment object carries a label its pod template does not.
+	s := podMonitored(t)
+	s.Workloads[0].Metadata.Labels = map[string]string{"team": "shop"}
+	s.PodMonitors[0].Spec.Selector.MatchLabels = map[string]string{"team": "shop"}
+	f := only(t, Diagnose(s))
+	expect(t, f, "KD515", "PodMonitor shop/web", "those are the labels of Deployment web itself, but a PodMonitor selects pods by the labels of the pods (the workload's spec.template.metadata.labels)", "they have no label team")
+}
+
+func TestPodMonitorWithNoPodsToJudge(t *testing.T) {
+	// No pods at all: nothing was meant that can be named, and the finding stays short.
+	s := podMonitored(t)
+	s.Pods, s.Workloads, s.Services, s.EndpointSlices = nil, nil, nil, nil
+	f := only(t, Diagnose(s))
+	expect(t, f, "KD515", "PodMonitor shop/web", "no pod of namespace shop")
+	if len(f.Evidence) != 1 {
+		t.Errorf("%+v", f.Evidence)
+	}
+	// Pods of a namespace that was not read are not known to be absent.
+	s.PodMonitors[0].Spec.NamespaceSelector.MatchNames = []string{"pay"}
+	if r := Diagnose(s); len(r.Findings) != 0 {
+		t.Errorf("%+v", r.Findings)
+	}
+}
