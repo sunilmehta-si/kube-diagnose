@@ -59,6 +59,8 @@
 - The Prometheus objects of the namespaces read get findings of their own:
   - a Prometheus the operator cannot build the configuration of, which has no pods at all when new and silently keeps
     its old configuration otherwise, with the Secret its spec names that is missing (KD523);
+  - a Prometheus told to send its alerts to a Service that does not exist, or to a port the Service lacks, so that
+    its alerts fire and reach nobody (KD524);
 
 ### Changed
 

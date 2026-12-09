@@ -968,3 +968,47 @@ func TestPrometheusOfAnotherNamespaceIsNotThisDiagnosis(t *testing.T) {
 		t.Errorf("%+v", r.Findings)
 	}
 }
+
+func TestPrometheusSendsAlertsToAServiceThatDoesNotExist(t *testing.T) {
+	s := ownPrometheus(t, `,"alerting":{"alertmanagers":[{"namespace":"shop","name":"alertmanager-main","port":"web"}]}`, "")
+	f := only(t, Diagnose(s))
+	expect(t, f, "KD524", "Prometheus shop/team", "Prometheus team is told to send its alerts to the Alertmanager behind Service alertmanager-main of its own namespace (spec.alerting.alertmanagers), and namespace shop has no Service of that name",
+		"which is no error to it: alert WebDown fires in Prometheus and is sent to nobody, so no one is paged")
+	if f.Severity != Warning || !strings.Contains(f.Fix, "alertmanager-operated") || f.Evidence[1].Object.String() != "Service shop/alertmanager-main" {
+		t.Errorf("%v %s %+v", f.Severity, f.Fix, f.Evidence)
+	}
+	// A Service of a near name is the one meant.
+	am := service("alertmanager-operated", map[string]string{"app.kubernetes.io/name": "alertmanager"}, kube.IntOrString{Int: 9093})
+	am.Spec.ClusterIP = "None"
+	am.Spec.Ports[0].Name, am.Spec.Ports[0].Port = "web", 9093
+	s.Services = append(s.Services, am)
+	amPod := pod("alertmanager-main-0", "")
+	amPod.Metadata.Labels = map[string]string{"app.kubernetes.io/name": "alertmanager"}
+	amPod.Spec.Containers[0].Ports = []kube.ContainerPort{{Name: "web", ContainerPort: 9093}}
+	s.Pods = append(s.Pods, amPod)
+	s.EndpointSlices = append(s.EndpointSlices, slice("alertmanager-operated", 1))
+	s.Prometheuses[1].Spec.Alerting.Alertmanagers[0].Name = "alertmanager-operate"
+	f = only(t, Diagnose(s))
+	expect(t, f, "KD524", "Prometheus shop/team", "the namespace does have Service alertmanager-operated")
+	// The Service is there, and the port is not.
+	s.Prometheuses[1].Spec.Alerting.Alertmanagers[0].Name = "alertmanager-operated"
+	s.Prometheuses[1].Spec.Alerting.Alertmanagers[0].Port = kube.IntOrString{Str: "http", IsName: true}
+	f = only(t, Diagnose(s))
+	expect(t, f, "KD524", "Prometheus shop/team", "is told to send its alerts to port http of Service alertmanager-operated of its own namespace", "the Service has no such port (its ports: web (9093))")
+	// By the right name, or by number, it is in order.
+	for _, port := range []kube.IntOrString{{Str: "web", IsName: true}, {Int: 9093}} {
+		s.Prometheuses[1].Spec.Alerting.Alertmanagers[0].Port = port
+		for _, f := range Diagnose(s).Findings {
+			if f.Rule == "KD524" {
+				t.Errorf("port %v: %s", port, f.Cause)
+			}
+		}
+	}
+}
+
+func TestAlertmanagerOfANamespaceNotReadIsNotJudged(t *testing.T) {
+	s := ownPrometheus(t, `,"alerting":{"alertmanagers":[{"namespace":"monitoring","name":"alertmanager-main","port":"web"}]}`, "")
+	if r := Diagnose(s); len(r.Findings) != 0 {
+		t.Errorf("%+v", r.Findings)
+	}
+}
