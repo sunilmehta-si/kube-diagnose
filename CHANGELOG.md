@@ -41,6 +41,9 @@
   - a monitor that names a scrape class the Prometheus which selects it does not define (KD525);
   - a monitor the operator rejected: a relabelling regex that does not compile, found from the monitor itself with
     the engine's error, or any other reason in the operator's own words from its event (KD527);
+  - a monitor that a Prometheus picks up but cannot follow, because the Prometheus's ServiceAccount may not list and
+    watch Services, Endpoints or pods in the namespace, with the Role that falls short or the two commands that grant
+    it (KD518);
 
 ### Changed
 

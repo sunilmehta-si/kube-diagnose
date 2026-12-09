@@ -45,6 +45,18 @@ func scraped(t *testing.T) *snapshot.Snapshot {
 		"status":{"availableReplicas":1,"conditions":[{"type":"Available","status":"True"},{"type":"Reconciled","status":"True"}]}}`)}
 	s.ServiceMonitors = []kube.ServiceMonitor{parse[kube.ServiceMonitor](t, `{"metadata":{"name":"web","namespace":"shop","labels":{"release":"prom"}},
 		"spec":{"selector":{"matchLabels":{"app":"web"}},"endpoints":[{"port":"http","interval":"30s"}]}}`)}
+	// The Prometheus's account is let into the namespace by a Role, as kube-prometheus does it; across the cluster
+	// it may read only the nodes' metrics.
+	s.Roles = []kube.Role{{Metadata: kube.ObjectMeta{Name: "prometheus-k8s", Namespace: "shop"}, Rules: []kube.PolicyRule{
+		{APIGroups: []string{""}, Resources: []string{"services", "endpoints", "pods"}, Verbs: []string{"get", "list", "watch"}},
+		{APIGroups: []string{"discovery.k8s.io"}, Resources: []string{"endpointslices"}, Verbs: []string{"get", "list", "watch"}}}}}
+	s.RoleBindings = []kube.RoleBinding{parse[kube.RoleBinding](t, `{"metadata":{"name":"prometheus-k8s","namespace":"shop"},"roleRef":{"kind":"Role","name":"prometheus-k8s"},
+		"subjects":[{"kind":"ServiceAccount","name":"prometheus-k8s","namespace":"monitoring"}]}`)}
+	s.ClusterRoles = []string{"prometheus-k8s", "view"}
+	s.PrometheusAccess = &kube.ClusterAccess{
+		Grants: []kube.ClusterGrant{{Binding: "prometheus-k8s", ClusterRole: "prometheus-k8s", Subject: kube.Subject{Kind: "ServiceAccount", Namespace: "monitoring", Name: "prometheus-k8s"}}},
+		Roles:  []kube.Role{{Metadata: kube.ObjectMeta{Name: "prometheus-k8s"}, Rules: []kube.PolicyRule{{APIGroups: []string{""}, Resources: []string{"nodes/metrics"}, Verbs: []string{"get"}}}}},
+	}
 	return s
 }
 
@@ -605,5 +617,81 @@ func TestMonitorTheOperatorRejectedForAnotherReason(t *testing.T) {
 	expect(t, f, "KD527", "PodMonitor shop/web", `the operator rejected PodMonitor web: endpoints[0]: proxyURL: parse "http://proxy:80:80": invalid port`, "leaves all of it out")
 	if !strings.Contains(f.Evidence[0].Command, "reason=InvalidConfiguration") {
 		t.Errorf("%+v", f.Evidence)
+	}
+}
+
+func TestPrometheusMayNotListTheNamespace(t *testing.T) {
+	s := scraped(t)
+	s.Roles, s.RoleBindings = nil, nil
+	f := only(t, Diagnose(s))
+	expect(t, f, "KD518", "ServiceMonitor shop/web", "ServiceMonitor web is picked up by Prometheus k8s of namespace monitoring, but that Prometheus runs as ServiceAccount prometheus-k8s of namespace monitoring, which may not list and watch services, endpoints, pods in namespace shop",
+		"no RoleBinding of namespace shop names the account, and none of its ClusterRoleBindings grants that across the cluster", "its log says: is forbidden", "scrapes nothing the monitor selects")
+	if f.Severity != Warning || !strings.Contains(f.Fix, "kubectl create role prometheus-discovery -n shop --verb=get,list,watch --resource=services,endpoints,pods && kubectl create rolebinding prometheus-discovery -n shop --role=prometheus-discovery --serviceaccount=monitoring:prometheus-k8s") {
+		t.Errorf("%v %s", f.Severity, f.Fix)
+	}
+}
+
+func TestPrometheusRoleLeavesOutEndpoints(t *testing.T) {
+	s := scraped(t)
+	s.Roles[0].Rules = []kube.PolicyRule{{APIGroups: []string{""}, Resources: []string{"services", "pods"}, Verbs: []string{"get", "list", "watch"}}}
+	f := only(t, Diagnose(s))
+	expect(t, f, "KD518", "ServiceMonitor shop/web", "which may not list and watch endpoints in namespace shop: Role prometheus-k8s, which RoleBinding prometheus-k8s gives the account there, lets it list services, pods and not endpoints",
+		"Endpoints are what Prometheus reads to find the pods behind a Service")
+	if !strings.Contains(f.Fix, "Add endpoints to the resources of Role prometheus-k8s in namespace shop") || f.Evidence[1].Object.String() != "Role shop/prometheus-k8s" {
+		t.Errorf("%s %+v", f.Fix, f.Evidence)
+	}
+	// A Prometheus that discovers by EndpointSlice needs those instead, in their own API group.
+	s.Prometheuses[0].Spec.ServiceDiscoveryRole = "EndpointSlice"
+	f = only(t, Diagnose(s))
+	expect(t, f, "KD518", "ServiceMonitor shop/web", "may not list and watch endpointslices in namespace shop")
+	s.Roles[0].Rules = append(s.Roles[0].Rules, kube.PolicyRule{APIGroups: []string{"discovery.k8s.io"}, Resources: []string{"endpointslices"}, Verbs: []string{"list", "watch"}})
+	if r := Diagnose(s); len(r.Findings) != 0 {
+		t.Errorf("%+v", r.Findings)
+	}
+}
+
+func TestPodMonitorNeedsOnlyThePods(t *testing.T) {
+	s := podMonitored(t)
+	s.Roles[0].Rules = []kube.PolicyRule{{APIGroups: []string{""}, Resources: []string{"pods"}, Verbs: []string{"list", "watch"}}}
+	if r := Diagnose(s); len(r.Findings) != 0 {
+		t.Errorf("%+v", r.Findings)
+	}
+	s.Roles[0].Rules[0].Verbs = []string{"get"}
+	f := only(t, Diagnose(s))
+	expect(t, f, "KD518", "PodMonitor shop/web", "may not list and watch pods in namespace shop", "Role prometheus-k8s, which RoleBinding prometheus-k8s gives the account there, grants none of them", "never learns of the pods")
+}
+
+func TestPrometheusGrantedAcrossTheCluster(t *testing.T) {
+	// A ClusterRoleBinding that lets the account list everywhere needs no Role in the namespace.
+	s := scraped(t)
+	s.Roles, s.RoleBindings = nil, nil
+	s.PrometheusAccess.Roles[0].Rules = append(s.PrometheusAccess.Roles[0].Rules, kube.PolicyRule{APIGroups: []string{""}, Resources: []string{"services", "endpoints", "pods"}, Verbs: []string{"get", "list", "watch"}})
+	if r := Diagnose(s); len(r.Findings) != 0 {
+		t.Errorf("%+v", r.Findings)
+	}
+	// So does a RoleBinding of the namespace to a ClusterRole, and one to every ServiceAccount of the namespace.
+	s = scraped(t)
+	s.Roles = nil
+	s.RoleBindings = []kube.RoleBinding{parse[kube.RoleBinding](t, `{"metadata":{"name":"monitoring-view","namespace":"shop"},"roleRef":{"kind":"ClusterRole","name":"view"},
+		"subjects":[{"kind":"Group","name":"system:serviceaccounts:monitoring"}]}`)}
+	s.PrometheusAccess.Roles = append(s.PrometheusAccess.Roles, kube.Role{Metadata: kube.ObjectMeta{Name: "view"}, Rules: []kube.PolicyRule{{APIGroups: []string{""}, Resources: []string{"*"}, Verbs: []string{"get", "list", "watch"}}}})
+	if r := Diagnose(s); len(r.Findings) != 0 {
+		t.Errorf("%+v", r.Findings)
+	}
+}
+
+func TestDiscoveryIsNotJudgedWithoutTheGrants(t *testing.T) {
+	// The ClusterRoleBindings could not be read: what the account may do is not known.
+	s := scraped(t)
+	s.Roles, s.RoleBindings, s.PrometheusAccess = nil, nil, nil
+	if r := Diagnose(s); len(r.Findings) != 0 {
+		t.Errorf("%+v", r.Findings)
+	}
+	// Nor is it when the namespace's RoleBindings could not be.
+	s = scraped(t)
+	s.Roles, s.RoleBindings = nil, nil
+	s.Gaps = []snapshot.Gap{{Resource: "rolebindings.rbac.authorization.k8s.io", Error: "forbidden"}}
+	if r := Diagnose(s); len(r.Findings) != 0 {
+		t.Errorf("%+v", r.Findings)
 	}
 }

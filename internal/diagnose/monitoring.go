@@ -1048,6 +1048,180 @@ func rejected(m *monitored) *Finding {
 	return f
 }
 
+// ruleGrants reports whether one RBAC rule grants a verb on a resource of an API group, for every object of it.
+func ruleGrants(r kube.PolicyRule, group, resource, verb string) bool {
+	return len(r.ResourceNames) == 0 && allows(r.APIGroups, group) && allowsResource(r.Resources, resource) && allows(r.Verbs, verb)
+}
+
+// promGrant is one binding that grants a Prometheus's ServiceAccount something in a namespace, with the rules it
+// grants. known is false for a ClusterRole whose rules were not read.
+type promGrant struct {
+	binding, role string
+	cluster       bool // a ClusterRoleBinding, which grants in every namespace
+	rules         []kube.PolicyRule
+	known         bool
+}
+
+// promGrants lists what RBAC grants a Prometheus's ServiceAccount in a namespace: its ClusterRoleBindings, and
+// the namespace's RoleBindings that name it. ok is false when that was not read.
+func (ix *index) promGrants(p *kube.Prometheus, ns string) (grants []promGrant, ok bool) {
+	a := ix.s.PrometheusAccess
+	if a == nil || !ix.read("roles.rbac.authorization.k8s.io") || !ix.read("rolebindings.rbac.authorization.k8s.io") || !ix.nsRead(ns) {
+		return nil, false
+	}
+	clusterRole := func(name string) ([]kube.PolicyRule, bool) {
+		for _, r := range a.Roles {
+			if r.Metadata.Name == name {
+				return r.Rules, true
+			}
+		}
+		// Asked for and not returned: the role does not exist, and a binding to it grants nothing.
+		return nil, !slices.Contains(ix.s.ClusterRoles, name) && ix.read("clusterroles.rbac.authorization.k8s.io")
+	}
+	pns, sa := p.Metadata.Namespace, p.ServiceAccount()
+	for _, g := range a.Grants {
+		if g.Subject.NamesAccount("", pns, sa) {
+			rules, known := clusterRole(g.ClusterRole)
+			grants = append(grants, promGrant{binding: g.Binding, role: g.ClusterRole, cluster: true, rules: rules, known: known})
+		}
+	}
+	for _, b := range ix.s.RoleBindings {
+		if b.Metadata.Namespace != ns || !slices.ContainsFunc(b.Subjects, func(s kube.Subject) bool { return s.NamesAccount(ns, pns, sa) }) {
+			continue
+		}
+		g := promGrant{binding: b.Metadata.Name, role: b.RoleRef.Name}
+		if b.RoleRef.Kind == "ClusterRole" {
+			g.rules, g.known = clusterRole(b.RoleRef.Name)
+		} else {
+			g.known = true
+			for _, r := range ix.s.Roles {
+				if r.Metadata.Namespace == ns && r.Metadata.Name == b.RoleRef.Name {
+					g.rules = r.Rules
+				}
+			}
+		}
+		grants = append(grants, g)
+	}
+	return grants, true
+}
+
+// discoveryNeeds is what a Prometheus lists and watches in a namespace to find a monitor's targets, as API group
+// and resource: the Services, their Endpoints (or EndpointSlices, by the Prometheus's serviceDiscoveryRole) and
+// the pods behind them for a ServiceMonitor, the pods alone for a PodMonitor.
+func (m *monitored) discoveryNeeds(p *kube.Prometheus) [][2]string {
+	if m.pm != nil {
+		return [][2]string{{"", "pods"}}
+	}
+	if p.Spec.ServiceDiscoveryRole == "EndpointSlice" {
+		return [][2]string{{"", "services"}, {"discovery.k8s.io", "endpointslices"}, {"", "pods"}}
+	}
+	return [][2]string{{"", "services"}, {"", "endpoints"}, {"", "pods"}}
+}
+
+// discoveryRefused is KD518: a Prometheus picked the monitor up, and its ServiceAccount may not list what it needs
+// in the namespace where the monitor's targets are. Prometheus then logs "is forbidden" for that namespace, in a
+// pod nobody watching the app looks at, and scrapes nothing there. The usual case is a Prometheus that is granted
+// namespace by namespace (kube-prometheus does this) and a namespace nobody added.
+func discoveryRefused(m *monitored) *Finding {
+	var targets []string // the namespaces its targets are in, of those read
+	seen := map[string]bool{}
+	note := func(ns string) {
+		if !seen[ns] {
+			seen[ns] = true
+			targets = append(targets, ns)
+		}
+	}
+	if m.sm != nil {
+		for _, svc := range m.services() {
+			note(svc.Metadata.Namespace)
+		}
+	} else {
+		for _, p := range m.pods() {
+			note(p.Metadata.Namespace)
+		}
+	}
+	sort.Strings(targets)
+	for _, p := range m.by {
+		for _, ns := range targets {
+			grants, ok := m.ix.promGrants(p, ns)
+			if !ok {
+				return nil
+			}
+			var missing []string
+			unknown := false
+			for _, need := range m.discoveryNeeds(p) {
+				for _, verb := range []string{"list", "watch"} {
+					granted := false
+					for _, g := range grants {
+						if !g.known {
+							unknown = true
+						}
+						granted = granted || slices.ContainsFunc(g.rules, func(r kube.PolicyRule) bool { return ruleGrants(r, need[0], need[1], verb) })
+					}
+					if !granted && !slices.Contains(missing, need[1]) {
+						missing = append(missing, need[1])
+					}
+				}
+			}
+			if len(missing) == 0 || unknown {
+				continue
+			}
+			name := m.obj.Name
+			sa, pns := p.ServiceAccount(), p.Metadata.Namespace
+			f := &Finding{Rule: "KD518", Title: ruleTitle("KD518"), Severity: Warning, Object: m.obj}
+			f.Cause = fmt.Sprintf("%s %s is picked up by %s, but that Prometheus runs as ServiceAccount %s of namespace %s, which may not list and watch %s in namespace %s",
+				m.k.kind, name, promName(p), sa, pns, strings.Join(missing, ", "), ns)
+			var here []promGrant
+			for _, g := range grants {
+				if !g.cluster {
+					here = append(here, g)
+				}
+			}
+			needs := m.discoveryNeeds(p)
+			resources := make([]string, len(needs))
+			for i, n := range needs {
+				resources[i] = n[1]
+				if n[0] != "" {
+					resources[i] += "." + n[0]
+				}
+			}
+			create := fmt.Sprintf("kubectl create role prometheus-discovery -n %s --verb=get,list,watch --resource=%s && kubectl create rolebinding prometheus-discovery -n %s --role=prometheus-discovery --serviceaccount=%s:%s",
+				ns, strings.Join(resources, ","), ns, pns, sa)
+			if len(here) == 0 {
+				f.Cause += fmt.Sprintf(": no RoleBinding of namespace %s names the account, and none of its ClusterRoleBindings grants that across the cluster", ns)
+				f.Fix = fmt.Sprintf("Grant the Prometheus's ServiceAccount the namespace: %s. Where the Prometheus comes from kube-prometheus or a chart, add the namespace to its list of namespaces instead, so the grant is kept.", create)
+			} else {
+				g := here[0]
+				var has []string
+				for _, need := range needs {
+					if slices.ContainsFunc(g.rules, func(r kube.PolicyRule) bool { return ruleGrants(r, need[0], need[1], "list") }) {
+						has = append(has, need[1])
+					}
+				}
+				covers := "grants none of them"
+				if len(has) > 0 {
+					covers = "lets it list " + strings.Join(has, ", ") + " and not " + strings.Join(missing, ", ")
+				}
+				f.Cause += fmt.Sprintf(": Role %s, which RoleBinding %s gives the account there, %s", g.role, g.binding, covers)
+				f.Fix = fmt.Sprintf("Add %s to the resources of Role %s in namespace %s, with verbs get, list and watch.", strings.Join(missing, ", "), g.role, ns)
+				f.Evidence = append(f.Evidence, Evidence{Object: kube.Ref{Kind: "Role", Namespace: ns, Name: g.role}, What: fmt.Sprintf("Role %s %s", g.role, covers), Command: cmdGet("role", ns, g.role, "{.rules}")})
+			}
+			what := "the Services' pods"
+			if m.pm != nil {
+				what = "the pods"
+			}
+			if slices.Contains(missing, "endpoints") && !slices.Contains(missing, "services") {
+				f.Cause += "; Endpoints are what Prometheus reads to find the pods behind a Service"
+			}
+			f.Cause += fmt.Sprintf(". The API server refuses Prometheus's discovery there (its log says: is forbidden), so it never learns of %s and scrapes nothing the monitor selects", what)
+			f.Evidence = append([]Evidence{{Object: p.Ref(), What: fmt.Sprintf("%s runs as ServiceAccount %s", promName(p), sa), Command: cmdGet("prometheus", pns, p.Metadata.Name, "{.spec.serviceAccountName}")}}, f.Evidence...)
+			f.Evidence = append(f.Evidence, Evidence{Object: kube.Ref{Kind: "RoleBinding", Namespace: ns, Name: "*"}, What: fmt.Sprintf("the RoleBindings of namespace %s and the subjects they name", ns), Command: fmt.Sprintf("kubectl get rolebindings -n %s -o wide", ns)})
+			return f
+		}
+	}
+	return nil
+}
+
 // monitorRules are tried in order on each ServiceMonitor and PodMonitor; the first that applies is its finding.
 var monitorRules = []func(*monitored) *Finding{
 	func(m *monitored) *Finding { return m.namespaceUnselected() },
@@ -1060,6 +1234,7 @@ var monitorRules = []func(*monitored) *Finding{
 	selectsNoPod,
 	portNotOnPods,
 	rejected,
+	discoveryRefused,
 }
 
 // monitoringFindings reports the ServiceMonitors and PodMonitors of the namespaces read that scrape nothing, with
