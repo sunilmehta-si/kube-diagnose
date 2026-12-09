@@ -223,3 +223,69 @@ func TestNamespaceSelectorIsNotJudgedWithoutTheNamespaces(t *testing.T) {
 		t.Errorf("%s: %s", f.Rule, f.Cause)
 	}
 }
+
+func TestServiceMonitorSelectsByThePodsLabels(t *testing.T) {
+	// The classic: the selector is the pods' label, and the Service object itself carries none.
+	s := scraped(t)
+	s.Services[0].Metadata.Labels = nil
+	f := only(t, Diagnose(s))
+	expect(t, f, "KD512", "ServiceMonitor shop/web", "ServiceMonitor web selects Services labelled app=web, and no Service of namespace shop, the only one it looks in",
+		"those are the labels of the pods behind Service web, but a ServiceMonitor selects Services by the Service's own labels (metadata.labels)",
+		"the Service has no label app (Service web's own labels: none)", "gives Prometheus nothing to scrape")
+	if f.Severity != Warning || !strings.Contains(f.Fix, "kubectl label service web -n shop app=web --overwrite") || f.Evidence[1].Object.String() != "Service shop/web" {
+		t.Errorf("%v %s %+v", f.Severity, f.Fix, f.Evidence)
+	}
+}
+
+func TestServiceMonitorAsksForALabelTheServiceLacks(t *testing.T) {
+	s := scraped(t)
+	s.ServiceMonitors[0].Spec.Selector.MatchLabels = map[string]string{"app": "web", "tier": "frontend"}
+	// The pods do not carry tier either, so the Service is found by its own labels.
+	f := only(t, Diagnose(s))
+	expect(t, f, "KD512", "ServiceMonitor shop/web", "selects Services labelled app=web,tier=frontend", "Service web comes nearest, and the Service has no label tier (Service web's own labels: app=web)")
+	if !strings.Contains(f.Fix, "kubectl label service web -n shop tier=frontend --overwrite") {
+		t.Error(f.Fix)
+	}
+}
+
+func TestServiceMonitorInANamespaceWithoutServices(t *testing.T) {
+	s := scraped(t)
+	s.Services, s.EndpointSlices = nil, nil
+	f := only(t, Diagnose(s))
+	expect(t, f, "KD512", "ServiceMonitor shop/web", "there is no Service there at all, and a ServiceMonitor scrapes pods only through a Service")
+	if !strings.Contains(f.Fix, "PodMonitor") {
+		t.Error(f.Fix)
+	}
+}
+
+func TestServiceMonitorIsNotJudgedOnNamespacesNotRead(t *testing.T) {
+	// The Services it selects are in a namespace this diagnosis did not read.
+	s := scraped(t)
+	s.Services[0].Metadata.Labels = nil
+	s.ServiceMonitors[0].Spec.NamespaceSelector.MatchNames = []string{"pay"}
+	for _, f := range Diagnose(s).Findings {
+		if f.Rule == "KD512" {
+			t.Errorf("another namespace: %s", f.Cause)
+		}
+	}
+	s.ServiceMonitors[0].Spec.NamespaceSelector = kube.MonitorNamespaces{Any: true}
+	if r := Diagnose(s); len(r.Findings) != 0 {
+		t.Errorf("any namespace, one read: %+v", r.Findings)
+	}
+	// Services that could not be read are not known to be absent.
+	s = scraped(t)
+	s.Services = nil
+	s.Gaps = []snapshot.Gap{{Resource: "services", Error: "forbidden"}}
+	for _, f := range Diagnose(s).Findings {
+		if f.Rule == "KD512" {
+			t.Errorf("services not read: %s", f.Cause)
+		}
+	}
+	// A Prometheus that ignores namespace selectors keeps the monitor to its own namespace, where the Service is.
+	s = scraped(t)
+	s.ServiceMonitors[0].Spec.NamespaceSelector.MatchNames = []string{"pay"}
+	s.Prometheuses[0].Spec.IgnoreNamespaceSelectors = true
+	if r := Diagnose(s); len(r.Findings) != 0 {
+		t.Errorf("ignoreNamespaceSelectors: %+v", r.Findings)
+	}
+}

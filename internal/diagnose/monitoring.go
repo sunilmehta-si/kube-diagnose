@@ -269,10 +269,160 @@ type monitored struct {
 	pm *kube.PodMonitor
 }
 
+// spec returns what the monitor selects by, where it looks, and its endpoints.
+func (m *monitored) spec() (kube.LabelSelector, kube.MonitorNamespaces, []kube.ScrapeEndpoint) {
+	if m.sm != nil {
+		return m.sm.Spec.Selector, m.sm.Spec.NamespaceSelector, m.sm.Spec.Endpoints
+	}
+	return m.pm.Spec.Selector, m.pm.Spec.NamespaceSelector, m.pm.Spec.PodMetricsEndpoints
+}
+
+// lookedIn is where the monitor looks for what it selects, and whether all of that was read. Prometheus objects
+// with ignoreNamespaceSelectors keep every monitor to its own namespace, whatever it says.
+func (m *monitored) lookedIn() (in kube.MonitorNamespaces, read bool) {
+	_, in, _ = m.spec()
+	ignored := len(m.by) > 0
+	for _, p := range m.by {
+		ignored = ignored && p.Spec.IgnoreNamespaceSelectors
+	}
+	if ignored {
+		in = kube.MonitorNamespaces{}
+	}
+	switch {
+	case in.Any:
+		return in, len(m.ix.s.Namespaces) == 0
+	case len(in.MatchNames) == 0:
+		return in, true
+	}
+	for _, ns := range in.MatchNames {
+		if !m.ix.nsRead(ns) {
+			return in, false
+		}
+	}
+	return in, true
+}
+
+// services are the Services, of those read, that a ServiceMonitor selects.
+func (m *monitored) services() []kube.Service {
+	sel, _, _ := m.spec()
+	in, _ := m.lookedIn()
+	var out []kube.Service
+	for _, svc := range m.ix.s.Services {
+		if in.LooksInNamespace(m.obj.Namespace, svc.Metadata.Namespace) && sel.Matches(svc.Metadata.Labels) {
+			out = append(out, svc)
+		}
+	}
+	return out
+}
+
+// podsBehind are the pods a Service selects.
+func podsBehind(ix *index, svc kube.Service) []kube.Pod {
+	var out []kube.Pod
+	if len(svc.Spec.Selector) == 0 {
+		return nil
+	}
+	for _, p := range ix.s.Pods {
+		if p.Metadata.Namespace == svc.Metadata.Namespace && kube.MatchesMap(svc.Spec.Selector, p.Metadata.Labels) {
+			out = append(out, p)
+		}
+	}
+	return out
+}
+
+// specCmd prints a monitor's selector and where it looks.
+func (m *monitored) specCmd() string {
+	return cmdGet(m.k.kind, m.obj.Namespace, m.obj.Name, `{.spec.selector}{"\n"}{.spec.namespaceSelector}`)
+}
+
+// selectsNoService is KD512: a ServiceMonitor whose selector matches no Service where it looks. A ServiceMonitor
+// selects Services by the labels on the Service object itself, not by the Service's selector and not by the pods'
+// labels, and a Service made by hand often has none.
+func selectsNoService(m *monitored) *Finding {
+	if m.sm == nil || !m.ix.read("services") || len(m.services()) > 0 {
+		return nil
+	}
+	in, read := m.lookedIn()
+	if !read {
+		return nil
+	}
+	sel, _, _ := m.spec()
+	name, ns := m.obj.Name, m.obj.Namespace
+	where := "namespace " + ns + ", the only one it looks in (a monitor looks in its own namespace unless its namespaceSelector says otherwise)"
+	switch {
+	case in.Any:
+		where = "any namespace"
+	case len(in.MatchNames) > 0:
+		where = "the namespaces its namespaceSelector names (" + strings.Join(in.MatchNames, ", ") + ")"
+	}
+	f := &Finding{Rule: "KD512", Title: ruleTitle("KD512"), Severity: Warning, Object: m.obj}
+	f.Cause = fmt.Sprintf("ServiceMonitor %s selects Services labelled %s, and no Service of %s carries those labels, so it gives Prometheus nothing to scrape", name, selectorString(sel), where)
+	f.Evidence = []Evidence{{Object: m.obj, What: fmt.Sprintf("ServiceMonitor %s selects Services by %s", name, selectorString(sel)), Command: m.specCmd()}}
+	f.Fix = fmt.Sprintf("Make the ServiceMonitor's selector and a Service's own labels agree (kubectl get services -n %s --show-labels).", ns)
+	// The Service that was most likely meant: the one in front of the pods the selector's labels are on, else the
+	// one whose labels come nearest.
+	var meant *kube.Service
+	viaPods := false
+	var candidates []kube.Service
+	for _, svc := range m.ix.s.Services {
+		if in.LooksInNamespace(ns, svc.Metadata.Namespace) {
+			candidates = append(candidates, svc)
+		}
+	}
+	for i, svc := range candidates {
+		for _, p := range podsBehind(m.ix, svc) {
+			if sel.Matches(p.Metadata.Labels) && len(sel.MatchLabels)+len(sel.MatchExpressions) > 0 {
+				meant, viaPods = &candidates[i], true
+				break
+			}
+		}
+		if meant != nil {
+			break
+		}
+	}
+	if meant == nil {
+		most := 0
+		for i, svc := range candidates {
+			n := 0
+			for k, v := range sel.MatchLabels {
+				if svc.Metadata.Labels[k] == v {
+					n++
+				}
+			}
+			if n > most {
+				meant, most = &candidates[i], n
+			}
+		}
+	}
+	switch {
+	case len(candidates) == 0:
+		f.Cause += "; there is no Service there at all, and a ServiceMonitor scrapes pods only through a Service"
+		f.Fix = "Put a Service in front of the pods, with a named port for the metrics and labels the monitor selects, or scrape the pods directly with a PodMonitor."
+	case meant != nil:
+		gap, add := selectorGap(sel, meant.Metadata.Labels)
+		gap = strings.ReplaceAll(strings.ReplaceAll(gap, "its labels", "the Service's labels"), "its label", "the Service's label")
+		gap = strings.ReplaceAll(gap, "it has no label", "the Service has no label")
+		svc := meant.Metadata.Name
+		if viaPods {
+			f.Cause += fmt.Sprintf("; those are the labels of the pods behind Service %s, but a ServiceMonitor selects Services by the Service's own labels (metadata.labels), not by the labels of its pods or by its selector, and %s (Service %s's own labels: %s)",
+				svc, gap, svc, labelsOrNone(meant.Metadata.Labels))
+		} else {
+			f.Cause += fmt.Sprintf("; Service %s comes nearest, and %s (Service %s's own labels: %s)", svc, gap, svc, labelsOrNone(meant.Metadata.Labels))
+		}
+		f.Evidence = append(f.Evidence, Evidence{Object: meant.Ref(), What: fmt.Sprintf("Service %s has labels: %s", svc, labelsOrNone(meant.Metadata.Labels)),
+			Command: fmt.Sprintf("kubectl get service %s -n %s --show-labels", svc, meant.Metadata.Namespace)})
+		if len(add) > 0 {
+			f.Fix = fmt.Sprintf("Label the Service: kubectl label service %s -n %s %s --overwrite (and in its manifest or chart, so the label stays). Or change the ServiceMonitor's selector to labels the Service has.",
+				svc, meant.Metadata.Namespace, strings.ReplaceAll(kube.FormatMap(add), ",", " "))
+		}
+	}
+	return f
+}
+
 // monitorRules are tried in order on each ServiceMonitor and PodMonitor; the first that applies is its finding.
 var monitorRules = []func(*monitored) *Finding{
 	func(m *monitored) *Finding { return m.namespaceUnselected() },
 	func(m *monitored) *Finding { return m.labelMismatch() },
+	selectsNoService,
 }
 
 // monitoringFindings reports the ServiceMonitors and PodMonitors of the namespaces read that scrape nothing, with

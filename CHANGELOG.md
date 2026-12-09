@@ -21,6 +21,9 @@
     its namespace, the labels that Prometheus asks for and the command that adds them (KD510);
   - a ServiceMonitor or PodMonitor in a namespace no Prometheus takes monitors from, with the label the namespace
     lacks, or that the Prometheus has no namespace selector and so looks only in its own (KD511);
+  - a ServiceMonitor whose selector matches no Service where it looks, with the Service that was meant (the one in
+    front of the pods that carry the selector's labels, or the nearest by its own labels) and the label to add
+    (KD512);
 
 ### Changed
 
