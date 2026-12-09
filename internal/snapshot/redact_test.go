@@ -815,3 +815,33 @@ func TestRedactRenamesTheOperatorsRuleFiles(t *testing.T) {
 		t.Errorf("keys %v", keys)
 	}
 }
+
+func TestRedactKeepsTheNamesEveryClusterHas(t *testing.T) {
+	// Namespace default carries its own name as a label value. That is no reason to rename "default": a RoleBinding
+	// that names ServiceAccount default must still name the account of a Prometheus that sets none.
+	s := &Snapshot{SchemaVersion: SchemaVersion, Namespaces: []string{"shop"},
+		NamespaceObjects: []kube.Namespace{
+			{Metadata: kube.ObjectMeta{Name: "default", Labels: map[string]string{"kubernetes.io/metadata.name": "default"}}},
+			{Metadata: kube.ObjectMeta{Name: "kube-system", Labels: map[string]string{"kubernetes.io/metadata.name": "kube-system"}}},
+			{Metadata: kube.ObjectMeta{Name: "shop", Labels: map[string]string{"kubernetes.io/metadata.name": "shop"}}},
+		},
+		RoleBindings: []kube.RoleBinding{{Metadata: kube.ObjectMeta{Name: "prometheus", Namespace: "shop"},
+			Subjects: []kube.Subject{{Kind: "ServiceAccount", Name: "default", Namespace: "shop"}, {Kind: "ServiceAccount", Name: "coredns", Namespace: "kube-system"}}}},
+	}
+	red, err := redactWithKey(s, []byte("k"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	subs := red.RoleBindings[0].Subjects
+	if subs[0].Name != "default" || subs[1].Namespace != "kube-system" {
+		t.Errorf("subjects %+v", subs)
+	}
+	if subs[0].Namespace == "shop" || subs[1].Name == "coredns" {
+		t.Errorf("names of this cluster kept: %+v", subs)
+	}
+	for _, n := range red.NamespaceObjects {
+		if v := n.Metadata.Labels["kubernetes.io/metadata.name"]; v != n.Metadata.Name {
+			t.Errorf("namespace %s is labelled %s", n.Metadata.Name, v)
+		}
+	}
+}

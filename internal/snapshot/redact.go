@@ -89,8 +89,14 @@ func (r *redactor) pseudonym(prefix, value string) string {
 	return prefix + "-" + hex.EncodeToString(m.Sum(nil))[:8]
 }
 
+// everyClusters reports whether a name is one every cluster has, which says nothing about this one and which the
+// rules read: the default namespace and its default ServiceAccount, kube-system, and the wildcard.
+func everyClusters(name string) bool {
+	return name == "" || name == "*" || name == "default" || name == "kube-system"
+}
+
 func (r *redactor) addName(prefix, name string) {
-	if name == "" || name == "*" || name == "default" || name == "kube-system" {
+	if everyClusters(name) {
 		return
 	}
 	if _, ok := r.names[name]; !ok {
@@ -753,7 +759,11 @@ func (r *redactor) gatherLabels(v any, inLabels bool) {
 	case map[string]any:
 		for k, val := range x {
 			if s, ok := val.(string); ok && inLabels {
-				if _, known := r.names[s]; !known && s != "" {
+				// Not the names every cluster has: namespace default is labelled kubernetes.io/metadata.name:
+				// default, and that made "default" a name to replace wherever it is written, while what is
+				// default without being written (the ServiceAccount of a pod or a Prometheus that names
+				// none) stayed.
+				if _, known := r.names[s]; !known && !everyClusters(s) {
 					r.names[s] = r.pseudonym("label", s)
 				}
 				continue

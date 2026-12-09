@@ -76,6 +76,10 @@
 - `--redact` left the names of PrometheusRules, and of the namespaces they are in, in the keys of the ConfigMap the
   operator writes a Prometheus's rule files to (`<namespace>-<name>-<uid>.yaml`): rules of namespaces the snapshot
   does not otherwise hold, when the namespace recorded is the Prometheus's. Such a key is now renamed whole.
+- `--redact` renamed "default" wherever it is written, because namespace default carries its name as a label value,
+  and not where it is meant without being written: a RoleBinding for ServiceAccount default no longer named the
+  account of a Prometheus that sets no serviceAccountName, and the redacted snapshot got a finding (KD518) the
+  original does not have. The names every cluster has are kept as label values too.
 
 ### Fault suite
 - The suite's cluster runs the Prometheus Operator v0.95.2, from its release bundle, and through it one Prometheus
