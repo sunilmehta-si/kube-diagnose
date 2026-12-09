@@ -91,6 +91,10 @@
   - two PodMonitors that scrape nothing: a selector with the recommended label the pods do not carry (`prom-
     podmonitor-selects-nothing`), and a port the container listens on and never declares (`prom-podmonitor-port-
     undeclared`);
+  - four monitors the operator rejects and leaves out whole: basic auth from a Secret that does not exist (`prom-
+    basic-auth-secret-missing`), a bearer token under a key the Secret lacks (`prom-token-key-missing`), a scrape
+    class the Prometheus does not define (`prom-scrape-class-unknown`), and a relabelling regex with an unclosed group
+    (`prom-relabel-bad-regex`);
 
 ## [0.26.1] - 2026-12-08
 

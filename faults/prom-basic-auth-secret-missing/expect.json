@@ -1,0 +1,17 @@
+{
+  "namespace": "kd-prom-basic-auth-secret-missing",
+  "description": "ServiceMonitor web's endpoint signs in with the username and password of Secret metrics-auth, and the namespace's Secret is metrics-basic-auth, so the operator leaves the whole monitor out of Prometheus's configuration and Deployment web's metrics are not scraped.",
+  "rule": "KD517",
+  "object": "ServiceMonitor/web",
+  "keywords": [
+    [
+      "metrics-auth"
+    ],
+    [
+      "metrics-basic-auth",
+      "does not exist",
+      "not found",
+      "no Secret"
+    ]
+  ]
+}

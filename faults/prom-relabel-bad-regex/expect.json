@@ -1,0 +1,15 @@
+{
+  "namespace": "kd-prom-relabel-bad-regex",
+  "description": "ServiceMonitor web's endpoint drops series with a metricRelabelings rule whose regex has an unclosed group, so the operator rejects the monitor and leaves it out of Prometheus's configuration; Deployment web's metrics are not scraped.",
+  "rule": "KD527",
+  "object": "ServiceMonitor/web",
+  "keywords": [
+    [
+      "regex",
+      "relabel"
+    ],
+    [
+      "web_(debug"
+    ]
+  ]
+}

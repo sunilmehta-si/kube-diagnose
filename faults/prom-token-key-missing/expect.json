@@ -1,0 +1,17 @@
+{
+  "namespace": "kd-prom-token-key-missing",
+  "description": "ServiceMonitor web's endpoint reads its bearer token from key token of Secret metrics-token, and the Secret holds the token under key bearer, so the operator leaves the whole monitor out of Prometheus's configuration and Deployment web's metrics are not scraped.",
+  "rule": "KD517",
+  "object": "ServiceMonitor/web",
+  "keywords": [
+    [
+      "metrics-token"
+    ],
+    [
+      "token"
+    ],
+    [
+      "bearer"
+    ]
+  ]
+}
