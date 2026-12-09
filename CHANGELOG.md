@@ -34,6 +34,7 @@
     app listens without it (KD516);
   - a monitor endpoint whose basic-auth, token, OAuth2 or TLS reference names a Secret or ConfigMap the namespace
     lacks, or a key it lacks, which makes the operator drop the whole monitor (KD517);
+  - a monitor that names a scrape class the Prometheus which selects it does not define (KD525);
 
 ### Changed
 

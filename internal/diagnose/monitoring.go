@@ -937,11 +937,63 @@ func credentialMissing(m *monitored) *Finding {
 	return nil
 }
 
+// scrapeClassUnknown is KD525: a monitor names a scrape class that a Prometheus which selects it does not define.
+// Scrape classes are defined on the Prometheus object (spec.scrapeClasses) and carry TLS, authorization and
+// relabelling shared by many monitors; a monitor that names one the Prometheus lacks is rejected by that
+// Prometheus. It happens to monitors written for another cluster, and when a class is renamed.
+func scrapeClassUnknown(m *monitored) *Finding {
+	class := ""
+	if m.sm != nil {
+		class = m.sm.Spec.ScrapeClass
+	} else {
+		class = m.pm.Spec.ScrapeClass
+	}
+	if class == "" {
+		return nil
+	}
+	var without []*kube.Prometheus
+	for _, p := range m.by {
+		if !slices.ContainsFunc(p.Spec.ScrapeClasses, func(c kube.ScrapeClass) bool { return c.Name == class }) {
+			without = append(without, p)
+		}
+	}
+	if len(without) == 0 {
+		return nil
+	}
+	p := without[0]
+	var have []string
+	for _, c := range p.Spec.ScrapeClasses {
+		have = append(have, c.Name)
+	}
+	name, ns := m.obj.Name, m.obj.Namespace
+	f := &Finding{Rule: "KD525", Title: ruleTitle("KD525"), Severity: Warning, Object: m.obj}
+	defined := "defines no scrape classes at all"
+	if len(have) > 0 {
+		defined = "defines only " + strings.Join(have, ", ")
+	}
+	f.Cause = fmt.Sprintf("%s %s names the scrape class %s (spec.scrapeClass), and %s, which selects it, %s (its spec.scrapeClasses). The operator rejects a monitor whose scrape class the Prometheus does not have and leaves it out of the configuration, so nothing it selects is scraped",
+		m.k.kind, name, class, promName(p), defined)
+	if len(without) < len(m.by) {
+		f.Cause += fmt.Sprintf("; %d of the %d Prometheus objects that select it do define the class and scrape it", len(m.by)-len(without), len(m.by))
+	}
+	f.Fix = fmt.Sprintf("Remove scrapeClass from %s %s to scrape with the Prometheus's defaults, or define a scrape class named %s under spec.scrapeClasses of Prometheus %s (namespace %s) with the TLS or authorization settings the monitor relies on.",
+		m.k.kind, name, class, p.Metadata.Name, p.Metadata.Namespace)
+	if meant := nearestName(class, have); meant != "" {
+		f.Fix = fmt.Sprintf("Name the scrape class as the Prometheus defines it: scrapeClass: %s.", meant)
+	}
+	f.Evidence = append([]Evidence{
+		{Object: m.obj, What: fmt.Sprintf("%s %s names scrape class %s", m.k.kind, name, class), Command: cmdGet(m.k.kind, ns, name, "{.spec.scrapeClass}")},
+		{Object: p.Ref(), What: fmt.Sprintf("%s %s", promName(p), defined), Command: cmdGet("prometheus", p.Metadata.Namespace, p.Metadata.Name, "{.spec.scrapeClasses[*].name}")},
+	}, m.rejectionEvidence()...)
+	return f
+}
+
 // monitorRules are tried in order on each ServiceMonitor and PodMonitor; the first that applies is its finding.
 var monitorRules = []func(*monitored) *Finding{
 	func(m *monitored) *Finding { return m.namespaceUnselected() },
 	func(m *monitored) *Finding { return m.labelMismatch() },
 	credentialMissing,
+	scrapeClassUnknown,
 	matchNamesLeavesHomeOut,
 	selectsNoService,
 	portNotOnService,

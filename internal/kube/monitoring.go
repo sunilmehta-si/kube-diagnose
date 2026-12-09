@@ -124,6 +124,13 @@ type MetricsRule struct {
 	For    string      `json:"for,omitempty"`
 }
 
+// ScrapeClass is a named set of scrape settings (TLS, authorization, relabelling) that a Prometheus defines and
+// monitors name; the default one applies to monitors that name none.
+type ScrapeClass struct {
+	Name    string `json:"name"`
+	Default bool   `json:"default,omitempty"`
+}
+
 // Prometheus is one Prometheus server the operator runs. A nil label selector selects nothing; a nil namespace
 // selector selects the Prometheus's own namespace only; an empty one of either selects all.
 type Prometheus struct {
@@ -142,11 +149,8 @@ type Prometheus struct {
 		IgnoreNamespaceSelectors bool `json:"ignoreNamespaceSelectors,omitempty"`
 		// ServiceDiscoveryRole is what Prometheus reads to find a Service's pods: Endpoints (the default) or
 		// EndpointSlice.
-		ServiceDiscoveryRole string `json:"serviceDiscoveryRole,omitempty"`
-		ScrapeClasses        []struct {
-			Name    string `json:"name"`
-			Default bool   `json:"default,omitempty"`
-		} `json:"scrapeClasses,omitempty"`
+		ServiceDiscoveryRole string        `json:"serviceDiscoveryRole,omitempty"`
+		ScrapeClasses        []ScrapeClass `json:"scrapeClasses,omitempty"`
 		// AdditionalScrapeConfigs is a Secret key with scrape configuration written by hand, which the operator
 		// appends as it is: what it scrapes cannot be known from the objects.
 		AdditionalScrapeConfigs *KeyRef `json:"additionalScrapeConfigs,omitempty"`

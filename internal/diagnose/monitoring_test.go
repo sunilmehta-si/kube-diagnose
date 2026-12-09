@@ -530,3 +530,39 @@ func TestEndpointCAFromAConfigMapOfAnotherNamespace(t *testing.T) {
 		t.Errorf("not read: %+v", r.Findings)
 	}
 }
+
+func TestMonitorNamesAScrapeClassThePrometheusLacks(t *testing.T) {
+	s := scraped(t)
+	s.ServiceMonitors[0].Spec.ScrapeClass = "istio-mtls"
+	s.Events = []kube.Event{event("ServiceMonitor", "web", "InvalidConfiguration", `"shop/web" was rejected due to invalid configuration: scrapeClassName: scrapeClass "istio-mtls" not found in Prometheus scrapeClasses`, 60)}
+	f := only(t, Diagnose(s))
+	expect(t, f, "KD525", "ServiceMonitor shop/web", "ServiceMonitor web names the scrape class istio-mtls (spec.scrapeClass), and Prometheus k8s of namespace monitoring, which selects it, defines no scrape classes at all",
+		"leaves it out of the configuration, so nothing it selects is scraped")
+	if f.Severity != Warning || !strings.Contains(f.Fix, "Remove scrapeClass from ServiceMonitor web") || !strings.Contains(f.Fix, "spec.scrapeClasses of Prometheus k8s (namespace monitoring)") || len(f.Evidence) != 3 {
+		t.Errorf("%v %s %+v", f.Severity, f.Fix, f.Evidence)
+	}
+	// A class the Prometheus spells otherwise.
+	s.Prometheuses[0].Spec.ScrapeClasses = []kube.ScrapeClass{{Name: "plain", Default: true}, {Name: "istio_mtls"}}
+	f = only(t, Diagnose(s))
+	expect(t, f, "KD525", "ServiceMonitor shop/web", "defines only plain, istio_mtls")
+	if !strings.Contains(f.Fix, "scrapeClass: istio_mtls.") {
+		t.Error(f.Fix)
+	}
+	// The class is there: nothing to say.
+	s.Prometheuses[0].Spec.ScrapeClasses[1].Name = "istio-mtls"
+	s.Events = nil
+	if r := Diagnose(s); len(r.Findings) != 0 {
+		t.Errorf("%+v", r.Findings)
+	}
+}
+
+func TestScrapeClassOnAPodMonitorThatOneOfTwoPrometheusObjectsDefines(t *testing.T) {
+	s := podMonitored(t)
+	s.PodMonitors[0].Spec.ScrapeClass = "mtls"
+	second := s.Prometheuses[0]
+	second.Metadata.Name = "edge"
+	second.Spec.ScrapeClasses = []kube.ScrapeClass{{Name: "mtls"}}
+	s.Prometheuses = append(s.Prometheuses, second)
+	f := only(t, Diagnose(s))
+	expect(t, f, "KD525", "PodMonitor shop/web", "Prometheus k8s of namespace monitoring, which selects it, defines no scrape classes at all", "1 of the 2 Prometheus objects that select it do define the class and scrape it")
+}
