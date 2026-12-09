@@ -795,3 +795,23 @@ func TestRedactCoversThePrometheusOperatorsObjects(t *testing.T) {
 		t.Errorf("rule %+v", g)
 	}
 }
+
+func TestRedactRenamesTheOperatorsRuleFiles(t *testing.T) {
+	// The rule files of a Prometheus name rules of namespaces the snapshot does not hold.
+	s := &Snapshot{SchemaVersion: SchemaVersion, Namespaces: []string{"observability"}, ConfigMaps: []kube.KeySet{{Namespace: "observability", Name: "prometheus-platform-rulefiles-0",
+		Keys: []string{"payments-prod-ledger-alerts-420a6d38-9652-49e0-ab4d-a04645977774.yaml", "observability-node-rules-0c1d2e3f-0000-4aaa-8bbb-123456789abc.yaml", "notes.yaml"}}}}
+	red, err := redactWithKey(s, []byte("k"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, _ := json.Marshal(red)
+	for _, leak := range []string{"payments-prod", "ledger-alerts", "node-rules", "420a6d38"} {
+		if strings.Contains(string(b), leak) {
+			t.Errorf("%q left in the redacted snapshot: %s", leak, b)
+		}
+	}
+	keys := red.ConfigMaps[0].Keys
+	if len(keys) != 3 || !strings.HasPrefix(keys[0], "rulefile-") || !strings.HasSuffix(keys[0], ".yaml") || keys[0] == keys[1] || keys[2] != "notes.yaml" {
+		t.Errorf("keys %v", keys)
+	}
+}

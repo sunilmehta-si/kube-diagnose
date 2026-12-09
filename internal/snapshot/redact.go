@@ -79,6 +79,10 @@ type redactor struct {
 	svcRe *regexp.Regexp
 }
 
+// reRuleFile is the key the Prometheus Operator gives a PrometheusRule in a Prometheus's rule-file ConfigMap:
+// <namespace>-<name>-<uid>.yaml.
+var reRuleFile = regexp.MustCompile(`^.+-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.yaml$`)
+
 func (r *redactor) pseudonym(prefix, value string) string {
 	m := hmac.New(sha256.New, r.key)
 	m.Write([]byte(prefix + "\x00" + value))
@@ -663,6 +667,14 @@ func (r *redactor) collect(s *Snapshot) {
 	}
 	for _, x := range s.ConfigMaps {
 		r.addName("cm", x.Name)
+		// The Prometheus Operator writes each PrometheusRule a Prometheus loads into a ConfigMap of the Prometheus's
+		// namespace, under a key made of the rule's namespace, its name and its UID. The rule may be of a namespace
+		// that was not read, so the key is the only place its name is, and it is renamed whole.
+		for _, k := range x.Keys {
+			if reRuleFile.MatchString(k) {
+				r.addName("rulefile", strings.TrimSuffix(k, ".yaml"))
+			}
+		}
 	}
 	for _, x := range s.Secrets {
 		r.addName("secret", x.Name)

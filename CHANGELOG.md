@@ -72,6 +72,11 @@
 
 ### Changed
 
+### Fixed
+- `--redact` left the names of PrometheusRules, and of the namespaces they are in, in the keys of the ConfigMap the
+  operator writes a Prometheus's rule files to (`<namespace>-<name>-<uid>.yaml`): rules of namespaces the snapshot
+  does not otherwise hold, when the namespace recorded is the Prometheus's. Such a key is now renamed whole.
+
 ### Fault suite
 - The suite's cluster runs the Prometheus Operator v0.95.2, from its release bundle, and through it one Prometheus
   v3.16.0 in the namespace monitoring (`hack/faults-prometheus.yaml`), every image pinned by digest. The Prometheus
