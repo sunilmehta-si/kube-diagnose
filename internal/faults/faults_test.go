@@ -107,7 +107,9 @@ func TestTheSuitesPrometheusIsPinned(t *testing.T) {
 		}
 	}
 	manifest, _ := os.ReadFile("../../hack/faults-prometheus.yaml")
-	for _, want := range []string{"image: PROMETHEUS_IMAGE\n", "version: PROMETHEUS_VERSION\n", "release: kd\n", "monitoring: enabled\n", "serviceAccountName: prometheus-k8s\n"} {
+	for _, want := range []string{"image: PROMETHEUS_IMAGE\n", "version: PROMETHEUS_VERSION\n", "release: kd\n", "monitoring: enabled\n", "serviceAccountName: prometheus-k8s\n",
+		// The scenarios' apps send no Content-Type, and without this every target is down whatever the scenario.
+		"default: true\n      fallbackScrapeProtocol: PrometheusText0.0.4\n"} {
 		if !strings.Contains(string(manifest), want) {
 			t.Errorf("hack/faults-prometheus.yaml lacks %q", want)
 		}

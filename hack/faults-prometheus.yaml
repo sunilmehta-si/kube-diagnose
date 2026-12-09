@@ -46,6 +46,13 @@ spec:
   ruleNamespaceSelector:
     matchLabels:
       monitoring: enabled
+  # The scenarios' apps are a shell one-liner behind busybox's httpd, which sends no Content-Type with /metrics.
+  # Prometheus 3 refuses such a scrape unless told what to take it for, and this default scrape class tells it, so a
+  # scenario's target is down for the scenario's reason and no other.
+  scrapeClasses:
+    - name: plain-text
+      default: true
+      fallbackScrapeProtocol: PrometheusText0.0.4
   resources:
     requests:
       cpu: 50m

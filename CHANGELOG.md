@@ -74,7 +74,9 @@
   v3.16.0 in the namespace monitoring (`hack/faults-prometheus.yaml`), every image pinned by digest. The Prometheus
   picks up monitors and rules labelled `release: kd` from namespaces labelled `monitoring: enabled`, and its
   ServiceAccount is granted nothing cluster-wide: as with kube-prometheus, each namespace it scrapes brings a Role
-  that lets it find the Services and pods there.
+  that lets it find the Services and pods there. A default scrape class tells it to read a target that sends no
+  Content-Type as plain text, which the scenarios' busybox apps are, so that a target is down for its scenario's
+  reason only.
 
 ## [0.26.1] - 2026-12-08
 
