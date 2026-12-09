@@ -52,6 +52,9 @@
   - a PrometheusRule whose labels no Prometheus selects, with the alerts that are therefore never evaluated and the
     command that adds the label (KD520);
   - a PrometheusRule in a namespace no Prometheus loads rules from, with the label the namespace lacks (KD521);
+  - a PrometheusRule the operator rejects whole for one rule, with the rule and the mistake it only calls "invalid
+    rule": an unclosed bracket or quote, a template function that does not exist, a rule that is both or neither
+    alert and record (KD522);
 
 ### Changed
 

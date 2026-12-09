@@ -134,6 +134,9 @@ type MetricsRule struct {
 	Record string      `json:"record,omitempty"`
 	Expr   IntOrString `json:"expr"`
 	For    string      `json:"for,omitempty"`
+	// Labels and Annotations of an alerting rule are templates, which Prometheus parses when it loads the rule.
+	Labels      map[string]string `json:"labels,omitempty"`
+	Annotations map[string]string `json:"annotations,omitempty"`
 }
 
 // ScrapeClass is a named set of scrape settings (TLS, authorization, relabelling) that a Prometheus defines and

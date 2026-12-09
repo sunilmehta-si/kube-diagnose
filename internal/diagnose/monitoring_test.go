@@ -821,3 +821,94 @@ func TestRuleInANamespaceThePrometheusLoadsNoRulesFrom(t *testing.T) {
 		t.Error(f.Fix)
 	}
 }
+
+func TestRuleWithAnUnclosedParenthesis(t *testing.T) {
+	s := alerting(t)
+	s.PrometheusRules[0].Spec.Groups[0].Rules = append(s.PrometheusRules[0].Spec.Groups[0].Rules, parse[kube.MetricsRule](t,
+		`{"alert":"WebErrors","expr":"(sum(rate(web_requests_total{code=~\"5..\"}[5m])) / sum(rate(web_requests_total[5m])) > 0.05","for":"10m"}`))
+	s.Events = []kube.Event{event("PrometheusRule", "web-alerts", "InvalidConfiguration", "PrometheusRule web-alerts was rejected due to invalid configuration: invalid rule", 60)}
+	f := only(t, Diagnose(s))
+	expect(t, f, "KD522", "PrometheusRule shop/web-alerts", "PrometheusRule web-alerts holds a rule Prometheus cannot load: alert WebErrors of group web has an expression with an opening ( that is never closed",
+		"the operator then rejects the whole PrometheusRule, so its 2 alerts (WebDown, WebErrors) are not evaluated, the valid ones included")
+	if f.Severity != Warning || !strings.Contains(f.Evidence[0].Command, "{.spec.groups[0].rules[1]}") || len(f.Evidence) != 2 || !strings.Contains(f.Fix, "Correct alert WebErrors of group web") {
+		t.Errorf("%v %s %+v", f.Severity, f.Fix, f.Evidence)
+	}
+	// The object says it without the event, as long as a Prometheus would load it.
+	s.Events = nil
+	if f = only(t, Diagnose(s)); f.Rule != "KD522" || len(f.Evidence) != 1 {
+		t.Errorf("%s %+v", f.Rule, f.Evidence)
+	}
+}
+
+func TestRuleWithATemplateFunctionThatDoesNotExist(t *testing.T) {
+	s := alerting(t)
+	s.PrometheusRules[0].Spec.Groups[0].Rules[0].Annotations = map[string]string{"summary": "{{ $value | humanizePercent }} of web's requests fail"}
+	f := only(t, Diagnose(s))
+	expect(t, f, "KD522", "PrometheusRule shop/web-alerts", "alert WebDown of group web has a summary annotation that calls the template function humanizePercent, which does not exist (the function is humanizePercentage)",
+		"the operator then rejects the PrometheusRule, so its alert WebDown is not evaluated")
+	// A template left open, and one in a label.
+	s.PrometheusRules[0].Spec.Groups[0].Rules[0].Annotations = map[string]string{"summary": "{{ $labels.instance } is down"}
+	if f = only(t, Diagnose(s)); !strings.Contains(f.Cause, "has a summary annotation that has a template that does not parse") {
+		t.Error(f.Cause)
+	}
+	s.PrometheusRules[0].Spec.Groups[0].Rules[0].Annotations = nil
+	s.PrometheusRules[0].Spec.Groups[0].Rules[0].Labels = map[string]string{"team": "{{ $labels.team | upper }}"}
+	if f = only(t, Diagnose(s)); !strings.Contains(f.Cause, "has a team label that calls the template function upper, which does not exist (the function is toUpper)") {
+		t.Error(f.Cause)
+	}
+}
+
+func TestExpressionBrackets(t *testing.T) {
+	for expr, want := range map[string]string{
+		`up{job="web"} == 0`:                             "",
+		`sum by (job) (rate(http_requests_total[5m]))`:   "",
+		`up{job="a(b", note='[x'} # trailing ( comment`:  "",
+		"label_replace(up, \"a\", \"$1\", \"b\", `(.*`)": "",
+		`sum(rate(x[5m])`:                                "an opening ( that is never closed",
+		`sum(rate(x[5m)))`:                               "a ) where a ] should close the [ before it",
+		`up == 0)`:                                       "a ) that nothing opens",
+		`up{job="web} == 0`:                              `a string opened with " that is never closed`,
+	} {
+		if got := exprProblem(expr); got != want {
+			t.Errorf("%s: %q, want %q", expr, got, want)
+		}
+	}
+}
+
+func TestRuleShapesPrometheusRefuses(t *testing.T) {
+	for doc, want := range map[string]string{
+		`{"alert":"A","record":"a:b","expr":"up"}`: "alert A of group web has both alert and record",
+		`{"expr":"up"}`:                                                 "rule 2 of group web has neither alert nor record",
+		`{"alert":"A","expr":""}`:                                       "alert A of group web has no expression",
+		`{"record":"web-requests:rate5m","expr":"up"}`:                  "recording rule web-requests:rate5m of group web records under a name that is not a valid series name",
+		`{"record":"web:up","expr":"up","for":"5m"}`:                    "recording rule web:up of group web has for, which only an alerting rule takes",
+		`{"record":"web:up","expr":"up","annotations":{"summary":"x"}}`: "recording rule web:up of group web has annotations, which only an alerting rule takes",
+	} {
+		s := alerting(t)
+		s.PrometheusRules[0].Spec.Groups[0].Rules = append(s.PrometheusRules[0].Spec.Groups[0].Rules, parse[kube.MetricsRule](t, doc))
+		if f := only(t, Diagnose(s)); f.Rule != "KD522" || !strings.Contains(f.Cause, want) {
+			t.Errorf("%s: %s %s", doc, f.Rule, f.Cause)
+		}
+	}
+	// A recording rule with a bare number, and one with a valid name, are fine.
+	s := alerting(t)
+	s.PrometheusRules[0].Spec.Groups[0].Rules = append(s.PrometheusRules[0].Spec.Groups[0].Rules, parse[kube.MetricsRule](t, `{"record":"web:one","expr":1}`), parse[kube.MetricsRule](t, `{"record":"web:zero","expr":0}`))
+	if r := Diagnose(s); len(r.Findings) != 0 {
+		t.Errorf("%+v", r.Findings)
+	}
+}
+
+func TestRuleTheOperatorRejectedForAReasonNotFound(t *testing.T) {
+	// The brackets balance and the PromQL is still wrong: only a parser would know. The operator's word stands.
+	s := alerting(t)
+	s.PrometheusRules[0].Spec.Groups[0].Rules[0].Expr = kube.IntOrString{Str: "up{job=\"web\"} === 0", IsName: true}
+	if r := Diagnose(s); len(r.Findings) != 0 {
+		t.Errorf("without the event nothing is known: %+v", r.Findings)
+	}
+	s.Events = []kube.Event{event("PrometheusRule", "web-alerts", "InvalidConfiguration", "PrometheusRule web-alerts was rejected due to invalid configuration: invalid rule", 60)}
+	f := only(t, Diagnose(s))
+	expect(t, f, "KD522", "PrometheusRule shop/web-alerts", "the operator rejected PrometheusRule web-alerts as invalid and does not say which of its rules is at fault or why")
+	if !strings.Contains(f.Fix, "promtool check rules") {
+		t.Error(f.Fix)
+	}
+}

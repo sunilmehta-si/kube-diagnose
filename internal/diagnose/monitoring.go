@@ -1449,6 +1449,7 @@ type ruled struct {
 var ruleRules = []func(*ruled) *Finding{
 	func(m *ruled) *Finding { return m.namespaceUnselected() },
 	func(m *ruled) *Finding { return m.labelMismatch() },
+	invalidRule,
 }
 
 // prometheusRuleFindings reports the PrometheusRules of the namespaces read that no Prometheus evaluates, with the
