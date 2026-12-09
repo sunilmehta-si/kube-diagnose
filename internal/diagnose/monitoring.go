@@ -51,7 +51,7 @@ var (
 var pickRule = pickKind{kind: "PrometheusRule", plural: "PrometheusRules", field: "ruleSelector", nsField: "ruleNamespaceSelector",
 	sel:       func(p *kube.Prometheus) *kube.LabelSelector { return p.Spec.RuleSelector },
 	nsSel:     func(p *kube.Prometheus) *kube.LabelSelector { return p.Spec.RuleNamespaceSelector },
-	labelRule: "KD520", verb: "loads"}
+	labelRule: "KD520", nsRule: "KD521", verb: "loads"}
 
 // picked is one ServiceMonitor, PodMonitor or PrometheusRule of a namespace that was read, with what the
 // Prometheus objects make of it.
@@ -1447,6 +1447,7 @@ type ruled struct {
 
 // ruleRules are tried in order on each PrometheusRule; the first that applies is its finding.
 var ruleRules = []func(*ruled) *Finding{
+	func(m *ruled) *Finding { return m.namespaceUnselected() },
 	func(m *ruled) *Finding { return m.labelMismatch() },
 }
 

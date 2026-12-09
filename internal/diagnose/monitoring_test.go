@@ -802,3 +802,22 @@ func TestRuleWithoutTheLabelThePrometheusAsksFor(t *testing.T) {
 	f = only(t, Diagnose(s))
 	expect(t, f, "KD520", "PrometheusRule shop/web-alerts", "has no ruleSelector at all, and a Prometheus without one loads none")
 }
+
+func TestRuleInANamespaceThePrometheusLoadsNoRulesFrom(t *testing.T) {
+	s := alerting(t)
+	// The namespace carries the label the monitors need and not the one the rules need.
+	s.Prometheuses[0].Spec.RuleNamespaceSelector = &kube.LabelSelector{MatchLabels: map[string]string{"alerts": "enabled"}}
+	f := only(t, Diagnose(s))
+	expect(t, f, "KD521", "PrometheusRule shop/web-alerts", "PrometheusRule web-alerts is in a namespace no Prometheus takes PrometheusRules from: Prometheus k8s of namespace monitoring looks only in namespaces labelled alerts=enabled (its ruleNamespaceSelector)",
+		"the namespace has no label alerts", "so no Prometheus loads it and its alert WebDown is never evaluated")
+	if f.Severity != Warning || !strings.Contains(f.Fix, "kubectl label namespace shop alerts=enabled --overwrite") {
+		t.Errorf("%v %s", f.Severity, f.Fix)
+	}
+	// A Prometheus that loads rules from its own namespace only.
+	s.Prometheuses[0].Spec.RuleNamespaceSelector = nil
+	f = only(t, Diagnose(s))
+	expect(t, f, "KD521", "PrometheusRule shop/web-alerts", "has no ruleNamespaceSelector, and without one it looks only in its own namespace")
+	if !strings.Contains(f.Fix, "ruleNamespaceSelector: {}") {
+		t.Error(f.Fix)
+	}
+}
