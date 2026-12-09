@@ -2,6 +2,16 @@
 
 ## [Unreleased]
 
+### Added
+- Where the cluster serves the Prometheus Operator's API, the collector also reads the namespace's ServiceMonitors,
+  PodMonitors and PrometheusRules, and the Prometheus objects of every namespace: a Prometheus picks up monitors from
+  other namespaces by label, so what decides whether an app is scraped lives outside the app's namespace. Of each
+  Prometheus only the name, the namespace and the spec and conditions are kept. A cluster without the operator costs
+  one read and is no gap; a user who may not list the Prometheus objects of every namespace gets those of the
+  namespace asked for, and the report says the others were not read.
+
+### Changed
+
 ## [0.26.1] - 2026-12-08
 
 The same rules and the same code as 0.26.0, released because 0.26.0 could not be: only the tests changed.

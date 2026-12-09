@@ -74,6 +74,17 @@ type Snapshot struct {
 	ScaledJobs                    []kube.ScaledJob             `json:"scaledJobs,omitempty"`
 	TriggerAuthentications        []kube.TriggerAuthentication `json:"triggerAuthentications,omitempty"`
 	ClusterTriggerAuthentications []kube.TriggerAuthentication `json:"clusterTriggerAuthentications,omitempty"`
+	// The Prometheus Operator's objects. MonitoringAPI is "served" when the cluster serves them, "absent" when it
+	// does not, and empty when that is not known (snapshots recorded before 0.27.0). The monitors and rules are those
+	// of the namespaces asked for. MonitoringWide says the Prometheus objects of every namespace were read, not
+	// only those of the namespaces asked for: then a monitor that no Prometheus selects is known to be selected by
+	// none.
+	MonitoringAPI   string                `json:"monitoringAPI,omitempty"`
+	MonitoringWide  bool                  `json:"monitoringWide,omitempty"`
+	Prometheuses    []kube.Prometheus     `json:"prometheuses,omitempty"`
+	ServiceMonitors []kube.ServiceMonitor `json:"serviceMonitors,omitempty"`
+	PodMonitors     []kube.PodMonitor     `json:"podMonitors,omitempty"`
+	PrometheusRules []kube.PrometheusRule `json:"prometheusRules,omitempty"`
 	// BackendTLSPolicies: empty in snapshots recorded before 0.17.0.
 	BackendTLSPolicies []kube.BackendTLSPolicy `json:"backendTLSPolicies,omitempty"`
 	// cert-manager's and External Secrets Operator's objects: empty when the cluster does not serve them, and in

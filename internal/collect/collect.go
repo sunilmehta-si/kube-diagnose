@@ -185,6 +185,7 @@ func Collect(ctx context.Context, r Runner, o Options) (*snapshot.Snapshot, erro
 		func(g *snapshot.Snapshot) error {
 			return list(ctx, r, g, "clustertriggerauthentications.keda.sh", "", nil, &s.ClusterTriggerAuthentications)
 		},
+		func(g *snapshot.Snapshot) error { return monitoring(ctx, r, g, s, ns, scope) },
 	}
 	// The reads are independent, each a kubectl process and one API request, so a few run at once. Every step
 	// writes its own field of the snapshot and collects its gaps apart, which are then added in the steps' order: the
@@ -249,9 +250,9 @@ func namespaces(ctx context.Context, r Runner, s *snapshot.Snapshot, out *[]kube
 }
 
 // optionalAPI reports whether a resource belongs to an API a cluster may not serve at all, the Gateway API's or an
-// operator's (cert-manager, External Secrets Operator, KEDA), whose absence is no gap.
+// operator's (cert-manager, External Secrets Operator, KEDA, the Prometheus Operator), whose absence is no gap.
 func optionalAPI(resource string) bool {
-	for _, g := range []string{".gateway.networking.k8s.io", ".cert-manager.io", ".external-secrets.io", ".keda.sh"} {
+	for _, g := range []string{".gateway.networking.k8s.io", ".cert-manager.io", ".external-secrets.io", ".keda.sh", ".monitoring.coreos.com"} {
 		if strings.HasSuffix(resource, g) {
 			return true
 		}
@@ -345,6 +346,50 @@ func kueue(ctx context.Context, r Runner, g, s *snapshot.Snapshot, ns string, sc
 		return err
 	}
 	return list(ctx, r, g, "admissionchecks.kueue.x-k8s.io", "", nil, &s.AdmissionChecks)
+}
+
+// monitoring reads the Prometheus Operator's objects, where the cluster serves them: the namespace's ServiceMonitors,
+// PodMonitors and PrometheusRules, and the Prometheus objects of every namespace. A Prometheus runs in a namespace
+// of its own and picks up monitors from others by label, so whether an app is scraped is decided by an object
+// outside the app's namespace; of those only the name, the namespace and the spec the rules read are kept, as of
+// the cluster's namespaces only names and labels are. A user who may not list them in every namespace gets those
+// of the namespaces asked for, and MonitoringWide stays false, so no rule concludes from what was not read.
+func monitoring(ctx context.Context, r Runner, g, s *snapshot.Snapshot, ns string, scope []string) error {
+	const proms = "prometheuses.monitoring.coreos.com"
+	b, err := r.Run(ctx, "get", proms, "-o", "json", "-A")
+	switch {
+	case err != nil && ctx.Err() != nil:
+		return ctx.Err()
+	case err != nil && notServed(err):
+		s.MonitoringAPI = "absent"
+		return nil
+	case err != nil:
+		g.Gaps = append(g.Gaps, snapshot.Gap{Resource: proms, Error: firstLine(err.Error())})
+		if scope[0] != "-A" {
+			var quiet snapshot.Snapshot // the gap is noted already
+			if err := list(ctx, r, &quiet, proms, ns, scope, &s.Prometheuses); err != nil {
+				return err
+			}
+		}
+	default:
+		var l kube.List[kube.Prometheus]
+		if err := json.Unmarshal(b, &l); err != nil {
+			return fmt.Errorf("kubectl get %s: unexpected output: %w", proms, err)
+		}
+		s.Prometheuses, s.MonitoringWide = l.Items, true
+	}
+	for i := range s.Prometheuses {
+		m := s.Prometheuses[i].Metadata
+		s.Prometheuses[i].Metadata = kube.ObjectMeta{Name: m.Name, Namespace: m.Namespace, CreationTimestamp: m.CreationTimestamp}
+	}
+	s.MonitoringAPI = "served"
+	if err := list(ctx, r, g, "servicemonitors.monitoring.coreos.com", ns, scope, &s.ServiceMonitors); err != nil {
+		return err
+	}
+	if err := list(ctx, r, g, "podmonitors.monitoring.coreos.com", ns, scope, &s.PodMonitors); err != nil {
+		return err
+	}
+	return list(ctx, r, g, "prometheusrules.monitoring.coreos.com", ns, scope, &s.PrometheusRules)
 }
 
 // notServed reports whether kubectl failed because the API server does not serve the resource at all: its CRD is

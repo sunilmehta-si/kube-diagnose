@@ -274,8 +274,11 @@ Workloads in the namespace and its ClusterQueues, ResourceFlavors and AdmissionC
 cert-manager runs, it reads
 Certificates and Issuers in the namespace and ClusterIssuers; where External Secrets Operator does, ExternalSecrets and
 SecretStores in the namespace and ClusterSecretStores (of an issuer or a store, only its name and whether it is ready); where KEDA does,
-ScaledObjects, ScaledJobs and TriggerAuthentications in the namespace and ClusterTriggerAuthentications. With less, it diagnoses from
-the rest and lists what it could not read.
+ScaledObjects, ScaledJobs and TriggerAuthentications in the namespace and ClusterTriggerAuthentications; where the
+Prometheus Operator does, ServiceMonitors, PodMonitors and PrometheusRules in the namespace and the Prometheus objects
+of every namespace, the one namespaced kind it reads outside the namespace asked for: a Prometheus picks up monitors
+from other namespaces by label, so what decides whether an app is scraped lives beside the Prometheus (of each, only its name, its namespace and its spec and conditions are kept).
+With less, it diagnoses from the rest and lists what it could not read.
 
 A snapshot holds object names, labels, annotations, event messages and log lines (never Secret or ConfigMap values,
 nor kubectl's last-applied-configuration annotation, which is a second copy of each manifest) and is
