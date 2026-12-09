@@ -116,6 +116,10 @@
     Alertmanager Service that is not there (`prom-alertmanager-missing`);
   - pods that ask to be scraped with the prometheus.io/scrape annotations, which the operator's Prometheus does not
     read (`prom-annotations-only`);
+- keda-source-namespace-missing reads from a Service of namespace observability: its fault is a namespace that does
+  not exist, and it named monitoring, which the suite's cluster has now that its Prometheus runs there (the first
+  full run scored it a miss: with the namespace there, what is missing is the Service, in a namespace not read). A
+  test holds every scenario of that kind to a namespace the suite does not make.
 
 ## [0.26.1] - 2026-12-08
 

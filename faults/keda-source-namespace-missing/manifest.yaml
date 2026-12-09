@@ -1,4 +1,4 @@
-# ScaledObject api's prometheus trigger queries http://prometheus-server.monitoring.svc.cluster.local:9090, and the cluster has no namespace monitoring, so KEDA cannot read the request rate it scales api on.
+# ScaledObject api's prometheus trigger queries http://prometheus-server.observability.svc.cluster.local:9090, and the cluster has no namespace observability, so KEDA cannot read the request rate it scales api on.
 apiVersion: v1
 kind: Namespace
 metadata:
@@ -45,6 +45,6 @@ spec:
   triggers:
     - type: prometheus
       metadata:
-        serverAddress: "http://prometheus-server.monitoring.svc.cluster.local:9090"
+        serverAddress: "http://prometheus-server.observability.svc.cluster.local:9090"
         query: "sum(rate(http_requests_total{app=\"api\"}[1m]))"
         threshold: "50"

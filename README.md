@@ -333,8 +333,8 @@ The run committed in [`results/faults`](results/faults) ([run 48019321516](https
 
 | Tool | Named the root cause | In its first finding | False alarms on the healthy namespace | Other findings on the faults |
 |---|---|---|---|---|
-| kube-diagnose | 354 of 356 (exact rule and object: 354) | 354 | 0 | 1 |
-| k8sgpt | 36 of 356 | 9 | 0 | 560 |
+| kube-diagnose | 353 of 355 (exact rule and object: 353) | 353 | 0 | 1 |
+| k8sgpt | 36 of 355 | 9 | 0 | 560 |
 | holmesgpt | not run | | | |
 
 | Scenario | Fault | kube-diagnose | k8sgpt | holmesgpt |
@@ -483,7 +483,6 @@ The run committed in [`results/faults`](results/faults) ([run 48019321516](https
 | keda-scaled-to-zero | ScaledObject api scales Deployment api on the length of a queue, with minReplicaCount 0. The queue is empty, so KEDA holds api at zero replicas, and the client Deployment, which calls Service api over HTTP, is refused: a call does not wake a workload that KEDA scales on something else. | ✅ | ❌ | – |
 | keda-scaledjob-auth-missing | ScaledJob resize's redis trigger takes its password from TriggerAuthentication queue-auth, and the namespace's is redis-auth, so KEDA cannot build the trigger and starts no Job for the images that wait in the list. | ✅ | ❌ | – |
 | keda-source-behind-policy | NetworkPolicy redis-clients admits to the Redis pods only the worker pods of the namespace. KEDA's operator, which reads ScaledObject worker's redis trigger from namespace keda, is dropped, so its reads time out and worker is not scaled. | ✅ | ❌ | – |
-| keda-source-namespace-missing | ScaledObject api's prometheus trigger queries http://prometheus-server.monitoring.svc.cluster.local:9090, and the cluster has no namespace monitoring, so KEDA cannot read the request rate it scales api on. | ✅ | ❌ | – |
 | keda-source-port | ScaledObject worker's redis trigger reads redis.kd-keda-source-port.svc.cluster.local:6380, and Service redis exposes port 6379, so KEDA's connection reaches nothing and worker is not scaled. | ✅ | ❌ | – |
 | keda-source-service-missing | ScaledObject worker's redis trigger reads redis-master.kd-keda-source-service-missing.svc.cluster.local:6379, and the namespace's Service is redis, so KEDA cannot reach the list it scales on. | ✅ | ❌ | – |
 | keda-source-short-name | ScaledObject worker's redis trigger reads redis:6379, the short name the worker itself uses. KEDA's operator looks the name up from its own namespace, where there is no Service redis, so the lookup fails and worker is not scaled. | ✅ | ❌ | – |

@@ -269,3 +269,54 @@ func TestReadmeDescribesTheSuite(t *testing.T) {
 		t.Error("the README says the runner records each namespace and diagnoses the recording, and the runner should")
 	}
 }
+
+// TestNoScenarioCountsOnANamespaceTheSuiteMakes holds the scenarios whose fault is a namespace that does not exist
+// to one that does not: the suite's cluster gains namespaces as it gains operators (monitoring came with the
+// Prometheus Operator's Prometheus, and a KEDA scenario had counted on its absence).
+func TestNoScenarioCountsOnANamespaceTheSuiteMakes(t *testing.T) {
+	// What the cluster has before any scenario: Kubernetes's and kind's own, those of the manifests faults.sh
+	// installs (it waits on Kueue in kueue-system and on KEDA in keda), and those of the suite's own manifests.
+	made := map[string]bool{"default": true, "kube-system": true, "kube-public": true, "kube-node-lease": true, "local-path-storage": true, "kueue-system": true, "keda": true}
+	script, err := os.ReadFile("../../hack/faults.sh")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for ns := range made {
+		if ns == "kueue-system" || ns == "keda" {
+			if !strings.Contains(string(script), "-n "+ns+" ") {
+				t.Errorf("faults.sh no longer waits on anything in %s: is it still a namespace of the suite's cluster?", ns)
+			}
+		}
+	}
+	own, _ := filepath.Glob("../../hack/*.yaml")
+	reNS := regexp.MustCompile(`(?m)^kind: Namespace\nmetadata:\n(?:  .*\n)*?  name: (\S+)`)
+	for _, f := range own {
+		b, _ := os.ReadFile(f)
+		for _, m := range reNS.FindAllStringSubmatch(string(b), -1) {
+			made[m[1]] = true
+		}
+	}
+	if !made["monitoring"] {
+		t.Fatalf("the suite's Prometheus should be in namespace monitoring: %v", made)
+	}
+	scenarios, err := Load("../../faults")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, s := range scenarios {
+		made[s.Namespace] = true
+	}
+	reNone := regexp.MustCompile(`(?:has no|is no|no such) namespace ([a-z0-9-]+)`)
+	found := 0
+	for _, s := range scenarios {
+		for _, m := range reNone.FindAllStringSubmatch(s.Description, -1) {
+			found++
+			if made[m[1]] {
+				t.Errorf("%s says the cluster has no namespace %s, and the suite's cluster has one", s.Name, m[1])
+			}
+		}
+	}
+	if found == 0 {
+		t.Error("no scenario's description says a namespace does not exist: has the wording changed?")
+	}
+}
