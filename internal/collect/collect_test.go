@@ -799,6 +799,17 @@ func TestCollectReadsWhatRBACGrantsThePrometheusAccounts(t *testing.T) {
 	if strings.Join(asked, " ") != "prometheus-k8s system:basic-user view" {
 		t.Errorf("asked for %v", asked)
 	}
+	// Pods that ask by annotation are reason enough without a monitor: whether a Prometheus with scrape jobs of
+	// its own may list them decides whether it could be reading the annotations.
+	saved := answers["get servicemonitors.monitoring.coreos.com"]
+	delete(answers, "get servicemonitors.monitoring.coreos.com")
+	answers["get pods"] = `{"items":[{"metadata":{"name":"web-1","namespace":"shop","annotations":{"prometheus.io/scrape":"true"}},"spec":{"containers":[{"name":"web","image":"nginx"}]},"status":{"phase":"Running"}}]}`
+	f = &fake{answers: answers}
+	if s, err = Collect(context.Background(), f, Options{Namespace: "shop"}); err != nil || s.PrometheusAccess == nil {
+		t.Fatalf("pods that ask: %v %+v", err, s.PrometheusAccess)
+	}
+	delete(answers, "get pods")
+	answers["get servicemonitors.monitoring.coreos.com"] = saved
 	// No monitor to judge: nothing more is read.
 	delete(answers, "get servicemonitors.monitoring.coreos.com")
 	f = &fake{answers: answers}

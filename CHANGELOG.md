@@ -13,7 +13,7 @@
   scrape classes, Alertmanagers, Secrets and ConfigMaps they name, and a rule's groups, alerts and recorded series;
   the names quoted inside a rule's expression change with them.
 
-- Where there are ServiceMonitors or PodMonitors to judge, the collector reads what RBAC grants the ServiceAccounts
+- Where there are ServiceMonitors or PodMonitors to judge, or pods that ask by annotation to be scraped, the collector reads what RBAC grants the ServiceAccounts
   the Prometheus objects run as: the ClusterRoleBindings that name them (or a group every ServiceAccount is in) and
   the rules of the ClusterRoles those bindings, and the namespace's RoleBindings, grant them. Bindings that name
   anyone else are not kept, and `--redact` renames the bindings, roles and accounts.

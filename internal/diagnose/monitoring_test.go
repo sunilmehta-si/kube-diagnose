@@ -1084,8 +1084,19 @@ func TestAnnotationsAreNotJudgedWhereTheyMayBeRead(t *testing.T) {
 			t.Errorf("%s: %+v", name, r.Findings)
 		}
 	}
-	// With every namespace read, no monitor is outside.
+	// A Prometheus with hand-written jobs that may not list this namespace's pods cannot be the one that reads
+	// them: a team's own, elsewhere, granted only its own namespace.
 	s := annotated(t)
+	s.Prometheuses = append(s.Prometheuses, parse[kube.Prometheus](t, `{"metadata":{"name":"team","namespace":"pay"},"spec":{"additionalScrapeConfigs":{"name":"extra","key":"jobs.yaml"}}}`))
+	f := only(t, Diagnose(s))
+	expect(t, f, "KD526", "Deployment shop/web", "The cluster's 2 Prometheus objects (Prometheus k8s of namespace monitoring among them) are run by the Prometheus Operator")
+	// Once something lets that Prometheus list the pods, it may, and nothing is said.
+	s.RoleBindings = append(s.RoleBindings, parse[kube.RoleBinding](t, `{"metadata":{"name":"team-prom","namespace":"shop"},"roleRef":{"kind":"Role","name":"prometheus-k8s"},"subjects":[{"kind":"ServiceAccount","name":"default","namespace":"pay"}]}`))
+	if r := Diagnose(s); len(r.Findings) != 0 {
+		t.Errorf("granted: %+v", r.Findings)
+	}
+	// With every namespace read, no monitor is outside.
+	s = annotated(t)
 	s.OutsideMonitorsRead, s.Namespaces = false, nil
 	if f := only(t, Diagnose(s)); f.Rule != "KD526" {
 		t.Errorf("%s", f.Rule)

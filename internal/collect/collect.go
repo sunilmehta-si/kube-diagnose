@@ -400,13 +400,14 @@ func monitoring(ctx context.Context, r Runner, g, s *snapshot.Snapshot, ns strin
 }
 
 // prometheusAccess reads what RBAC grants the ServiceAccounts the Prometheus objects run as, when there are
-// ServiceMonitors or PodMonitors to judge: a Prometheus may scrape a namespace only if it may list its Services,
+// ServiceMonitors or PodMonitors to judge, or pods that ask by annotation to be scraped: a Prometheus may scrape a namespace only if it may list its Services,
 // Endpoints and pods, and the grant is usually a ClusterRoleBinding. Of the cluster's ClusterRoleBindings it keeps
 // those that name such an account, or a group every ServiceAccount is in, and of the ClusterRoles the rules of
 // those these bindings, and the RoleBindings read, grant to the accounts. It runs after the other reads, which it
 // builds on.
 func prometheusAccess(ctx context.Context, r Runner, s *snapshot.Snapshot) error {
-	if len(s.Prometheuses) == 0 || len(s.ServiceMonitors)+len(s.PodMonitors) == 0 {
+	asks := slices.ContainsFunc(s.Pods, func(p kube.Pod) bool { return p.Metadata.Annotations[ScrapeAnnotation] == "true" })
+	if len(s.Prometheuses) == 0 || len(s.ServiceMonitors)+len(s.PodMonitors) == 0 && !asks {
 		return nil
 	}
 	named := func(sub kube.Subject, bindingNS string) bool {

@@ -183,11 +183,32 @@ func annotationsUnread(ix *index) []Finding {
 	if len(s.Namespaces) > 0 && !s.OutsideMonitorsRead {
 		return nil
 	}
-	for i := range s.Prometheuses {
-		// A Prometheus with scrape jobs written by hand, or with ScrapeConfig objects, may read the annotations.
-		if sp := s.Prometheuses[i].Spec; sp.AdditionalScrapeConfigs != nil || sp.ScrapeConfigSelector != nil {
-			return nil
+	// A Prometheus with scrape jobs written by hand, or with ScrapeConfig objects, may read the annotations: what
+	// those jobs hold is not read. But a job finds pods only by listing them, so such a Prometheus is ruled out for
+	// a namespace where its ServiceAccount may list neither pods nor Services nor their endpoints, as a team's own
+	// Prometheus elsewhere may not.
+	mayRead := func(ns string) bool {
+		for i := range s.Prometheuses {
+			p := &s.Prometheuses[i]
+			if p.Spec.AdditionalScrapeConfigs == nil && p.Spec.ScrapeConfigSelector == nil {
+				continue
+			}
+			grants, ok := ix.promGrants(p, ns)
+			if !ok {
+				return true
+			}
+			for _, g := range grants {
+				if !g.known {
+					return true
+				}
+				for _, need := range [][2]string{{"", "pods"}, {"", "services"}, {"", "endpoints"}, {"discovery.k8s.io", "endpointslices"}} {
+					if slices.ContainsFunc(g.rules, func(r kube.PolicyRule) bool { return ruleGrants(r, need[0], need[1], "list") }) {
+						return true
+					}
+				}
+			}
 		}
+		return false
 	}
 	selected := func(p kube.Pod) bool {
 		ns := p.Metadata.Namespace
@@ -215,7 +236,7 @@ func annotationsUnread(ix *index) []Finding {
 	var out []Finding
 	done := map[kube.Ref]bool{}
 	for _, p := range s.Pods {
-		if p.Metadata.Annotations[scrapeAnnotation] != "true" || !ix.nsRead(p.Metadata.Namespace) || selected(p) {
+		if p.Metadata.Annotations[scrapeAnnotation] != "true" || !ix.nsRead(p.Metadata.Namespace) || selected(p) || mayRead(p.Metadata.Namespace) {
 			continue
 		}
 		owner := ix.owner(p)
@@ -224,10 +245,19 @@ func annotationsUnread(ix *index) []Finding {
 		}
 		done[owner] = true
 		ns := p.Metadata.Namespace
+		// The Prometheus to name: one that takes PodMonitors from this namespace, else one that takes them at all.
 		prom := &s.Prometheuses[0]
-		for i := range s.Prometheuses {
-			if s.Prometheuses[i].Spec.PodMonitorSelector != nil {
-				prom = &s.Prometheuses[i]
+		nsLabels, _ := ix.namespaceLabels(ns)
+		for pass := 0; pass < 2; pass++ {
+			found := false
+			for i := range s.Prometheuses {
+				c := &s.Prometheuses[i]
+				if c.Spec.PodMonitorSelector != nil && (pass == 1 || c.LooksIn(c.Spec.PodMonitorNamespaceSelector, ns, nsLabels)) {
+					prom, found = c, true
+					break
+				}
+			}
+			if found {
 				break
 			}
 		}
@@ -235,16 +265,16 @@ func annotationsUnread(ix *index) []Finding {
 		if port := p.Metadata.Annotations["prometheus.io/port"]; port != "" {
 			asks += ", port " + port
 		}
-		which := promName(prom)
+		which, is := promName(prom), "is"
 		if len(s.Prometheuses) > 1 {
-			which = fmt.Sprintf("the cluster's %d Prometheus objects (%s among them)", len(s.Prometheuses), promName(prom))
+			which, is = fmt.Sprintf("the cluster's %d Prometheus objects (%s among them)", len(s.Prometheuses), promName(prom)), "are"
 		}
 		f := Finding{Rule: "KD526", Title: ruleTitle("KD526"), Severity: Info, Object: owner}
-		f.Cause = fmt.Sprintf("the pods of %s %s ask to be scraped by annotation (%s), which a Prometheus reads only if its configuration has a job written for the annotations. %s is run by the Prometheus Operator, which builds the scrape configuration from ServiceMonitors and PodMonitors and reads no annotations, and no ServiceMonitor or PodMonitor selects these pods, so unless another collector reads the annotations, their metrics are not collected",
-			owner.Kind, owner.Name, asks, strings.ToUpper(which[:1])+which[1:])
+		f.Cause = fmt.Sprintf("the pods of %s %s ask to be scraped by annotation (%s), which a Prometheus reads only if its configuration has a job written for the annotations. %s %s run by the Prometheus Operator, which builds the scrape configuration from ServiceMonitors and PodMonitors and reads no annotations, and no ServiceMonitor or PodMonitor selects these pods, so unless another collector reads the annotations, their metrics are not collected",
+			owner.Kind, owner.Name, asks, strings.ToUpper(which[:1])+which[1:], is)
 		f.Evidence = []Evidence{
 			{Object: p.Ref(), What: fmt.Sprintf("pod %s is annotated %s", p.Metadata.Name, asks), Command: cmdGet("pod", ns, p.Metadata.Name, "{.metadata.annotations}")},
-			{Object: prom.Ref(), What: fmt.Sprintf("%s is run by the operator, with no scrape configuration beside the monitors it selects", promName(prom)), Command: cmdGet("prometheus", prom.Metadata.Namespace, prom.Metadata.Name, "{.spec.additionalScrapeConfigs}{.spec.scrapeConfigSelector}")},
+			{Object: prom.Ref(), What: fmt.Sprintf("%s is run by the operator and scrapes what the monitors it selects name", promName(prom)), Command: cmdGet("prometheus", prom.Metadata.Namespace, prom.Metadata.Name, "{.spec.additionalScrapeConfigs}{.spec.scrapeConfigSelector}")},
 		}
 		labels := ""
 		if sel := prom.Spec.PodMonitorSelector; sel != nil && len(sel.MatchLabels) > 0 {
