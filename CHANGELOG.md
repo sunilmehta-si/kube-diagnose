@@ -56,6 +56,10 @@
     rule": an unclosed bracket or quote, a template function that does not exist, a rule that is both or neither
     alert and record (KD522);
 
+- The Prometheus objects of the namespaces read get findings of their own:
+  - a Prometheus the operator cannot build the configuration of, which has no pods at all when new and silently keeps
+    its old configuration otherwise, with the Secret its spec names that is missing (KD523);
+
 ### Changed
 
 ### Fault suite

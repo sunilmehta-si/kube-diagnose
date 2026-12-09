@@ -912,3 +912,59 @@ func TestRuleTheOperatorRejectedForAReasonNotFound(t *testing.T) {
 		t.Error(f.Fix)
 	}
 }
+
+// ownPrometheus is scraped with a second Prometheus, team, in namespace shop itself, which takes every monitor
+// and rule of its own namespace.
+func ownPrometheus(t *testing.T, spec, status string) *snapshot.Snapshot {
+	t.Helper()
+	s := alerting(t)
+	if status == "" {
+		status = `"availableReplicas":1,"conditions":[{"type":"Available","status":"True"},{"type":"Reconciled","status":"True"}]`
+	}
+	s.Prometheuses = append(s.Prometheuses, parse[kube.Prometheus](t, `{"metadata":{"name":"team","namespace":"shop"},"spec":{"serviceMonitorSelector":{},"ruleSelector":{}`+spec+`},"status":{`+status+`}}`))
+	s.RoleBindings = append(s.RoleBindings, parse[kube.RoleBinding](t, `{"metadata":{"name":"prometheus-team","namespace":"shop"},"roleRef":{"kind":"Role","name":"prometheus-k8s"},"subjects":[{"kind":"ServiceAccount","name":"default"}]}`))
+	return s
+}
+
+func TestPrometheusOfTheNamespaceInOrderHasNoFinding(t *testing.T) {
+	if r := Diagnose(ownPrometheus(t, "", "")); len(r.Findings) != 0 {
+		t.Errorf("%+v", r.Findings)
+	}
+}
+
+func TestPrometheusWhoseExtraScrapeConfigSecretIsMissing(t *testing.T) {
+	s := ownPrometheus(t, `,"additionalScrapeConfigs":{"name":"extra-scrape-configs","key":"jobs.yaml"}`,
+		`"availableReplicas":0,"conditions":[{"type":"Available","status":"False","reason":"StatefulSetNotFound","message":"shard 0: statefulset shop/prometheus-team not found"},
+		 {"type":"Reconciled","status":"False","reason":"ReconciliationFailed","message":"creating config failed: loading additional scrape configs from Secret failed: secrets \"extra-scrape-configs\" not found"}]`)
+	s.Secrets = []kube.KeySet{{Namespace: "shop", Name: "extra-scrape-config", Keys: []string{"jobs.yaml"}}}
+	f := only(t, Diagnose(s))
+	expect(t, f, "KD523", "Prometheus shop/team", "Prometheus team appends hand-written scrape configuration from key jobs.yaml of Secret extra-scrape-configs (spec.additionalScrapeConfigs), and namespace shop has no Secret of that name, so the operator cannot build its configuration",
+		"It has no pods: the operator creates a Prometheus's StatefulSet only once it can build the configuration", "the namespace does have Secret extra-scrape-config")
+	if f.Severity != Critical || !strings.Contains(f.Fix, "Name the Secret that exists (extra-scrape-config)") || !strings.Contains(f.Evidence[0].What, "Reconciled is False (ReconciliationFailed)") {
+		t.Errorf("%v %s %+v", f.Severity, f.Fix, f.Evidence)
+	}
+	// With no near name, the Secret is to be created.
+	s.Secrets = nil
+	if f = only(t, Diagnose(s)); !strings.Contains(f.Fix, "Create Secret extra-scrape-configs in namespace shop with the scrape configuration under key jobs.yaml") {
+		t.Error(f.Fix)
+	}
+}
+
+func TestPrometheusThatRanBeforeKeepsItsOldConfiguration(t *testing.T) {
+	s := ownPrometheus(t, "", `"availableReplicas":1,"conditions":[{"type":"Available","status":"True"},
+		{"type":"Reconciled","status":"False","reason":"ReconciliationFailed","message":"creating config failed: generating config failed: remoteWrite[0]: url: parse \"htp//mimir\": invalid URI"}]`)
+	f := only(t, Diagnose(s))
+	expect(t, f, "KD523", "Prometheus shop/team", `the operator cannot build the configuration of Prometheus team: creating config failed: generating config failed: remoteWrite[0]: url: parse "htp//mimir": invalid URI`,
+		"It keeps running on the configuration it last had: no change since, to the Prometheus or to any monitor or rule it selects, is applied")
+	if f.Severity != Warning {
+		t.Error(f.Severity)
+	}
+}
+
+func TestPrometheusOfAnotherNamespaceIsNotThisDiagnosis(t *testing.T) {
+	s := alerting(t)
+	s.Prometheuses[0].Status.Conditions = []kube.Condition{{Type: "Reconciled", Status: "False", Reason: "ReconciliationFailed", Message: "creating config failed"}}
+	if r := Diagnose(s); len(r.Findings) != 0 {
+		t.Errorf("%+v", r.Findings)
+	}
+}
