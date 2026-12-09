@@ -14,11 +14,11 @@
           "Sensitive": [
             {
               "Unmasked": "kd-npm-missing-script",
-              "Masked": "dHxbLyEycGV1JSQ2OUxVMTpYI2F5"
+              "Masked": "WkByJ1RbNGdMdFY2QCJQODdDeHIm"
             },
             {
               "Unmasked": "web",
-              "Masked": "T180"
+              "Masked": "ek52"
             }
           ]
         }
@@ -28,10 +28,10 @@
     },
     {
       "kind": "Pod",
-      "name": "kd-npm-missing-script/web-b877c76db-nbpw7",
+      "name": "kd-npm-missing-script/web-b877c76db-bw8lz",
       "error": [
         {
-          "Text": "the termination reason is Error exitCode=1 container=web pod=web-b877c76db-nbpw7",
+          "Text": "the termination reason is Error exitCode=1 container=web pod=web-b877c76db-bw8lz",
           "KubernetesDoc": "",
           "Sensitive": []
         }

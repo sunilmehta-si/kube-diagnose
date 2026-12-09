@@ -1,0 +1,48 @@
+{
+  "context": "kind-kd-faults",
+  "serverVersion": "v1.37.0",
+  "namespaces": [
+    "kd-prom-rule-label-missing"
+  ],
+  "collectedAt": "2026-12-09 07:26 UTC",
+  "findings": [
+    {
+      "rule": "KD520",
+      "title": "PrometheusRule's labels match no Prometheus",
+      "severity": "warning",
+      "object": {
+        "kind": "PrometheusRule",
+        "namespace": "kd-prom-rule-label-missing",
+        "name": "web-alerts"
+      },
+      "cause": "PrometheusRule web-alerts is selected by no Prometheus: Prometheus k8s of namespace monitoring takes PrometheusRules from this namespace, but only those labelled release=kd (its ruleSelector), and it has no label release (its labels: app=web), so no Prometheus loads it and its alert WebDown is never evaluated",
+      "evidence": [
+        {
+          "object": {
+            "kind": "PrometheusRule",
+            "namespace": "kd-prom-rule-label-missing",
+            "name": "web-alerts"
+          },
+          "what": "PrometheusRule web-alerts has labels: app=web",
+          "command": "kubectl get prometheusrule web-alerts -n kd-prom-rule-label-missing --show-labels"
+        },
+        {
+          "object": {
+            "kind": "Prometheus",
+            "namespace": "monitoring",
+            "name": "k8s"
+          },
+          "what": "Prometheus k8s of namespace monitoring selects PrometheusRules by ruleSelector",
+          "command": "kubectl get prometheus k8s -n monitoring -o jsonpath='{.spec.ruleSelector}{\"\\n\"}{.spec.ruleNamespaceSelector}'"
+        }
+      ],
+      "fix": "Label the PrometheusRule as the Prometheus asks: kubectl label prometheusrule web-alerts -n kd-prom-rule-label-missing release=kd --overwrite. Where a Helm chart makes it, set the label through the chart's value for the monitor's labels, or the next upgrade removes it. Or widen ruleSelector on Prometheus k8s."
+    }
+  ],
+  "checked": {
+    "pods": 1,
+    "services": 1,
+    "persistentVolumeClaims": 0,
+    "nodes": 1
+  }
+}

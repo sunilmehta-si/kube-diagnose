@@ -14,11 +14,11 @@
           "Sensitive": [
             {
               "Unmasked": "kd-node-openssl-md4",
-              "Masked": "OT5PeShSWjVHd0Q3W11raXg1RQ=="
+              "Masked": "RSxFbnJLcT5DeU03U1NfPlo3VQ=="
             },
             {
               "Unmasked": "web",
-              "Masked": "eGp7"
+              "Masked": "I0Yk"
             }
           ]
         }
@@ -28,10 +28,10 @@
     },
     {
       "kind": "Pod",
-      "name": "kd-node-openssl-md4/web-7769989b99-kptvq",
+      "name": "kd-node-openssl-md4/web-7769989b99-jwllw",
       "error": [
         {
-          "Text": "the last termination reason is Error container=web pod=web-7769989b99-kptvq",
+          "Text": "the termination reason is Error exitCode=1 container=web pod=web-7769989b99-jwllw",
           "KubernetesDoc": "",
           "Sensitive": []
         }

@@ -4,7 +4,7 @@
   "namespaces": [
     "kd-missing-scheduler"
   ],
-  "collectedAt": "2026-12-08 08:39 UTC",
+  "collectedAt": "2026-12-09 07:22 UTC",
   "findings": [
     {
       "rule": "KD148",
@@ -15,16 +15,16 @@
         "namespace": "kd-missing-scheduler",
         "name": "web"
       },
-      "cause": "the pod asks for scheduler volcano and no scheduler has looked at it in 11m0s; volcano is not running, or does not handle this namespace; Deployment web has 0 of 1 replicas ready",
+      "cause": "the pod asks for scheduler volcano and no scheduler has looked at it in 12m0s; volcano is not running, or does not handle this namespace; Deployment web has 0 of 1 replicas ready",
       "evidence": [
         {
           "object": {
             "kind": "Pod",
             "namespace": "kd-missing-scheduler",
-            "name": "web-86c86bf68-s5qgd"
+            "name": "web-86c86bf68-6r7gd"
           },
           "what": "pod asks for scheduler volcano and has no PodScheduled condition",
-          "command": "kubectl get pod web-86c86bf68-s5qgd -n kd-missing-scheduler -o jsonpath='{.spec.schedulerName}{\"\\n\"}{.status.conditions}'"
+          "command": "kubectl get pod web-86c86bf68-6r7gd -n kd-missing-scheduler -o jsonpath='{.spec.schedulerName}{\"\\n\"}{.status.conditions}'"
         },
         {
           "object": {
@@ -40,7 +40,7 @@
         {
           "kind": "Pod",
           "namespace": "kd-missing-scheduler",
-          "name": "web-86c86bf68-s5qgd"
+          "name": "web-86c86bf68-6r7gd"
         }
       ]
     }

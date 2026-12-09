@@ -14,11 +14,11 @@
           "Sensitive": [
             {
               "Unmasked": "kd-netpol-blocks-outside-address",
-              "Masked": "T0tUcTVHSXZ7JjNnbHE/R1o8J2ZRIzIvcEZYQjFkUHA="
+              "Masked": "bDtnSDY0Viskc11CQm94ajFmYy0zIWUwbzMiVFd1YUY="
             },
             {
               "Unmasked": "notifier",
-              "Masked": "L0hXeWh3UlI="
+              "Masked": "cDIlelVtLnc="
             }
           ]
         }
@@ -28,10 +28,10 @@
     },
     {
       "kind": "Pod",
-      "name": "kd-netpol-blocks-outside-address/notifier-9f64f45b-5c7tp",
+      "name": "kd-netpol-blocks-outside-address/notifier-9f64f45b-h7tnk",
       "error": [
         {
-          "Text": "the last termination reason is Error container=notifier pod=notifier-9f64f45b-5c7tp",
+          "Text": "the termination reason is Error exitCode=1 container=notifier pod=notifier-9f64f45b-h7tnk",
           "KubernetesDoc": "",
           "Sensitive": []
         }

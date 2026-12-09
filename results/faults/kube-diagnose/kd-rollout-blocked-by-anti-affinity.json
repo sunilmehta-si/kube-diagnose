@@ -4,7 +4,7 @@
   "namespaces": [
     "kd-rollout-blocked-by-anti-affinity"
   ],
-  "collectedAt": "2026-12-08 08:43 UTC",
+  "collectedAt": "2026-12-09 07:28 UTC",
   "findings": [
     {
       "rule": "KD248",
@@ -15,35 +15,35 @@
         "namespace": "kd-rollout-blocked-by-anti-affinity",
         "name": "web"
       },
-      "cause": "the new pod of Deployment web's rollout cannot be placed: it needs a node without pods labelled app=web (its own required podAntiAffinity, over kubernetes.io/hostname), and pod web-86878b4988-ht7kb of the same Deployment's earlier revision has it on node kd-faults-control-plane. The rollout removes no old pod until a new one is ready (maxUnavailable 25% of 1 replica is 0), and the new one cannot start until the old one is gone, so neither moves; Deployment web has 1 of 1 replicas ready",
+      "cause": "the new pod of Deployment web's rollout cannot be placed: it needs a node without pods labelled app=web (its own required podAntiAffinity, over kubernetes.io/hostname), and pod web-86878b4988-l2vdr of the same Deployment's earlier revision has it on node kd-faults-control-plane. The rollout removes no old pod until a new one is ready (maxUnavailable 25% of 1 replica is 0), and the new one cannot start until the old one is gone, so neither moves; Deployment web has 1 of 1 replicas ready",
       "evidence": [
         {
           "object": {
             "kind": "Pod",
             "namespace": "kd-rollout-blocked-by-anti-affinity",
-            "name": "web-848dcd8f85-krwjs"
+            "name": "web-848dcd8f85-wjdc6"
           },
           "what": "pod is not scheduled: Unschedulable",
           "detail": "0/1 nodes are available: 1 node(s) didn't match pod anti-affinity rules. preemption: 0/1 nodes are available: 1 No preemption victims found for incoming pod.",
-          "command": "kubectl get pod web-848dcd8f85-krwjs -n kd-rollout-blocked-by-anti-affinity -o jsonpath='{.status.conditions[?(@.type==\"PodScheduled\")].message}'"
+          "command": "kubectl get pod web-848dcd8f85-wjdc6 -n kd-rollout-blocked-by-anti-affinity -o jsonpath='{.status.conditions[?(@.type==\"PodScheduled\")].message}'"
         },
         {
           "object": {
             "kind": "Pod",
             "namespace": "kd-rollout-blocked-by-anti-affinity",
-            "name": "web-848dcd8f85-krwjs"
+            "name": "web-848dcd8f85-wjdc6"
           },
           "what": "pod scheduling constraints",
-          "command": "kubectl get pod web-848dcd8f85-krwjs -n kd-rollout-blocked-by-anti-affinity -o jsonpath='{.spec.topologySpreadConstraints}{\"\\n\"}{.spec.affinity}'"
+          "command": "kubectl get pod web-848dcd8f85-wjdc6 -n kd-rollout-blocked-by-anti-affinity -o jsonpath='{.spec.topologySpreadConstraints}{\"\\n\"}{.spec.affinity}'"
         },
         {
           "object": {
             "kind": "Pod",
             "namespace": "kd-rollout-blocked-by-anti-affinity",
-            "name": "web-86878b4988-ht7kb"
+            "name": "web-86878b4988-l2vdr"
           },
-          "what": "pod web-86878b4988-ht7kb, of ReplicaSet web-86878b4988, runs on node kd-faults-control-plane",
-          "command": "kubectl get pod web-86878b4988-ht7kb -n kd-rollout-blocked-by-anti-affinity -o jsonpath='{.spec.nodeName}{\" \"}{.metadata.ownerReferences[0].name}'"
+          "what": "pod web-86878b4988-l2vdr, of ReplicaSet web-86878b4988, runs on node kd-faults-control-plane",
+          "command": "kubectl get pod web-86878b4988-l2vdr -n kd-rollout-blocked-by-anti-affinity -o jsonpath='{.spec.nodeName}{\" \"}{.metadata.ownerReferences[0].name}'"
         },
         {
           "object": {
@@ -55,12 +55,12 @@
           "command": "kubectl get deployment web -n kd-rollout-blocked-by-anti-affinity -o jsonpath='{.spec.strategy}'"
         }
       ],
-      "fix": "Let an old pod go first: set strategy.type: Recreate on Deployment web, or rollingUpdate with maxSurge: 0 and maxUnavailable: 1. The rollout that is stuck moves on once the old pod is deleted (kubectl delete pod web-86878b4988-ht7kb -n kd-rollout-blocked-by-anti-affinity).",
+      "fix": "Let an old pod go first: set strategy.type: Recreate on Deployment web, or rollingUpdate with maxSurge: 0 and maxUnavailable: 1. The rollout that is stuck moves on once the old pod is deleted (kubectl delete pod web-86878b4988-l2vdr -n kd-rollout-blocked-by-anti-affinity).",
       "affects": [
         {
           "kind": "Pod",
           "namespace": "kd-rollout-blocked-by-anti-affinity",
-          "name": "web-848dcd8f85-krwjs"
+          "name": "web-848dcd8f85-wjdc6"
         }
       ]
     }

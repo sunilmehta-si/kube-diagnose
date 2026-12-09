@@ -14,11 +14,11 @@
           "Sensitive": [
             {
               "Unmasked": "kd-dnspolicy-default",
-              "Masked": "dUYuJ3pDVjktNzZ2antCPWk+dE8="
+              "Masked": "VmpWVz1mRUY3ZmUsRkE7KCdJcEw="
             },
             {
               "Unmasked": "client",
-              "Masked": "ailOIkpE"
+              "Masked": "c1VyaUNF"
             }
           ]
         }
@@ -28,10 +28,10 @@
     },
     {
       "kind": "Pod",
-      "name": "kd-dnspolicy-default/client-554dbd98f8-w7gk8",
+      "name": "kd-dnspolicy-default/client-554dbd98f8-46r62",
       "error": [
         {
-          "Text": "the termination reason is Error exitCode=1 container=client pod=client-554dbd98f8-w7gk8",
+          "Text": "the termination reason is Error exitCode=1 container=client pod=client-554dbd98f8-46r62",
           "KubernetesDoc": "",
           "Sensitive": []
         }

@@ -4,7 +4,7 @@
   "namespaces": [
     "kd-hostpath-missing"
   ],
-  "collectedAt": "2026-12-08 08:35 UTC",
+  "collectedAt": "2026-12-09 07:18 UTC",
   "findings": [
     {
       "rule": "KD135",
@@ -21,20 +21,20 @@
           "object": {
             "kind": "Pod",
             "namespace": "kd-hostpath-missing",
-            "name": "agent-sjznx"
+            "name": "agent-764jv"
           },
-          "what": "event FailedMount (11 times)",
+          "what": "event FailedMount (12 times)",
           "detail": "MountVolume.SetUp failed for volume \"state\" : hostPath type check failed, /var/lib/agent-state is not a directory, unable to determine its type: path \"/var/lib/agent-state\" does not exist",
-          "command": "kubectl get events -n kd-hostpath-missing --field-selector involvedObject.kind=Pod,involvedObject.name=agent-sjznx"
+          "command": "kubectl get events -n kd-hostpath-missing --field-selector involvedObject.kind=Pod,involvedObject.name=agent-764jv"
         },
         {
           "object": {
             "kind": "Pod",
             "namespace": "kd-hostpath-missing",
-            "name": "agent-sjznx"
+            "name": "agent-764jv"
           },
           "what": "volume state",
-          "command": "kubectl get pod agent-sjznx -n kd-hostpath-missing -o jsonpath='{.spec.volumes[?(@.name==\"state\")]}'"
+          "command": "kubectl get pod agent-764jv -n kd-hostpath-missing -o jsonpath='{.spec.volumes[?(@.name==\"state\")]}'"
         },
         {
           "object": {
@@ -50,7 +50,7 @@
         {
           "kind": "Pod",
           "namespace": "kd-hostpath-missing",
-          "name": "agent-sjznx"
+          "name": "agent-764jv"
         }
       ]
     }

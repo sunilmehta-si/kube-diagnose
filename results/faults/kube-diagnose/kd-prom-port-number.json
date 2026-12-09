@@ -1,0 +1,48 @@
+{
+  "context": "kind-kd-faults",
+  "serverVersion": "v1.37.0",
+  "namespaces": [
+    "kd-prom-port-number"
+  ],
+  "collectedAt": "2026-12-09 07:25 UTC",
+  "findings": [
+    {
+      "rule": "KD514",
+      "title": "ServiceMonitor names a port its Service does not have",
+      "severity": "warning",
+      "object": {
+        "kind": "ServiceMonitor",
+        "namespace": "kd-prom-port-number",
+        "name": "web"
+      },
+      "cause": "ServiceMonitor web's endpoint scrapes port \"8080\", and Service web, which it selects, has no port of that name, so Prometheus keeps none of the Service's endpoints and scrapes nothing: \"8080\" is the port's number, and the field takes the name of the Service's port, which is http-metrics for port 8080",
+      "evidence": [
+        {
+          "object": {
+            "kind": "ServiceMonitor",
+            "namespace": "kd-prom-port-number",
+            "name": "web"
+          },
+          "what": "ServiceMonitor web's endpoint names port \"8080\"",
+          "command": "kubectl get servicemonitor web -n kd-prom-port-number -o jsonpath='{.spec.endpoints[*].port}'"
+        },
+        {
+          "object": {
+            "kind": "Service",
+            "namespace": "kd-prom-port-number",
+            "name": "web"
+          },
+          "what": "Service web's ports: http-metrics (8080)",
+          "command": "kubectl get service web -n kd-prom-port-number -o jsonpath='{range .spec.ports[*]}{.name}={.port} to {.targetPort}{\"\\n\"}{end}'"
+        }
+      ],
+      "fix": "Write the port's name in the endpoint: port: http-metrics."
+    }
+  ],
+  "checked": {
+    "pods": 1,
+    "services": 1,
+    "persistentVolumeClaims": 0,
+    "nodes": 1
+  }
+}

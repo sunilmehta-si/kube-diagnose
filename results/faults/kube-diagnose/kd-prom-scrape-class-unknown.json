@@ -1,0 +1,57 @@
+{
+  "context": "kind-kd-faults",
+  "serverVersion": "v1.37.0",
+  "namespaces": [
+    "kd-prom-scrape-class-unknown"
+  ],
+  "collectedAt": "2026-12-09 07:26 UTC",
+  "findings": [
+    {
+      "rule": "KD525",
+      "title": "Monitor names a scrape class the Prometheus does not define",
+      "severity": "warning",
+      "object": {
+        "kind": "ServiceMonitor",
+        "namespace": "kd-prom-scrape-class-unknown",
+        "name": "web"
+      },
+      "cause": "ServiceMonitor web names the scrape class istio-mtls (spec.scrapeClass), and Prometheus k8s of namespace monitoring, which selects it, defines only plain-text (its spec.scrapeClasses). The operator rejects a monitor whose scrape class the Prometheus does not have and leaves it out of the configuration, so nothing it selects is scraped",
+      "evidence": [
+        {
+          "object": {
+            "kind": "ServiceMonitor",
+            "namespace": "kd-prom-scrape-class-unknown",
+            "name": "web"
+          },
+          "what": "ServiceMonitor web names scrape class istio-mtls",
+          "command": "kubectl get servicemonitor web -n kd-prom-scrape-class-unknown -o jsonpath='{.spec.scrapeClass}'"
+        },
+        {
+          "object": {
+            "kind": "Prometheus",
+            "namespace": "monitoring",
+            "name": "k8s"
+          },
+          "what": "Prometheus k8s of namespace monitoring defines only plain-text",
+          "command": "kubectl get prometheus k8s -n monitoring -o jsonpath='{.spec.scrapeClasses[*].name}'"
+        },
+        {
+          "object": {
+            "kind": "ServiceMonitor",
+            "namespace": "kd-prom-scrape-class-unknown",
+            "name": "web"
+          },
+          "what": "the operator's event: \"kd-prom-scrape-class-unknown/web\" was rejected due to invalid configuration: scrapeClassName: scrapeClass \"istio-mtls\" not found in Prometheus scrapeClasses",
+          "command": "kubectl get events -n kd-prom-scrape-class-unknown --field-selector involvedObject.name=web,reason=InvalidConfiguration"
+        }
+      ],
+      "fix": "Remove scrapeClass from ServiceMonitor web to scrape with the Prometheus's defaults, or define a scrape class named istio-mtls under spec.scrapeClasses of Prometheus k8s (namespace monitoring) with the TLS or authorization settings the monitor relies on."
+    }
+  ],
+  "checked": {
+    "pods": 1,
+    "services": 1,
+    "persistentVolumeClaims": 0,
+    "nodes": 1
+  }
+}

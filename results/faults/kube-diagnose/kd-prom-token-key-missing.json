@@ -1,0 +1,57 @@
+{
+  "context": "kind-kd-faults",
+  "serverVersion": "v1.37.0",
+  "namespaces": [
+    "kd-prom-token-key-missing"
+  ],
+  "collectedAt": "2026-12-09 07:26 UTC",
+  "findings": [
+    {
+      "rule": "KD517",
+      "title": "Monitor's endpoint reads a Secret that is not there",
+      "severity": "warning",
+      "object": {
+        "kind": "ServiceMonitor",
+        "namespace": "kd-prom-token-key-missing",
+        "name": "web"
+      },
+      "cause": "ServiceMonitor web's endpoint reads its bearer token from key token of Secret metrics-token, and the Secret has no such key (its keys: bearer). The operator cannot build the scrape configuration without it and leaves the whole ServiceMonitor out, so nothing it selects is scraped",
+      "evidence": [
+        {
+          "object": {
+            "kind": "ServiceMonitor",
+            "namespace": "kd-prom-token-key-missing",
+            "name": "web"
+          },
+          "what": "endpoints[0].authorization.credentials names Secret metrics-token, key token",
+          "command": "kubectl get servicemonitor web -n kd-prom-token-key-missing -o jsonpath='{.spec.endpoints[0]}'"
+        },
+        {
+          "object": {
+            "kind": "Secret",
+            "namespace": "kd-prom-token-key-missing",
+            "name": "metrics-token"
+          },
+          "what": "Secret metrics-token has keys: bearer",
+          "command": "kubectl get secret metrics-token -n kd-prom-token-key-missing -o jsonpath='{.data}'"
+        },
+        {
+          "object": {
+            "kind": "ServiceMonitor",
+            "namespace": "kd-prom-token-key-missing",
+            "name": "web"
+          },
+          "what": "the operator's event: \"kd-prom-token-key-missing/web\" was rejected due to invalid configuration: endpoints[0]: authorization: failed to get authorization token of type \"\": key \"token\" in secret \"metrics-token\" not found",
+          "command": "kubectl get events -n kd-prom-token-key-missing --field-selector involvedObject.name=web,reason=InvalidConfiguration"
+        }
+      ],
+      "fix": "Name the key the Secret has in the endpoint's authorization.credentials (key: bearer), or add key token to Secret metrics-token."
+    }
+  ],
+  "checked": {
+    "pods": 1,
+    "services": 1,
+    "persistentVolumeClaims": 0,
+    "nodes": 1
+  }
+}

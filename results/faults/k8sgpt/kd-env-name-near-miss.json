@@ -5,19 +5,6 @@
   "problems": 2,
   "results": [
     {
-      "kind": "Pod",
-      "name": "kd-env-name-near-miss/api-86f7958654-x4q2b",
-      "error": [
-        {
-          "Text": "the termination reason is Error exitCode=1 container=api pod=api-86f7958654-x4q2b",
-          "KubernetesDoc": "",
-          "Sensitive": []
-        }
-      ],
-      "details": "",
-      "parentObject": "Deployment/api"
-    },
-    {
       "kind": "Deployment",
       "name": "kd-env-name-near-miss/api",
       "error": [
@@ -27,17 +14,30 @@
           "Sensitive": [
             {
               "Unmasked": "kd-env-name-near-miss",
-              "Masked": "MFpdLGQyKmNvLnRheEJIKlAldVBv"
+              "Masked": "NlE1UUpKcmxBL1FVcStQcns3WyhZ"
             },
             {
               "Unmasked": "api",
-              "Masked": "MG9e"
+              "Masked": "MW5U"
             }
           ]
         }
       ],
       "details": "",
       "parentObject": ""
+    },
+    {
+      "kind": "Pod",
+      "name": "kd-env-name-near-miss/api-86f7958654-t2pvj",
+      "error": [
+        {
+          "Text": "the last termination reason is Error container=api pod=api-86f7958654-t2pvj",
+          "KubernetesDoc": "",
+          "Sensitive": []
+        }
+      ],
+      "details": "",
+      "parentObject": "Deployment/api"
     }
   ]
 }

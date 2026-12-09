@@ -14,11 +14,11 @@
           "Sensitive": [
             {
               "Unmasked": "kd-token-wrong-audience",
-              "Masked": "J0whZCIzaEduKiEqQlRIP3YnaSonU1A="
+              "Masked": "UGdCTzZmW3F9KDhNPT1EUTRXKUpEZUo="
             },
             {
               "Unmasked": "sync",
-              "Masked": "bTpATA=="
+              "Masked": "Z0xVaQ=="
             }
           ]
         }
@@ -41,10 +41,10 @@
     },
     {
       "kind": "Pod",
-      "name": "kd-token-wrong-audience/sync-895975bd6-qzt7b",
+      "name": "kd-token-wrong-audience/sync-895975bd6-s5grv",
       "error": [
         {
-          "Text": "the termination reason is Error exitCode=1 container=sync pod=sync-895975bd6-qzt7b",
+          "Text": "the last termination reason is Error container=sync pod=sync-895975bd6-s5grv",
           "KubernetesDoc": "",
           "Sensitive": []
         }

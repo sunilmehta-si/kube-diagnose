@@ -4,7 +4,7 @@
   "namespaces": [
     "kd-gateway-listener-missing"
   ],
-  "collectedAt": "2026-12-08 08:34 UTC",
+  "collectedAt": "2026-12-09 07:17 UTC",
   "findings": [
     {
       "rule": "KD366",

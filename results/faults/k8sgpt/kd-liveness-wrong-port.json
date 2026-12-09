@@ -5,6 +5,19 @@
   "problems": 2,
   "results": [
     {
+      "kind": "Pod",
+      "name": "kd-liveness-wrong-port/web-67fbcb44db-5s6n9",
+      "error": [
+        {
+          "Text": "the last termination reason is Error container=web pod=web-67fbcb44db-5s6n9",
+          "KubernetesDoc": "",
+          "Sensitive": []
+        }
+      ],
+      "details": "",
+      "parentObject": "Deployment/web"
+    },
+    {
       "kind": "Deployment",
       "name": "kd-liveness-wrong-port/web",
       "error": [
@@ -14,30 +27,17 @@
           "Sensitive": [
             {
               "Unmasked": "kd-liveness-wrong-port",
-              "Masked": "bC1QMnhHU2RYWUE/bWdTPCFeRzg/aA=="
+              "Masked": "YyY3cHwheTMoXUJqNzl8aDZmS29YRw=="
             },
             {
               "Unmasked": "web",
-              "Masked": "OCo7"
+              "Masked": "eTdC"
             }
           ]
         }
       ],
       "details": "",
       "parentObject": ""
-    },
-    {
-      "kind": "Pod",
-      "name": "kd-liveness-wrong-port/web-67fbcb44db-c7xr4",
-      "error": [
-        {
-          "Text": "the last termination reason is Error container=web pod=web-67fbcb44db-c7xr4",
-          "KubernetesDoc": "",
-          "Sensitive": []
-        }
-      ],
-      "details": "",
-      "parentObject": "Deployment/web"
     }
   ]
 }

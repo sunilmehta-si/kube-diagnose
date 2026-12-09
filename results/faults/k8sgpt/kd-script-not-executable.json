@@ -14,11 +14,11 @@
           "Sensitive": [
             {
               "Unmasked": "kd-script-not-executable",
-              "Masked": "THdKSXhwRF1QX2hHKT5pPEcxbEFMMyZS"
+              "Masked": "RTc+PjE8KSNqW0JoWl1QV04oXl55fWIk"
             },
             {
               "Unmasked": "web",
-              "Masked": "YWxG"
+              "Masked": "di1H"
             }
           ]
         },
@@ -28,11 +28,11 @@
           "Sensitive": [
             {
               "Unmasked": "kd-script-not-executable",
-              "Masked": "UyVGXiZHV1M0Ti42P3Z9KFBhL2EzPW15"
+              "Masked": "a30kVzpZfSx1eTlUI3c1dWdLc0VuY1Mj"
             },
             {
               "Unmasked": "web",
-              "Masked": "LitF"
+              "Masked": "e0NM"
             }
           ]
         }
@@ -42,10 +42,10 @@
     },
     {
       "kind": "Pod",
-      "name": "kd-script-not-executable/web-fd58cb87d-5slqg",
+      "name": "kd-script-not-executable/web-fd58cb87d-vz6pz",
       "error": [
         {
-          "Text": "the last termination reason is StartError container=web pod=web-fd58cb87d-5slqg",
+          "Text": "failed to create containerd task: failed to create shim task: OCI runtime create failed: runc create failed: unable to start container process: error during container init: exec: \"/scripts/run.sh\": permission denied",
           "KubernetesDoc": "",
           "Sensitive": []
         }

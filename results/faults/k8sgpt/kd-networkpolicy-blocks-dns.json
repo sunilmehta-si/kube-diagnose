@@ -14,11 +14,11 @@
           "Sensitive": [
             {
               "Unmasked": "kd-networkpolicy-blocks-dns",
-              "Masked": "aHx9YkJZRnAsSmskSXRSNnY5eXlpK2dVdGUt"
+              "Masked": "I19APyVjaEsxIXR4J3Q8U2VTJ20rY3pUMU8i"
             },
             {
               "Unmasked": "web",
-              "Masked": "fXBW"
+              "Masked": "S2ZP"
             }
           ]
         }
@@ -28,10 +28,10 @@
     },
     {
       "kind": "Pod",
-      "name": "kd-networkpolicy-blocks-dns/web-67d57f7c4d-wlw6x",
+      "name": "kd-networkpolicy-blocks-dns/web-67d57f7c4d-xp8hx",
       "error": [
         {
-          "Text": "the last termination reason is Error container=web pod=web-67d57f7c4d-wlw6x",
+          "Text": "the last termination reason is Error container=web pod=web-67d57f7c4d-xp8hx",
           "KubernetesDoc": "",
           "Sensitive": []
         }

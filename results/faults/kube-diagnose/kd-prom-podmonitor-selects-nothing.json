@@ -1,0 +1,48 @@
+{
+  "context": "kind-kd-faults",
+  "serverVersion": "v1.37.0",
+  "namespaces": [
+    "kd-prom-podmonitor-selects-nothing"
+  ],
+  "collectedAt": "2026-12-09 07:25 UTC",
+  "findings": [
+    {
+      "rule": "KD515",
+      "title": "PodMonitor selects no pods",
+      "severity": "warning",
+      "object": {
+        "kind": "PodMonitor",
+        "namespace": "kd-prom-podmonitor-selects-nothing",
+        "name": "worker"
+      },
+      "cause": "PodMonitor worker selects pods labelled app.kubernetes.io/name=worker, and no pod of namespace kd-prom-podmonitor-selects-nothing (the only one it looks in) carries those labels, so it gives Prometheus nothing to scrape; the pods of Deployment worker come nearest, and they have no label app.kubernetes.io/name (their labels: app=worker)",
+      "evidence": [
+        {
+          "object": {
+            "kind": "PodMonitor",
+            "namespace": "kd-prom-podmonitor-selects-nothing",
+            "name": "worker"
+          },
+          "what": "PodMonitor worker selects pods by app.kubernetes.io/name=worker",
+          "command": "kubectl get podmonitor worker -n kd-prom-podmonitor-selects-nothing -o jsonpath='{.spec.selector}{\"\\n\"}{.spec.namespaceSelector}'"
+        },
+        {
+          "object": {
+            "kind": "Pod",
+            "namespace": "kd-prom-podmonitor-selects-nothing",
+            "name": "worker-55c8b95fd9-lwn6q"
+          },
+          "what": "pod worker-55c8b95fd9-lwn6q has labels: app=worker",
+          "command": "kubectl get pod worker-55c8b95fd9-lwn6q -n kd-prom-podmonitor-selects-nothing --show-labels"
+        }
+      ],
+      "fix": "Select the pods by labels they carry: selector: {matchLabels: {app: worker}} in PodMonitor worker. Or add the monitor's labels to the pod template of the workload."
+    }
+  ],
+  "checked": {
+    "pods": 1,
+    "services": 0,
+    "persistentVolumeClaims": 0,
+    "nodes": 1
+  }
+}

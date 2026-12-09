@@ -4,7 +4,7 @@
   "namespaces": [
     "kd-liveness-kills-slow-start"
   ],
-  "collectedAt": "2026-12-08 08:38 UTC",
+  "collectedAt": "2026-12-09 07:22 UTC",
   "findings": [
     {
       "rule": "KD306",
@@ -21,49 +21,49 @@
           "object": {
             "kind": "Pod",
             "namespace": "kd-liveness-kills-slow-start",
-            "name": "model-server-76677bfd58-hs7zz"
+            "name": "model-server-76677bfd58-ptddb"
           },
-          "what": "event Killing (8 times)",
+          "what": "event Unhealthy (21 times)",
+          "detail": "Liveness probe failed: dial tcp 10.244.0.179:8080: connect: connection refused",
+          "command": "kubectl get events -n kd-liveness-kills-slow-start --field-selector involvedObject.kind=Pod,involvedObject.name=model-server-76677bfd58-ptddb"
+        },
+        {
+          "object": {
+            "kind": "Pod",
+            "namespace": "kd-liveness-kills-slow-start",
+            "name": "model-server-76677bfd58-ptddb"
+          },
+          "what": "event Killing (6 times)",
           "detail": "Container server failed liveness probe, will be restarted",
-          "command": "kubectl get events -n kd-liveness-kills-slow-start --field-selector involvedObject.kind=Pod,involvedObject.name=model-server-76677bfd58-hs7zz"
+          "command": "kubectl get events -n kd-liveness-kills-slow-start --field-selector involvedObject.kind=Pod,involvedObject.name=model-server-76677bfd58-ptddb"
         },
         {
           "object": {
             "kind": "Pod",
             "namespace": "kd-liveness-kills-slow-start",
-            "name": "model-server-76677bfd58-hs7zz"
+            "name": "model-server-76677bfd58-ptddb"
           },
           "what": "event Unhealthy (21 times)",
-          "detail": "Liveness probe failed: dial tcp 10.244.0.173:8080: connect: connection refused",
-          "command": "kubectl get events -n kd-liveness-kills-slow-start --field-selector involvedObject.kind=Pod,involvedObject.name=model-server-76677bfd58-hs7zz"
+          "detail": "Liveness probe failed: dial tcp 10.244.0.179:8080: connect: connection refused",
+          "command": "kubectl get events -n kd-liveness-kills-slow-start --field-selector involvedObject.kind=Pod,involvedObject.name=model-server-76677bfd58-ptddb"
         },
         {
           "object": {
             "kind": "Pod",
             "namespace": "kd-liveness-kills-slow-start",
-            "name": "model-server-76677bfd58-hs7zz"
-          },
-          "what": "event Unhealthy (21 times)",
-          "detail": "Liveness probe failed: dial tcp 10.244.0.173:8080: connect: connection refused",
-          "command": "kubectl get events -n kd-liveness-kills-slow-start --field-selector involvedObject.kind=Pod,involvedObject.name=model-server-76677bfd58-hs7zz"
-        },
-        {
-          "object": {
-            "kind": "Pod",
-            "namespace": "kd-liveness-kills-slow-start",
-            "name": "model-server-76677bfd58-hs7zz"
+            "name": "model-server-76677bfd58-ptddb"
           },
           "what": "container server's liveness probe",
-          "command": "kubectl get pod model-server-76677bfd58-hs7zz -n kd-liveness-kills-slow-start -o jsonpath='{.spec.containers[?(@.name==\"server\")].livenessProbe}'"
+          "command": "kubectl get pod model-server-76677bfd58-ptddb -n kd-liveness-kills-slow-start -o jsonpath='{.spec.containers[?(@.name==\"server\")].livenessProbe}'"
         },
         {
           "object": {
             "kind": "Pod",
             "namespace": "kd-liveness-kills-slow-start",
-            "name": "model-server-76677bfd58-hs7zz"
+            "name": "model-server-76677bfd58-ptddb"
           },
           "what": "the last run lasted 49s",
-          "command": "kubectl get pod model-server-76677bfd58-hs7zz -n kd-liveness-kills-slow-start -o jsonpath='{.status.containerStatuses[?(@.name==\"server\")].lastState.terminated}'"
+          "command": "kubectl get pod model-server-76677bfd58-ptddb -n kd-liveness-kills-slow-start -o jsonpath='{.status.containerStatuses[?(@.name==\"server\")].lastState.terminated}'"
         }
       ],
       "fix": "Add a startupProbe that checks port 8080 like the liveness probe, with failureThreshold x periodSeconds longer than the app takes to start (the liveness probe begins only once it passes), or make the app start faster. A longer initialDelaySeconds also works, but delays the first check of every start.",
@@ -71,7 +71,7 @@
         {
           "kind": "Pod",
           "namespace": "kd-liveness-kills-slow-start",
-          "name": "model-server-76677bfd58-hs7zz"
+          "name": "model-server-76677bfd58-ptddb"
         }
       ]
     }

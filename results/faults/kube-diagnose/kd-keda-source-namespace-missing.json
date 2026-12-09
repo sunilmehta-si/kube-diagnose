@@ -1,0 +1,55 @@
+{
+  "context": "kind-kd-faults",
+  "serverVersion": "v1.37.0",
+  "namespaces": [
+    "kd-keda-source-namespace-missing"
+  ],
+  "collectedAt": "2026-12-09 07:20 UTC",
+  "findings": [
+    {
+      "rule": "KD495",
+      "title": "Trigger reads a Service that does not exist",
+      "severity": "warning",
+      "object": {
+        "kind": "ScaledObject",
+        "namespace": "kd-keda-source-namespace-missing",
+        "name": "api"
+      },
+      "cause": "ScaledObject api's prometheus trigger reads http://prometheus-server.observability.svc.cluster.local:9090 (serverAddress), and the cluster has no namespace observability, so the name resolves to nothing and KEDA cannot read what it scales on; KEDA says: Get \"http://prometheus-server.observability.svc.cluster.local:9090/api/v1/query?query=sum%28rate%28http_requests_total%7Bapp%3D%22api%22%7D%5B1m%5D%29%29\u0026time=2026-12-09T07:10:56Z\": dial tcp: lookup prometheus-server.obs…",
+      "evidence": [
+        {
+          "object": {
+            "kind": "ScaledObject",
+            "namespace": "kd-keda-source-namespace-missing",
+            "name": "api"
+          },
+          "what": "KEDA's newest KEDAScalerFailed event on the ScaledObject",
+          "detail": "Get \"http://prometheus-server.observability.svc.cluster.local:9090/api/v1/query?query=sum%28rate%28http_requests_total%7Bapp%3D%22api%22%7D%5B1m%5D%29%29\u0026time=2026-12-09T07:10:56Z\": dial tcp: lookup prometheus-server.observability.svc.cluster.local on 10.96.0.10:53: no such host",
+          "command": "kubectl get events -n kd-keda-source-namespace-missing --field-selector involvedObject.kind=ScaledObject,involvedObject.name=api"
+        },
+        {
+          "object": {
+            "kind": "Namespace",
+            "name": "observability"
+          },
+          "what": "the cluster has no namespace observability",
+          "command": "kubectl get namespace observability"
+        }
+      ],
+      "fix": "Set serverAddress to the address of the server the trigger should read: a Service's is \u003cservice\u003e.\u003cnamespace\u003e.svc.cluster.local.",
+      "affects": [
+        {
+          "kind": "Deployment",
+          "namespace": "kd-keda-source-namespace-missing",
+          "name": "api"
+        }
+      ]
+    }
+  ],
+  "checked": {
+    "pods": 1,
+    "services": 0,
+    "persistentVolumeClaims": 0,
+    "nodes": 1
+  }
+}

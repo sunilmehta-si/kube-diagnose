@@ -1,0 +1,48 @@
+{
+  "context": "kind-kd-faults",
+  "serverVersion": "v1.37.0",
+  "namespaces": [
+    "kd-prom-rule-template-error"
+  ],
+  "collectedAt": "2026-12-09 07:26 UTC",
+  "findings": [
+    {
+      "rule": "KD522",
+      "title": "PrometheusRule holds a rule Prometheus cannot load",
+      "severity": "warning",
+      "object": {
+        "kind": "PrometheusRule",
+        "namespace": "kd-prom-rule-template-error",
+        "name": "web-alerts"
+      },
+      "cause": "PrometheusRule web-alerts holds a rule Prometheus cannot load: alert WebErrors of group web has a summary annotation that calls the template function humanizePercent, which does not exist (the function is humanizePercentage). The API server stores such a rule unless the operator's admission webhook checks it, and the operator then rejects the PrometheusRule, so its alert WebErrors is not evaluated",
+      "evidence": [
+        {
+          "object": {
+            "kind": "PrometheusRule",
+            "namespace": "kd-prom-rule-template-error",
+            "name": "web-alerts"
+          },
+          "what": "alert WebErrors of group web has a summary annotation that calls the template function humanizePercent, which does not exist (the function is humanizePercentage)",
+          "command": "kubectl get prometheusrule web-alerts -n kd-prom-rule-template-error -o jsonpath='{.spec.groups[0].rules[0]}'"
+        },
+        {
+          "object": {
+            "kind": "PrometheusRule",
+            "namespace": "kd-prom-rule-template-error",
+            "name": "web-alerts"
+          },
+          "what": "the operator's event: PrometheusRule web-alerts was rejected due to invalid configuration: invalid rule",
+          "command": "kubectl get events -n kd-prom-rule-template-error --field-selector involvedObject.name=web-alerts,reason=InvalidConfiguration"
+        }
+      ],
+      "fix": "Correct alert WebErrors of group web in PrometheusRule web-alerts; the operator loads the object again by itself once every rule in it is valid. promtool check rules finds such mistakes before they are applied, and the operator's admission webhook refuses them at kubectl apply."
+    }
+  ],
+  "checked": {
+    "pods": 1,
+    "services": 1,
+    "persistentVolumeClaims": 0,
+    "nodes": 1
+  }
+}

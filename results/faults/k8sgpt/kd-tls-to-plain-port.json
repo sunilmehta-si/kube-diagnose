@@ -14,11 +14,11 @@
           "Sensitive": [
             {
               "Unmasked": "kd-tls-to-plain-port",
-              "Masked": "T1BuQVcmYSNlezpTMCc3LV1ua04="
+              "Masked": "PC0zd3hTY0hCZEw1JjlaSDMybGk="
             },
             {
               "Unmasked": "web",
-              "Masked": "Qzsy"
+              "Masked": "XnNz"
             }
           ]
         }
@@ -28,10 +28,10 @@
     },
     {
       "kind": "Pod",
-      "name": "kd-tls-to-plain-port/web-85bc99fcbb-8p2bc",
+      "name": "kd-tls-to-plain-port/web-85bc99fcbb-fcxxb",
       "error": [
         {
-          "Text": "the termination reason is Error exitCode=1 container=web pod=web-85bc99fcbb-8p2bc",
+          "Text": "the last termination reason is Error container=web pod=web-85bc99fcbb-fcxxb",
           "KubernetesDoc": "",
           "Sensitive": []
         }

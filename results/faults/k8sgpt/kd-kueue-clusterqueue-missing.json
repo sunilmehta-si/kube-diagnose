@@ -5,19 +5,6 @@
   "problems": 2,
   "results": [
     {
-      "kind": "ConfigMap",
-      "name": "kd-kueue-clusterqueue-missing/kube-root-ca.crt",
-      "error": [
-        {
-          "Text": "ConfigMap kube-root-ca.crt is not used by any pods in the namespace",
-          "KubernetesDoc": "",
-          "Sensitive": []
-        }
-      ],
-      "details": "",
-      "parentObject": ""
-    },
-    {
       "kind": "Job",
       "name": "kd-kueue-clusterqueue-missing/train",
       "error": [
@@ -27,13 +14,26 @@
           "Sensitive": [
             {
               "Unmasked": "kd-kueue-clusterqueue-missing",
-              "Masked": "SixjPTtnQWxufVd3OzhESXNre29zYU9bSXhnN2E="
+              "Masked": "IyolRH0hbj1YOUFlaTNsKi11NSFwM25RSldqVHY="
             },
             {
               "Unmasked": "train",
-              "Masked": "NT9zOUw="
+              "Masked": "cTQ8KXQ="
             }
           ]
+        }
+      ],
+      "details": "",
+      "parentObject": ""
+    },
+    {
+      "kind": "ConfigMap",
+      "name": "kd-kueue-clusterqueue-missing/kube-root-ca.crt",
+      "error": [
+        {
+          "Text": "ConfigMap kube-root-ca.crt is not used by any pods in the namespace",
+          "KubernetesDoc": "",
+          "Sensitive": []
         }
       ],
       "details": "",

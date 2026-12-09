@@ -4,7 +4,7 @@
   "namespaces": [
     "kd-keda-scaled-to-zero"
   ],
-  "collectedAt": "2026-12-08 08:37 UTC",
+  "collectedAt": "2026-12-09 07:20 UTC",
   "findings": [
     {
       "rule": "KD499",
@@ -40,20 +40,20 @@
           "object": {
             "kind": "Pod",
             "namespace": "kd-keda-scaled-to-zero",
-            "name": "client-6bc9f9fb7-tdpcr"
+            "name": "client-6bc9f9fb7-5wnkc"
           },
           "what": "container client exited with code 1 (Error), restarted 6 times",
-          "command": "kubectl get pod client-6bc9f9fb7-tdpcr -n kd-keda-scaled-to-zero -o jsonpath='{.status.containerStatuses[?(@.name==\"client\")].lastState.terminated}'"
+          "command": "kubectl get pod client-6bc9f9fb7-5wnkc -n kd-keda-scaled-to-zero -o jsonpath='{.status.containerStatuses[?(@.name==\"client\")].lastState.terminated}'"
         },
         {
           "object": {
             "kind": "Pod",
             "namespace": "kd-keda-scaled-to-zero",
-            "name": "client-6bc9f9fb7-tdpcr"
+            "name": "client-6bc9f9fb7-5wnkc"
           },
           "what": "last lines of container client's log (run that exited)",
-          "detail": "wget: can't connect to remote host (10.96.101.199): Connection refused\ncannot reach api",
-          "command": "kubectl logs client-6bc9f9fb7-tdpcr -n kd-keda-scaled-to-zero -c client --tail=20 --previous"
+          "detail": "wget: can't connect to remote host (10.96.197.3): Connection refused\ncannot reach api",
+          "command": "kubectl logs client-6bc9f9fb7-5wnkc -n kd-keda-scaled-to-zero -c client --tail=20 --previous"
         }
       ],
       "fix": "If Deployment api must answer calls at any time, set minReplicaCount to 1 on ScaledObject api. To scale it from zero on HTTP calls, put KEDA's HTTP add-on in front of it (an HTTPScaledObject), which holds a call while the first pod starts. Otherwise make the callers wait and retry rather than exit.",
@@ -71,7 +71,7 @@
         {
           "kind": "Pod",
           "namespace": "kd-keda-scaled-to-zero",
-          "name": "client-6bc9f9fb7-tdpcr"
+          "name": "client-6bc9f9fb7-5wnkc"
         }
       ]
     }

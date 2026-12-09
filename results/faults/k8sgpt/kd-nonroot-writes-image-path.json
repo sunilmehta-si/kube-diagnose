@@ -14,11 +14,11 @@
           "Sensitive": [
             {
               "Unmasked": "kd-nonroot-writes-image-path",
-              "Masked": "dW1kJyo+dE5XLjg2OUI1KTQ0KiZQTngjREsyaA=="
+              "Masked": "M2d1LHdwU1MyQChmZTZCJi1UVUFzRXM5PyQ9OA=="
             },
             {
               "Unmasked": "web",
-              "Masked": "Jnx2"
+              "Masked": "Unhl"
             }
           ]
         },
@@ -28,11 +28,11 @@
           "Sensitive": [
             {
               "Unmasked": "kd-nonroot-writes-image-path",
-              "Masked": "KEJOS1k1SEVNOXh7VyZPWmlbSXZmWjNRP3MlNA=="
+              "Masked": "WFBdNGpSeFk5cSZuO0Q0OD8xMFJGZ21YM1VXeQ=="
             },
             {
               "Unmasked": "web",
-              "Masked": "QzA+"
+              "Masked": "TUNp"
             }
           ]
         }
@@ -42,10 +42,10 @@
     },
     {
       "kind": "Pod",
-      "name": "kd-nonroot-writes-image-path/web-8cbd88466-6l94q",
+      "name": "kd-nonroot-writes-image-path/web-8cbd88466-t9nlm",
       "error": [
         {
-          "Text": "the last termination reason is Error container=web pod=web-8cbd88466-6l94q",
+          "Text": "the last termination reason is Error container=web pod=web-8cbd88466-t9nlm",
           "KubernetesDoc": "",
           "Sensitive": []
         }

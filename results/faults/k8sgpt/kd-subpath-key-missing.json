@@ -5,6 +5,19 @@
   "problems": 2,
   "results": [
     {
+      "kind": "Pod",
+      "name": "kd-subpath-key-missing/app-78795587d8-ctgt5",
+      "error": [
+        {
+          "Text": "the last termination reason is Error container=app pod=app-78795587d8-ctgt5",
+          "KubernetesDoc": "",
+          "Sensitive": []
+        }
+      ],
+      "details": "",
+      "parentObject": "Deployment/app"
+    },
+    {
       "kind": "Deployment",
       "name": "kd-subpath-key-missing/app",
       "error": [
@@ -14,30 +27,17 @@
           "Sensitive": [
             {
               "Unmasked": "kd-subpath-key-missing",
-              "Masked": "XidBViRia14zXm9MekYhLXZ1QmRSQg=="
+              "Masked": "ZkYoVT1RYSx9MCIlejUiM3dVRj1LUw=="
             },
             {
               "Unmasked": "app",
-              "Masked": "YyFd"
+              "Masked": "KEs9"
             }
           ]
         }
       ],
       "details": "",
       "parentObject": ""
-    },
-    {
-      "kind": "Pod",
-      "name": "kd-subpath-key-missing/app-78795587d8-xp672",
-      "error": [
-        {
-          "Text": "the termination reason is Error exitCode=1 container=app pod=app-78795587d8-xp672",
-          "KubernetesDoc": "",
-          "Sensitive": []
-        }
-      ],
-      "details": "",
-      "parentObject": "Deployment/app"
     }
   ]
 }

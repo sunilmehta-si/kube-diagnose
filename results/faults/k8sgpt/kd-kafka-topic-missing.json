@@ -14,11 +14,11 @@
           "Sensitive": [
             {
               "Unmasked": "kd-kafka-topic-missing",
-              "Masked": "STBfVjxPNSt4ayhLYmdEKlAlclo8bA=="
+              "Masked": "UypHYyFaUDdpT3VjZjMxQzYzVHV6Pg=="
             },
             {
               "Unmasked": "api",
-              "Masked": "K04m"
+              "Masked": "OnA3"
             }
           ]
         }
@@ -28,10 +28,10 @@
     },
     {
       "kind": "Pod",
-      "name": "kd-kafka-topic-missing/api-6864d67695-tc2rj",
+      "name": "kd-kafka-topic-missing/api-6864d67695-wv7f2",
       "error": [
         {
-          "Text": "the termination reason is Error exitCode=1 container=api pod=api-6864d67695-tc2rj",
+          "Text": "the termination reason is Error exitCode=1 container=api pod=api-6864d67695-wv7f2",
           "KubernetesDoc": "",
           "Sensitive": []
         }

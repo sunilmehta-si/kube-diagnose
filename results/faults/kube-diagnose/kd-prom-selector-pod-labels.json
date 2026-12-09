@@ -1,0 +1,48 @@
+{
+  "context": "kind-kd-faults",
+  "serverVersion": "v1.37.0",
+  "namespaces": [
+    "kd-prom-selector-pod-labels"
+  ],
+  "collectedAt": "2026-12-09 07:26 UTC",
+  "findings": [
+    {
+      "rule": "KD512",
+      "title": "ServiceMonitor selects no Service",
+      "severity": "warning",
+      "object": {
+        "kind": "ServiceMonitor",
+        "namespace": "kd-prom-selector-pod-labels",
+        "name": "web"
+      },
+      "cause": "ServiceMonitor web selects Services labelled app=web, and no Service of namespace kd-prom-selector-pod-labels, the only one it looks in (a monitor looks in its own namespace unless its namespaceSelector says otherwise) carries those labels, so it gives Prometheus nothing to scrape; those are the labels of the pods behind Service web, but a ServiceMonitor selects Services by the Service's own labels (metadata.labels), not by the labels of its pods or by its selector, and the Service has no label app (Service web's own labels: none)",
+      "evidence": [
+        {
+          "object": {
+            "kind": "ServiceMonitor",
+            "namespace": "kd-prom-selector-pod-labels",
+            "name": "web"
+          },
+          "what": "ServiceMonitor web selects Services by app=web",
+          "command": "kubectl get servicemonitor web -n kd-prom-selector-pod-labels -o jsonpath='{.spec.selector}{\"\\n\"}{.spec.namespaceSelector}'"
+        },
+        {
+          "object": {
+            "kind": "Service",
+            "namespace": "kd-prom-selector-pod-labels",
+            "name": "web"
+          },
+          "what": "Service web has labels: none",
+          "command": "kubectl get service web -n kd-prom-selector-pod-labels --show-labels"
+        }
+      ],
+      "fix": "Label the Service: kubectl label service web -n kd-prom-selector-pod-labels app=web --overwrite (and in its manifest or chart, so the label stays). Or change the ServiceMonitor's selector to labels the Service has."
+    }
+  ],
+  "checked": {
+    "pods": 1,
+    "services": 1,
+    "persistentVolumeClaims": 0,
+    "nodes": 1
+  }
+}

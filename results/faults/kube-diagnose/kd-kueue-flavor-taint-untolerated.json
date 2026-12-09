@@ -4,7 +4,7 @@
   "namespaces": [
     "kd-kueue-flavor-taint-untolerated"
   ],
-  "collectedAt": "2026-12-08 08:38 UTC",
+  "collectedAt": "2026-12-09 07:21 UTC",
   "findings": [
     {
       "rule": "KD478",
@@ -30,11 +30,11 @@
           "object": {
             "kind": "Workload",
             "namespace": "kd-kueue-flavor-taint-untolerated",
-            "name": "job-train-cfc61"
+            "name": "job-train-f185f"
           },
           "what": "Kueue's Workload for the Job has no quota reserved",
           "detail": "couldn't assign flavors to pod set main: untolerated taint {kd-dedicated gpu NoSchedule \u003cnil\u003e} in flavor kd-a100",
-          "command": "kubectl get workloads.kueue.x-k8s.io job-train-cfc61 -n kd-kueue-flavor-taint-untolerated -o jsonpath='{.status.conditions[?(@.type==\"QuotaReserved\")]}'"
+          "command": "kubectl get workloads.kueue.x-k8s.io job-train-f185f -n kd-kueue-flavor-taint-untolerated -o jsonpath='{.status.conditions[?(@.type==\"QuotaReserved\")]}'"
         },
         {
           "object": {

@@ -34,7 +34,7 @@ concurrency:
 jobs:
   faults:
     runs-on: ubuntu-24.04
-    # A full run takes 22 minutes on most runners and 46 on a slow one (run 48242383268, 382 scenarios), where
+    # A full run takes 24 minutes on most runners and 46 on a slow one (run 48242383268, 382 scenarios), where
     # every read of the cluster takes twice as long. The limit leaves that case room as scenarios are added.
     timeout-minutes: 90
     steps:

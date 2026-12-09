@@ -14,11 +14,11 @@
           "Sensitive": [
             {
               "Unmasked": "kd-pod-security-restricted",
-              "Masked": "bmFZZ1s6J15zZGNSbyU5WHowSS54YyI0cmI="
+              "Masked": "YWtfSVQ1Y3VlQ0wtUyNOWV5SOG5kK24xSVc="
             },
             {
               "Unmasked": "web",
-              "Masked": "NiZ1"
+              "Masked": "bTFo"
             }
           ]
         },
@@ -28,11 +28,11 @@
           "Sensitive": [
             {
               "Unmasked": "kd-pod-security-restricted",
-              "Masked": "MDBQZ21GXU1remRRTCR4SzR1SSFEcngmMGE="
+              "Masked": "a2FzQmJrSUg0VXA+Vnw9JSY2YiRrUlFkN2c="
             },
             {
               "Unmasked": "web",
-              "Masked": "MSRi"
+              "Masked": "e3VB"
             }
           ]
         }
@@ -58,7 +58,7 @@
       "name": "kd-pod-security-restricted/web-54b9bbc47f",
       "error": [
         {
-          "Text": "pods \"web-54b9bbc47f-hdm7d\" is forbidden: violates PodSecurity \"restricted:latest\": allowPrivilegeEscalation != false (container \"web\" must set securityContext.allowPrivilegeEscalation=false), unrestricted capabilities (container \"web\" must set securityContext.capabilities.drop=[\"ALL\"]), runAsNonRoot != true (pod or container \"web\" must set securityContext.runAsNonRoot=true), seccompProfile (pod or container \"web\" must set securityContext.seccompProfile.type to \"RuntimeDefault\" or \"Localhost\")",
+          "Text": "pods \"web-54b9bbc47f-zf9m9\" is forbidden: violates PodSecurity \"restricted:latest\": allowPrivilegeEscalation != false (container \"web\" must set securityContext.allowPrivilegeEscalation=false), unrestricted capabilities (container \"web\" must set securityContext.capabilities.drop=[\"ALL\"]), runAsNonRoot != true (pod or container \"web\" must set securityContext.runAsNonRoot=true), seccompProfile (pod or container \"web\" must set securityContext.seccompProfile.type to \"RuntimeDefault\" or \"Localhost\")",
           "KubernetesDoc": "",
           "Sensitive": []
         }

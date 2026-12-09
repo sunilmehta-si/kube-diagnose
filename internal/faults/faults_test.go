@@ -148,10 +148,11 @@ func TestReadmeNamesThePinnedVersions(t *testing.T) {
 		}
 	}
 	node := regexp.MustCompile(`^kindest/node:(v[0-9.]+)@`).FindStringSubmatch(pin["KIND_NODE_IMAGE"])
-	if node == nil || pin["KIND_VERSION"] == "" || pin["KUEUE_VERSION"] == "" || pin["KEDA_VERSION"] == "" || pin["K8SGPT_VERSION"] == "" {
+	if node == nil || pin["KIND_VERSION"] == "" || pin["KUEUE_VERSION"] == "" || pin["KEDA_VERSION"] == "" || pin["PROMETHEUS_OPERATOR_VERSION"] == "" || pin["PROMETHEUS_VERSION"] == "" || pin["K8SGPT_VERSION"] == "" {
 		t.Fatalf("versions.env lacks a pin the README names: %v", pin)
 	}
-	want := fmt.Sprintf("Kubernetes %s on kind %s with Kueue %s and KEDA v%s, k8sgpt %s)", node[1], pin["KIND_VERSION"], pin["KUEUE_VERSION"], pin["KEDA_VERSION"], pin["K8SGPT_VERSION"])
+	want := fmt.Sprintf("Kubernetes %s on kind %s with Kueue %s, KEDA v%s and the Prometheus Operator %s (Prometheus %s), k8sgpt %s)",
+		node[1], pin["KIND_VERSION"], pin["KUEUE_VERSION"], pin["KEDA_VERSION"], pin["PROMETHEUS_OPERATOR_VERSION"], pin["PROMETHEUS_VERSION"], pin["K8SGPT_VERSION"])
 	readme, _ := os.ReadFile("../../README.md")
 	if !strings.Contains(strings.Join(strings.Fields(string(readme)), " "), want) {
 		t.Errorf("README's committed run should say %q", want)

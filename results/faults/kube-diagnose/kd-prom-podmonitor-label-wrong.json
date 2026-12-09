@@ -1,0 +1,48 @@
+{
+  "context": "kind-kd-faults",
+  "serverVersion": "v1.37.0",
+  "namespaces": [
+    "kd-prom-podmonitor-label-wrong"
+  ],
+  "collectedAt": "2026-12-09 07:25 UTC",
+  "findings": [
+    {
+      "rule": "KD510",
+      "title": "Monitor's labels match no Prometheus",
+      "severity": "warning",
+      "object": {
+        "kind": "PodMonitor",
+        "namespace": "kd-prom-podmonitor-label-wrong",
+        "name": "worker"
+      },
+      "cause": "PodMonitor worker is selected by no Prometheus: Prometheus k8s of namespace monitoring takes PodMonitors from this namespace, but only those labelled release=kd (its podMonitorSelector), and its label release is prometheus (its labels: release=prometheus), so the operator leaves it out of every Prometheus's configuration and the pods it selects are not scraped",
+      "evidence": [
+        {
+          "object": {
+            "kind": "PodMonitor",
+            "namespace": "kd-prom-podmonitor-label-wrong",
+            "name": "worker"
+          },
+          "what": "PodMonitor worker has labels: release=prometheus",
+          "command": "kubectl get podmonitor worker -n kd-prom-podmonitor-label-wrong --show-labels"
+        },
+        {
+          "object": {
+            "kind": "Prometheus",
+            "namespace": "monitoring",
+            "name": "k8s"
+          },
+          "what": "Prometheus k8s of namespace monitoring selects PodMonitors by podMonitorSelector",
+          "command": "kubectl get prometheus k8s -n monitoring -o jsonpath='{.spec.podMonitorSelector}{\"\\n\"}{.spec.podMonitorNamespaceSelector}'"
+        }
+      ],
+      "fix": "Label the PodMonitor as the Prometheus asks: kubectl label podmonitor worker -n kd-prom-podmonitor-label-wrong release=kd --overwrite. Where a Helm chart makes it, set the label through the chart's value for the monitor's labels, or the next upgrade removes it. Or widen podMonitorSelector on Prometheus k8s."
+    }
+  ],
+  "checked": {
+    "pods": 1,
+    "services": 0,
+    "persistentVolumeClaims": 0,
+    "nodes": 1
+  }
+}

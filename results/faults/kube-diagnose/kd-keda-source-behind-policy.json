@@ -4,7 +4,7 @@
   "namespaces": [
     "kd-keda-source-behind-policy"
   ],
-  "collectedAt": "2026-12-08 08:37 UTC",
+  "collectedAt": "2026-12-09 07:20 UTC",
   "findings": [
     {
       "rule": "KD505",
@@ -15,7 +15,7 @@
         "namespace": "kd-keda-source-behind-policy",
         "name": "worker"
       },
-      "cause": "ScaledObject worker's redis trigger reads redis.kd-keda-source-behind-policy.svc.cluster.local:6379 (address), and NetworkPolicy redis-clients admits to the pods of Service redis no traffic from another namespace. KEDA's operator, which does the reading, runs in namespace keda, so its connection is dropped and it cannot read what it scales on; KEDA says: connection to redis failed: dial tcp 10.96.237.252:6379: i/o timeout",
+      "cause": "ScaledObject worker's redis trigger reads redis.kd-keda-source-behind-policy.svc.cluster.local:6379 (address), and NetworkPolicy redis-clients admits to the pods of Service redis no traffic from another namespace. KEDA's operator, which does the reading, runs in namespace keda, so its connection is dropped and it cannot read what it scales on; KEDA says: connection to redis failed: dial tcp 10.96.96.43:6379: i/o timeout",
       "evidence": [
         {
           "object": {
@@ -24,7 +24,7 @@
             "name": "worker"
           },
           "what": "KEDA's Ready condition is False, reason ScaledObjectCheckFailed",
-          "detail": "failed to ensure HPA is correctly created for ScaledObject: connection to redis failed: dial tcp 10.96.237.252:6379: i/o timeout",
+          "detail": "failed to ensure HPA is correctly created for ScaledObject: connection to redis failed: dial tcp 10.96.96.43:6379: i/o timeout",
           "command": "kubectl get scaledobjects.keda.sh worker -n kd-keda-source-behind-policy -o jsonpath='{.status.conditions[?(@.type==\"Ready\")]}'"
         },
         {

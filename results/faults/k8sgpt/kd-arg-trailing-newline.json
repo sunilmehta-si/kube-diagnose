@@ -14,11 +14,11 @@
           "Sensitive": [
             {
               "Unmasked": "kd-arg-trailing-newline",
-              "Masked": "ST9oZGM6fDlzOmM3LVQwZmdSeDxkSHw="
+              "Masked": "a2QvM00tREZCcHd5O04ySmxGbUwrKDA="
             },
             {
               "Unmasked": "web",
-              "Masked": "N0tl"
+              "Masked": "VUxP"
             }
           ]
         }
@@ -28,10 +28,10 @@
     },
     {
       "kind": "Pod",
-      "name": "kd-arg-trailing-newline/web-d76f578b5-f6xpc",
+      "name": "kd-arg-trailing-newline/web-d76f578b5-dgzz6",
       "error": [
         {
-          "Text": "the last termination reason is Error container=web pod=web-d76f578b5-f6xpc",
+          "Text": "the last termination reason is Error container=web pod=web-d76f578b5-dgzz6",
           "KubernetesDoc": "",
           "Sensitive": []
         }

@@ -4,7 +4,7 @@
   "namespaces": [
     "kd-redis-cluster-never-created"
   ],
-  "collectedAt": "2026-12-08 08:43 UTC",
+  "collectedAt": "2026-12-09 07:27 UTC",
   "findings": [
     {
       "rule": "KD441",
@@ -15,44 +15,44 @@
         "namespace": "kd-redis-cluster-never-created",
         "name": "api"
       },
-      "cause": "container api exits because Redis runs with cluster mode on and answers CLUSTERDOWN Hash slot not served: no node serves the key's hash slot, as when the nodes were started cluster-enabled and never joined into a cluster that assigns the 16384 slots; the Redis pod cache-ccb4fc766-z5gc7 runs with --cluster-enabled yes; its log says: \"CLUSTERDOWN Hash slot not served\"; Deployment api has 0 of 1 replicas ready",
+      "cause": "container api exits because Redis runs with cluster mode on and answers CLUSTERDOWN Hash slot not served: no node serves the key's hash slot, as when the nodes were started cluster-enabled and never joined into a cluster that assigns the 16384 slots; the Redis pod cache-ccb4fc766-nfxb9 runs with --cluster-enabled yes; its log says: \"CLUSTERDOWN Hash slot not served\"; Deployment api has 0 of 1 replicas ready",
       "evidence": [
         {
           "object": {
             "kind": "Pod",
             "namespace": "kd-redis-cluster-never-created",
-            "name": "api-8bb8cd687-zm2sb"
+            "name": "api-8bb8cd687-g4tjr"
           },
           "what": "container api exited with code 1 (Error), restarted 7 times",
-          "command": "kubectl get pod api-8bb8cd687-zm2sb -n kd-redis-cluster-never-created -o jsonpath='{.status.containerStatuses[?(@.name==\"api\")].lastState.terminated}'"
+          "command": "kubectl get pod api-8bb8cd687-g4tjr -n kd-redis-cluster-never-created -o jsonpath='{.status.containerStatuses[?(@.name==\"api\")].lastState.terminated}'"
         },
         {
           "object": {
             "kind": "Pod",
             "namespace": "kd-redis-cluster-never-created",
-            "name": "api-8bb8cd687-zm2sb"
+            "name": "api-8bb8cd687-g4tjr"
           },
           "what": "last lines of container api's log (run that exited)",
           "detail": "CLUSTERDOWN Hash slot not served",
-          "command": "kubectl logs api-8bb8cd687-zm2sb -n kd-redis-cluster-never-created -c api --tail=20 --previous"
+          "command": "kubectl logs api-8bb8cd687-g4tjr -n kd-redis-cluster-never-created -c api --tail=20 --previous"
         },
         {
           "object": {
             "kind": "Pod",
             "namespace": "kd-redis-cluster-never-created",
-            "name": "cache-ccb4fc766-z5gc7"
+            "name": "cache-ccb4fc766-nfxb9"
           },
           "what": "the Redis pod's command and args",
-          "command": "kubectl get pod cache-ccb4fc766-z5gc7 -n kd-redis-cluster-never-created -o jsonpath='{.spec.containers[*].args}'"
+          "command": "kubectl get pod cache-ccb4fc766-nfxb9 -n kd-redis-cluster-never-created -o jsonpath='{.spec.containers[*].args}'"
         },
         {
           "object": {
             "kind": "Pod",
             "namespace": "kd-redis-cluster-never-created",
-            "name": "api-8bb8cd687-zm2sb"
+            "name": "api-8bb8cd687-g4tjr"
           },
           "what": "container api's variables and where they come from",
-          "command": "kubectl get pod api-8bb8cd687-zm2sb -n kd-redis-cluster-never-created -o jsonpath='{.spec.containers[?(@.name==\"api\")].env}'"
+          "command": "kubectl get pod api-8bb8cd687-g4tjr -n kd-redis-cluster-never-created -o jsonpath='{.spec.containers[?(@.name==\"api\")].env}'"
         }
       ],
       "fix": "Create the cluster once all nodes run: redis-cli --cluster create \u003cnode addresses\u003e --cluster-replicas 1, from a Job or an operator; check it with redis-cli cluster info (cluster_state:ok, cluster_slots_assigned:16384). A node that has failed with no replica leaves its slots unserved: read cluster nodes.",
@@ -60,7 +60,7 @@
         {
           "kind": "Pod",
           "namespace": "kd-redis-cluster-never-created",
-          "name": "api-8bb8cd687-zm2sb"
+          "name": "api-8bb8cd687-g4tjr"
         }
       ]
     }

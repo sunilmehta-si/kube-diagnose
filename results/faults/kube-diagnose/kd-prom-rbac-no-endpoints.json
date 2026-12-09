@@ -1,0 +1,57 @@
+{
+  "context": "kind-kd-faults",
+  "serverVersion": "v1.37.0",
+  "namespaces": [
+    "kd-prom-rbac-no-endpoints"
+  ],
+  "collectedAt": "2026-12-09 07:26 UTC",
+  "findings": [
+    {
+      "rule": "KD518",
+      "title": "Prometheus may not list the namespace's Services and pods",
+      "severity": "warning",
+      "object": {
+        "kind": "ServiceMonitor",
+        "namespace": "kd-prom-rbac-no-endpoints",
+        "name": "web"
+      },
+      "cause": "ServiceMonitor web is picked up by Prometheus k8s of namespace monitoring, but that Prometheus runs as ServiceAccount prometheus-k8s of namespace monitoring, which may not list and watch endpoints in namespace kd-prom-rbac-no-endpoints: Role prometheus-k8s, which RoleBinding prometheus-k8s gives the account there, lets it list services, pods and not endpoints; Endpoints are what Prometheus reads to find the pods behind a Service. The API server refuses Prometheus's discovery there (its log says: is forbidden), so it never learns of the Services' pods and scrapes nothing the monitor selects",
+      "evidence": [
+        {
+          "object": {
+            "kind": "Prometheus",
+            "namespace": "monitoring",
+            "name": "k8s"
+          },
+          "what": "Prometheus k8s of namespace monitoring runs as ServiceAccount prometheus-k8s",
+          "command": "kubectl get prometheus k8s -n monitoring -o jsonpath='{.spec.serviceAccountName}'"
+        },
+        {
+          "object": {
+            "kind": "Role",
+            "namespace": "kd-prom-rbac-no-endpoints",
+            "name": "prometheus-k8s"
+          },
+          "what": "Role prometheus-k8s lets it list services, pods and not endpoints",
+          "command": "kubectl get role prometheus-k8s -n kd-prom-rbac-no-endpoints -o jsonpath='{.rules}'"
+        },
+        {
+          "object": {
+            "kind": "RoleBinding",
+            "namespace": "kd-prom-rbac-no-endpoints",
+            "name": "*"
+          },
+          "what": "the RoleBindings of namespace kd-prom-rbac-no-endpoints and the subjects they name",
+          "command": "kubectl get rolebindings -n kd-prom-rbac-no-endpoints -o wide"
+        }
+      ],
+      "fix": "Add endpoints to the resources of Role prometheus-k8s in namespace kd-prom-rbac-no-endpoints, with verbs get, list and watch."
+    }
+  ],
+  "checked": {
+    "pods": 1,
+    "services": 1,
+    "persistentVolumeClaims": 0,
+    "nodes": 1
+  }
+}

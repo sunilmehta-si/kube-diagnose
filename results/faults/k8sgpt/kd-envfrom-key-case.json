@@ -14,11 +14,11 @@
           "Sensitive": [
             {
               "Unmasked": "kd-envfrom-key-case",
-              "Masked": "MVpFWVpXaGFMUXgzYl5YUFhUKg=="
+              "Masked": "RS1YcVR1cnMzYmVdUHpwXS18cQ=="
             },
             {
               "Unmasked": "api",
-              "Masked": "bikn"
+              "Masked": "LDdD"
             }
           ]
         }
@@ -28,10 +28,10 @@
     },
     {
       "kind": "Pod",
-      "name": "kd-envfrom-key-case/api-7b8d5f7cb7-l7mzp",
+      "name": "kd-envfrom-key-case/api-7b8d5f7cb7-bltp2",
       "error": [
         {
-          "Text": "the termination reason is Error exitCode=2 container=api pod=api-7b8d5f7cb7-l7mzp",
+          "Text": "the last termination reason is Error container=api pod=api-7b8d5f7cb7-bltp2",
           "KubernetesDoc": "",
           "Sensitive": []
         }

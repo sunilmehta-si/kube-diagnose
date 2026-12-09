@@ -4,7 +4,7 @@
   "namespaces": [
     "kd-keda-paused-at-zero"
   ],
-  "collectedAt": "2026-12-08 08:37 UTC",
+  "collectedAt": "2026-12-09 07:20 UTC",
   "findings": [
     {
       "rule": "KD500",
@@ -40,20 +40,20 @@
           "object": {
             "kind": "Pod",
             "namespace": "kd-keda-paused-at-zero",
-            "name": "client-9996b555f-xglgv"
+            "name": "client-9996b555f-2fvlf"
           },
           "what": "container client exited with code 1 (Error), restarted 6 times",
-          "command": "kubectl get pod client-9996b555f-xglgv -n kd-keda-paused-at-zero -o jsonpath='{.status.containerStatuses[?(@.name==\"client\")].lastState.terminated}'"
+          "command": "kubectl get pod client-9996b555f-2fvlf -n kd-keda-paused-at-zero -o jsonpath='{.status.containerStatuses[?(@.name==\"client\")].lastState.terminated}'"
         },
         {
           "object": {
             "kind": "Pod",
             "namespace": "kd-keda-paused-at-zero",
-            "name": "client-9996b555f-xglgv"
+            "name": "client-9996b555f-2fvlf"
           },
           "what": "last lines of container client's log (run that exited)",
-          "detail": "wget: can't connect to remote host (10.96.245.217): Connection refused\ncannot reach api",
-          "command": "kubectl logs client-9996b555f-xglgv -n kd-keda-paused-at-zero -c client --tail=20 --previous"
+          "detail": "wget: can't connect to remote host (10.96.111.208): Connection refused\ncannot reach api",
+          "command": "kubectl logs client-9996b555f-2fvlf -n kd-keda-paused-at-zero -c client --tail=20 --previous"
         }
       ],
       "fix": "Remove the annotation and KEDA scales Deployment api again: kubectl annotate scaledobject api -n kd-keda-paused-at-zero autoscaling.keda.sh/paused-replicas-",
@@ -71,7 +71,7 @@
         {
           "kind": "Pod",
           "namespace": "kd-keda-paused-at-zero",
-          "name": "client-9996b555f-xglgv"
+          "name": "client-9996b555f-2fvlf"
         }
       ]
     }

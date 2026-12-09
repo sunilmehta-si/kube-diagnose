@@ -1,43 +1,7 @@
 {
   "provider": "",
   "errors": null,
-  "status": "ProblemDetected",
-  "problems": 2,
-  "results": [
-    {
-      "kind": "Pod",
-      "name": "kd-configmap-file-missing/web-8545878979-znf7d",
-      "error": [
-        {
-          "Text": "the last termination reason is Error container=web pod=web-8545878979-znf7d",
-          "KubernetesDoc": "",
-          "Sensitive": []
-        }
-      ],
-      "details": "",
-      "parentObject": "Deployment/web"
-    },
-    {
-      "kind": "Deployment",
-      "name": "kd-configmap-file-missing/web",
-      "error": [
-        {
-          "Text": "Deployment kd-configmap-file-missing/web has 1 replicas but 0 are available with status running",
-          "KubernetesDoc": "",
-          "Sensitive": [
-            {
-              "Unmasked": "kd-configmap-file-missing",
-              "Masked": "QSFleUltKlEkciZze3pmV0JrLG8yNFo2dA=="
-            },
-            {
-              "Unmasked": "web",
-              "Masked": "MjA2"
-            }
-          ]
-        }
-      ],
-      "details": "",
-      "parentObject": ""
-    }
-  ]
+  "status": "OK",
+  "problems": 0,
+  "results": null
 }

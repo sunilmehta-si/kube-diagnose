@@ -14,11 +14,11 @@
           "Sensitive": [
             {
               "Unmasked": "kd-proxy-for-cluster-service",
-              "Masked": "MSRmR3NvUC5xRUFIdjc8e2IpXzBzR3hNKFMwQg=="
+              "Masked": "XlpBTU5ueWttLHFNOC8vcm9pMUBQMU1JTGFKeg=="
             },
             {
               "Unmasked": "web",
-              "Masked": "dkVa"
+              "Masked": "WEV3"
             }
           ]
         }
@@ -28,10 +28,10 @@
     },
     {
       "kind": "Pod",
-      "name": "kd-proxy-for-cluster-service/web-55fc5445cc-dfgmr",
+      "name": "kd-proxy-for-cluster-service/web-55fc5445cc-dr52h",
       "error": [
         {
-          "Text": "the last termination reason is Error container=web pod=web-55fc5445cc-dfgmr",
+          "Text": "the last termination reason is Error container=web pod=web-55fc5445cc-dr52h",
           "KubernetesDoc": "",
           "Sensitive": []
         }

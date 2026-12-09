@@ -4,7 +4,7 @@
   "namespaces": [
     "kd-job-active-deadline"
   ],
-  "collectedAt": "2026-12-08 08:36 UTC",
+  "collectedAt": "2026-12-09 07:19 UTC",
   "findings": [
     {
       "rule": "KD180",

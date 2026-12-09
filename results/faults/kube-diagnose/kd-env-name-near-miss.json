@@ -4,7 +4,7 @@
   "namespaces": [
     "kd-env-name-near-miss"
   ],
-  "collectedAt": "2026-12-08 08:34 UTC",
+  "collectedAt": "2026-12-09 07:17 UTC",
   "findings": [
     {
       "rule": "KD404",
@@ -21,29 +21,29 @@
           "object": {
             "kind": "Pod",
             "namespace": "kd-env-name-near-miss",
-            "name": "api-86f7958654-x4q2b"
+            "name": "api-86f7958654-t2pvj"
           },
           "what": "container api exited with code 1 (Error), restarted 6 times",
-          "command": "kubectl get pod api-86f7958654-x4q2b -n kd-env-name-near-miss -o jsonpath='{.status.containerStatuses[?(@.name==\"api\")].state.terminated}'"
+          "command": "kubectl get pod api-86f7958654-t2pvj -n kd-env-name-near-miss -o jsonpath='{.status.containerStatuses[?(@.name==\"api\")].state.terminated}'"
         },
         {
           "object": {
             "kind": "Pod",
             "namespace": "kd-env-name-near-miss",
-            "name": "api-86f7958654-x4q2b"
+            "name": "api-86f7958654-t2pvj"
           },
           "what": "last lines of container api's log (current run)",
           "detail": "Traceback (most recent call last):\n  File \"\u003cstring\u003e\", line 2, in \u003cmodule\u003e\n    print('connecting to', os.environ['DATABASE_URL'])\n                           ~~~~~~~~~~^^^^^^^^^^^^^^^^\n  File \"\u003cfrozen os\u003e\", line 709, in __getitem__\nKeyError: 'DATABASE_URL'",
-          "command": "kubectl logs api-86f7958654-x4q2b -n kd-env-name-near-miss -c api --tail=20"
+          "command": "kubectl logs api-86f7958654-t2pvj -n kd-env-name-near-miss -c api --tail=20"
         },
         {
           "object": {
             "kind": "Pod",
             "namespace": "kd-env-name-near-miss",
-            "name": "api-86f7958654-x4q2b"
+            "name": "api-86f7958654-t2pvj"
           },
           "what": "container api's env and envFrom",
-          "command": "kubectl get pod api-86f7958654-x4q2b -n kd-env-name-near-miss -o jsonpath='{.spec.containers[?(@.name==\"api\")].env[*].name}{\" \"}{.spec.containers[?(@.name==\"api\")].envFrom}'"
+          "command": "kubectl get pod api-86f7958654-t2pvj -n kd-env-name-near-miss -o jsonpath='{.spec.containers[?(@.name==\"api\")].env[*].name}{\" \"}{.spec.containers[?(@.name==\"api\")].envFrom}'"
         }
       ],
       "fix": "Rename DATABASE_URI to DATABASE_URL in the container's env (or the key in the ConfigMap or Secret it comes from), the name the app reads.",
@@ -51,7 +51,7 @@
         {
           "kind": "Pod",
           "namespace": "kd-env-name-near-miss",
-          "name": "api-86f7958654-x4q2b"
+          "name": "api-86f7958654-t2pvj"
         }
       ]
     }

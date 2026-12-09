@@ -4,7 +4,7 @@
   "namespaces": [
     "kd-networkpolicy-dns-pod-selector"
   ],
-  "collectedAt": "2026-12-08 08:39 UTC",
+  "collectedAt": "2026-12-09 07:23 UTC",
   "findings": [
     {
       "rule": "KD123",
@@ -21,20 +21,20 @@
           "object": {
             "kind": "Pod",
             "namespace": "kd-networkpolicy-dns-pod-selector",
-            "name": "web-67d57f7c4d-p5x8n"
+            "name": "web-67d57f7c4d-cxldr"
           },
           "what": "container web exited with code 1 (Error), restarted 6 times",
-          "command": "kubectl get pod web-67d57f7c4d-p5x8n -n kd-networkpolicy-dns-pod-selector -o jsonpath='{.status.containerStatuses[?(@.name==\"web\")].lastState.terminated}'"
+          "command": "kubectl get pod web-67d57f7c4d-cxldr -n kd-networkpolicy-dns-pod-selector -o jsonpath='{.status.containerStatuses[?(@.name==\"web\")].lastState.terminated}'"
         },
         {
           "object": {
             "kind": "Pod",
             "namespace": "kd-networkpolicy-dns-pod-selector",
-            "name": "web-67d57f7c4d-p5x8n"
+            "name": "web-67d57f7c4d-cxldr"
           },
           "what": "last lines of container web's log (run that exited)",
           "detail": "calling db\nwget: bad address 'db'",
-          "command": "kubectl logs web-67d57f7c4d-p5x8n -n kd-networkpolicy-dns-pod-selector -c web --tail=20 --previous"
+          "command": "kubectl logs web-67d57f7c4d-cxldr -n kd-networkpolicy-dns-pod-selector -c web --tail=20 --previous"
         },
         {
           "object": {
@@ -51,7 +51,7 @@
         {
           "kind": "Pod",
           "namespace": "kd-networkpolicy-dns-pod-selector",
-          "name": "web-67d57f7c4d-p5x8n"
+          "name": "web-67d57f7c4d-cxldr"
         }
       ]
     }

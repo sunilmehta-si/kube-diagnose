@@ -5,6 +5,19 @@
   "problems": 2,
   "results": [
     {
+      "kind": "Pod",
+      "name": "kd-run-as-unknown-uid/reporter-78c5b4fbf-tgkdp",
+      "error": [
+        {
+          "Text": "the termination reason is Error exitCode=1 container=reporter pod=reporter-78c5b4fbf-tgkdp",
+          "KubernetesDoc": "",
+          "Sensitive": []
+        }
+      ],
+      "details": "",
+      "parentObject": "Deployment/reporter"
+    },
+    {
       "kind": "Deployment",
       "name": "kd-run-as-unknown-uid/reporter",
       "error": [
@@ -14,30 +27,17 @@
           "Sensitive": [
             {
               "Unmasked": "kd-run-as-unknown-uid",
-              "Masked": "dVI9djFvcmRkWSV6USswOFoqKjNr"
+              "Masked": "KiVWeUlfNy8lWWgzK252Il1ZI0pT"
             },
             {
               "Unmasked": "reporter",
-              "Masked": "cztUKV9KXkE="
+              "Masked": "TmU6ZDJ4Zmw="
             }
           ]
         }
       ],
       "details": "",
       "parentObject": ""
-    },
-    {
-      "kind": "Pod",
-      "name": "kd-run-as-unknown-uid/reporter-78c5b4fbf-fk9mg",
-      "error": [
-        {
-          "Text": "the last termination reason is Error container=reporter pod=reporter-78c5b4fbf-fk9mg",
-          "KubernetesDoc": "",
-          "Sensitive": []
-        }
-      ],
-      "details": "",
-      "parentObject": "Deployment/reporter"
     }
   ]
 }

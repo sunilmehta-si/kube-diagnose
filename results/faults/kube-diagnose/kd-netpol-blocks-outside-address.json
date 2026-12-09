@@ -4,7 +4,7 @@
   "namespaces": [
     "kd-netpol-blocks-outside-address"
   ],
-  "collectedAt": "2026-12-08 08:39 UTC",
+  "collectedAt": "2026-12-09 07:22 UTC",
   "findings": [
     {
       "rule": "KD384",
@@ -21,20 +21,20 @@
           "object": {
             "kind": "Pod",
             "namespace": "kd-netpol-blocks-outside-address",
-            "name": "notifier-9f64f45b-5c7tp"
+            "name": "notifier-9f64f45b-h7tnk"
           },
-          "what": "container notifier exited with code 1 (Error), restarted 6 times",
-          "command": "kubectl get pod notifier-9f64f45b-5c7tp -n kd-netpol-blocks-outside-address -o jsonpath='{.status.containerStatuses[?(@.name==\"notifier\")].lastState.terminated}'"
+          "what": "container notifier exited with code 1 (Error), restarted 7 times",
+          "command": "kubectl get pod notifier-9f64f45b-h7tnk -n kd-netpol-blocks-outside-address -o jsonpath='{.status.containerStatuses[?(@.name==\"notifier\")].state.terminated}'"
         },
         {
           "object": {
             "kind": "Pod",
             "namespace": "kd-netpol-blocks-outside-address",
-            "name": "notifier-9f64f45b-5c7tp"
+            "name": "notifier-9f64f45b-h7tnk"
           },
-          "what": "last lines of container notifier's log (run that exited)",
+          "what": "last lines of container notifier's log (current run)",
           "detail": "Connecting to 1.1.1.1 (1.1.1.1:80)\nwget: download timed out\nerror: notify failed",
-          "command": "kubectl logs notifier-9f64f45b-5c7tp -n kd-netpol-blocks-outside-address -c notifier --tail=20 --previous"
+          "command": "kubectl logs notifier-9f64f45b-h7tnk -n kd-netpol-blocks-outside-address -c notifier --tail=20"
         },
         {
           "object": {
@@ -51,7 +51,7 @@
         {
           "kind": "Pod",
           "namespace": "kd-netpol-blocks-outside-address",
-          "name": "notifier-9f64f45b-5c7tp"
+          "name": "notifier-9f64f45b-h7tnk"
         }
       ]
     }

@@ -4,7 +4,7 @@
   "namespaces": [
     "kd-runtimeclass-missing"
   ],
-  "collectedAt": "2026-12-08 08:43 UTC",
+  "collectedAt": "2026-12-09 07:28 UTC",
   "findings": [
     {
       "rule": "KD183",

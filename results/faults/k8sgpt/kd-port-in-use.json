@@ -5,19 +5,6 @@
   "problems": 2,
   "results": [
     {
-      "kind": "Pod",
-      "name": "kd-port-in-use/web-64496df69d-r42bn",
-      "error": [
-        {
-          "Text": "the last termination reason is Error container=metrics pod=web-64496df69d-r42bn",
-          "KubernetesDoc": "",
-          "Sensitive": []
-        }
-      ],
-      "details": "",
-      "parentObject": "Deployment/web"
-    },
-    {
       "kind": "Deployment",
       "name": "kd-port-in-use/web",
       "error": [
@@ -27,17 +14,30 @@
           "Sensitive": [
             {
               "Unmasked": "kd-port-in-use",
-              "Masked": "fE8iSn01STE0I1olUDU="
+              "Masked": "KW9bZz14NnYyISsqWzA="
             },
             {
               "Unmasked": "web",
-              "Masked": "O0gj"
+              "Masked": "ZkVI"
             }
           ]
         }
       ],
       "details": "",
       "parentObject": ""
+    },
+    {
+      "kind": "Pod",
+      "name": "kd-port-in-use/web-64496df69d-g4pmq",
+      "error": [
+        {
+          "Text": "the last termination reason is Error container=metrics pod=web-64496df69d-g4pmq",
+          "KubernetesDoc": "",
+          "Sensitive": []
+        }
+      ],
+      "details": "",
+      "parentObject": "Deployment/web"
     }
   ]
 }

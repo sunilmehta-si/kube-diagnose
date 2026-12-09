@@ -4,7 +4,7 @@
   "namespaces": [
     "kd-kueue-namespace-not-selected"
   ],
-  "collectedAt": "2026-12-08 08:38 UTC",
+  "collectedAt": "2026-12-09 07:21 UTC",
   "findings": [
     {
       "rule": "KD474",
@@ -30,11 +30,11 @@
           "object": {
             "kind": "Workload",
             "namespace": "kd-kueue-namespace-not-selected",
-            "name": "job-train-64235"
+            "name": "job-train-f6caa"
           },
           "what": "Kueue's Workload for the Job has no quota reserved",
           "detail": "workload namespace doesn't match ClusterQueue selector",
-          "command": "kubectl get workloads.kueue.x-k8s.io job-train-64235 -n kd-kueue-namespace-not-selected -o jsonpath='{.status.conditions[?(@.type==\"QuotaReserved\")]}'"
+          "command": "kubectl get workloads.kueue.x-k8s.io job-train-f6caa -n kd-kueue-namespace-not-selected -o jsonpath='{.status.conditions[?(@.type==\"QuotaReserved\")]}'"
         },
         {
           "object": {

@@ -14,11 +14,11 @@
           "Sensitive": [
             {
               "Unmasked": "kd-npm-no-package-json",
-              "Masked": "J1NnOmFseCNLZSlaMnNEOWt9ay1LbQ=="
+              "Masked": "QSEzXj8lKFJiV1RsOyNpVCNRRUZqPw=="
             },
             {
               "Unmasked": "web",
-              "Masked": "c0hl"
+              "Masked": "RE9D"
             }
           ]
         }
@@ -28,10 +28,10 @@
     },
     {
       "kind": "Pod",
-      "name": "kd-npm-no-package-json/web-664cc94fd5-nq62m",
+      "name": "kd-npm-no-package-json/web-664cc94fd5-76sxp",
       "error": [
         {
-          "Text": "the termination reason is Error exitCode=254 container=web pod=web-664cc94fd5-nq62m",
+          "Text": "the termination reason is Error exitCode=254 container=web pod=web-664cc94fd5-76sxp",
           "KubernetesDoc": "",
           "Sensitive": []
         }
