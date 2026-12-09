@@ -85,6 +85,9 @@ type Snapshot struct {
 	ServiceMonitors []kube.ServiceMonitor `json:"serviceMonitors,omitempty"`
 	PodMonitors     []kube.PodMonitor     `json:"podMonitors,omitempty"`
 	PrometheusRules []kube.PrometheusRule `json:"prometheusRules,omitempty"`
+	// PrometheusAccess is what RBAC grants the Prometheus objects' ServiceAccounts across the cluster; nil when it
+	// was not read (no Prometheus, no monitor to judge, or the ClusterRoleBindings may not be listed).
+	PrometheusAccess *kube.ClusterAccess `json:"prometheusAccess,omitempty"`
 	// BackendTLSPolicies: empty in snapshots recorded before 0.17.0.
 	BackendTLSPolicies []kube.BackendTLSPolicy `json:"backendTLSPolicies,omitempty"`
 	// cert-manager's and External Secrets Operator's objects: empty when the cluster does not serve them, and in

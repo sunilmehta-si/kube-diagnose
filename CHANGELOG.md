@@ -13,6 +13,10 @@
   scrape classes, Alertmanagers, Secrets and ConfigMaps they name, and a rule's groups, alerts and recorded series;
   the names quoted inside a rule's expression change with them.
 
+- Where there are ServiceMonitors or PodMonitors to judge, the collector reads what RBAC grants the ServiceAccounts
+  the Prometheus objects run as: the ClusterRoleBindings that name them (or a group every ServiceAccount is in) and
+  the rules of the ClusterRoles those bindings, and the namespace's RoleBindings, grant them. Bindings that name
+  anyone else are not kept, and `--redact` renames the bindings, roles and accounts.
 - Why an app is not scraped. Where the cluster runs the Prometheus Operator, nothing fails loudly: a Prometheus
   picks up monitors by label and by namespace, a monitor picks Services or pods by label and a port by name, and a
   link that does not match leaves the app out of Prometheus's configuration with no error on any object. Each

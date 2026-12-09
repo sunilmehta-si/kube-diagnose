@@ -627,6 +627,32 @@ func (r *redactor) collect(s *Snapshot) {
 			r.addName("role", x)
 		}
 	}
+	// What RBAC grants the Prometheus objects' ServiceAccounts: bindings and roles are named by people, and so are
+	// the accounts; the groups every ServiceAccount is in are Kubernetes' own and stay.
+	if a := s.PrometheusAccess; a != nil {
+		for _, g := range a.Grants {
+			if !builtinClusterRole(g.Binding) {
+				r.addName("rolebinding", g.Binding)
+			}
+			if !builtinClusterRole(g.ClusterRole) {
+				r.addName("role", g.ClusterRole)
+			}
+			r.addName("ns", g.Subject.Namespace)
+			if !strings.HasPrefix(g.Subject.Name, "system:") {
+				r.addName("subject", g.Subject.Name)
+			}
+		}
+		for _, role := range a.Roles {
+			if !builtinClusterRole(role.Metadata.Name) {
+				r.addName("role", role.Metadata.Name)
+			}
+			for _, rule := range role.Rules {
+				for _, n := range rule.ResourceNames {
+					r.addName("name", n)
+				}
+			}
+		}
+	}
 	for _, x := range s.ConfigMaps {
 		r.addName("cm", x.Name)
 	}

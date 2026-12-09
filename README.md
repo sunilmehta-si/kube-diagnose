@@ -277,7 +277,9 @@ SecretStores in the namespace and ClusterSecretStores (of an issuer or a store, 
 ScaledObjects, ScaledJobs and TriggerAuthentications in the namespace and ClusterTriggerAuthentications; where the
 Prometheus Operator does, ServiceMonitors, PodMonitors and PrometheusRules in the namespace and the Prometheus objects
 of every namespace, the one namespaced kind it reads outside the namespace asked for: a Prometheus picks up monitors
-from other namespaces by label, so what decides whether an app is scraped lives beside the Prometheus (of each, only its name, its namespace and its spec and conditions are kept).
+from other namespaces by label, so what decides whether an app is scraped lives beside the Prometheus (of each, only its name, its namespace and its spec and conditions are kept). Where there are monitors to judge, it also reads
+the ClusterRoleBindings that name a Prometheus's ServiceAccount, or a group every ServiceAccount is in, and the rules of the
+ClusterRoles they grant: a Prometheus scrapes a namespace only if it may list its Services, Endpoints and pods. Bindings that name anyone else are not kept.
 With less, it diagnoses from the rest and lists what it could not read.
 
 A snapshot holds object names, labels, annotations, event messages and log lines (never Secret or ConfigMap values,

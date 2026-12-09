@@ -751,3 +751,73 @@ func (f *fakeScoped) Run(ctx context.Context, args ...string) ([]byte, error) {
 	}
 	return f.fake.Run(ctx, args...)
 }
+
+func TestCollectReadsWhatRBACGrantsThePrometheusAccounts(t *testing.T) {
+	answers := map[string]string{
+		"get prometheuses.monitoring.coreos.com":    `{"items":[{"metadata":{"name":"k8s","namespace":"monitoring"},"spec":{"serviceAccountName":"prometheus-k8s","serviceMonitorSelector":{}}}]}`,
+		"get servicemonitors.monitoring.coreos.com": `{"items":[{"metadata":{"name":"web","namespace":"shop"},"spec":{"selector":{},"endpoints":[{"port":"metrics"}]}}]}`,
+		"get rolebindings.rbac.authorization.k8s.io": `{"items":[
+			{"metadata":{"name":"prom-view","namespace":"shop"},"roleRef":{"kind":"ClusterRole","name":"view"},"subjects":[{"kind":"ServiceAccount","name":"prometheus-k8s","namespace":"monitoring"}]},
+			{"metadata":{"name":"ci-edit","namespace":"shop"},"roleRef":{"kind":"ClusterRole","name":"edit"},"subjects":[{"kind":"ServiceAccount","name":"ci"}]}]}`,
+		"get clusterrolebindings.rbac.authorization.k8s.io": `{"items":[
+			{"metadata":{"name":"prometheus-k8s"},"roleRef":{"kind":"ClusterRole","name":"prometheus-k8s"},"subjects":[{"kind":"ServiceAccount","name":"prometheus-k8s","namespace":"monitoring"}]},
+			{"metadata":{"name":"cluster-admins"},"roleRef":{"kind":"ClusterRole","name":"cluster-admin"},"subjects":[{"kind":"User","name":"alice@example.com"}]},
+			{"metadata":{"name":"system:basic-user"},"roleRef":{"kind":"ClusterRole","name":"system:basic-user"},"subjects":[{"kind":"Group","name":"system:authenticated"}]},
+			{"metadata":{"name":"other-prom"},"roleRef":{"kind":"ClusterRole","name":"cluster-admin"},"subjects":[{"kind":"ServiceAccount","name":"prometheus-k8s","namespace":"staging"}]}]}`,
+		"get clusterroles.rbac.authorization.k8s.io": `{"items":[
+			{"metadata":{"name":"prometheus-k8s","labels":{"app":"prometheus"}},"rules":[{"apiGroups":[""],"resources":["nodes/metrics"],"verbs":["get"]},{"nonResourceURLs":["/metrics"],"verbs":["get"]}]},
+			{"metadata":{"name":"system:basic-user"},"rules":[{"apiGroups":["authorization.k8s.io"],"resources":["selfsubjectaccessreviews"],"verbs":["create"]}]},
+			{"metadata":{"name":"view"},"rules":[{"apiGroups":[""],"resources":["pods","services","endpoints"],"verbs":["get","list","watch"]}]}]}`,
+	}
+	f := &fake{answers: answers}
+	s, err := Collect(context.Background(), f, Options{Namespace: "shop"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	a := s.PrometheusAccess
+	if a == nil || len(a.Grants) != 2 || a.Grants[0].Binding != "prometheus-k8s" || a.Grants[0].ClusterRole != "prometheus-k8s" || a.Grants[1].Subject.Name != "system:authenticated" {
+		t.Fatalf("grants %+v", a)
+	}
+	// Bindings that name other people and other accounts are not kept: a snapshot is shared.
+	b, _ := json.Marshal(s)
+	for _, leak := range []string{"alice@example.com", "cluster-admins", "other-prom"} {
+		if strings.Contains(string(b), leak) {
+			t.Errorf("%q kept in the snapshot", leak)
+		}
+	}
+	if len(a.Roles) != 3 || a.Roles[0].Rules[0].Resources[0] != "nodes/metrics" || len(a.Roles[0].Metadata.Labels) != 0 {
+		t.Errorf("roles %+v", a.Roles)
+	}
+	// The ClusterRoles are asked for by name: those the bindings grant the accounts, cluster-wide or through a
+	// RoleBinding of the namespace, and no others.
+	var asked []string
+	for _, c := range f.calls {
+		if c[0] == "get" && c[1] == "clusterroles.rbac.authorization.k8s.io" && len(c) > 4 {
+			asked = c[2 : len(c)-3]
+		}
+	}
+	if strings.Join(asked, " ") != "prometheus-k8s system:basic-user view" {
+		t.Errorf("asked for %v", asked)
+	}
+	// No monitor to judge: nothing more is read.
+	delete(answers, "get servicemonitors.monitoring.coreos.com")
+	f = &fake{answers: answers}
+	if s, err = Collect(context.Background(), f, Options{Namespace: "shop"}); err != nil || s.PrometheusAccess != nil {
+		t.Fatalf("%v %+v", err, s.PrometheusAccess)
+	}
+	for _, c := range f.calls {
+		if c[1] == "clusterrolebindings.rbac.authorization.k8s.io" {
+			t.Errorf("read without a monitor: %v", c)
+		}
+	}
+	// A user who may not list ClusterRoleBindings gets a gap, and no claim about what Prometheus may do.
+	answers["get servicemonitors.monitoring.coreos.com"] = `{"items":[{"metadata":{"name":"web","namespace":"shop"},"spec":{"selector":{}}}]}`
+	f = &fake{answers: answers, errs: map[string]error{"get clusterrolebindings.rbac.authorization.k8s.io": errors.New(`Error from server (Forbidden): clusterrolebindings.rbac.authorization.k8s.io is forbidden: User "dev" cannot list resource`)}}
+	if s, err = Collect(context.Background(), f, Options{Namespace: "shop"}); err != nil || s.PrometheusAccess != nil || len(s.Gaps) != 1 || s.Gaps[0].Resource != "clusterrolebindings.rbac.authorization.k8s.io" {
+		t.Fatalf("%v %+v %+v", err, s.PrometheusAccess, s.Gaps)
+	}
+	readme, _ := os.ReadFile("../../README.md")
+	if !strings.Contains(string(readme), "the ClusterRoleBindings that name a Prometheus's ServiceAccount") {
+		t.Error("README should say that ClusterRoleBindings are read, and which are kept")
+	}
+}

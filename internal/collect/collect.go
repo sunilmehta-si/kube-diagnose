@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"regexp"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -210,6 +211,9 @@ func Collect(ctx context.Context, r Runner, o Options) (*snapshot.Snapshot, erro
 		}
 		s.Gaps = append(s.Gaps, gaps[i].Gaps...)
 	}
+	if err := prometheusAccess(ctx, r, s); err != nil {
+		return nil, err
+	}
 	logs(ctx, r, s, o.LogLines, o.MaxLogs)
 	return s, nil
 }
@@ -390,6 +394,79 @@ func monitoring(ctx context.Context, r Runner, g, s *snapshot.Snapshot, ns strin
 		return err
 	}
 	return list(ctx, r, g, "prometheusrules.monitoring.coreos.com", ns, scope, &s.PrometheusRules)
+}
+
+// prometheusAccess reads what RBAC grants the ServiceAccounts the Prometheus objects run as, when there are
+// ServiceMonitors or PodMonitors to judge: a Prometheus may scrape a namespace only if it may list its Services,
+// Endpoints and pods, and the grant is usually a ClusterRoleBinding. Of the cluster's ClusterRoleBindings it keeps
+// those that name such an account, or a group every ServiceAccount is in, and of the ClusterRoles the rules of
+// those these bindings, and the RoleBindings read, grant to the accounts. It runs after the other reads, which it
+// builds on.
+func prometheusAccess(ctx context.Context, r Runner, s *snapshot.Snapshot) error {
+	if len(s.Prometheuses) == 0 || len(s.ServiceMonitors)+len(s.PodMonitors) == 0 {
+		return nil
+	}
+	named := func(sub kube.Subject, bindingNS string) bool {
+		for _, p := range s.Prometheuses {
+			if sub.NamesAccount(bindingNS, p.Metadata.Namespace, p.ServiceAccount()) {
+				return true
+			}
+		}
+		return false
+	}
+	var bindings []kube.RoleBinding
+	before := len(s.Gaps)
+	if err := list(ctx, r, s, "clusterrolebindings.rbac.authorization.k8s.io", "", nil, &bindings); err != nil {
+		return err
+	}
+	if len(s.Gaps) > before {
+		return nil // not allowed to list them: what Prometheus may do is not known, and the gap says so
+	}
+	access := &kube.ClusterAccess{}
+	roles := map[string]bool{}
+	for _, b := range bindings {
+		for _, sub := range b.Subjects {
+			if b.RoleRef.Kind == "ClusterRole" && named(sub, "") {
+				access.Grants = append(access.Grants, kube.ClusterGrant{Binding: b.Metadata.Name, ClusterRole: b.RoleRef.Name, Subject: sub})
+				roles[b.RoleRef.Name] = true
+			}
+		}
+	}
+	for _, b := range s.RoleBindings {
+		if b.RoleRef.Kind == "ClusterRole" && slices.ContainsFunc(b.Subjects, func(sub kube.Subject) bool { return named(sub, b.Metadata.Namespace) }) {
+			roles[b.RoleRef.Name] = true
+		}
+	}
+	if len(roles) > 0 {
+		wanted := make([]string, 0, len(roles))
+		for name := range roles {
+			wanted = append(wanted, name)
+		}
+		sort.Strings(wanted)
+		args := append([]string{"get", "clusterroles.rbac.authorization.k8s.io"}, wanted...)
+		b, err := r.Run(ctx, append(args, "--ignore-not-found", "-o", "json")...)
+		if err != nil {
+			if ctx.Err() != nil {
+				return ctx.Err()
+			}
+			s.Gaps = append(s.Gaps, snapshot.Gap{Resource: "clusterroles.rbac.authorization.k8s.io (rules)", Error: firstLine(err.Error())})
+			return nil
+		}
+		// kubectl prints one object as itself and several as a list.
+		var l kube.List[kube.Role]
+		var one kube.Role
+		if err := json.Unmarshal(b, &l); len(bytes.TrimSpace(b)) > 0 && err != nil {
+			return fmt.Errorf("kubectl get clusterroles: unexpected output: %w", err)
+		}
+		if len(l.Items) == 0 && len(bytes.TrimSpace(b)) > 0 && json.Unmarshal(b, &one) == nil && one.Metadata.Name != "" {
+			l.Items = []kube.Role{one}
+		}
+		for _, role := range l.Items {
+			access.Roles = append(access.Roles, kube.Role{Metadata: kube.ObjectMeta{Name: role.Metadata.Name}, Rules: role.Rules})
+		}
+	}
+	s.PrometheusAccess = access
+	return nil
 }
 
 // notServed reports whether kubectl failed because the API server does not serve the resource at all: its CRD is

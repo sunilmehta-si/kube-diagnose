@@ -232,3 +232,38 @@ func (m MonitorNamespaces) LooksInNamespace(own, ns string) bool {
 	}
 	return contains(m.MatchNames, ns)
 }
+
+// ClusterGrant is a ClusterRoleBinding as far as it concerns one subject: the ClusterRole it grants that subject in
+// every namespace.
+type ClusterGrant struct {
+	Binding     string  `json:"binding"`
+	ClusterRole string  `json:"clusterRole"`
+	Subject     Subject `json:"subject"`
+}
+
+// ClusterAccess is what the cluster's RBAC grants the ServiceAccounts the Prometheus objects run as: the
+// ClusterRoleBindings that name them, or a group every ServiceAccount is in, and the rules of the ClusterRoles
+// those bindings and the namespaces' RoleBindings grant them. A Prometheus finds what to scrape by listing a
+// namespace's Services, Endpoints and pods, and is refused where nothing grants that.
+type ClusterAccess struct {
+	Grants []ClusterGrant `json:"grants,omitempty"`
+	Roles  []Role         `json:"roles,omitempty"`
+}
+
+// NamesAccount reports whether a binding's subject is ServiceAccount ns/name, or a group that account is in.
+// bindingNS is the namespace of a RoleBinding, which a ServiceAccount subject without a namespace is in.
+func (s Subject) NamesAccount(bindingNS, ns, name string) bool {
+	switch s.Kind {
+	case "ServiceAccount":
+		sns := s.Namespace
+		if sns == "" {
+			sns = bindingNS
+		}
+		return s.Name == name && sns == ns
+	case "Group":
+		return s.Name == "system:serviceaccounts" || s.Name == "system:authenticated" || s.Name == "system:serviceaccounts:"+ns
+	case "User":
+		return s.Name == "system:serviceaccount:"+ns+":"+name
+	}
+	return false
+}

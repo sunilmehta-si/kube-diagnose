@@ -750,14 +750,27 @@ func TestRedactCoversThePrometheusOperatorsObjects(t *testing.T) {
 		}
 	}
 	s := &Snapshot{SchemaVersion: SchemaVersion, Namespaces: []string{"shop"}, MonitoringAPI: "served", MonitoringWide: true,
-		Prometheuses: []kube.Prometheus{p}, ServiceMonitors: []kube.ServiceMonitor{sm}, PodMonitors: []kube.PodMonitor{pm}, PrometheusRules: []kube.PrometheusRule{pr}}
+		Prometheuses: []kube.Prometheus{p}, ServiceMonitors: []kube.ServiceMonitor{sm}, PodMonitors: []kube.PodMonitor{pm}, PrometheusRules: []kube.PrometheusRule{pr},
+		PrometheusAccess: &kube.ClusterAccess{
+			Grants: []kube.ClusterGrant{
+				{Binding: "platform-prom-scrape", ClusterRole: "tenant-metrics-reader", Subject: kube.Subject{Kind: "ServiceAccount", Namespace: "observability", Name: "prom-reader"}},
+				{Binding: "system:basic-user", ClusterRole: "system:basic-user", Subject: kube.Subject{Kind: "Group", Name: "system:authenticated"}},
+			},
+			Roles: []kube.Role{{Metadata: kube.ObjectMeta{Name: "tenant-metrics-reader"}, Rules: []kube.PolicyRule{{APIGroups: []string{""}, Resources: []string{"pods", "endpoints"}, ResourceNames: []string{"ledger-db"}, Verbs: []string{"list"}}}}},
+		}}
 	red, err := redactWithKey(s, []byte("k"))
 	if err != nil {
 		t.Fatal(err)
 	}
 	b, _ := json.Marshal(red)
+	// The account a grant names is still the Prometheus's, the groups and roles that are Kubernetes' own keep
+	// their names, and a rule still grants the same verbs on the same resources.
+	if g := red.PrometheusAccess.Grants; !g[0].Subject.NamesAccount("", red.Prometheuses[0].Metadata.Namespace, red.Prometheuses[0].ServiceAccount()) || g[0].ClusterRole != red.PrometheusAccess.Roles[0].Metadata.Name ||
+		g[1].Subject.Name != "system:authenticated" || g[1].ClusterRole != "system:basic-user" || red.PrometheusAccess.Roles[0].Rules[0].Resources[1] != "endpoints" {
+		t.Errorf("redacted access %+v", red.PrometheusAccess)
+	}
 	for _, leak := range []string{"platform-prom", "observability", "prom-reader", "platform-stack", "tenant-a", "mesh-mtls", "extra-scrapes", "pager-am", "checkout", "payments-prod",
-		"scrape-login", "corp-ca", "scrape-key", "batch-metrics", "batch-token", "CheckoutDown", "shop"} {
+		"scrape-login", "corp-ca", "scrape-key", "batch-metrics", "batch-token", "CheckoutDown", "shop", "tenant-metrics-reader", "ledger-db"} {
 		if strings.Contains(string(b), leak) {
 			t.Errorf("%q left in the redacted snapshot: %s", leak, b)
 		}
