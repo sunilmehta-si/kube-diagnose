@@ -26,6 +26,9 @@
     (KD512);
   - a ServiceMonitor or PodMonitor whose namespaceSelector names other namespaces and so no longer looks in its own,
     where the Service or pods it matches are (KD513);
+  - a ServiceMonitor endpoint that names a port its Service does not have: the port's number where its name goes, the
+    container's name for the port where the Service has another, a Service whose port has no name, or a misspelling
+    (KD514);
 
 ### Changed
 

@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"slices"
 	"sort"
+	"strconv"
 	"strings"
 
 	"github.com/sunilmehta-si/kube-diagnose/internal/kube"
@@ -500,12 +501,127 @@ func (m *monitored) pods() []kube.Pod {
 	return out
 }
 
+// servicePorts lists a Service's ports as name (number), the unnamed ones as such.
+func servicePorts(svc kube.Service) string {
+	var parts []string
+	for _, sp := range svc.Spec.Ports {
+		if sp.Name == "" {
+			parts = append(parts, fmt.Sprintf("%d (no name)", sp.Port))
+		} else {
+			parts = append(parts, fmt.Sprintf("%s (%d)", sp.Name, sp.Port))
+		}
+	}
+	if len(parts) == 0 {
+		return "none"
+	}
+	return strings.Join(parts, ", ")
+}
+
+// portNotOnService is KD514: an endpoint of a ServiceMonitor names a port that no Service it selects has. The
+// field is the name of the Service's port: not its number, and not the name the container gives the port. Prometheus
+// finds the Service's endpoints and keeps those whose port has that name, so a name nothing has keeps none.
+func portNotOnService(m *monitored) *Finding {
+	if m.sm == nil {
+		return nil
+	}
+	svcs := m.services()
+	if len(svcs) == 0 {
+		return nil
+	}
+	_, _, eps := m.spec()
+	for _, e := range eps {
+		if e.Port == "" || slices.ContainsFunc(svcs, func(svc kube.Service) bool {
+			return slices.ContainsFunc(svc.Spec.Ports, func(sp kube.ServicePort) bool { return sp.Name == e.Port })
+		}) {
+			continue
+		}
+		svc := svcs[0]
+		name, ns, sn := m.obj.Name, m.obj.Namespace, svc.Metadata.Name
+		whose := fmt.Sprintf("Service %s, which it selects, has no port of that name", sn)
+		if len(svcs) > 1 {
+			whose = fmt.Sprintf("none of the %d Services it selects has a port of that name; of Service %s", len(svcs), sn)
+		}
+		f := &Finding{Rule: "KD514", Title: ruleTitle("KD514"), Severity: Warning, Object: m.obj}
+		f.Cause = fmt.Sprintf("ServiceMonitor %s's endpoint scrapes port %q, and %s, so Prometheus keeps none of the Service's endpoints and scrapes nothing", name, e.Port, whose)
+		f.Evidence = []Evidence{
+			{Object: m.obj, What: fmt.Sprintf("ServiceMonitor %s's endpoint names port %q", name, e.Port), Command: cmdGet("servicemonitor", ns, name, "{.spec.endpoints[*].port}")},
+			{Object: svc.Ref(), What: fmt.Sprintf("Service %s's ports: %s", sn, servicePorts(svc)), Command: cmdGet("service", svc.Metadata.Namespace, sn, `{range .spec.ports[*]}{.name}={.port} to {.targetPort}{"\n"}{end}`)},
+		}
+		nameIt := func(i int) string {
+			return fmt.Sprintf(`kubectl patch service %s -n %s --type=json -p='[{"op":"add","path":"/spec/ports/%d/name","value":"metrics"}]'`, sn, svc.Metadata.Namespace, i)
+		}
+		// A number where the name goes.
+		if n, err := strconv.Atoi(e.Port); err == nil {
+			for i, sp := range svc.Spec.Ports {
+				if int(sp.Port) != n && !(sp.TargetPort.Str == "" && int(sp.TargetPort.Int) == n) {
+					continue
+				}
+				if sp.Name != "" {
+					f.Cause += fmt.Sprintf(": %q is the port's number, and the field takes the name of the Service's port, which is %s for port %d", e.Port, sp.Name, sp.Port)
+					f.Fix = fmt.Sprintf("Write the port's name in the endpoint: port: %s.", sp.Name)
+				} else {
+					f.Cause += fmt.Sprintf(": %q is the port's number, and the field takes the name of the Service's port; port %d of Service %s has no name to give", e.Port, sp.Port, sn)
+					f.Fix = fmt.Sprintf("Name the Service's port and use the name in the endpoint (port: metrics): %s.", nameIt(i))
+				}
+				return f
+			}
+		}
+		// The container's name for the port, where the Service calls it something else.
+		for _, p := range podsBehind(m.ix, svc) {
+			for _, c := range p.Spec.Containers {
+				for _, cp := range c.Ports {
+					if cp.Name != e.Port {
+						continue
+					}
+					for i, sp := range svc.Spec.Ports {
+						if sp.TargetPort.Str != cp.Name && !(sp.TargetPort.Str == "" && sp.TargetPort.Int == cp.ContainerPort) {
+							continue
+						}
+						if sp.Name == "" {
+							f.Cause += fmt.Sprintf(": %s is the name container %s gives its port %d; the field takes the name of the Service's port, and the port of Service %s that leads there (%d) has no name", e.Port, c.Name, cp.ContainerPort, sn, sp.Port)
+							f.Fix = fmt.Sprintf("Name the Service's port and use the name in the endpoint (port: metrics): %s.", nameIt(i))
+						} else {
+							f.Cause += fmt.Sprintf(": %s is the name container %s gives its port %d; the field takes the name of the Service's port, and the port of Service %s that leads there is named %s", e.Port, c.Name, cp.ContainerPort, sn, sp.Name)
+							f.Fix = fmt.Sprintf("Write the Service port's name in the endpoint: port: %s. Or rename the Service's port to %s.", sp.Name, e.Port)
+						}
+						return f
+					}
+				}
+			}
+		}
+		var names []string
+		unnamed := -1
+		for i, sp := range svc.Spec.Ports {
+			if sp.Name == "" {
+				unnamed = i
+			} else {
+				names = append(names, sp.Name)
+			}
+		}
+		switch {
+		case len(names) == 0 && unnamed >= 0:
+			f.Cause += fmt.Sprintf(": Service %s's ports (%s) have no name at all, so no endpoint can name one", sn, servicePorts(svc))
+			f.Fix = fmt.Sprintf("Name the Service's port after the endpoint: %s.", strings.Replace(nameIt(unnamed), `"value":"metrics"`, fmt.Sprintf(`"value":%q`, e.Port), 1))
+		default:
+			f.Cause += fmt.Sprintf(": its ports are %s", servicePorts(svc))
+			f.Fix = fmt.Sprintf("Write the name of one of Service %s's ports in the endpoint, or add a port named %s to the Service.", sn, e.Port)
+			if meant := nearestName(e.Port, names); meant != "" {
+				f.Cause += fmt.Sprintf("; %s differs from %s by a letter or its spelling", meant, e.Port)
+				f.Fix = fmt.Sprintf("Write the port's name as the Service has it: port: %s.", meant)
+			}
+		}
+		return f
+	}
+	return nil
+}
+
 // monitorRules are tried in order on each ServiceMonitor and PodMonitor; the first that applies is its finding.
 var monitorRules = []func(*monitored) *Finding{
 	func(m *monitored) *Finding { return m.namespaceUnselected() },
 	func(m *monitored) *Finding { return m.labelMismatch() },
 	matchNamesLeavesHomeOut,
 	selectsNoService,
+	portNotOnService,
 }
 
 // monitoringFindings reports the ServiceMonitors and PodMonitors of the namespaces read that scrape nothing, with

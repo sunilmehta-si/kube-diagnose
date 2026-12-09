@@ -327,3 +327,76 @@ func TestPodMonitorCopiedWithAnotherNamespacesMatchNames(t *testing.T) {
 	expect(t, f, "KD513", "PodMonitor shop/web", "PodMonitor web looks for pods only in the namespaces its namespaceSelector names (matchNames: pay, staging)",
 		"The pods of Deployment web, which its selector (app=web) matches, are beside it in shop, and so not selected and not scraped", "the cluster has no namespace staging")
 }
+
+func TestEndpointGivesThePortsNumber(t *testing.T) {
+	s := scraped(t)
+	s.ServiceMonitors[0].Spec.Endpoints[0].Port = "8080"
+	f := only(t, Diagnose(s))
+	expect(t, f, "KD514", "ServiceMonitor shop/web", `ServiceMonitor web's endpoint scrapes port "8080", and Service web, which it selects, has no port of that name, so Prometheus keeps none of the Service's endpoints and scrapes nothing`,
+		`"8080" is the port's number, and the field takes the name of the Service's port, which is http for port 8080`)
+	if f.Severity != Warning || !strings.Contains(f.Fix, "port: http.") || !strings.Contains(f.Evidence[1].What, "Service web's ports: http (8080)") {
+		t.Errorf("%v %s %+v", f.Severity, f.Fix, f.Evidence)
+	}
+	// The number of a port that has no name: the Service is what to change.
+	s.Services[0].Spec.Ports[0].Name = ""
+	f = only(t, Diagnose(s))
+	expect(t, f, "KD514", "ServiceMonitor shop/web", "port 8080 of Service web has no name to give")
+	if !strings.Contains(f.Fix, `kubectl patch service web -n shop --type=json -p='[{"op":"add","path":"/spec/ports/0/name","value":"metrics"}]'`) {
+		t.Error(f.Fix)
+	}
+}
+
+func TestEndpointGivesTheContainersNameForThePort(t *testing.T) {
+	s := scraped(t)
+	s.Pods[0].Spec.Containers[0].Ports[0].Name = "metrics"
+	s.Services[0].Spec.Ports[0].TargetPort = kube.IntOrString{Str: "metrics", IsName: true}
+	s.ServiceMonitors[0].Spec.Endpoints[0].Port = "metrics"
+	f := only(t, Diagnose(s))
+	expect(t, f, "KD514", "ServiceMonitor shop/web", `scrapes port "metrics"`, "metrics is the name container web gives its port 8080; the field takes the name of the Service's port, and the port of Service web that leads there is named http")
+	if !strings.Contains(f.Fix, "port: http.") {
+		t.Error(f.Fix)
+	}
+}
+
+func TestEndpointNamesAPortOfAServiceWithoutPortNames(t *testing.T) {
+	s := scraped(t)
+	s.Services[0].Spec.Ports[0].Name = ""
+	s.ServiceMonitors[0].Spec.Endpoints[0].Port = "metrics"
+	f := only(t, Diagnose(s))
+	expect(t, f, "KD514", "ServiceMonitor shop/web", "Service web's ports (8080 (no name)) have no name at all, so no endpoint can name one")
+	if !strings.Contains(f.Fix, `"path":"/spec/ports/0/name","value":"metrics"`) {
+		t.Error(f.Fix)
+	}
+}
+
+func TestEndpointMisspellsThePortsName(t *testing.T) {
+	s := scraped(t)
+	s.Services[0].Spec.Ports = append(s.Services[0].Spec.Ports, kube.ServicePort{Name: "http-metrics", Port: 9100, TargetPort: kube.IntOrString{Int: 8080}})
+	s.ServiceMonitors[0].Spec.Endpoints[0].Port = "http_metrics"
+	f := only(t, Diagnose(s))
+	expect(t, f, "KD514", "ServiceMonitor shop/web", "its ports are http (8080), http-metrics (9100)", "http-metrics differs from http_metrics by a letter or its spelling")
+	if !strings.Contains(f.Fix, "port: http-metrics.") {
+		t.Error(f.Fix)
+	}
+}
+
+func TestEndpointPortThatOneSelectedServiceHas(t *testing.T) {
+	// A monitor that selects several Services scrapes those that have the port; only a port none has is a fault.
+	s := scraped(t)
+	other := service("admin", map[string]string{"app": "web"}, kube.IntOrString{Int: 8080})
+	other.Metadata.Labels = map[string]string{"app": "web"}
+	other.Spec.Ports[0].Name = "admin"
+	s.Services = append([]kube.Service{other}, s.Services...)
+	if r := Diagnose(s); len(r.Findings) != 0 {
+		t.Errorf("%+v", r.Findings)
+	}
+	s.ServiceMonitors[0].Spec.Endpoints[0].Port = "metrics"
+	f := only(t, Diagnose(s))
+	expect(t, f, "KD514", "ServiceMonitor shop/web", "none of the 2 Services it selects has a port of that name; of Service admin")
+	// An endpoint that goes by targetPort names no Service port, and is not judged here.
+	s.ServiceMonitors[0].Spec.Endpoints[0].Port = ""
+	s.ServiceMonitors[0].Spec.Endpoints[0].TargetPort = &kube.IntOrString{Int: 8080}
+	if r := Diagnose(s); len(r.Findings) != 0 {
+		t.Errorf("%+v", r.Findings)
+	}
+}
