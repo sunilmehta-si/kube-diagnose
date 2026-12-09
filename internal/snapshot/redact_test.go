@@ -881,3 +881,58 @@ func TestRedactKeepsExtendedResourceNamesWhole(t *testing.T) {
 		t.Error("the label value should be replaced")
 	}
 }
+
+func TestRedactKeepsTheShapeOfARulesTemplates(t *testing.T) {
+	var pr kube.PrometheusRule
+	if err := json.Unmarshal([]byte(`{"metadata":{"name":"checkout-alerts","namespace":"shop"},"spec":{"groups":[{"name":"checkout","rules":[
+		{"alert":"CheckoutErrors","expr":"rate(http_errors_total[5m]) > 0.05","labels":{"severity":"page","team":"{{ $labels.team | toUpper }}"}}]}]}}`), &pr); err != nil {
+		t.Fatal(err)
+	}
+	pr.Spec.Groups[0].Rules[0].Annotations = map[string]string{
+		"summary":     `{{ $value | humanizePercent }} of requests to checkout at Acme fail`,
+		"description": "Pod {{ $labels.pod }} of {{ query \"up{job='payments-prod'}\" | first | value }} is down, see {{ printf `https://wiki.acme.example/%s` $labels.alertname }}",
+		"runbook":     `https://wiki.acme.example/runbooks/checkout`,
+		"broken":      `{{ $value | printf "%.2f at Acme HQ }}`,
+		"open":        `errors at Acme: {{ $value`,
+	}
+	s := &Snapshot{SchemaVersion: SchemaVersion, Namespaces: []string{"shop"}, PrometheusRules: []kube.PrometheusRule{pr}}
+	red, err := redactWithKey(s, []byte("k"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, _ := json.Marshal(red)
+	for _, leak := range []string{"Acme", "acme", "payments-prod", "wiki", "checkout", "requests to"} {
+		if strings.Contains(string(b), leak) {
+			t.Errorf("%q left in the redacted snapshot: %s", leak, b)
+		}
+	}
+	rule := red.PrometheusRules[0].Spec.Groups[0].Rules[0]
+	const w = `text-[0-9a-f]{8}`
+	for key, shape := range map[string]string{
+		"summary":     `^\{\{ \$value \| humanizePercent \}\} ` + w + `$`,
+		"description": `^` + w + ` \{\{ \$labels\.pod \}\} ` + w + ` \{\{ query "` + w + `" \| first \| value \}\} ` + w + " \\{\\{ printf `" + w + "` \\$labels\\.alertname \\}\\}$",
+		"runbook":     `^annotation-[0-9a-f]{8}$`,
+		// A string that is not closed stays not closed, and an action that is not closed stays open.
+		"broken": `^\{\{ \$value \| printf "` + w + `\}\}$`,
+		"open":   `^` + w + ` \{\{ \$value$`,
+	} {
+		if got := rule.Annotations[key]; !regexp.MustCompile(shape).MatchString(got) {
+			t.Errorf("%s: %q", key, got)
+		}
+	}
+	if got := rule.Labels["team"]; got != "{{ $labels.team | toUpper }}" {
+		t.Errorf("label team: %q", got)
+	}
+	if rule.Labels["severity"] == "page" {
+		t.Error("a label value that is no template is replaced as elsewhere")
+	}
+	// Only rules are read as templates: braces in another object's annotation are someone's text.
+	pod := kube.Pod{Metadata: kube.ObjectMeta{Name: "web-1", Namespace: "shop", Annotations: map[string]string{"notes": `{{ ask "jo@acme.example" }}`}}}
+	red, err = redactWithKey(&Snapshot{SchemaVersion: SchemaVersion, Namespaces: []string{"shop"}, Pods: []kube.Pod{pod}}, []byte("k"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := red.Pods[0].Metadata.Annotations["notes"]; !regexp.MustCompile(`^annotation-[0-9a-f]{8}$`).MatchString(got) {
+		t.Errorf("a pod's annotation: %q", got)
+	}
+}

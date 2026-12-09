@@ -85,6 +85,10 @@
   request and the node's allocatable, whose keys are kept, still said nvidia.com/gpu, and the redacted snapshot
   diagnosed a missing device plugin where the original says the resource is used up. The extended resources the
   snapshot names as keys are kept whole in text.
+- `--redact` replaced an alerting rule's annotations whole, as it does other annotations, and its templated labels
+  with them, so a rule Prometheus refuses for its template (a function that does not exist, an action left open) was
+  no longer found at fault in the redacted snapshot. In a PrometheusRule the words between a template's actions and
+  the strings its actions quote become pseudonyms, and the actions keep their shape.
 
 ### Fault suite
 - The suite's cluster runs the Prometheus Operator v0.95.2, from its release bundle, and through it one Prometheus

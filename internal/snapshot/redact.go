@@ -90,6 +90,8 @@ type redactor struct {
 	// labelled vendor: nvidia) must not be replaced where a message names the resource, or the pod's request and
 	// the node's offer are no longer of one thing.
 	resources []string
+	// inRules is set while the PrometheusRules are rewritten: their annotations and labels are templates.
+	inRules bool
 }
 
 // reRuleFile is the key the Prometheus Operator gives a PrometheusRule in a Prometheus's rule-file ConfigMap:
@@ -1071,6 +1073,12 @@ func (r *redactor) walk(v any) any {
 				out[k] = r.triggers(val)
 				continue
 			}
+			if k == "prometheusRules" {
+				r.inRules = true
+				out[k] = r.walk(val)
+				r.inRules = false
+				continue
+			}
 			out[k] = r.walk(val)
 		}
 		return out
@@ -1111,11 +1119,82 @@ func (r *redactor) annotations(v any) any {
 			out[k] = r.walk(val)
 		case rePlainValue.MatchString(s) || s == "":
 			out[k] = s
+		case r.inRules && strings.Contains(s, "{{"):
+			out[k] = r.template(s)
 		default:
 			out[k] = r.pseudonym("annotation", s)
 		}
 	}
 	return out
+}
+
+// template redacts an annotation or label of an alerting rule that is a template, as most are ("{{ $value |
+// humanizePercentage }} of requests to {{ $labels.service }} fail"). The words between the actions become
+// pseudonyms, and so does every string an action quotes, a query above all. What is left of an action is its
+// shape, the functions it calls and the labels it reads, which is what Prometheus refuses a rule for (KD522):
+// a function that does not exist, an action that is not closed.
+func (r *redactor) template(s string) string {
+	var b strings.Builder
+	words := func(t string) {
+		trimmed := strings.TrimSpace(t)
+		if trimmed == "" {
+			b.WriteString(t)
+			return
+		}
+		i := strings.Index(t, trimmed)
+		b.WriteString(t[:i] + r.pseudonym("text", trimmed) + t[i+len(trimmed):])
+	}
+	for {
+		i := strings.Index(s, "{{")
+		if i < 0 {
+			words(s)
+			return b.String()
+		}
+		words(s[:i])
+		action, rest := s[i:], ""
+		if j := strings.Index(action, "}}"); j >= 0 {
+			action, rest = action[:j+2], action[j+2:]
+		}
+		for k := 0; k < len(action); k++ {
+			q := action[k]
+			if q != '"' && q != '`' {
+				b.WriteByte(q)
+				continue
+			}
+			// The string runs to its closing quote, or, when it has none, to the end of the action.
+			end := k + 1
+			for end < len(action) && action[end] != q {
+				if q == '"' && action[end] == '\\' {
+					end++
+				}
+				end++
+			}
+			closed := end < len(action)
+			if !closed {
+				end = len(action)
+				if strings.HasSuffix(action, "}}") {
+					end -= 2
+				}
+			}
+			b.WriteByte(q)
+			if inner := action[k+1 : min(end, len(action))]; inner != "" {
+				b.WriteString(r.pseudonym("text", inner))
+			}
+			if closed {
+				b.WriteByte(q)
+				k = end
+			} else {
+				k = end - 1
+			}
+		}
+		if rest == "" && !strings.HasSuffix(action, "}}") {
+			return b.String()
+		}
+		s = rest
+		if s == "" {
+			return b.String()
+		}
+	}
 }
 
 func (r *redactor) labels(v any) any {
@@ -1125,6 +1204,10 @@ func (r *redactor) labels(v any) any {
 	}
 	out := make(map[string]any, len(m))
 	for k, val := range m {
+		if s, ok := val.(string); ok && r.inRules && strings.Contains(s, "{{") {
+			out[k] = r.template(s)
+			continue
+		}
 		if s, ok := val.(string); ok && r.names[s] != "" {
 			out[k] = r.names[s]
 			continue
