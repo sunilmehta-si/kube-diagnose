@@ -1012,3 +1012,80 @@ func TestAlertmanagerOfANamespaceNotReadIsNotJudged(t *testing.T) {
 		t.Errorf("%+v", r.Findings)
 	}
 }
+
+// annotated is scraped without its ServiceMonitor: the pods ask by annotation instead.
+func annotated(t *testing.T) *snapshot.Snapshot {
+	t.Helper()
+	s := scraped(t)
+	s.ServiceMonitors = nil
+	s.Pods[0].Metadata.Annotations = map[string]string{"prometheus.io/scrape": "true", "prometheus.io/port": "8080", "prometheus.io/path": "/metrics"}
+	s.OutsideMonitorsRead = true
+	return s
+}
+
+func TestPodsAskByAnnotationAndTheOperatorsPrometheusReadsNone(t *testing.T) {
+	s := annotated(t)
+	f := only(t, Diagnose(s))
+	expect(t, f, "KD526", "Deployment shop/web", `the pods of Deployment web ask to be scraped by annotation (prometheus.io/scrape: "true", port 8080)`,
+		"Prometheus k8s of namespace monitoring is run by the Prometheus Operator, which builds the scrape configuration from ServiceMonitors and PodMonitors and reads no annotations",
+		"no ServiceMonitor or PodMonitor selects these pods, so unless another collector reads the annotations, their metrics are not collected")
+	if f.Severity != Info || !strings.Contains(f.Fix, "Create a PodMonitor in namespace shop, labelled release=prom as Prometheus k8s asks, that selects the pods (matchLabels: app=web)") || !strings.Contains(f.Fix, "the containers declare http (8080)") {
+		t.Errorf("%v %s", f.Severity, f.Fix)
+	}
+	// Two pods of one Deployment are one finding.
+	s.Pods = append(s.Pods, s.Pods[0])
+	s.Pods[1].Metadata.Name = "web-2"
+	if r := Diagnose(s); len(r.Findings) != 1 {
+		t.Errorf("%+v", r.Findings)
+	}
+}
+
+func TestAnnotatedPodsThatAMonitorSelects(t *testing.T) {
+	// A ServiceMonitor through their Service, a PodMonitor, or a monitor of another namespace that looks in.
+	s := annotated(t)
+	s.ServiceMonitors = scraped(t).ServiceMonitors
+	if r := Diagnose(s); len(r.Findings) != 0 {
+		t.Errorf("service monitor: %+v", r.Findings)
+	}
+	s = annotated(t)
+	s.PodMonitors = podMonitored(t).PodMonitors
+	if r := Diagnose(s); len(r.Findings) != 0 {
+		t.Errorf("pod monitor: %+v", r.Findings)
+	}
+	s = annotated(t)
+	s.OutsidePodMonitors = []kube.PodMonitor{parse[kube.PodMonitor](t, `{"metadata":{"name":"all-apps","namespace":"monitoring"},"spec":{"selector":{"matchLabels":{"app":"web"}},"namespaceSelector":{"any":true}}}`)}
+	if r := Diagnose(s); len(r.Findings) != 0 {
+		t.Errorf("outside pod monitor: %+v", r.Findings)
+	}
+	s = annotated(t)
+	s.OutsideServiceMonitors = []kube.ServiceMonitor{parse[kube.ServiceMonitor](t, `{"metadata":{"name":"shop-apps","namespace":"monitoring"},"spec":{"selector":{"matchLabels":{"app":"web"}},"namespaceSelector":{"matchNames":["shop"]}}}`)}
+	if r := Diagnose(s); len(r.Findings) != 0 {
+		t.Errorf("outside service monitor: %+v", r.Findings)
+	}
+}
+
+func TestAnnotationsAreNotJudgedWhereTheyMayBeRead(t *testing.T) {
+	for name, change := range map[string]func(*snapshot.Snapshot){
+		// Scrape jobs written by hand are how the annotations are honoured, and what they hold is not read.
+		"additional scrape configs": func(s *snapshot.Snapshot) {
+			s.Prometheuses[0].Spec.AdditionalScrapeConfigs = &kube.KeyRef{Name: "extra", Key: "jobs.yaml"}
+		},
+		"scrape config objects":                    func(s *snapshot.Snapshot) { s.Prometheuses[0].Spec.ScrapeConfigSelector = &kube.LabelSelector{} },
+		"no operator-run prometheus":               func(s *snapshot.Snapshot) { s.Prometheuses = nil },
+		"outside monitors not read":                func(s *snapshot.Snapshot) { s.OutsideMonitorsRead = false },
+		"scrape set to false":                      func(s *snapshot.Snapshot) { s.Pods[0].Metadata.Annotations["prometheus.io/scrape"] = "false" },
+		"prometheus objects of one namespace only": func(s *snapshot.Snapshot) { s.MonitoringWide = false },
+	} {
+		s := annotated(t)
+		change(s)
+		if r := Diagnose(s); len(r.Findings) != 0 {
+			t.Errorf("%s: %+v", name, r.Findings)
+		}
+	}
+	// With every namespace read, no monitor is outside.
+	s := annotated(t)
+	s.OutsideMonitorsRead, s.Namespaces = false, nil
+	if f := only(t, Diagnose(s)); f.Rule != "KD526" {
+		t.Errorf("%s", f.Rule)
+	}
+}

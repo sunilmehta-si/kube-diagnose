@@ -64,6 +64,8 @@
     its old configuration otherwise, with the Secret its spec names that is missing (KD523);
   - a Prometheus told to send its alerts to a Service that does not exist, or to a port the Service lacks, so that
     its alerts fire and reach nobody (KD524);
+  - pods that ask to be scraped by the prometheus.io/scrape annotation where the operator-run Prometheus reads none
+    and no monitor selects them, with the PodMonitor to create (KD526);
 
 ### Changed
 

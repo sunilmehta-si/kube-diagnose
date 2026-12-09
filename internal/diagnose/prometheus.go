@@ -21,6 +21,7 @@ var prometheusRules = []func(*index, *kube.Prometheus) *Finding{
 
 func prometheusFindings(ix *index) []Finding {
 	var out []Finding
+	out = append(out, annotationsUnread(ix)...)
 	for i := range ix.s.Prometheuses {
 		p := &ix.s.Prometheuses[i]
 		if !ix.nsRead(p.Metadata.Namespace) {
@@ -163,4 +164,105 @@ func alertmanagerMissing(ix *index, p *kube.Prometheus) *Finding {
 		}
 	}
 	return nil
+}
+
+// scrapeAnnotation is the annotation by which a pod asks to be scraped: a convention of Prometheus's example
+// configuration, which a Prometheus honours only if its configuration has a job written for it.
+const scrapeAnnotation = "prometheus.io/scrape"
+
+// annotationsUnread is KD526: pods ask to be scraped by annotation, and every Prometheus of the cluster is run by
+// the operator from ServiceMonitors and PodMonitors alone, none of which selects them. The annotations work on a
+// Prometheus installed with the community chart, whose configuration has a job that reads them, and do nothing
+// here; a chart that sets them (podAnnotations) looks as if it had set up monitoring.
+func annotationsUnread(ix *index) []Finding {
+	s := ix.s
+	if len(s.Prometheuses) == 0 || !s.MonitoringWide || !ix.read(resServiceMonitor) || !ix.read(resPodMonitor) || !ix.read("services") {
+		return nil
+	}
+	// Monitors of namespaces not read may look in; without them nothing can be said.
+	if len(s.Namespaces) > 0 && !s.OutsideMonitorsRead {
+		return nil
+	}
+	for i := range s.Prometheuses {
+		// A Prometheus with scrape jobs written by hand, or with ScrapeConfig objects, may read the annotations.
+		if sp := s.Prometheuses[i].Spec; sp.AdditionalScrapeConfigs != nil || sp.ScrapeConfigSelector != nil {
+			return nil
+		}
+	}
+	selected := func(p kube.Pod) bool {
+		ns := p.Metadata.Namespace
+		for _, list := range [][]kube.PodMonitor{s.PodMonitors, s.OutsidePodMonitors} {
+			for _, m := range list {
+				if m.Spec.NamespaceSelector.LooksInNamespace(m.Metadata.Namespace, ns) && m.Spec.Selector.Matches(p.Metadata.Labels) {
+					return true
+				}
+			}
+		}
+		for _, svc := range s.Services {
+			if svc.Metadata.Namespace != ns || len(svc.Spec.Selector) == 0 || !kube.MatchesMap(svc.Spec.Selector, p.Metadata.Labels) {
+				continue
+			}
+			for _, list := range [][]kube.ServiceMonitor{s.ServiceMonitors, s.OutsideServiceMonitors} {
+				for _, m := range list {
+					if m.Spec.NamespaceSelector.LooksInNamespace(m.Metadata.Namespace, ns) && m.Spec.Selector.Matches(svc.Metadata.Labels) {
+						return true
+					}
+				}
+			}
+		}
+		return false
+	}
+	var out []Finding
+	done := map[kube.Ref]bool{}
+	for _, p := range s.Pods {
+		if p.Metadata.Annotations[scrapeAnnotation] != "true" || !ix.nsRead(p.Metadata.Namespace) || selected(p) {
+			continue
+		}
+		owner := ix.owner(p)
+		if done[owner] {
+			continue
+		}
+		done[owner] = true
+		ns := p.Metadata.Namespace
+		prom := &s.Prometheuses[0]
+		for i := range s.Prometheuses {
+			if s.Prometheuses[i].Spec.PodMonitorSelector != nil {
+				prom = &s.Prometheuses[i]
+				break
+			}
+		}
+		asks := scrapeAnnotation + `: "true"`
+		if port := p.Metadata.Annotations["prometheus.io/port"]; port != "" {
+			asks += ", port " + port
+		}
+		which := promName(prom)
+		if len(s.Prometheuses) > 1 {
+			which = fmt.Sprintf("the cluster's %d Prometheus objects (%s among them)", len(s.Prometheuses), promName(prom))
+		}
+		f := Finding{Rule: "KD526", Title: ruleTitle("KD526"), Severity: Info, Object: owner}
+		f.Cause = fmt.Sprintf("the pods of %s %s ask to be scraped by annotation (%s), which a Prometheus reads only if its configuration has a job written for the annotations. %s is run by the Prometheus Operator, which builds the scrape configuration from ServiceMonitors and PodMonitors and reads no annotations, and no ServiceMonitor or PodMonitor selects these pods, so unless another collector reads the annotations, their metrics are not collected",
+			owner.Kind, owner.Name, asks, strings.ToUpper(which[:1])+which[1:])
+		f.Evidence = []Evidence{
+			{Object: p.Ref(), What: fmt.Sprintf("pod %s is annotated %s", p.Metadata.Name, asks), Command: cmdGet("pod", ns, p.Metadata.Name, "{.metadata.annotations}")},
+			{Object: prom.Ref(), What: fmt.Sprintf("%s is run by the operator, with no scrape configuration beside the monitors it selects", promName(prom)), Command: cmdGet("prometheus", prom.Metadata.Namespace, prom.Metadata.Name, "{.spec.additionalScrapeConfigs}{.spec.scrapeConfigSelector}")},
+		}
+		labels := ""
+		if sel := prom.Spec.PodMonitorSelector; sel != nil && len(sel.MatchLabels) > 0 {
+			labels = fmt.Sprintf(", labelled %s as Prometheus %s asks", kube.FormatMap(sel.MatchLabels), prom.Metadata.Name)
+		}
+		podLabels := map[string]string{}
+		for k, v := range p.Metadata.Labels {
+			if k != "pod-template-hash" && k != "controller-revision-hash" && k != "statefulset.kubernetes.io/pod-name" && k != "apps.kubernetes.io/pod-index" {
+				podLabels[k] = v
+			}
+		}
+		portHint := "the metrics port by the name the container gives it (the port must be declared with a name in the pod template)"
+		if ports := containerPorts(p); ports != "" {
+			portHint = "the metrics port by the name the container gives it (the containers declare " + ports + ")"
+		}
+		f.Fix = fmt.Sprintf("Create a PodMonitor in namespace %s%s, that selects the pods (matchLabels: %s) and names %s. Where a chart made the workload, it usually has a value that creates the monitor (serviceMonitor.enabled or podMonitor.enabled). The annotations can stay; this Prometheus ignores them.",
+			ns, labels, kube.FormatMap(podLabels), portHint)
+		out = append(out, f)
+	}
+	return out
 }

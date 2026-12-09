@@ -169,7 +169,9 @@ type Prometheus struct {
 		// AdditionalScrapeConfigs is a Secret key with scrape configuration written by hand, which the operator
 		// appends as it is: what it scrapes cannot be known from the objects.
 		AdditionalScrapeConfigs *KeyRef `json:"additionalScrapeConfigs,omitempty"`
-		Alerting                *struct {
+		// ScrapeConfigSelector picks up ScrapeConfig objects, which hold scrape jobs of any kind; nil picks none.
+		ScrapeConfigSelector *LabelSelector `json:"scrapeConfigSelector,omitempty"`
+		Alerting             *struct {
 			Alertmanagers []struct {
 				Namespace string      `json:"namespace,omitempty"`
 				Name      string      `json:"name"`
