@@ -1,0 +1,18 @@
+{
+  "namespace": "kd-prom-scrape-behind-policy",
+  "description": "NetworkPolicy web-clients admits to Deployment web's pods only the pods of their own namespace. Prometheus scrapes from namespace monitoring, so its scrapes of ServiceMonitor web's targets are dropped and time out.",
+  "rule": "KD519",
+  "object": "ServiceMonitor/web",
+  "keywords": [
+    [
+      "web-clients"
+    ],
+    [
+      "monitoring"
+    ],
+    [
+      "8080",
+      "port"
+    ]
+  ]
+}

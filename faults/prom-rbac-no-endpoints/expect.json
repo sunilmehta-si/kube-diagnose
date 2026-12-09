@@ -1,0 +1,15 @@
+{
+  "namespace": "kd-prom-rbac-no-endpoints",
+  "description": "The Role that lets Prometheus's ServiceAccount into the namespace grants Services and pods but not Endpoints, which is what Prometheus reads to find a Service's pods, so its discovery for ServiceMonitor web is refused and Deployment web's metrics are not scraped.",
+  "rule": "KD518",
+  "object": "ServiceMonitor/web",
+  "keywords": [
+    [
+      "prometheus-k8s"
+    ],
+    [
+      "endpoints",
+      "Endpoints"
+    ]
+  ]
+}

@@ -95,6 +95,10 @@
     basic-auth-secret-missing`), a bearer token under a key the Secret lacks (`prom-token-key-missing`), a scrape
     class the Prometheus does not define (`prom-scrape-class-unknown`), and a relabelling regex with an unclosed group
     (`prom-relabel-bad-regex`);
+  - three monitors that are picked up and still scrape nothing: a namespace where nothing lets Prometheus's
+    ServiceAccount list Services and pods (`prom-rbac-role-missing`), a Role that grants Services and pods but not
+    Endpoints (`prom-rbac-no-endpoints`), and a NetworkPolicy that admits the namespace's own pods and not Prometheus
+    (`prom-scrape-behind-policy`);
 
 ## [0.26.1] - 2026-12-08
 
