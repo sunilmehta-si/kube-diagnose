@@ -44,6 +44,14 @@ func redactWithKey(s *Snapshot, key []byte) (*Snapshot, error) {
 	}
 	r.gatherLabels(tree, false)
 	r.gatherFinalizers(tree)
+	seen := map[string]bool{}
+	r.gatherResources(tree, false, seen)
+	for name := range seen {
+		r.resources = append(r.resources, name)
+	}
+	sort.Slice(r.resources, func(i, j int) bool {
+		return len(r.resources[i]) > len(r.resources[j]) || len(r.resources[i]) == len(r.resources[j]) && r.resources[i] < r.resources[j]
+	})
 	r.build()
 	tree = r.walk(tree)
 	b, err = json.Marshal(tree)
@@ -77,6 +85,11 @@ type redactor struct {
 	claimRe       *regexp.Regexp
 	// svcRe finds a name in a cluster DNS name, service.namespace.svc, where a dot comes before it.
 	svcRe *regexp.Regexp
+	// resources are the extended resources that pods ask for and nodes offer (nvidia.com/gpu), longest first.
+	// They are the keys of requests, limits and a node's allocatable, and keys are kept; a name inside one (a pod
+	// labelled vendor: nvidia) must not be replaced where a message names the resource, or the pod's request and
+	// the node's offer are no longer of one thing.
+	resources []string
 }
 
 // reRuleFile is the key the Prometheus Operator gives a PrometheusRule in a Prometheus's rule-file ConfigMap:
@@ -784,6 +797,28 @@ func ownFinalizer(f string) bool {
 	return !strings.Contains(domain, ".") || strings.HasSuffix(domain, "kubernetes.io") || strings.HasSuffix(domain, "k8s.io")
 }
 
+// resourceMaps are the maps whose keys are resource names: what a container asks for, what a node has and offers,
+// and what a quota or a LimitRange counts.
+var resourceMaps = map[string]bool{"requests": true, "limits": true, "allocatable": true, "capacity": true}
+
+// gatherResources notes the extended resources named as keys of those maps: the names with a domain, as
+// nvidia.com/gpu, which cpu, memory and the like have not.
+func (r *redactor) gatherResources(v any, inResources bool, seen map[string]bool) {
+	switch x := v.(type) {
+	case map[string]any:
+		for k, val := range x {
+			if domain, _, ok := strings.Cut(k, "/"); inResources && ok && strings.Contains(domain, ".") {
+				seen[k] = true
+			}
+			r.gatherResources(val, resourceMaps[k], seen)
+		}
+	case []any:
+		for _, e := range x {
+			r.gatherResources(e, false, seen)
+		}
+	}
+}
+
 // gatherFinalizers pseudonymises the finalizers that objects carry, other than Kubernetes' own: an operator's
 // finalizer is named for its maker's domain (backups.acme.example/snapshot).
 func (r *redactor) gatherFinalizers(v any) {
@@ -973,6 +1008,13 @@ func (r *redactor) text(s string) string {
 		own = append(own, m)
 		return ownToken(len(own) - 1)
 	})
+	// And so are the extended resources the snapshot's pods and nodes name as keys, which are kept there.
+	for _, name := range r.resources {
+		if strings.Contains(s, name) {
+			s = strings.ReplaceAll(s, name, ownToken(len(own)))
+			own = append(own, name)
+		}
+	}
 	// A match consumes its delimiters, so run until nothing changes to catch adjacent names.
 	for i := 0; i < 4; i++ {
 		next := r.nameRe.ReplaceAllStringFunc(s, func(m string) string {

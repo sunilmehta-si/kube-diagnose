@@ -845,3 +845,39 @@ func TestRedactKeepsTheNamesEveryClusterHas(t *testing.T) {
 		}
 	}
 }
+
+func TestRedactKeepsExtendedResourceNamesWhole(t *testing.T) {
+	// A pod labelled vendor: nvidia makes "nvidia" a name to replace. The resource it asks for is nvidia.com/gpu, a
+	// key of its requests and of the node's allocatable, which are kept; the scheduler's message must go on naming
+	// that resource, or the request and the message are of two things.
+	var pod kube.Pod
+	if err := json.Unmarshal([]byte(`{"metadata":{"name":"train-0","namespace":"ml","labels":{"vendor":"nvidia","team":"acme"}},
+		"spec":{"containers":[{"name":"train","image":"registry.acme.example/train:1","resources":{"limits":{"nvidia.com/gpu":"2","acme.example/fpga":"1"}}}]},
+		"status":{"phase":"Pending","conditions":[{"type":"PodScheduled","status":"False","reason":"Unschedulable",
+		"message":"0/1 nodes are available: 1 Insufficient nvidia.com/gpu, 1 Insufficient acme.example/fpga. nvidia drivers are acme's to install."}]}}`), &pod); err != nil {
+		t.Fatal(err)
+	}
+	var node kube.Node
+	if err := json.Unmarshal([]byte(`{"metadata":{"name":"gpu-node-1"},"status":{"allocatable":{"cpu":"8","nvidia.com/gpu":"1"}}}`), &node); err != nil {
+		t.Fatal(err)
+	}
+	s := &Snapshot{SchemaVersion: SchemaVersion, Namespaces: []string{"ml"}, Pods: []kube.Pod{pod}, Nodes: []kube.Node{node}}
+	red, err := redactWithKey(s, []byte("k"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	msg := red.Pods[0].Status.Conditions[0].Message
+	if !strings.Contains(msg, "Insufficient nvidia.com/gpu, 1 Insufficient acme.example/fpga.") {
+		t.Errorf("the message no longer names the resources: %s", msg)
+	}
+	// Outside a resource's name, the label values are replaced as before.
+	if strings.Contains(msg, "nvidia drivers") || strings.Contains(msg, "acme's") {
+		t.Errorf("label values left in the message: %s", msg)
+	}
+	if _, ok := red.Nodes[0].Status.Allocatable["nvidia.com/gpu"]; !ok {
+		t.Errorf("allocatable %v", red.Nodes[0].Status.Allocatable)
+	}
+	if red.Pods[0].Metadata.Labels["vendor"] == "nvidia" {
+		t.Error("the label value should be replaced")
+	}
+}

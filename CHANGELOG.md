@@ -80,6 +80,11 @@
   and not where it is meant without being written: a RoleBinding for ServiceAccount default no longer named the
   account of a Prometheus that sets no serviceAccountName, and the redacted snapshot got a finding (KD518) the
   original does not have. The names every cluster has are kept as label values too.
+- `--redact` replaced a name inside an extended resource where a message names it: with a label value nvidia somewhere
+  in the snapshot, the scheduler's "Insufficient nvidia.com/gpu" became a resource no node offers, while the pod's
+  request and the node's allocatable, whose keys are kept, still said nvidia.com/gpu, and the redacted snapshot
+  diagnosed a missing device plugin where the original says the resource is used up. The extended resources the
+  snapshot names as keys are kept whole in text.
 
 ### Fault suite
 - The suite's cluster runs the Prometheus Operator v0.95.2, from its release bundle, and through it one Prometheus
