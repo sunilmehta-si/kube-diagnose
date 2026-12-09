@@ -15,6 +15,13 @@
 
 ### Changed
 
+### Fault suite
+- The suite's cluster runs the Prometheus Operator v0.95.2, from its release bundle, and through it one Prometheus
+  v3.16.0 in the namespace monitoring (`hack/faults-prometheus.yaml`), every image pinned by digest. The Prometheus
+  picks up monitors and rules labelled `release: kd` from namespaces labelled `monitoring: enabled`, and its
+  ServiceAccount is granted nothing cluster-wide: as with kube-prometheus, each namespace it scrapes brings a Role
+  that lets it find the Services and pods there.
+
 ## [0.26.1] - 2026-12-08
 
 The same rules and the same code as 0.26.0, released because 0.26.0 could not be: only the tests changed.

@@ -61,8 +61,8 @@ func TestManifestsUseThePinnedImages(t *testing.T) {
 	}
 	pins := map[string]bool{}
 	for _, line := range strings.Split(string(env), "\n") {
-		// The kind node's image, Kueue's and KEDA's are the cluster's, not a scenario's.
-		if k, v, ok := strings.Cut(line, "="); ok && strings.HasSuffix(k, "_IMAGE") && !strings.HasPrefix(k, "KIND") && !strings.HasPrefix(k, "KUEUE") && !strings.HasPrefix(k, "KEDA") {
+		// The kind node's image, Kueue's, KEDA's and the Prometheus Operator's are the cluster's, not a scenario's.
+		if k, v, ok := strings.Cut(line, "="); ok && strings.HasSuffix(k, "_IMAGE") && !strings.HasPrefix(k, "KIND") && !strings.HasPrefix(k, "KUEUE") && !strings.HasPrefix(k, "KEDA") && !strings.HasPrefix(k, "PROMETHEUS") {
 			pins[v] = true
 		}
 	}
@@ -78,6 +78,42 @@ func TestManifestsUseThePinnedImages(t *testing.T) {
 				t.Errorf("%s: image %s is not one of the pinned images", p, m[1])
 			}
 		}
+	}
+}
+
+// TestTheSuitesPrometheusIsPinned holds the suite's Prometheus Operator and Prometheus to faults/versions.env: each
+// image by digest and of the version beside it, the bundle by checksum, and hack/faults.sh and the Prometheus's
+// manifest reading them from there and nowhere else.
+func TestTheSuitesPrometheusIsPinned(t *testing.T) {
+	env, _ := os.ReadFile("../../faults/versions.env")
+	pin := map[string]string{}
+	for _, line := range strings.Split(string(env), "\n") {
+		if k, v, ok := strings.Cut(line, "="); ok && strings.HasPrefix(k, "PROMETHEUS") {
+			pin[k] = v
+		}
+	}
+	if len(pin) != 6 || len(pin["PROMETHEUS_OPERATOR_SHA256"]) != 64 {
+		t.Fatalf("versions.env: %v", pin)
+	}
+	for image, version := range map[string]string{"PROMETHEUS_OPERATOR_IMAGE": "PROMETHEUS_OPERATOR_VERSION", "PROMETHEUS_CONFIG_RELOADER_IMAGE": "PROMETHEUS_OPERATOR_VERSION", "PROMETHEUS_IMAGE": "PROMETHEUS_VERSION"} {
+		if !regexp.MustCompile(`^quay\.io/[a-z/-]+:` + regexp.QuoteMeta(pin[version]) + `@sha256:[0-9a-f]{64}$`).MatchString(pin[image]) {
+			t.Errorf("%s=%s is not version %s by digest", image, pin[image], pin[version])
+		}
+	}
+	script, _ := os.ReadFile("../../hack/faults.sh")
+	for k := range pin {
+		if !strings.Contains(string(script), "$"+k) {
+			t.Errorf("hack/faults.sh does not use %s", k)
+		}
+	}
+	manifest, _ := os.ReadFile("../../hack/faults-prometheus.yaml")
+	for _, want := range []string{"image: PROMETHEUS_IMAGE\n", "version: PROMETHEUS_VERSION\n", "release: kd\n", "monitoring: enabled\n", "serviceAccountName: prometheus-k8s\n"} {
+		if !strings.Contains(string(manifest), want) {
+			t.Errorf("hack/faults-prometheus.yaml lacks %q", want)
+		}
+	}
+	if strings.Contains(string(manifest), "quay.io") || regexp.MustCompile(`@sha256:[0-9a-f]{8}`).Match(script) {
+		t.Error("an image is written outside faults/versions.env")
 	}
 }
 
