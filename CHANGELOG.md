@@ -30,6 +30,8 @@
     container's name for the port where the Service has another, a Service whose port has no name, or a misspelling
     (KD514);
   - a PodMonitor whose selector matches no pod, with the pods that were meant and the labels they do carry (KD515);
+  - a PodMonitor endpoint that names a port no container of its pods declares, which Prometheus needs although the
+    app listens without it (KD516);
 
 ### Changed
 

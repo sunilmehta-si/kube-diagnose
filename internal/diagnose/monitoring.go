@@ -703,6 +703,117 @@ func selectsNoPod(m *monitored) *Finding {
 	return f
 }
 
+// containerPorts lists the ports a pod's containers declare, as name (number).
+func containerPorts(p kube.Pod) string {
+	var parts []string
+	for _, c := range p.Spec.Containers {
+		for _, cp := range c.Ports {
+			if cp.Name == "" {
+				parts = append(parts, fmt.Sprintf("%d (no name)", cp.ContainerPort))
+			} else {
+				parts = append(parts, fmt.Sprintf("%s (%d)", cp.Name, cp.ContainerPort))
+			}
+		}
+	}
+	return strings.Join(parts, ", ")
+}
+
+// portNotOnPods is KD516: an endpoint of a PodMonitor names a port no container of the pods it selects declares.
+// Prometheus learns a pod's ports from what its containers declare (spec.containers[].ports), not from what the
+// process listens on, and keeps the ports whose name is the endpoint's. An app that listens on a port it never
+// declared works for every client but this one.
+func portNotOnPods(m *monitored) *Finding {
+	if m.pm == nil {
+		return nil
+	}
+	pods := m.pods()
+	if len(pods) == 0 {
+		return nil
+	}
+	_, _, eps := m.spec()
+	for _, e := range eps {
+		want, byNumber := e.Port, false
+		if want == "" && e.TargetPort != nil && e.TargetPort.Str != "" {
+			want = e.TargetPort.Str
+		}
+		number := e.PortNumber
+		if want == "" && number == 0 && e.TargetPort != nil {
+			number = e.TargetPort.Int
+		}
+		if want == "" {
+			if number == 0 {
+				continue
+			}
+			want, byNumber = strconv.Itoa(int(number)), true
+		}
+		declared := slices.ContainsFunc(pods, func(p kube.Pod) bool {
+			return slices.ContainsFunc(p.Spec.Containers, func(c kube.Container) bool {
+				return slices.ContainsFunc(c.Ports, func(cp kube.ContainerPort) bool {
+					if byNumber {
+						return cp.ContainerPort == number
+					}
+					return cp.Name == want
+				})
+			})
+		})
+		if declared {
+			continue
+		}
+		p := pods[0]
+		owner := m.ix.owner(p)
+		name, ns := m.obj.Name, m.obj.Namespace
+		what := fmt.Sprintf("the port named %s", want)
+		if byNumber {
+			what = "port " + want
+		}
+		f := &Finding{Rule: "KD516", Title: ruleTitle("KD516"), Severity: Warning, Object: m.obj}
+		f.Cause = fmt.Sprintf("PodMonitor %s scrapes %s, and no container of the pods it selects (%s %s) declares it: Prometheus learns a pod's ports from what its containers declare, not from what the app listens on, so it keeps no target and scrapes nothing",
+			name, what, owner.Kind, owner.Name)
+		ports := containerPorts(p)
+		f.Evidence = []Evidence{
+			{Object: m.obj, What: fmt.Sprintf("PodMonitor %s's endpoint scrapes %s", name, what), Command: cmdGet("podmonitor", ns, name, "{.spec.podMetricsEndpoints}")},
+			{Object: p.Ref(), What: "the pod's containers declare ports: " + ports, Command: cmdGet("pod", p.Metadata.Namespace, p.Metadata.Name, `{range .spec.containers[*]}{.name}: {.ports}{"\n"}{end}`)},
+		}
+		c := p.Spec.Containers[0].Name
+		switch {
+		case ports == "":
+			f.Evidence[1].What = "the pod's containers declare no ports at all"
+			f.Cause += "; the containers declare no ports at all"
+			f.Fix = fmt.Sprintf("Declare the port the app serves its metrics on in the pod template of %s %s, with the name the monitor uses: ports: [{name: %s, containerPort: <the port>}] under container %s.", owner.Kind, owner.Name, want, c)
+			if byNumber {
+				f.Fix = fmt.Sprintf("Declare the port in the pod template of %s %s: ports: [{name: metrics, containerPort: %s}] under container %s.", owner.Kind, owner.Name, want, c)
+			}
+		case byNumber:
+			f.Cause += "; they declare " + ports
+			f.Fix = fmt.Sprintf("Declare containerPort %s in the pod template of %s %s, or scrape a port the containers do declare.", want, owner.Kind, owner.Name)
+		default:
+			f.Cause += "; they declare " + ports
+			f.Fix = fmt.Sprintf("Write the port's name as the containers declare it, or give the metrics port the name %s in the pod template of %s %s.", want, owner.Kind, owner.Name)
+			var names []string
+			unnamed := int32(0)
+			for _, ct := range p.Spec.Containers {
+				for _, cp := range ct.Ports {
+					if cp.Name != "" {
+						names = append(names, cp.Name)
+					} else {
+						unnamed = cp.ContainerPort
+					}
+				}
+			}
+			if n, err := strconv.Atoi(want); err == nil && strings.Contains(ports, fmt.Sprintf("(%d)", n)) || err == nil && int32(n) == unnamed {
+				f.Cause += fmt.Sprintf("; %q is a port's number, and port takes the name a container gives the port (portNumber takes the number)", want)
+				f.Fix = fmt.Sprintf("Use the port's name in the endpoint, or write the number as portNumber: %s.", want)
+			} else if meant := nearestName(want, names); meant != "" {
+				f.Fix = fmt.Sprintf("Write the port's name as the containers declare it: port: %s.", meant)
+			} else if len(names) == 0 {
+				f.Fix = fmt.Sprintf("Name the containers' metrics port %s in the pod template of %s %s (ports: [{name: %s, containerPort: %d}]), or scrape it by number with portNumber: %d.", want, owner.Kind, owner.Name, want, unnamed, unnamed)
+			}
+		}
+		return f
+	}
+	return nil
+}
+
 // monitorRules are tried in order on each ServiceMonitor and PodMonitor; the first that applies is its finding.
 var monitorRules = []func(*monitored) *Finding{
 	func(m *monitored) *Finding { return m.namespaceUnselected() },
@@ -711,6 +822,7 @@ var monitorRules = []func(*monitored) *Finding{
 	selectsNoService,
 	portNotOnService,
 	selectsNoPod,
+	portNotOnPods,
 }
 
 // monitoringFindings reports the ServiceMonitors and PodMonitors of the namespaces read that scrape nothing, with

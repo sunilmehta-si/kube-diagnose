@@ -436,3 +436,43 @@ func TestPodMonitorWithNoPodsToJudge(t *testing.T) {
 		t.Errorf("%+v", r.Findings)
 	}
 }
+
+func TestPodMonitorScrapesAPortTheContainersDoNotDeclare(t *testing.T) {
+	s := podMonitored(t)
+	s.Pods[0].Spec.Containers[0].Ports = nil
+	s.Services, s.EndpointSlices = nil, nil
+	f := only(t, Diagnose(s))
+	expect(t, f, "KD516", "PodMonitor shop/web", "PodMonitor web scrapes the port named http, and no container of the pods it selects (Deployment web) declares it",
+		"Prometheus learns a pod's ports from what its containers declare, not from what the app listens on", "the containers declare no ports at all")
+	if f.Severity != Warning || !strings.Contains(f.Fix, "ports: [{name: http, containerPort: <the port>}] under container web") {
+		t.Errorf("%v %s", f.Severity, f.Fix)
+	}
+}
+
+func TestPodMonitorNamesThePortOtherwiseThanTheContainers(t *testing.T) {
+	s := podMonitored(t)
+	s.PodMonitors[0].Spec.PodMetricsEndpoints[0].Port = "metrics"
+	f := only(t, Diagnose(s))
+	expect(t, f, "KD516", "PodMonitor shop/web", "scrapes the port named metrics", "they declare http (8080)")
+	// The number where the name goes.
+	s.PodMonitors[0].Spec.PodMetricsEndpoints[0].Port = "8080"
+	f = only(t, Diagnose(s))
+	expect(t, f, "KD516", "PodMonitor shop/web", `"8080" is a port's number, and port takes the name a container gives the port (portNumber takes the number)`)
+	if !strings.Contains(f.Fix, "portNumber: 8080") {
+		t.Error(f.Fix)
+	}
+	// A misspelling.
+	s.PodMonitors[0].Spec.PodMetricsEndpoints[0].Port = "htpp"
+	if f = only(t, Diagnose(s)); !strings.Contains(f.Fix, "port: http.") {
+		t.Error(f.Fix)
+	}
+	// By number: one the containers declare is fine, another is not.
+	s.PodMonitors[0].Spec.PodMetricsEndpoints[0].Port = ""
+	s.PodMonitors[0].Spec.PodMetricsEndpoints[0].PortNumber = 8080
+	if r := Diagnose(s); len(r.Findings) != 0 {
+		t.Errorf("%+v", r.Findings)
+	}
+	s.PodMonitors[0].Spec.PodMetricsEndpoints[0].PortNumber = 9102
+	f = only(t, Diagnose(s))
+	expect(t, f, "KD516", "PodMonitor shop/web", "PodMonitor web scrapes port 9102", "they declare http (8080)")
+}
