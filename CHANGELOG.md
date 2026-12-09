@@ -99,6 +99,10 @@
     ServiceAccount list Services and pods (`prom-rbac-role-missing`), a Role that grants Services and pods but not
     Endpoints (`prom-rbac-no-endpoints`), and a NetworkPolicy that admits the namespace's own pods and not Prometheus
     (`prom-scrape-behind-policy`);
+  - four PrometheusRules that are never evaluated: one without the label the Prometheus selects (`prom-rule-label-
+    missing`), one in a namespace it loads no rules from (`prom-rule-namespace-not-labelled`), one with an unclosed
+    parenthesis in an expression (`prom-rule-bad-expression`), and one whose annotation calls a template function that
+    does not exist (`prom-rule-template-error`);
 
 ## [0.26.1] - 2026-12-08
 
