@@ -1,0 +1,17 @@
+{
+  "namespace": "kd-prom-selector-extra-label",
+  "description": "ServiceMonitor web selects Services labelled app: web and tier: frontend; Service web is labelled app: web only, so the monitor selects nothing and Deployment web's metrics are not scraped.",
+  "rule": "KD512",
+  "object": "ServiceMonitor/web",
+  "keywords": [
+    [
+      "tier"
+    ],
+    [
+      "frontend"
+    ],
+    [
+      "Service web"
+    ]
+  ]
+}

@@ -82,6 +82,9 @@
     Prometheus selects (`prom-monitor-label-missing`), a PodMonitor with another release's label (`prom-podmonitor-
     label-wrong`), and a ServiceMonitor in a namespace that lacks the label the Prometheus looks for (`prom-namespace-
     not-labelled`);
+  - three ServiceMonitors that find no Service: one that selects by the pods' labels where the Service object has none
+    (`prom-selector-pod-labels`), one that asks for a label the Service lacks (`prom-selector-extra-label`), and one
+    copied with another namespace's matchNames (`prom-matchnames-stale`);
 
 ## [0.26.1] - 2026-12-08
 
