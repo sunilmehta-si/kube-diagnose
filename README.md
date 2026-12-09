@@ -279,7 +279,8 @@ Prometheus Operator does, ServiceMonitors, PodMonitors and PrometheusRules in th
 of every namespace, the one namespaced kind it reads outside the namespace asked for: a Prometheus picks up monitors
 from other namespaces by label, so what decides whether an app is scraped lives beside the Prometheus (of each, only its name, its namespace and its spec and conditions are kept). Where there are monitors to judge, it also reads
 the ClusterRoleBindings that name a Prometheus's ServiceAccount, or a group every ServiceAccount is in, and the rules of the
-ClusterRoles they grant: a Prometheus scrapes a namespace only if it may list its Services, Endpoints and pods. Bindings that name anyone else are not kept.
+ClusterRoles they grant: a Prometheus scrapes a namespace only if it may list its Services, Endpoints and pods. Bindings that name anyone else are not kept. And where pods ask to be scraped by annotation (prometheus.io/scrape), it reads
+the monitors of other namespaces that look into this one, to know whether any selects them, keeping each one's name, labels, selector and where it looks.
 With less, it diagnoses from the rest and lists what it could not read.
 
 A snapshot holds object names, labels, annotations, event messages and log lines (never Secret or ConfigMap values,

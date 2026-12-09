@@ -729,7 +729,9 @@ func TestRedactCoversThePrometheusOperatorsObjects(t *testing.T) {
 	var sm kube.ServiceMonitor
 	var pm kube.PodMonitor
 	var pr kube.PrometheusRule
+	var outside kube.ServiceMonitor
 	for v, doc := range map[any]string{
+		&outside: `{"metadata":{"name":"fleet-wide","namespace":"observability","labels":{"release":"platform-stack"}},"spec":{"selector":{"matchLabels":{"tier":"edge-proxy"}},"namespaceSelector":{"any":true}}}`,
 		&p: `{"metadata":{"name":"platform-prom","namespace":"observability"},"spec":{"serviceAccountName":"prom-reader",
 			"serviceMonitorSelector":{"matchLabels":{"release":"platform-stack"}},"serviceMonitorNamespaceSelector":{"matchLabels":{"scrape":"tenant-a"}},
 			"scrapeClasses":[{"name":"mesh-mtls"}],"additionalScrapeConfigs":{"name":"extra-scrapes","key":"jobs.yaml"},
@@ -751,6 +753,7 @@ func TestRedactCoversThePrometheusOperatorsObjects(t *testing.T) {
 	}
 	s := &Snapshot{SchemaVersion: SchemaVersion, Namespaces: []string{"shop"}, MonitoringAPI: "served", MonitoringWide: true,
 		Prometheuses: []kube.Prometheus{p}, ServiceMonitors: []kube.ServiceMonitor{sm}, PodMonitors: []kube.PodMonitor{pm}, PrometheusRules: []kube.PrometheusRule{pr},
+		OutsideMonitorsRead: true, OutsideServiceMonitors: []kube.ServiceMonitor{outside},
 		PrometheusAccess: &kube.ClusterAccess{
 			Grants: []kube.ClusterGrant{
 				{Binding: "platform-prom-scrape", ClusterRole: "tenant-metrics-reader", Subject: kube.Subject{Kind: "ServiceAccount", Namespace: "observability", Name: "prom-reader"}},
@@ -770,7 +773,7 @@ func TestRedactCoversThePrometheusOperatorsObjects(t *testing.T) {
 		t.Errorf("redacted access %+v", red.PrometheusAccess)
 	}
 	for _, leak := range []string{"platform-prom", "observability", "prom-reader", "platform-stack", "tenant-a", "mesh-mtls", "extra-scrapes", "pager-am", "checkout", "payments-prod",
-		"scrape-login", "corp-ca", "scrape-key", "batch-metrics", "batch-token", "CheckoutDown", "shop", "tenant-metrics-reader", "ledger-db"} {
+		"scrape-login", "corp-ca", "scrape-key", "batch-metrics", "batch-token", "CheckoutDown", "shop", "tenant-metrics-reader", "ledger-db", "fleet-wide", "edge-proxy"} {
 		if strings.Contains(string(b), leak) {
 			t.Errorf("%q left in the redacted snapshot: %s", leak, b)
 		}

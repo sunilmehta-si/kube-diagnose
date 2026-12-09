@@ -17,6 +17,9 @@
   the Prometheus objects run as: the ClusterRoleBindings that name them (or a group every ServiceAccount is in) and
   the rules of the ClusterRoles those bindings, and the namespace's RoleBindings, grant them. Bindings that name
   anyone else are not kept, and `--redact` renames the bindings, roles and accounts.
+- Where pods ask to be scraped by annotation and the cluster's Prometheus is run by the operator, the collector
+  reads the ServiceMonitors and PodMonitors of the other namespaces that look into the one diagnosed (a monitor may
+  sit beside its Prometheus and look everywhere), keeping each one's name, labels, selector and where it looks.
 - Why an app is not scraped. Where the cluster runs the Prometheus Operator, nothing fails loudly: a Prometheus
   picks up monitors by label and by namespace, a monitor picks Services or pods by label and a port by name, and a
   link that does not match leaves the app out of Prometheus's configuration with no error on any object. Each

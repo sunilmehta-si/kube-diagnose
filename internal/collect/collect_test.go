@@ -821,3 +821,50 @@ func TestCollectReadsWhatRBACGrantsThePrometheusAccounts(t *testing.T) {
 		t.Error("README should say that ClusterRoleBindings are read, and which are kept")
 	}
 }
+
+func TestCollectReadsTheMonitorsThatLookInFromOutside(t *testing.T) {
+	annotated := `{"items":[{"metadata":{"name":"web-1","namespace":"shop","annotations":{"prometheus.io/scrape":"true"}},"spec":{"containers":[{"name":"web","image":"nginx"}]},"status":{"phase":"Running"}}]}`
+	answers := map[string]string{
+		"get pods":                               annotated,
+		"get prometheuses.monitoring.coreos.com": `{"items":[{"metadata":{"name":"k8s","namespace":"monitoring"},"spec":{"serviceMonitorSelector":{}}}]}`,
+		"get servicemonitors.monitoring.coreos.com": `{"items":[
+			{"metadata":{"name":"everything","namespace":"monitoring","labels":{"release":"prom"},"annotations":{"owner":"sre"}},"spec":{"selector":{"matchLabels":{"metrics":"yes"}},"namespaceSelector":{"any":true},
+			 "endpoints":[{"port":"metrics","basicAuth":{"username":{"name":"fleet-login","key":"user"}}}]}},
+			{"metadata":{"name":"shop-and-pay","namespace":"monitoring"},"spec":{"selector":{},"namespaceSelector":{"matchNames":["pay","shop"]}}},
+			{"metadata":{"name":"pay-only","namespace":"pay"},"spec":{"selector":{}}},
+			{"metadata":{"name":"local","namespace":"shop"},"spec":{"selector":{}}}]}`,
+		"get podmonitors.monitoring.coreos.com": `{"items":[{"metadata":{"name":"agents","namespace":"monitoring"},"spec":{"selector":{},"namespaceSelector":{"any":true},"podMetricsEndpoints":[{"port":"metrics"}]}}]}`,
+	}
+	f := &fake{answers: answers}
+	s, err := Collect(context.Background(), f, Options{Namespace: "shop"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !s.OutsideMonitorsRead || len(s.OutsideServiceMonitors) != 2 || len(s.OutsidePodMonitors) != 1 {
+		t.Fatalf("%v %+v %+v", s.OutsideMonitorsRead, s.OutsideServiceMonitors, s.OutsidePodMonitors)
+	}
+	// Kept: who it is, what it selects, where it looks. Not kept: how it scrapes, and with what.
+	m := s.OutsideServiceMonitors[0]
+	if m.Metadata.Name != "everything" || m.Metadata.Labels["release"] != "prom" || m.Spec.Selector.MatchLabels["metrics"] != "yes" || !m.Spec.NamespaceSelector.Any ||
+		len(m.Spec.Endpoints) != 0 || len(m.Metadata.Annotations) != 0 || s.OutsideServiceMonitors[1].Metadata.Name != "shop-and-pay" || len(s.OutsidePodMonitors[0].Spec.PodMetricsEndpoints) != 0 {
+		t.Errorf("kept %+v", s.OutsideServiceMonitors)
+	}
+	if b, _ := json.Marshal(s.OutsideServiceMonitors); strings.Contains(string(b), "fleet-login") || strings.Contains(string(b), "pay-only") {
+		t.Errorf("kept too much: %s", b)
+	}
+	// No pod asks by annotation: the monitors of other namespaces are not read at all.
+	answers["get pods"] = strings.Replace(annotated, `"prometheus.io/scrape":"true"`, `"team":"shop"`, 1)
+	f = &fake{answers: answers}
+	if s, err = Collect(context.Background(), f, Options{Namespace: "shop"}); err != nil || s.OutsideMonitorsRead {
+		t.Fatalf("%v %v", err, s.OutsideMonitorsRead)
+	}
+	for _, c := range f.calls {
+		if (c[1] == "servicemonitors.monitoring.coreos.com" || c[1] == "podmonitors.monitoring.coreos.com") && c[len(c)-1] == "-A" {
+			t.Errorf("read without a pod that asks: %v", c)
+		}
+	}
+	readme, _ := os.ReadFile("../../README.md")
+	if !strings.Contains(string(readme), "the monitors of other namespaces that look into this one") {
+		t.Error("README should say that monitors of other namespaces are read, when, and what is kept")
+	}
+}

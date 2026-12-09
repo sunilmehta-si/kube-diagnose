@@ -488,6 +488,14 @@ func (r *redactor) collect(s *Snapshot) {
 	for _, x := range s.PodMonitors {
 		monitor("pm", x.Metadata.Name, x.Spec.ScrapeClass, x.Spec.NamespaceSelector, x.Spec.PodMetricsEndpoints)
 	}
+	for _, x := range s.OutsideServiceMonitors {
+		r.addName("ns", x.Metadata.Namespace)
+		monitor("sm", x.Metadata.Name, "", x.Spec.NamespaceSelector, nil)
+	}
+	for _, x := range s.OutsidePodMonitors {
+		r.addName("ns", x.Metadata.Namespace)
+		monitor("pm", x.Metadata.Name, "", x.Spec.NamespaceSelector, nil)
+	}
 	for _, x := range s.PrometheusRules {
 		r.addName("promrule", x.Metadata.Name)
 		for _, g := range x.Spec.Groups {

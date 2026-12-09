@@ -85,6 +85,13 @@ type Snapshot struct {
 	ServiceMonitors []kube.ServiceMonitor `json:"serviceMonitors,omitempty"`
 	PodMonitors     []kube.PodMonitor     `json:"podMonitors,omitempty"`
 	PrometheusRules []kube.PrometheusRule `json:"prometheusRules,omitempty"`
+	// OutsideServiceMonitors and OutsidePodMonitors are the monitors of namespaces that were not read which look
+	// into the ones that were (namespaceSelector any, or naming one), by name, labels, selector and where they
+	// look. They are read only when pods ask by annotation to be scraped and it must be known whether a monitor
+	// anywhere selects them; OutsideMonitorsRead says that the read was made.
+	OutsideServiceMonitors []kube.ServiceMonitor `json:"outsideServiceMonitors,omitempty"`
+	OutsidePodMonitors     []kube.PodMonitor     `json:"outsidePodMonitors,omitempty"`
+	OutsideMonitorsRead    bool                  `json:"outsideMonitorsRead,omitempty"`
 	// PrometheusAccess is what RBAC grants the Prometheus objects' ServiceAccounts across the cluster; nil when it
 	// was not read (no Prometheus, no monitor to judge, or the ClusterRoleBindings may not be listed).
 	PrometheusAccess *kube.ClusterAccess `json:"prometheusAccess,omitempty"`

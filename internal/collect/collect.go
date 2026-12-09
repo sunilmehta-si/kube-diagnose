@@ -214,6 +214,9 @@ func Collect(ctx context.Context, r Runner, o Options) (*snapshot.Snapshot, erro
 	if err := prometheusAccess(ctx, r, s); err != nil {
 		return nil, err
 	}
+	if err := outsideMonitors(ctx, r, s); err != nil {
+		return nil, err
+	}
 	logs(ctx, r, s, o.LogLines, o.MaxLogs)
 	return s, nil
 }
@@ -466,6 +469,57 @@ func prometheusAccess(ctx context.Context, r Runner, s *snapshot.Snapshot) error
 		}
 	}
 	s.PrometheusAccess = access
+	return nil
+}
+
+// ScrapeAnnotation is the annotation by which a pod asks to be scraped, a convention of Prometheus's example
+// configuration that many charts follow and that a Prometheus run by the operator does not read.
+const ScrapeAnnotation = "prometheus.io/scrape"
+
+// outsideMonitors reads the ServiceMonitors and PodMonitors of the namespaces that were not asked for which look
+// into the ones that were, when pods there ask by annotation to be scraped: whether a monitor selects such pods
+// cannot be told from their own namespace, since a monitor may sit beside its Prometheus and look everywhere. Of
+// each it keeps the name, namespace, labels, selector and where it looks, and nothing of how it scrapes.
+func outsideMonitors(ctx context.Context, r Runner, s *snapshot.Snapshot) error {
+	if s.MonitoringAPI != "served" || len(s.Prometheuses) == 0 || len(s.Namespaces) == 0 ||
+		!slices.ContainsFunc(s.Pods, func(p kube.Pod) bool { return p.Metadata.Annotations[ScrapeAnnotation] == "true" }) {
+		return nil
+	}
+	looksIn := func(ns string, in kube.MonitorNamespaces) bool {
+		if slices.Contains(s.Namespaces, ns) {
+			return false // read already, whole
+		}
+		return in.Any || slices.ContainsFunc(in.MatchNames, func(n string) bool { return slices.Contains(s.Namespaces, n) })
+	}
+	before := len(s.Gaps)
+	var sms []kube.ServiceMonitor
+	var pms []kube.PodMonitor
+	if err := list(ctx, r, s, "servicemonitors.monitoring.coreos.com", "", []string{"-A"}, &sms); err != nil {
+		return err
+	}
+	if err := list(ctx, r, s, "podmonitors.monitoring.coreos.com", "", []string{"-A"}, &pms); err != nil {
+		return err
+	}
+	if len(s.Gaps) > before {
+		return nil
+	}
+	for _, m := range sms {
+		if looksIn(m.Metadata.Namespace, m.Spec.NamespaceSelector) {
+			var kept kube.ServiceMonitor
+			kept.Metadata = kube.ObjectMeta{Name: m.Metadata.Name, Namespace: m.Metadata.Namespace, Labels: m.Metadata.Labels}
+			kept.Spec.Selector, kept.Spec.NamespaceSelector = m.Spec.Selector, m.Spec.NamespaceSelector
+			s.OutsideServiceMonitors = append(s.OutsideServiceMonitors, kept)
+		}
+	}
+	for _, m := range pms {
+		if looksIn(m.Metadata.Namespace, m.Spec.NamespaceSelector) {
+			var kept kube.PodMonitor
+			kept.Metadata = kube.ObjectMeta{Name: m.Metadata.Name, Namespace: m.Metadata.Namespace, Labels: m.Metadata.Labels}
+			kept.Spec.Selector, kept.Spec.NamespaceSelector = m.Spec.Selector, m.Spec.NamespaceSelector
+			s.OutsidePodMonitors = append(s.OutsidePodMonitors, kept)
+		}
+	}
+	s.OutsideMonitorsRead = true
 	return nil
 }
 
