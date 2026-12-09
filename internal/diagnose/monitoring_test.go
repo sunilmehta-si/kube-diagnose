@@ -695,3 +695,74 @@ func TestDiscoveryIsNotJudgedWithoutTheGrants(t *testing.T) {
 		t.Errorf("%+v", r.Findings)
 	}
 }
+
+func TestPolicyAdmitsTheNamespacesOwnPodsAndNotPrometheus(t *testing.T) {
+	s := scraped(t)
+	s.NetworkPolicies = []kube.NetworkPolicy{parse[kube.NetworkPolicy](t, `{"metadata":{"name":"web-clients","namespace":"shop"},
+		"spec":{"podSelector":{"matchLabels":{"app":"web"}},"policyTypes":["Ingress"],"ingress":[{"from":[{"podSelector":{}}]}]}}`)}
+	f := only(t, Diagnose(s))
+	expect(t, f, "KD519", "ServiceMonitor shop/web", "ServiceMonitor web is picked up by Prometheus k8s of namespace monitoring and matches its targets, but NetworkPolicy web-clients, which selects the pods behind Service web, admits no traffic from namespace monitoring on port 8080",
+		"the targets show as down with a timeout (context deadline exceeded)")
+	if f.Severity != Warning || !strings.Contains(f.Fix, "kubernetes.io/metadata.name: monitoring") || !strings.Contains(f.Fix, "on port 8080") || f.Evidence[0].Object.String() != "NetworkPolicy shop/web-clients" {
+		t.Errorf("%v %s %+v", f.Severity, f.Fix, f.Evidence)
+	}
+	// A rule that admits the monitoring namespace on the port lets the scrape in; on another port it does not.
+	admit := func(ports string) {
+		s.NetworkPolicies[0] = parse[kube.NetworkPolicy](t, `{"metadata":{"name":"web-clients","namespace":"shop"},"spec":{"podSelector":{"matchLabels":{"app":"web"}},"policyTypes":["Ingress"],
+			"ingress":[{"from":[{"podSelector":{}}]},{"from":[{"namespaceSelector":{"matchLabels":{"kubernetes.io/metadata.name":"monitoring"}}}]`+ports+`}]}}`)
+	}
+	for _, ports := range []string{``, `,"ports":[{"port":8080}]`, `,"ports":[{"port":"http"}]`, `,"ports":[{"port":8000,"endPort":8100}]`} {
+		admit(ports)
+		if r := Diagnose(s); len(r.Findings) != 0 {
+			t.Errorf("ports %q: %+v", ports, r.Findings)
+		}
+	}
+	admit(`,"ports":[{"port":9090}]`)
+	if f = only(t, Diagnose(s)); f.Rule != "KD519" {
+		t.Errorf("%s: %s", f.Rule, f.Cause)
+	}
+}
+
+func TestPolicyOverAPodMonitorsPods(t *testing.T) {
+	s := podMonitored(t)
+	s.Services, s.EndpointSlices = nil, nil
+	s.NetworkPolicies = []kube.NetworkPolicy{parse[kube.NetworkPolicy](t, `{"metadata":{"name":"default-deny","namespace":"shop"},"spec":{"podSelector":{},"policyTypes":["Ingress"]}}`)}
+	f := only(t, Diagnose(s))
+	expect(t, f, "KD519", "PodMonitor shop/web", "NetworkPolicy default-deny, which selects the pods of Deployment web, admits no traffic from namespace monitoring on port 8080")
+	// Behind a Service, a policy that lets nothing in at all is the policy's own finding, and is not said twice.
+	s = scraped(t)
+	s.NetworkPolicies = []kube.NetworkPolicy{parse[kube.NetworkPolicy](t, `{"metadata":{"name":"default-deny","namespace":"shop"},"spec":{"podSelector":{},"policyTypes":["Ingress"]}}`)}
+	if f = only(t, Diagnose(s)); f.Rule != "KD163" {
+		t.Errorf("%s: %s", f.Rule, f.Cause)
+	}
+}
+
+func TestPolicyIsNotABlockItCannotProve(t *testing.T) {
+	// An IP block may cover Prometheus's pod; a namespace selector may match when the namespaces were not read;
+	// and a policy that selects other pods, or only egress, is not in the way.
+	for name, doc := range map[string]string{
+		"ipBlock":    `{"metadata":{"name":"p","namespace":"shop"},"spec":{"podSelector":{},"policyTypes":["Ingress"],"ingress":[{"from":[{"ipBlock":{"cidr":"10.0.0.0/8"}}]}]}}`,
+		"other pods": `{"metadata":{"name":"p","namespace":"shop"},"spec":{"podSelector":{"matchLabels":{"app":"db"}},"policyTypes":["Ingress"]}}`,
+		"egress":     `{"metadata":{"name":"p","namespace":"shop"},"spec":{"podSelector":{},"policyTypes":["Egress"]}}`,
+	} {
+		s := scraped(t)
+		s.NetworkPolicies = []kube.NetworkPolicy{parse[kube.NetworkPolicy](t, doc)}
+		for _, f := range Diagnose(s).Findings {
+			if f.Rule == "KD519" {
+				t.Errorf("%s: %s", name, f.Cause)
+			}
+		}
+	}
+	s := scraped(t)
+	s.NetworkPolicies = []kube.NetworkPolicy{parse[kube.NetworkPolicy](t, `{"metadata":{"name":"p","namespace":"shop"},"spec":{"podSelector":{},"policyTypes":["Ingress"],"ingress":[{"from":[{"namespaceSelector":{"matchLabels":{"team":"platform"}}}]}]}}`)}
+	s.NamespaceObjects = append(s.NamespaceObjects, kube.Namespace{Metadata: kube.ObjectMeta{Name: "platform", Labels: map[string]string{"team": "platform"}}})
+	if f := only(t, Diagnose(s)); f.Rule != "KD519" {
+		t.Errorf("labels known and not matching: %s", f.Rule)
+	}
+	s.NamespaceObjects = nil
+	for _, f := range Diagnose(s).Findings {
+		if f.Rule == "KD519" {
+			t.Errorf("namespaces not read: %s", f.Cause)
+		}
+	}
+}

@@ -1385,9 +1385,7 @@ func TestNetworkPolicyBlocksDNS(t *testing.T) {
 	np.Spec.PolicyTypes = []string{"Egress"}
 	tcp5432 := kube.IntOrString{Int: 5432}
 	rule := kube.NetworkPolicyRule{To: []kube.NetworkPolicyPeer{{PodSelector: &kube.LabelSelector{MatchLabels: map[string]string{"app": "db"}}}}}
-	rule.Ports = append(rule.Ports, struct {
-		Port *kube.IntOrString `json:"port,omitempty"`
-	}{Port: &tcp5432})
+	rule.Ports = append(rule.Ports, kube.NetworkPolicyPort{Port: &tcp5432})
 	np.Spec.Egress = []kube.NetworkPolicyRule{rule}
 	s.NetworkPolicies = []kube.NetworkPolicy{np}
 	f := Diagnose(s).Findings[0]
@@ -1396,9 +1394,7 @@ func TestNetworkPolicyBlocksDNS(t *testing.T) {
 	// Allowing port 53 lets DNS out: the crash is something else.
 	dns := kube.IntOrString{Int: 53}
 	s.NetworkPolicies[0].Spec.Egress = append(s.NetworkPolicies[0].Spec.Egress, kube.NetworkPolicyRule{})
-	s.NetworkPolicies[0].Spec.Egress[1].Ports = append(s.NetworkPolicies[0].Spec.Egress[1].Ports, struct {
-		Port *kube.IntOrString `json:"port,omitempty"`
-	}{Port: &dns})
+	s.NetworkPolicies[0].Spec.Egress[1].Ports = append(s.NetworkPolicies[0].Spec.Egress[1].Ports, kube.NetworkPolicyPort{Port: &dns})
 	if f := Diagnose(s).Findings[0]; f.Rule == "KD123" {
 		t.Errorf("DNS is allowed: %s", f.Cause)
 	}

@@ -44,6 +44,8 @@
   - a monitor that a Prometheus picks up but cannot follow, because the Prometheus's ServiceAccount may not list and
     watch Services, Endpoints or pods in the namespace, with the Role that falls short or the two commands that grant
     it (KD518);
+  - a monitor whose targets sit behind a NetworkPolicy that admits nothing from Prometheus's namespace on the scrape
+    port, with the ingress rule to add (KD519);
 
 ### Changed
 

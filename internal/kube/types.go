@@ -1136,6 +1136,8 @@ type IPBlock struct {
 
 type NetworkPolicyPort struct {
 	Port *IntOrString `json:"port,omitempty"`
+	// EndPort makes a numbered port the start of a range that ends here.
+	EndPort *int32 `json:"endPort,omitempty"`
 }
 
 type NetworkPolicyRule struct {

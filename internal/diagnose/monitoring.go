@@ -1222,6 +1222,137 @@ func discoveryRefused(m *monitored) *Finding {
 	return nil
 }
 
+// scrapeTarget is one pod a monitor has Prometheus scrape, and the port on it.
+type scrapeTarget struct {
+	pod      kube.Pod
+	port     int32
+	portName string
+	via      string // "the pods behind Service web" or "the pods of Deployment worker"
+}
+
+// scrapeTargets resolves a monitor's endpoints to pods and port numbers, as far as the objects say.
+func (m *monitored) scrapeTargets() []scrapeTarget {
+	var out []scrapeTarget
+	_, _, eps := m.spec()
+	if m.sm != nil {
+		for _, svc := range m.services() {
+			pods := podsBehind(m.ix, svc)
+			if len(pods) == 0 {
+				continue
+			}
+			for _, e := range eps {
+				for _, sp := range svc.Spec.Ports {
+					if e.Port != "" && sp.Name == e.Port {
+						port, name := backendPort(svc, sp.Port, pods[0])
+						out = append(out, scrapeTarget{pods[0], port, name, "the pods behind Service " + svc.Metadata.Name})
+					}
+				}
+			}
+		}
+		return out
+	}
+	for _, p := range m.pods() {
+		for _, e := range eps {
+			for _, c := range p.Spec.Containers {
+				for _, cp := range c.Ports {
+					if e.Port != "" && cp.Name == e.Port || e.Port == "" && e.PortNumber != 0 && cp.ContainerPort == e.PortNumber {
+						o := m.ix.owner(p)
+						out = append(out, scrapeTarget{p, cp.ContainerPort, cp.Name, fmt.Sprintf("the pods of %s %s", o.Kind, o.Name)})
+					}
+				}
+			}
+		}
+		if len(out) > 0 {
+			break // one pod of the monitor stands for the rest
+		}
+	}
+	return out
+}
+
+// policyAdmitsFrom reports whether an ingress rule lets in traffic on the port from a namespace other than the
+// policy's. Only a rule that provably cannot counts as a block: an IP block may cover the caller, and a namespace
+// selector admits it unless the namespace's labels are known and do not match.
+func policyAdmitsFrom(r kube.NetworkPolicyRule, port int32, portName string, fromLabels map[string]string, known bool) bool {
+	portOK := len(r.Ports) == 0
+	for _, pp := range r.Ports {
+		switch {
+		case pp.Port == nil:
+			portOK = true
+		case pp.Port.IsName:
+			portOK = portOK || pp.Port.Str == portName && portName != ""
+		case pp.EndPort != nil:
+			portOK = portOK || port >= pp.Port.Int && port <= *pp.EndPort
+		default:
+			portOK = portOK || pp.Port.Int == port
+		}
+	}
+	if !portOK {
+		return false
+	}
+	if len(r.From) == 0 {
+		return true
+	}
+	for _, pe := range r.From {
+		if pe.IPBlock != nil || pe.NamespaceSelector != nil && (!known || pe.NamespaceSelector.Matches(fromLabels)) {
+			return true
+		}
+		// A pod selector alone admits pods of the policy's own namespace.
+	}
+	return false
+}
+
+// scrapeBehindPolicy is KD519: everything matches, and a NetworkPolicy that selects the target pods admits no
+// traffic from the namespace Prometheus scrapes from. The app's own clients get through, the scrape is dropped,
+// and the target shows as down with a timeout, in a UI the app's owner may never open. The usual policy is one
+// that admits the namespace's own pods and the ingress controller, written before anyone thought of metrics.
+func scrapeBehindPolicy(m *monitored) *Finding {
+	if !m.ix.read("networkpolicies.networking.k8s.io") {
+		return nil
+	}
+	for _, p := range m.by {
+		pns := p.Metadata.Namespace
+		fromLabels, known := m.ix.namespaceLabels(pns)
+		for _, tg := range m.scrapeTargets() {
+			ns := tg.pod.Metadata.Namespace
+			if ns == pns {
+				continue // a pod selector may admit Prometheus's pods, whose labels the snapshot need not hold
+			}
+			blocker := ""
+			admitted, rules := false, 0
+			for _, np := range m.ix.s.NetworkPolicies {
+				if np.Metadata.Namespace != ns || !np.AppliesToIngress() || !np.Spec.PodSelector.Matches(tg.pod.Metadata.Labels) {
+					continue
+				}
+				if blocker == "" {
+					blocker = np.Metadata.Name
+				}
+				rules += len(np.Spec.Ingress)
+				for _, r := range np.Spec.Ingress {
+					admitted = admitted || policyAdmitsFrom(r, tg.port, tg.portName, fromLabels, known)
+				}
+			}
+			if blocker == "" || admitted {
+				continue
+			}
+			if rules == 0 && m.sm != nil {
+				continue // nothing at all reaches the Service's pods, which KD163 reports on the policy
+			}
+			name := m.obj.Name
+			f := &Finding{Rule: "KD519", Title: ruleTitle("KD519"), Severity: Warning, Object: m.obj}
+			f.Cause = fmt.Sprintf("%s %s is picked up by %s and matches its targets, but NetworkPolicy %s, which selects %s, admits no traffic from namespace %s on port %d. Prometheus scrapes from there, so its scrapes are dropped: the targets show as down with a timeout (context deadline exceeded) in Prometheus, while callers the policy admits get through",
+				m.k.kind, name, promName(p), blocker, tg.via, pns, tg.port)
+			f.Evidence = []Evidence{
+				{Object: kube.Ref{Kind: "NetworkPolicy", Namespace: ns, Name: blocker}, What: fmt.Sprintf("NetworkPolicy %s selects %s and admits nothing from namespace %s on port %d", blocker, tg.via, pns, tg.port), Command: cmdGet("networkpolicy", ns, blocker, "{.spec}")},
+				{Object: p.Ref(), What: fmt.Sprintf("%s scrapes from namespace %s", promName(p), pns), Command: fmt.Sprintf("kubectl get pods -n %s -l app.kubernetes.io/name=prometheus -o wide", pns)},
+			}
+			f.Fix = fmt.Sprintf("Add an ingress rule to NetworkPolicy %s (or a policy of its own for the same pods) that admits Prometheus on port %d: from a namespaceSelector with kubernetes.io/metadata.name: %s and, to admit only Prometheus, a podSelector with app.kubernetes.io/name: prometheus in the same from entry.",
+				blocker, tg.port, pns)
+			return f
+		}
+	}
+	return nil
+}
+
 // monitorRules are tried in order on each ServiceMonitor and PodMonitor; the first that applies is its finding.
 var monitorRules = []func(*monitored) *Finding{
 	func(m *monitored) *Finding { return m.namespaceUnselected() },
@@ -1235,6 +1366,7 @@ var monitorRules = []func(*monitored) *Finding{
 	portNotOnPods,
 	rejected,
 	discoveryRefused,
+	scrapeBehindPolicy,
 }
 
 // monitoringFindings reports the ServiceMonitors and PodMonitors of the namespaces read that scrape nothing, with
