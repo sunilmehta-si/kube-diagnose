@@ -120,6 +120,8 @@
   not exist, and it named monitoring, which the suite's cluster has now that its Prometheus runs there (the first
   full run scored it a miss: with the namespace there, what is missing is the Service, in a namespace not read). A
   test holds every scenario of that kind to a namespace the suite does not make.
+- The workflow's limit is 90 minutes, not 60: the first full run with the operator landed on a slow runner and took
+  46, twice the usual, as one of 0.26.0's had.
 
 ## [0.26.1] - 2026-12-08
 
