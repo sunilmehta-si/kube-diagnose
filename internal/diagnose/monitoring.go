@@ -217,9 +217,11 @@ func (m *picked) namespaceUnselected() *Finding {
 		return nil
 	}
 	// The Prometheus whose label selector takes the object, if one does: its namespace selector is then the one
-	// thing in the way. Else the first that selects the kind at all.
+	// thing in the way. Of several, one that takes the kind from other namespaces by label, where a label on this
+	// namespace is all it needs, before one that looks only at home, which a team's own Prometheus is. Else the
+	// first that selects the kind at all.
 	var best *kube.Prometheus
-	labelsFit := false
+	labelsFit, bestScore := false, -1
 	for i := range m.ix.s.Prometheuses {
 		p := &m.ix.s.Prometheuses[i]
 		if m.looks(p) {
@@ -229,8 +231,15 @@ func (m *picked) namespaceUnselected() *Finding {
 		if sel == nil {
 			continue
 		}
-		if fit := sel.Matches(m.labels); best == nil || fit && !labelsFit {
-			best, labelsFit = p, fit
+		fit, score := sel.Matches(m.labels), 0
+		if fit {
+			score += 2
+		}
+		if m.k.nsSel(p) != nil {
+			score++
+		}
+		if score > bestScore {
+			best, labelsFit, bestScore = p, fit, score
 		}
 	}
 	if best == nil {

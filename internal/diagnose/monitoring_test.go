@@ -1182,3 +1182,28 @@ func TestRejectionWrittenOnTheObjectItself(t *testing.T) {
 	f = only(t, Diagnose(s))
 	expect(t, f, "KD522", "PrometheusRule shop/web-alerts", "the operator rejected PrometheusRule web-alerts as invalid")
 }
+
+func TestNamespaceFindingNamesThePrometheusThatLooksAbroad(t *testing.T) {
+	// Beside the cluster's Prometheus there is a team's own in another namespace, which takes every monitor and
+	// rule of its own namespace and none from elsewhere. The namespace's missing label is the cluster Prometheus's
+	// to name: the team's would never look here.
+	for _, first := range []bool{true, false} {
+		s := alerting(t)
+		team := parse[kube.Prometheus](t, `{"metadata":{"name":"team","namespace":"billing"},"spec":{"serviceMonitorSelector":{},"ruleSelector":{}}}`)
+		if first {
+			s.Prometheuses = append([]kube.Prometheus{team}, s.Prometheuses...)
+		} else {
+			s.Prometheuses = append(s.Prometheuses, team)
+		}
+		s.NamespaceObjects[0].Metadata.Labels = map[string]string{"team": "shop"}
+		r := Diagnose(s)
+		if len(r.Findings) != 2 {
+			t.Fatalf("%+v", r.Findings)
+		}
+		for _, f := range r.Findings {
+			if (f.Rule != "KD511" && f.Rule != "KD521") || !strings.Contains(f.Cause, "Prometheus k8s of namespace monitoring looks only in namespaces labelled monitoring=enabled") || !strings.Contains(f.Fix, "kubectl label namespace shop monitoring=enabled") {
+				t.Errorf("team first %v: %s %s", first, f.Rule, f.Cause)
+			}
+		}
+	}
+}
