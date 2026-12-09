@@ -1147,3 +1147,27 @@ func TestReadmeDescribesThePrometheusOperatorRules(t *testing.T) {
 		}
 	}
 }
+
+func TestRejectionWrittenOnTheObjectItself(t *testing.T) {
+	// An operator that keeps status on monitors and rules says there, for each Prometheus, whether it accepted the
+	// object. That stays when the event has aged out.
+	s := podMonitored(t)
+	s.PodMonitors[0].Status = parse[kube.MonitorStatus](t, `{"bindings":[{"group":"monitoring.coreos.com","resource":"prometheuses","namespace":"monitoring","name":"k8s",
+		"conditions":[{"type":"Accepted","status":"False","reason":"InvalidConfiguration","message":"endpoints[0]: proxyURL: parse \"http://proxy:80:80\": invalid port"}]}]}`)
+	f := only(t, Diagnose(s))
+	expect(t, f, "KD527", "PodMonitor shop/web", `the operator rejected PodMonitor web: endpoints[0]: proxyURL: parse "http://proxy:80:80": invalid port`)
+	if !strings.Contains(f.Evidence[0].What, "the object's status, for Prometheus k8s of namespace monitoring: Accepted is False") || !strings.Contains(f.Evidence[0].Command, ".status.bindings") {
+		t.Errorf("%+v", f.Evidence)
+	}
+	// An accepted binding is no rejection.
+	s.PodMonitors[0].Status.Bindings[0].Conditions[0].Status = "True"
+	if r := Diagnose(s); len(r.Findings) != 0 {
+		t.Errorf("%+v", r.Findings)
+	}
+	// On a rule, the status is the operator's word as its event would be.
+	s = alerting(t)
+	s.PrometheusRules[0].Spec.Groups[0].Rules[0].Expr = kube.IntOrString{Str: "up === 0", IsName: true}
+	s.PrometheusRules[0].Status = parse[kube.MonitorStatus](t, `{"bindings":[{"resource":"prometheuses","namespace":"monitoring","name":"k8s","conditions":[{"type":"Accepted","status":"False","reason":"InvalidConfiguration","message":"invalid rule"}]}]}`)
+	f = only(t, Diagnose(s))
+	expect(t, f, "KD522", "PrometheusRule shop/web-alerts", "the operator rejected PrometheusRule web-alerts as invalid")
+}

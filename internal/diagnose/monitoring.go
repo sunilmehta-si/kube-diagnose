@@ -67,11 +67,13 @@ type picked struct {
 	by []*kube.Prometheus
 	// lost is what does not happen when no Prometheus selects it, as a clause after "so".
 	lost string
+	// bindings is what the operator wrote on the object for each Prometheus that selects it, where it does.
+	bindings []kube.MonitorBinding
 }
 
 // newPicked works out which Prometheus objects select an object of the kind.
-func newPicked(ix *index, k pickKind, obj kube.Ref, labels map[string]string, lost string) *picked {
-	m := &picked{ix: ix, k: k, obj: obj, labels: labels, lost: lost}
+func newPicked(ix *index, k pickKind, obj kube.Ref, labels map[string]string, status kube.MonitorStatus, lost string) *picked {
+	m := &picked{ix: ix, k: k, obj: obj, labels: labels, lost: lost, bindings: status.Bindings}
 	m.nsLabels, m.nsKnown = ix.namespaceLabels(obj.Namespace)
 	for i := range ix.s.Prometheuses {
 		p := &ix.s.Prometheuses[i]
@@ -860,21 +862,42 @@ func credentials(e kube.ScrapeEndpoint) []credential {
 	return out
 }
 
-// rejection is the operator's own word that it left a monitor or rule out, when its events are still there.
-func (m *picked) rejection() (kube.Event, bool) {
-	if evs := m.ix.eventsFor(m.obj, "InvalidConfiguration"); len(evs) > 0 {
-		return evs[0], true
-	}
-	return kube.Event{}, false
+// rejection is the operator's own word that it left a monitor or rule out.
+type rejection struct {
+	message string
+	// what and command say where the word was read, for the evidence.
+	what, command string
 }
 
-// rejectionEvidence is the operator's event, as evidence.
+// rejection finds the operator's word in what it wrote on the object for a Prometheus that selects it (operators
+// that keep this status: it stays as long as the fault does) or else in its event, which ages out within the hour.
+func (m *picked) rejection() (rejection, bool) {
+	for _, b := range m.bindings {
+		c, ok := kube.FindCondition(b.Conditions, "Accepted")
+		if !ok || c.Status != "False" {
+			continue
+		}
+		msg := strings.TrimSpace(c.Message)
+		if msg == "" {
+			msg = c.Reason
+		}
+		return rejection{message: msg, what: fmt.Sprintf("the object's status, for Prometheus %s of namespace %s: Accepted is False (%s)", b.Name, b.Namespace, clip(msg, 300)),
+			command: cmdGet(m.k.kind, m.obj.Namespace, m.obj.Name, `{range .status.bindings[*]}{.namespace}/{.name}: {.conditions[*].status} {.conditions[*].message}{"\n"}{end}`)}, true
+	}
+	if evs := m.ix.eventsFor(m.obj, "InvalidConfiguration"); len(evs) > 0 {
+		return rejection{message: evs[0].Message, what: "the operator's event: " + clip(evs[0].Message, 300),
+			command: fmt.Sprintf("kubectl get events -n %s --field-selector involvedObject.name=%s,reason=InvalidConfiguration", m.obj.Namespace, m.obj.Name)}, true
+	}
+	return rejection{}, false
+}
+
+// rejectionEvidence is the operator's word, as evidence.
 func (m *picked) rejectionEvidence() []Evidence {
-	e, ok := m.rejection()
+	r, ok := m.rejection()
 	if !ok {
 		return nil
 	}
-	return []Evidence{{Object: m.obj, What: "the operator's event: " + clip(e.Message, 300), Command: fmt.Sprintf("kubectl get events -n %s --field-selector involvedObject.name=%s,reason=InvalidConfiguration", m.obj.Namespace, m.obj.Name)}}
+	return []Evidence{{Object: m.obj, What: r.what, Command: r.command}}
 }
 
 // holderOfKey finds the object a reference most likely meant when no name is near: one of the namespace that has
@@ -1043,7 +1066,7 @@ func rejected(m *monitored) *Finding {
 	if !ok || len(m.by) == 0 {
 		return nil
 	}
-	reason := e.Message
+	reason := e.message
 	if i := strings.Index(reason, "invalid configuration: "); i >= 0 {
 		reason = reason[i+len("invalid configuration: "):]
 	}
@@ -1381,14 +1404,14 @@ func monitoringFindings(ix *index) []Finding {
 	for i := range ix.s.ServiceMonitors {
 		sm := &ix.s.ServiceMonitors[i]
 		if ix.nsRead(sm.Metadata.Namespace) {
-			all = append(all, &monitored{sm: sm, picked: newPicked(ix, pickServiceMonitor, sm.Ref(), sm.Metadata.Labels,
+			all = append(all, &monitored{sm: sm, picked: newPicked(ix, pickServiceMonitor, sm.Ref(), sm.Metadata.Labels, sm.Status,
 				"the operator leaves it out of every Prometheus's configuration and the Services it selects are not scraped")})
 		}
 	}
 	for i := range ix.s.PodMonitors {
 		pm := &ix.s.PodMonitors[i]
 		if ix.nsRead(pm.Metadata.Namespace) {
-			all = append(all, &monitored{pm: pm, picked: newPicked(ix, pickPodMonitor, pm.Ref(), pm.Metadata.Labels,
+			all = append(all, &monitored{pm: pm, picked: newPicked(ix, pickPodMonitor, pm.Ref(), pm.Metadata.Labels, pm.Status,
 				"the operator leaves it out of every Prometheus's configuration and the pods it selects are not scraped")})
 		}
 	}
@@ -1466,7 +1489,7 @@ func prometheusRuleFindings(ix *index) []Finding {
 		if n == 1 {
 			lost = "no Prometheus loads it and " + names + " is never evaluated"
 		}
-		m := &ruled{pr: pr, picked: newPicked(ix, pickRule, pr.Ref(), pr.Metadata.Labels, lost)}
+		m := &ruled{pr: pr, picked: newPicked(ix, pickRule, pr.Ref(), pr.Metadata.Labels, pr.Status, lost)}
 		for _, rule := range ruleRules {
 			if f := rule(m); f != nil {
 				out = append(out, *f)

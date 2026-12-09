@@ -59,7 +59,10 @@
     rule": an unclosed bracket or quote, a template function that does not exist, a rule that is both or neither
     alert and record (KD522);
 
-- The Prometheus objects of the namespaces read get findings of their own:
+- A rejection is also read from the object's own status where the operator keeps one (status.bindings, with an
+  Accepted condition for each Prometheus that selects the object, as the v0.95 CRDs define it): unlike the
+  operator's event it stays as long as the fault does.
+- The Prometheus objects of the namespaces read, and the workloads they should scrape, get findings of their own:
   - a Prometheus the operator cannot build the configuration of, which has no pods at all when new and silently keeps
     its old configuration otherwise, with the Secret its spec names that is missing (KD523);
   - a Prometheus told to send its alerts to a Service that does not exist, or to a port the Service lacks, so that
