@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"strings"
 	"testing"
+	"unicode/utf8"
 
 	"github.com/sunilmehta-si/kube-diagnose/internal/diagnose"
 	"github.com/sunilmehta-si/kube-diagnose/internal/kube"
@@ -128,5 +129,40 @@ func TestJSONRoundTrips(t *testing.T) {
 	}
 	if back.Findings[1].Severity != diagnose.Warning || back.Findings[0].Evidence[1].Detail == "" || !strings.Contains(b.String(), `"severity": "critical"`) {
 		t.Errorf("%s", b.String())
+	}
+}
+
+// TestLongDetailLinesAreCutBetweenCharacters: a log line longer than the report shows is cut at a character boundary.
+func TestLongDetailLinesAreCutBetweenCharacters(t *testing.T) {
+	for pad := 0; pad < 4; pad++ {
+		line := strings.Repeat("x", pad) + strings.Repeat("接続", 100)
+		for _, l := range detailLines(line) {
+			if !utf8.ValidString(l) {
+				t.Fatalf("pad %d: %q", pad, l)
+			}
+		}
+	}
+}
+
+// TestMarkdownQuotesLogTextAsWritten: a cause quotes what the cluster's logs and events say, which can hold Markdown.
+// In a GitHub issue it must read as written: no link, no emphasis, no fence closed early by a log line.
+func TestMarkdownQuotesLogTextAsWritten(t *testing.T) {
+	r := sample()
+	r.Findings[0].Cause = `its log says: "see [the docs](http://example.invalid) for *.shop.example.com and *DB_PASSWORD*"`
+	r.Findings[0].Evidence[1].Detail = "```\nend of block"
+	r.Gaps[0].Error = "forbidden: <User \"x\">"
+	var b bytes.Buffer
+	if err := Markdown(&b, r); err != nil {
+		t.Fatal(err)
+	}
+	out := b.String()
+	for _, want := range []string{
+		`see \[the docs\](http://example.invalid) for \*.shop.example.com and \*DB\_PASSWORD\*`,
+		"   ````text\n   ```\n   end of block\n   ````\n",
+		"forbidden: &lt;User \"x\"&gt;",
+	} {
+		if !strings.Contains(out, want) {
+			t.Errorf("markdown lacks %q:\n%s", want, out)
+		}
 	}
 }

@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/sunilmehta-si/kube-diagnose/internal/kube"
 )
@@ -233,7 +234,11 @@ func certificateNotRenewed(ix *index) []Finding {
 func clipStart(s string, n int) string {
 	s = strings.TrimSpace(s)
 	if len(s) > n {
-		return "…" + s[len(s)-n:]
+		i := len(s) - n
+		for i < len(s) && !utf8.RuneStart(s[i]) {
+			i++
+		}
+		return "…" + s[i:]
 	}
 	return s
 }

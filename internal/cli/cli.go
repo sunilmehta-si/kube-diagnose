@@ -102,6 +102,18 @@ func (s *scopeFlags) register(fs *flag.FlagSet) {
 	fs.IntVar(&s.maxLogs, "max-logs", 40, "most containers to read logs from")
 }
 
+// check refuses scope flags that kubectl would read otherwise than meant: -n with -A, where -A wins and every
+// namespace is read, and a namespace the API cannot have, which kubectl would be asked for and fail on.
+func (s *scopeFlags) check() error {
+	switch {
+	case s.namespace != "" && s.allNamespaces:
+		return fmt.Errorf("give -n or -A, not both")
+	case s.namespace != "" && !validNamespace.MatchString(s.namespace):
+		return fmt.Errorf("-n %q is not a namespace name", s.namespace)
+	}
+	return nil
+}
+
 // interruptible is the context of one command line run: Ctrl-C stops the cluster read.
 func interruptible() (context.Context, context.CancelFunc) {
 	return signal.NotifyContext(context.Background(), os.Interrupt)
@@ -149,6 +161,14 @@ func scan(args []string, env Env) int {
 	}
 	if fs.NArg() > 0 {
 		fmt.Fprintf(env.Stderr, "kube-diagnose: unexpected argument %q\n", fs.Arg(0))
+		return 2
+	}
+	if err := sf.check(); err != nil {
+		fmt.Fprintf(env.Stderr, "kube-diagnose: %v\n", err)
+		return 2
+	}
+	if *color != "auto" && *color != "always" && *color != "never" {
+		fmt.Fprintf(env.Stderr, "kube-diagnose: --color must be auto, always or never, not %q\n", *color)
 		return 2
 	}
 	ignored, err := ruleSet(strings.Split(*ignore, ","))
@@ -219,6 +239,10 @@ func record(args []string, env Env) int {
 	}
 	if *out == "" || fs.NArg() > 0 {
 		fs.Usage()
+		return 2
+	}
+	if err := sf.check(); err != nil {
+		fmt.Fprintf(env.Stderr, "kube-diagnose record: %v\n", err)
 		return 2
 	}
 	ctx, stop := interruptible()

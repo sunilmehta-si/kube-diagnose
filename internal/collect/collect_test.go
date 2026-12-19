@@ -20,6 +20,7 @@ func TestCheckReadOnly(t *testing.T) {
 	ok := [][]string{
 		{"get", "pods", "-o", "json", "-A"}, {"logs", "web-1", "-n", "shop", "-c", "web", "--tail=20", "--previous"},
 		{"version", "-o", "json"}, {"config", "current-context"}, strings.Fields(CurrentNamespace),
+		{"get", "pods", "-nkube-system", "-ojson"}, {"logs", "x", "-p", "-cweb"}, {"get", "pods", "-Ao", "json"},
 	}
 	for _, a := range ok {
 		if err := CheckReadOnly(a); err != nil {
@@ -36,6 +37,9 @@ func TestCheckReadOnly(t *testing.T) {
 		{"config", "view", "--raw"}, {"config", "view", "--minify", "-o", "jsonpath={.users}"},
 		{"get", "pods", "-w"}, {"get", "pods", "--watch"}, {"get", "--raw", "/api"}, {"get", "-f", "x.yaml"},
 		{"logs", "x", "-f"}, {"logs", "x", "--follow"}, {"get", "-k", "dir"}, {"get", "pods", "--watch-only=true"},
+		// short flags grouped or with an attached value, as kubectl's parser reads them
+		{"get", "pods", "-Aw"}, {"get", "pods", "-w=true"}, {"get", "-f=x.yaml"}, {"get", "-fx.yaml"}, {"get", "-k=dir"},
+		{"logs", "x", "-pf"}, {"logs", "x", "-f=true"},
 	}
 	for _, a := range refused {
 		if err := CheckReadOnly(a); !errors.Is(err, ErrNotReadOnly) {

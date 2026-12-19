@@ -17,10 +17,11 @@ var reConnectFailed = []struct {
 }{
 	{regexp.MustCompile(`dial tcp \[?([0-9a-fA-F.:]+?)\]?:(\d+): connect: connection refused`), "refused"},
 	{regexp.MustCompile(`(?i)failed to connect to ([A-Za-z0-9.-]+) port (\d+).*(?:Connection refused|Couldn't connect to server)`), "refused"},
-	{regexp.MustCompile(`ECONNREFUSED ([0-9a-fA-F.:]+?):(\d+)\b`), "refused"},
+	// Node prints an IPv6 address bare, ECONNREFUSED ::1:6379: the port is what follows the last colon.
+	{regexp.MustCompile(`ECONNREFUSED ([0-9a-fA-F.:]+):(\d+)\b`), "refused"},
 	{regexp.MustCompile(`connection to server at "([A-Za-z0-9.-]+)"[^,]*, port (\d+) failed: Connection refused`), "refused"},
 	{regexp.MustCompile(`(?i)connecting to ([A-Za-z0-9.-]+):(\d+)\. Connection refused`), "refused"},
-	{regexp.MustCompile(`dial tcp ([0-9.]+):(\d+): connect: (?:no route to host|network is unreachable)`), "unreachable"},
+	{regexp.MustCompile(`dial tcp \[?([0-9a-fA-F.:]+?)\]?:(\d+): connect: (?:no route to host|network is unreachable)`), "unreachable"},
 }
 
 // busybox wget and nc name the address but not the port; the "Connecting to" line before it has both.
@@ -65,10 +66,10 @@ func localhostForService(ix *index, p kube.Pod, cs kube.ContainerStatus, lines [
 	if how != "refused" || port == 0 || !loopback(host) {
 		return nil
 	}
-	for _, c := range p.Spec.Containers {
+	for _, c := range servingContainers(p) {
 		for _, cp := range c.Ports {
 			if cp.ContainerPort == port {
-				return nil // a container of this pod is meant to serve it: its own finding says why it does not
+				return nil // a container of this pod, or a sidecar such as a database proxy, is meant to serve it: its own finding says why it does not
 			}
 		}
 	}

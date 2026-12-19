@@ -236,6 +236,27 @@ func TestRedactLeavesLoopbackAddresses(t *testing.T) {
 	}
 }
 
+// TestRedactReplacesIPv6Addresses: a dual-stack or IPv6 cluster's pod and node addresses are replaced as IPv4 ones
+// are, the same address by the same pseudonym, and text that only looks like one is left alone.
+func TestRedactReplacesIPv6Addresses(t *testing.T) {
+	r := &redactor{key: []byte("k"), names: map[string]string{}, images: map[string]string{}, ips: map[string]string{}}
+	r.build()
+	got := r.text("dial tcp [fd00:10:244::5]:8080: refused; peer 2001:db8:0:0:0:0:0:7 and 2001:DB8::7; FD00:10:244:0::5")
+	for _, gone := range []string{"fd00:10:244::5", "2001:db8", "2001:DB8", "FD00:10:244"} {
+		if strings.Contains(got, gone) {
+			t.Errorf("%q still in %q", gone, got)
+		}
+	}
+	a, b := r.text("fd00:10:244::5"), r.text("2001:db8::7")
+	if !strings.Contains(got, "["+a+"]:8080") || strings.Count(got, b) != 2 || strings.Count(got, a) != 2 || a == b {
+		t.Errorf("not one pseudonym per address: %q (%s, %s)", got, a, b)
+	}
+	kept := "listen [::1]:8080 and [::]:80; at 2026-12-19T10:58:00Z 10:58:00; mac aa:bb:cc:dd:ee:ff; std::string; sha256:abcd"
+	if got := r.text(kept); got != kept {
+		t.Errorf("changed %q to %q", kept, got)
+	}
+}
+
 func TestRedactRenamesEveryNamespaceOfTheCluster(t *testing.T) {
 	s := &Snapshot{SchemaVersion: SchemaVersion, Namespaces: []string{"shop"}}
 	s.NamespaceObjects = []kube.Namespace{
@@ -513,7 +534,7 @@ func TestRedactReplacesLiteralCredentials(t *testing.T) {
 	var p kube.Pod
 	p.Metadata = kube.ObjectMeta{Name: "web-1", Namespace: "shop"}
 	p.Spec.Containers = []kube.Container{{Name: "web", Image: "nginx",
-		Args: []string{"--listen=:8080", "--admin-password=s3cr3t-admin", "--log-level=debug"},
+		Args: []string{"--listen=:8080", "--admin-password=s3cr3t-admin", "--log-level=debug", "--db-password=$(DB_PASSWORD)", "--api-key=$API_KEY"},
 		Env: []kube.EnvVar{
 			{Name: "DB_PASSWORD", Value: "hunter2\n"},
 			{Name: "API_TOKEN", Value: "tok-9f8e7d"},
@@ -547,8 +568,44 @@ func TestRedactReplacesLiteralCredentials(t *testing.T) {
 	if !strings.HasPrefix(env["DATABASE_URL"], "postgres://app:credential-") || !strings.Contains(env["DATABASE_URL"], "@db:5432/") || !strings.HasPrefix(env["REDIS_URL"], "redis://") {
 		t.Errorf("urls %q", env)
 	}
-	if c.Args[0] != "--listen=:8080" || !strings.HasPrefix(c.Args[1], "--admin-password=credential-") || c.Args[2] != "--log-level=debug" || c.Env[6].ValueFrom == nil {
+	if c.Args[0] != "--listen=:8080" || !strings.HasPrefix(c.Args[1], "--admin-password=credential-") || c.Args[2] != "--log-level=debug" || c.Env[6].ValueFrom == nil ||
+		c.Args[3] != "--db-password=$(DB_PASSWORD)" || c.Args[4] != "--api-key=$API_KEY" {
 		t.Errorf("args %q env %+v", c.Args, c.Env[6])
+	}
+}
+
+// TestRedactReplacesCredentialsInCommandLines covers a credential flag's value written as the next word of the
+// list, one inside a script handed to a shell, and a bearer token in an exec probe's curl command.
+func TestRedactReplacesCredentialsInCommandLines(t *testing.T) {
+	var p kube.Pod
+	p.Metadata = kube.ObjectMeta{Name: "web-1", Namespace: "shop"}
+	p.Spec.Containers = []kube.Container{{Name: "web", Image: "nginx",
+		Command: []string{"sh", "-c", "exec app --db-password=pw-in-script-1 --api-key apikey-in-script-2 --port 8080"},
+		Args:    []string{"--token", "tok-alone-3", "--password-file", "/etc/app/pw", "--secret", "$(APP_SECRET)", "--verbose"},
+		LivenessProbe: &kube.Probe{Exec: &kube.ExecAction{Command: []string{"curl", "-fsH",
+			"Authorization: Bearer eyJhbGciOiJIUzI1NiJ9.e30.4bd8f1", "http://localhost:8080/healthz"}}},
+	}}
+	s := &Snapshot{SchemaVersion: SchemaVersion, Namespaces: []string{"shop"}, Pods: []kube.Pod{p}}
+	red, err := redactWithKey(s, []byte("k"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, _ := json.Marshal(red)
+	for _, leak := range []string{"pw-in-script-1", "apikey-in-script-2", "tok-alone-3", "eyJhbGciOiJIUzI1NiJ9"} {
+		if strings.Contains(string(b), leak) {
+			t.Errorf("redacted snapshot still contains %q: %s", leak, b)
+		}
+	}
+	c := red.Pods[0].Spec.Containers[0]
+	// What is not a credential stays: a path to one, a reference to a variable, the flags around them.
+	if c.Args[3] != "/etc/app/pw" || c.Args[5] != "$(APP_SECRET)" || c.Args[6] != "--verbose" || !strings.HasPrefix(c.Args[1], "credential-") {
+		t.Errorf("args %q", c.Args)
+	}
+	if !strings.Contains(c.Command[2], "--port 8080") || !strings.HasPrefix(c.Command[2], "exec app --db-password=credential-") {
+		t.Errorf("command %q", c.Command)
+	}
+	if got := c.LivenessProbe.Exec.Command[2]; !strings.HasPrefix(got, "Authorization: Bearer credential-") {
+		t.Errorf("probe %q", got)
 	}
 }
 

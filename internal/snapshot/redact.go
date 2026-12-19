@@ -7,6 +7,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"net/netip"
 	"regexp"
 	"slices"
 	"sort"
@@ -879,12 +880,64 @@ func (r *redactor) build() {
 
 var reIPv4 = regexp.MustCompile(`\b(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})\b`)
 
+// reIPv6 is a run of hex digits and at least two colons, which may be an IPv6 address (fd00:10:244::5); ipv6 parses
+// each to be sure, so a timestamp's 10:58:00 or a MAC address is left alone.
+var reIPv6 = regexp.MustCompile(`[0-9A-Fa-f]*:[0-9A-Fa-f]*:[0-9A-Fa-f:]*`)
+
+// ipv6 replaces the IPv6 addresses in s, as text does the IPv4 ones, in a dual-stack or IPv6 cluster: pod and node
+// addresses, and the ones events and logs quote ([fd00:10:244::5]:8080). The loopback and unspecified addresses name
+// no machine and are kept, as 127.0.0.1 and 0.0.0.0 are.
+func (r *redactor) ipv6(s string) string {
+	if !strings.Contains(s, "::") && strings.Count(s, ":") < 7 {
+		return s // an address has :: or eight groups
+	}
+	word := func(c byte) bool {
+		return c == '_' || c == '.' || c >= '0' && c <= '9' || c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z'
+	}
+	var b strings.Builder
+	last := 0
+	for _, m := range reIPv6.FindAllStringIndex(s, -1) {
+		start, end := m[0], m[1]
+		// Part of a longer word (std::string, a hash, an IPv4-mapped tail) is no address.
+		if start > 0 && word(s[start-1]) || end < len(s) && word(s[end]) {
+			continue
+		}
+		a, err := netip.ParseAddr(s[start:end])
+		if err != nil || !a.Is6() || a.Is4In6() || a.IsLoopback() || a.IsUnspecified() {
+			continue
+		}
+		key := a.String()
+		if _, ok := r.ips[key]; !ok {
+			mac := hmac.New(sha256.New, r.key)
+			mac.Write([]byte("ip6\x00" + key))
+			h := mac.Sum(nil)
+			r.ips[key] = fmt.Sprintf("fd%02x:%02x%02x:%02x%02x::%02x%02x", h[0], h[1], h[2], h[3], h[4], h[5], h[6])
+		}
+		b.WriteString(s[last:start])
+		b.WriteString(r.ips[key])
+		last = end
+	}
+	if last == 0 {
+		return s
+	}
+	b.WriteString(s[last:])
+	return b.String()
+}
+
 // What holds a credential in a pod's spec: a variable named for one, a flag named for one, and the password in a
 // connection URL (postgres://app:hunter2@db/shop).
 var (
 	reSecretName = regexp.MustCompile(`(?i)pass(?:word|wd)?|secret|token|api[_-]?key|access[_-]?key|private[_-]?key|credential`)
 	reSecretFlag = regexp.MustCompile(`(?i)^(--?[a-z0-9._-]*(?:pass(?:word|wd)?|secret|token|api[_-]?key|access[_-]?key|private[_-]?key|credential)[a-z0-9._-]*=)(.+)$`)
 	reURLSecret  = regexp.MustCompile(`(://[^/\s:@]*:)([^/\s@]+)(@)`)
+	// The same flag inside a longer line, a script under sh -c or an exec probe's command, with its value after = or
+	// a space; and a flag written alone, whose value is the next word of a command or args list.
+	reSecretFlagInLine = regexp.MustCompile(`(?i)(^|[\s"'])(--?[a-z0-9._-]*(?:pass(?:word|wd)?|secret|token|api[_-]?key|access[_-]?key|private[_-]?key|credential)[a-z0-9._-]*)(=|[ \t]+)([^\s"'$-][^\s"']*)`)
+	reSecretFlagAlone  = regexp.MustCompile(`(?i)^--?[a-z0-9._-]*(?:pass(?:word|wd)?|secret|token|api[_-]?key|access[_-]?key|private[_-]?key|credential)[a-z0-9._-]*$`)
+	// A flag that names where a credential is (a file, a variable, a Secret), not the credential: its value stays.
+	reSecretFlagNamesPlace = regexp.MustCompile(`(?i)[._-](?:file|path|dir|name|ref|env|from)$`)
+	// A bearer token written into a command: curl -H "Authorization: Bearer eyJhbGciOi...".
+	reBearer = regexp.MustCompile(`(?i)\b(bearer\s+)([A-Za-z0-9._~+/-]+=*)`)
 )
 
 // credential replaces a literal credential with a pseudonym. A final newline is kept: a value that ends with one,
@@ -958,14 +1011,50 @@ func (r *redactor) triggers(v any) any {
 	return list
 }
 
+// words redacts a command or args list: a credential flag written alone (--password) has its value in the next word.
+func (r *redactor) words(v any) any {
+	list, ok := v.([]any)
+	if !ok {
+		return r.walk(v)
+	}
+	for i := 0; i < len(list); i++ {
+		w, _ := list[i].(string)
+		list[i] = r.walk(list[i])
+		if i+1 < len(list) && reSecretFlagAlone.MatchString(w) && !reSecretFlagNamesPlace.MatchString(w) {
+			if next, ok := list[i+1].(string); ok && next != "" && !strings.HasPrefix(next, "-") && !strings.HasPrefix(next, "$") {
+				list[i+1] = r.credential(next)
+				i++
+			}
+		}
+	}
+	return list
+}
+
 func (r *redactor) text(s string) string {
 	s = reURLSecret.ReplaceAllStringFunc(s, func(m string) string {
 		sub := reURLSecret.FindStringSubmatch(m)
 		return sub[1] + r.pseudonym("credential", sub[2]) + sub[3]
 	})
-	if m := reSecretFlag.FindStringSubmatch(s); m != nil {
+	// A value that refers to a variable, $(DB_PASSWORD) or the shell's $DB_PASSWORD, is no credential, and the rules
+	// read such references (KD205, KD213), as they do in env.
+	if m := reSecretFlag.FindStringSubmatch(s); m != nil && !strings.HasPrefix(m[2], "$") {
 		return m[1] + r.credential(m[2])
 	}
+	s = reSecretFlagInLine.ReplaceAllStringFunc(s, func(m string) string {
+		sub := reSecretFlagInLine.FindStringSubmatch(m)
+		if reSecretFlagNamesPlace.MatchString(sub[2]) {
+			return m
+		}
+		return sub[1] + sub[2] + sub[3] + r.pseudonym("credential", sub[4])
+	})
+	s = reBearer.ReplaceAllStringFunc(s, func(m string) string {
+		sub := reBearer.FindStringSubmatch(m)
+		// A token, not a word: "Bearer authentication required" in an event names no secret.
+		if len(sub[2]) < 16 || !strings.ContainsAny(sub[2], "0123456789") {
+			return m
+		}
+		return sub[1] + r.pseudonym("credential", sub[2])
+	})
 	repos := make([]string, 0, len(r.images))
 	for repo := range r.images {
 		repos = append(repos, repo)
@@ -988,6 +1077,7 @@ func (r *redactor) text(s string) string {
 		}
 		return r.ips[ip]
 	})
+	s = r.ipv6(s)
 	if r.nameRe == nil {
 		return s
 	}
@@ -1067,6 +1157,10 @@ func (r *redactor) walk(v any) any {
 			}
 			if k == "env" {
 				out[k] = r.env(val)
+				continue
+			}
+			if k == "command" || k == "args" {
+				out[k] = r.words(val)
 				continue
 			}
 			if k == "triggers" {

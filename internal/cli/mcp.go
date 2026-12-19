@@ -50,6 +50,10 @@ func serveMCP(args []string, env Env) int {
 		fmt.Fprintf(env.Stderr, "kube-diagnose mcp: unexpected argument %q\n", fs.Arg(0))
 		return 2
 	}
+	if err := sf.check(); err != nil {
+		fmt.Fprintf(env.Stderr, "kube-diagnose mcp: %v\n", err)
+		return 2
+	}
 	if *kubectl != "" {
 		if fi, err := os.Stat(*kubectl); err != nil || !filepath.IsAbs(*kubectl) || fi.IsDir() {
 			fmt.Fprintf(env.Stderr, "kube-diagnose mcp: --kubectl %s is not the absolute path of a file\n", *kubectl)

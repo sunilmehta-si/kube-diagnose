@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/sunilmehta-si/kube-diagnose/internal/diagnose"
 	"github.com/sunilmehta-si/kube-diagnose/internal/kube"
@@ -110,7 +111,7 @@ func Text(w io.Writer, r diagnose.Report, st Style) error {
 			wrap(b, "   Affects: ", "            ", affects(f.Affects), st.width())
 		}
 	}
-	gaps(b, r, "\n", "Could not read")
+	gaps(b, r, "\n", "Could not read", func(s string) string { return s })
 	_, err := io.WriteString(w, b.String())
 	return err
 }
@@ -144,7 +145,11 @@ func detailLines(d string) []string {
 	}
 	for i, l := range lines {
 		if len(l) > 240 {
-			lines[i] = l[:240] + "…"
+			n := 240
+			for n > 0 && !utf8.RuneStart(l[n]) {
+				n--
+			}
+			lines[i] = l[:n] + "…"
 		}
 	}
 	return lines
@@ -191,7 +196,7 @@ func wrap(b *strings.Builder, first, rest, text string, width int) {
 	b.WriteString(prefix + line + "\n")
 }
 
-func gaps(b *strings.Builder, r diagnose.Report, lead, title string) {
+func gaps(b *strings.Builder, r diagnose.Report, lead, title string, esc func(string) string) {
 	if len(r.Gaps) == 0 {
 		return
 	}
@@ -201,7 +206,7 @@ func gaps(b *strings.Builder, r diagnose.Report, lead, title string) {
 		if g.Namespace != "" {
 			where += " in " + g.Namespace
 		}
-		fmt.Fprintf(b, "  - %s: %s\n", where, g.Error)
+		fmt.Fprintf(b, "  - %s: %s\n", where, esc(g.Error))
 	}
 }
 
@@ -215,9 +220,12 @@ func Markdown(w io.Writer, r diagnose.Report) error {
 		for j, e := range f.Evidence {
 			fmt.Fprintf(b, "%d. %s%s\n", j+1, subject(e.Object), mdEscape(e.What))
 			if d := detailLines(e.Detail); len(d) > 0 {
-				fmt.Fprintf(b, "   ```text\n   %s\n   ```\n", strings.Join(d, "\n   "))
+				text := strings.Join(d, "\n   ")
+				f := fence(text)
+				fmt.Fprintf(b, "   %stext\n   %s\n   %s\n", f, text, f)
 			}
-			fmt.Fprintf(b, "   ```sh\n   %s\n   ```\n", e.Command)
+			f := fence(e.Command)
+			fmt.Fprintf(b, "   %ssh\n   %s\n   %s\n", f, e.Command, f)
 		}
 		fmt.Fprintf(b, "\n**Fix:** %s\n", mdEscape(f.Fix))
 		if len(f.Affects) > 0 {
@@ -225,12 +233,29 @@ func Markdown(w io.Writer, r diagnose.Report) error {
 		}
 	}
 	if len(r.Gaps) > 0 {
-		gaps(b, r, "\n", "**Could not read**")
+		gaps(b, r, "\n", "**Could not read**", mdEscape)
 	}
 	_, err := io.WriteString(w, b.String())
 	return err
 }
 
+// mdEscape makes text that quotes a cluster's log lines and messages read as written in GitHub Markdown: a log line
+// with [text](url) would otherwise be a link in the issue, and *, _ and backticks would start emphasis or code.
 func mdEscape(s string) string {
-	return strings.NewReplacer("|", `\|`, "<", "&lt;", ">", "&gt;").Replace(s)
+	return strings.NewReplacer(`\`, `\\`, "`", "\\`", "*", `\*`, "_", `\_`, "[", `\[`, "]", `\]`,
+		"|", `\|`, "<", "&lt;", ">", "&gt;").Replace(s)
+}
+
+// fence is a code fence longer than any run of backticks in the text, so a log line with ``` cannot close it early.
+func fence(text string) string {
+	longest, run := 0, 0
+	for _, c := range text {
+		if c == '`' {
+			run++
+			longest = max(longest, run)
+		} else {
+			run = 0
+		}
+	}
+	return strings.Repeat("`", max(3, longest+1))
 }

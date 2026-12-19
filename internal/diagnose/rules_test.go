@@ -473,6 +473,26 @@ func TestServiceNamedTargetPortMissing(t *testing.T) {
 	}
 }
 
+// TestServiceTargetsASidecarsNamedPort: Kubernetes resolves a named targetPort in the pods' native sidecars too (init
+// containers with restartPolicy Always, as FindPort in k8s.io/endpointslice does), so a port only an auth proxy
+// sidecar declares is a port the pods have.
+func TestServiceTargetsASidecarsNamedPort(t *testing.T) {
+	s := snap()
+	p := pod("web", "")
+	p.Spec.InitContainers = []kube.Container{{Name: "auth-proxy", Image: "registry.example.com/oauth2-proxy:7", RestartPolicy: "Always",
+		Ports: []kube.ContainerPort{{Name: "proxy", ContainerPort: 4180}}}}
+	s.Pods = []kube.Pod{p}
+	s.Services = []kube.Service{service("web", map[string]string{"app": "web"}, named("proxy"))}
+	s.EndpointSlices = []kube.EndpointSlice{slice("web", 1)}
+	if r := Diagnose(s); len(r.Findings) != 0 {
+		t.Fatalf("a sidecar's named port: %+v", r.Findings)
+	}
+	// A plain init container's port is not served once the pod runs: it is still missing.
+	s.Pods[0].Spec.InitContainers[0].RestartPolicy = ""
+	s.EndpointSlices = []kube.EndpointSlice{slice("web", 0)}
+	expect(t, only(t, Diagnose(s)), "KD161", "Service shop/web", `named port "proxy"`)
+}
+
 func TestServiceNumericTargetPortNotDeclared(t *testing.T) {
 	s := snap()
 	s.Pods = []kube.Pod{pod("web", "")}
@@ -2701,6 +2721,10 @@ func TestNetworkPolicyBlocksTheAPIServer(t *testing.T) {
 	// The cluster IP, as client-go reports it.
 	s.Logs[0].Lines = []string{`Get "https://10.96.0.1:443/api?timeout=32s": dial tcp 10.96.0.1:443: i/o timeout`}
 	expect(t, only(t, Diagnose(s)), "KD267", "ReplicaSet shop/operator-rs", "API server (10.96.0.1)")
+	// EKS assigns the Service range from 10.100.0.0/16 or 172.20.0.0/16 when none is given, so the API server's
+	// cluster IP there is 10.100.0.1 or 172.20.0.1.
+	s.Logs[0].Lines = []string{`Get "https://10.100.0.1:443/api?timeout=32s": dial tcp 10.100.0.1:443: i/o timeout`}
+	expect(t, only(t, Diagnose(s)), "KD267", "ReplicaSet shop/operator-rs", "API server (10.100.0.1)")
 
 	// A rule with an ipBlock on 6443 might allow it: no claim.
 	api := port(6443)
@@ -3177,6 +3201,23 @@ func TestAppListensOnLocalhostOnly(t *testing.T) {
 	if f := only(t, Diagnose(s)); f.Rule == "KD215" {
 		t.Errorf("blamed a client setting or another port: %s", f.Cause)
 	}
+
+	// Nor is a loopback listener on another port in the command, one whose number starts with the probe's above all:
+	// a metrics address on 127.0.0.1:8080 beside an app probed on port 80.
+	s.Logs = nil
+	c.ReadinessProbe.HTTPGet.Port = port(80)
+	for _, cmd := range [][]string{{"app", "--metrics-addr=127.0.0.1:8080"}, {"app", "--listen", "127.0.0.1:9090"}} {
+		c.Command = cmd
+		s.Pods = []kube.Pod{p}
+		s.Events = []kube.Event{event("Pod", p.Metadata.Name, "Unhealthy", `Readiness probe failed: Get "http://10.244.0.9:80/": dial tcp 10.244.0.9:80: connect: connection refused`, time.Minute)}
+		if f := only(t, Diagnose(s)); f.Rule == "KD215" {
+			t.Errorf("%q: blamed a loopback listener on another port: %s", cmd, f.Cause)
+		}
+	}
+	// A bind flag with the probe's own port still shows it.
+	c.Command = []string{"app", "--listen", "127.0.0.1:80"}
+	s.Pods = []kube.Pod{p}
+	expect(t, only(t, Diagnose(s)), "KD215", "ReplicaSet shop/web-rs", "refused on port 80")
 }
 
 func TestServiceAlsoSelectsAnotherWorkloadsPods(t *testing.T) {
@@ -3503,13 +3544,25 @@ func TestContainerConnectsToLocalhostForAService(t *testing.T) {
 	s.Logs[0].Lines = []string{"Connecting to localhost:6379 (127.0.0.1:6379)", "wget: can't connect to remote host (127.0.0.1): Connection refused"}
 	expect(t, only(t, Diagnose(s)), "KD217", "ReplicaSet shop/worker-rs", "connection to localhost:6379 is refused")
 
+	// Node, where localhost resolves to ::1, prints the IPv6 address bare.
+	s.Logs[0].Lines = []string{"Error: connect ECONNREFUSED ::1:6379", "    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1611:16)"}
+	expect(t, only(t, Diagnose(s)), "KD217", "ReplicaSet shop/worker-rs", "connection to ::1:6379 is refused")
+
 	// A port one of the pod's own containers declares, or one no Service serves, is another problem.
 	c.Ports = []kube.ContainerPort{{Name: "cache", ContainerPort: 6379}}
 	s.Pods = []kube.Pod{p, redis}
 	if f := only(t, Diagnose(s)); f.Rule == "KD217" {
 		t.Errorf("the pod's own port: %s", f.Cause)
 	}
+	// So is one a sidecar declares, a native one (an init container with restartPolicy Always) as a proxy is.
 	c.Ports = nil
+	p.Spec.InitContainers = []kube.Container{{Name: "cache-proxy", Image: "registry.example.com/proxy:1", RestartPolicy: "Always",
+		Ports: []kube.ContainerPort{{Name: "cache", ContainerPort: 6379}}}}
+	s.Pods = []kube.Pod{p, redis}
+	if f := only(t, Diagnose(s)); f.Rule == "KD217" {
+		t.Errorf("a sidecar's port: %s", f.Cause)
+	}
+	p.Spec.InitContainers = nil
 	s.Pods = []kube.Pod{p, redis}
 	s.Logs[0].Lines = []string{"dial tcp 127.0.0.1:9999: connect: connection refused"}
 	if f := only(t, Diagnose(s)); f.Rule == "KD217" {

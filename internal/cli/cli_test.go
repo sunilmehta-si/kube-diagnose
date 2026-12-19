@@ -169,6 +169,9 @@ func TestUsageErrors(t *testing.T) {
 	for _, args := range [][]string{
 		{"--output", "yaml"}, {"--fail-on", "info"}, {"--snapshot", "x.json", "-n", "shop"}, {"extra"},
 		{"record", "-n", "shop"}, {"rules", "KD999"}, {"--no-such-flag"},
+		// -A would win over -n and read every namespace; a name the API cannot have would reach kubectl.
+		{"-n", "shop", "-A"}, {"-n", "Shop"}, {"-n", "shop_prod"}, {"--color", "alwyas"},
+		{"record", "-n", "shop", "-A", "-o", "x.json"}, {"mcp", "-n", "-shop"},
 	} {
 		env, _, _, _ := testEnv(broken())
 		if code := Run(args, env); code != 2 {
