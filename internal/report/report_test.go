@@ -143,3 +143,26 @@ func TestLongDetailLinesAreCutBetweenCharacters(t *testing.T) {
 		}
 	}
 }
+
+// TestMarkdownQuotesLogTextAsWritten: a cause quotes what the cluster's logs and events say, which can hold Markdown.
+// In a GitHub issue it must read as written: no link, no emphasis, no fence closed early by a log line.
+func TestMarkdownQuotesLogTextAsWritten(t *testing.T) {
+	r := sample()
+	r.Findings[0].Cause = `its log says: "see [the docs](http://example.invalid) for *.shop.example.com and *DB_PASSWORD*"`
+	r.Findings[0].Evidence[1].Detail = "```\nend of block"
+	r.Gaps[0].Error = "forbidden: <User \"x\">"
+	var b bytes.Buffer
+	if err := Markdown(&b, r); err != nil {
+		t.Fatal(err)
+	}
+	out := b.String()
+	for _, want := range []string{
+		`see \[the docs\](http://example.invalid) for \*.shop.example.com and \*DB\_PASSWORD\*`,
+		"   ````text\n   ```\n   end of block\n   ````\n",
+		"forbidden: &lt;User \"x\"&gt;",
+	} {
+		if !strings.Contains(out, want) {
+			t.Errorf("markdown lacks %q:\n%s", want, out)
+		}
+	}
+}
