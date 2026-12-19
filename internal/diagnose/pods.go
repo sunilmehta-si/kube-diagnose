@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/sunilmehta-si/kube-diagnose/internal/kube"
 	"github.com/sunilmehta-si/kube-diagnose/internal/snapshot"
@@ -2130,9 +2131,14 @@ func errorLine(lines []string) string {
 	return ""
 }
 
+// clip shortens s to at most n bytes and marks the cut, at the start of a character: a log line in another script,
+// or with an emoji, cut inside one would print as escapes and turn into invalid UTF-8 in the JSON report.
 func clip(s string, n int) string {
 	s = strings.TrimSpace(s)
 	if len(s) > n {
+		for n > 0 && !utf8.RuneStart(s[n]) {
+			n--
+		}
 		return s[:n] + "…"
 	}
 	return s

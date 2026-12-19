@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/sunilmehta-si/kube-diagnose/internal/diagnose"
 	"github.com/sunilmehta-si/kube-diagnose/internal/kube"
@@ -144,7 +145,11 @@ func detailLines(d string) []string {
 	}
 	for i, l := range lines {
 		if len(l) > 240 {
-			lines[i] = l[:240] + "…"
+			n := 240
+			for n > 0 && !utf8.RuneStart(l[n]) {
+				n--
+			}
+			lines[i] = l[:n] + "…"
 		}
 	}
 	return lines

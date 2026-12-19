@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"strings"
 	"testing"
+	"unicode/utf8"
 
 	"github.com/sunilmehta-si/kube-diagnose/internal/diagnose"
 	"github.com/sunilmehta-si/kube-diagnose/internal/kube"
@@ -128,5 +129,17 @@ func TestJSONRoundTrips(t *testing.T) {
 	}
 	if back.Findings[1].Severity != diagnose.Warning || back.Findings[0].Evidence[1].Detail == "" || !strings.Contains(b.String(), `"severity": "critical"`) {
 		t.Errorf("%s", b.String())
+	}
+}
+
+// TestLongDetailLinesAreCutBetweenCharacters: a log line longer than the report shows is cut at a character boundary.
+func TestLongDetailLinesAreCutBetweenCharacters(t *testing.T) {
+	for pad := 0; pad < 4; pad++ {
+		line := strings.Repeat("x", pad) + strings.Repeat("接続", 100)
+		for _, l := range detailLines(line) {
+			if !utf8.ValidString(l) {
+				t.Fatalf("pad %d: %q", pad, l)
+			}
+		}
 	}
 }
