@@ -283,7 +283,7 @@ func missingNamedPort(ix *index, svc kube.Service, matching, ready []kube.Pod) *
 		declared := map[string]bool{}
 		found := false
 		for _, p := range matching {
-			for _, c := range p.Spec.Containers {
+			for _, c := range servingContainers(p) {
 				for _, cp := range c.Ports {
 					if cp.Name != "" {
 						declared[fmt.Sprintf("%s (%d)", cp.Name, cp.ContainerPort)] = true
@@ -345,7 +345,7 @@ func undeclaredTargetPort(svc kube.Service, matching []kube.Pod) *Finding {
 		}
 		declared := map[int32]bool{}
 		for _, p := range matching {
-			for _, c := range p.Spec.Containers {
+			for _, c := range servingContainers(p) {
 				for _, cp := range c.Ports {
 					declared[cp.ContainerPort] = true
 				}
@@ -372,6 +372,19 @@ func undeclaredTargetPort(svc kube.Service, matching []kube.Pod) *Finding {
 				strings.Join(ports, ", "), target)}
 	}
 	return nil
+}
+
+// servingContainers are the containers of a pod that can serve a Service: its containers and its sidecars, the init
+// containers with restartPolicy Always, which run beside them. Kubernetes looks up a named targetPort in both
+// (FindPort in k8s.io/endpointslice), so a port that only a sidecar declares is a port the pods have.
+func servingContainers(p kube.Pod) []kube.Container {
+	cs := append([]kube.Container{}, p.Spec.Containers...)
+	for _, c := range p.Spec.InitContainers {
+		if c.RestartPolicy == "Always" {
+			cs = append(cs, c)
+		}
+	}
+	return cs
 }
 
 func readyEndpoints(ix *index, svc kube.Service) int {
@@ -504,7 +517,7 @@ func headlessRemap(svc kube.Service, matching []kube.Pod) *Finding {
 		switch {
 		case tp.IsName:
 			for _, p := range matching {
-				for _, c := range p.Spec.Containers {
+				for _, c := range servingContainers(p) {
 					for _, cp := range c.Ports {
 						if cp.Name == tp.Str {
 							target = cp.ContainerPort
@@ -546,7 +559,7 @@ func protocolMismatch(svc kube.Service, matching []kube.Pod) *Finding {
 		}
 		have := map[string]bool{}
 		for _, p := range matching {
-			for _, c := range p.Spec.Containers {
+			for _, c := range servingContainers(p) {
 				for _, cp := range c.Ports {
 					if (sp.TargetPort.IsName && cp.Name == sp.TargetPort.Str) || (!sp.TargetPort.IsName && cp.ContainerPort == target) {
 						have[proto(cp.Protocol)] = true
@@ -589,7 +602,7 @@ func selectsAnotherWorkload(ix *index, svc kube.Service, ready []kube.Pod) *Find
 		var sample kube.Pod
 		for _, p := range ready {
 			declares := false
-			for _, c := range p.Spec.Containers {
+			for _, c := range servingContainers(p) {
 				for _, cp := range c.Ports {
 					declares = declares || cp.ContainerPort == target
 				}

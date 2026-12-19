@@ -65,10 +65,10 @@ func localhostForService(ix *index, p kube.Pod, cs kube.ContainerStatus, lines [
 	if how != "refused" || port == 0 || !loopback(host) {
 		return nil
 	}
-	for _, c := range p.Spec.Containers {
+	for _, c := range servingContainers(p) {
 		for _, cp := range c.Ports {
 			if cp.ContainerPort == port {
-				return nil // a container of this pod is meant to serve it: its own finding says why it does not
+				return nil // a container of this pod, or a sidecar such as a database proxy, is meant to serve it: its own finding says why it does not
 			}
 		}
 	}

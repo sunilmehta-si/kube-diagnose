@@ -473,6 +473,26 @@ func TestServiceNamedTargetPortMissing(t *testing.T) {
 	}
 }
 
+// TestServiceTargetsASidecarsNamedPort: Kubernetes resolves a named targetPort in the pods' native sidecars too (init
+// containers with restartPolicy Always, as FindPort in k8s.io/endpointslice does), so a port only an auth proxy
+// sidecar declares is a port the pods have.
+func TestServiceTargetsASidecarsNamedPort(t *testing.T) {
+	s := snap()
+	p := pod("web", "")
+	p.Spec.InitContainers = []kube.Container{{Name: "auth-proxy", Image: "registry.example.com/oauth2-proxy:7", RestartPolicy: "Always",
+		Ports: []kube.ContainerPort{{Name: "proxy", ContainerPort: 4180}}}}
+	s.Pods = []kube.Pod{p}
+	s.Services = []kube.Service{service("web", map[string]string{"app": "web"}, named("proxy"))}
+	s.EndpointSlices = []kube.EndpointSlice{slice("web", 1)}
+	if r := Diagnose(s); len(r.Findings) != 0 {
+		t.Fatalf("a sidecar's named port: %+v", r.Findings)
+	}
+	// A plain init container's port is not served once the pod runs: it is still missing.
+	s.Pods[0].Spec.InitContainers[0].RestartPolicy = ""
+	s.EndpointSlices = []kube.EndpointSlice{slice("web", 0)}
+	expect(t, only(t, Diagnose(s)), "KD161", "Service shop/web", `named port "proxy"`)
+}
+
 func TestServiceNumericTargetPortNotDeclared(t *testing.T) {
 	s := snap()
 	s.Pods = []kube.Pod{pod("web", "")}
@@ -3526,7 +3546,15 @@ func TestContainerConnectsToLocalhostForAService(t *testing.T) {
 	if f := only(t, Diagnose(s)); f.Rule == "KD217" {
 		t.Errorf("the pod's own port: %s", f.Cause)
 	}
+	// So is one a sidecar declares, a native one (an init container with restartPolicy Always) as a proxy is.
 	c.Ports = nil
+	p.Spec.InitContainers = []kube.Container{{Name: "cache-proxy", Image: "registry.example.com/proxy:1", RestartPolicy: "Always",
+		Ports: []kube.ContainerPort{{Name: "cache", ContainerPort: 6379}}}}
+	s.Pods = []kube.Pod{p, redis}
+	if f := only(t, Diagnose(s)); f.Rule == "KD217" {
+		t.Errorf("a sidecar's port: %s", f.Cause)
+	}
+	p.Spec.InitContainers = nil
 	s.Pods = []kube.Pod{p, redis}
 	s.Logs[0].Lines = []string{"dial tcp 127.0.0.1:9999: connect: connection refused"}
 	if f := only(t, Diagnose(s)); f.Rule == "KD217" {
