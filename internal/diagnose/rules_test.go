@@ -3540,6 +3540,10 @@ func TestContainerConnectsToLocalhostForAService(t *testing.T) {
 	s.Logs[0].Lines = []string{"Connecting to localhost:6379 (127.0.0.1:6379)", "wget: can't connect to remote host (127.0.0.1): Connection refused"}
 	expect(t, only(t, Diagnose(s)), "KD217", "ReplicaSet shop/worker-rs", "connection to localhost:6379 is refused")
 
+	// Node, where localhost resolves to ::1, prints the IPv6 address bare.
+	s.Logs[0].Lines = []string{"Error: connect ECONNREFUSED ::1:6379", "    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1611:16)"}
+	expect(t, only(t, Diagnose(s)), "KD217", "ReplicaSet shop/worker-rs", "connection to ::1:6379 is refused")
+
 	// A port one of the pod's own containers declares, or one no Service serves, is another problem.
 	c.Ports = []kube.ContainerPort{{Name: "cache", ContainerPort: 6379}}
 	s.Pods = []kube.Pod{p, redis}

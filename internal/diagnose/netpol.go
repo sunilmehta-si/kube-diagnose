@@ -15,9 +15,9 @@ import (
 var (
 	reConnecting = regexp.MustCompile(`Connecting to ([A-Za-z0-9.-]+)(?::\d+)? \(([0-9.]+):(\d+)\)`) // busybox wget, before it times out
 	reTimedOut   = []*regexp.Regexp{
-		regexp.MustCompile(`dial tcp ([0-9.]+):(\d+): (?:i/o timeout|connect: connection timed out)`),
+		regexp.MustCompile(`dial tcp \[?([0-9a-fA-F.:]+?)\]?:(\d+): (?:i/o timeout|connect: connection timed out)`),
 		regexp.MustCompile(`(?i)failed to connect to ([A-Za-z0-9.-]+) port (\d+).*(?:timed out|Timeout was reached)`),
-		regexp.MustCompile(`ETIMEDOUT ([0-9.]+):(\d+)`),
+		regexp.MustCompile(`ETIMEDOUT ([0-9a-fA-F.:]+):(\d+)\b`),
 		regexp.MustCompile(`connection to server at "([A-Za-z0-9.-]+)"[^,]*, port (\d+) failed: (?:timeout expired|Connection timed out)`),
 	}
 	reBareTimeout = regexp.MustCompile(`(?i)download timed out|connection timed out|operation timed out`)
