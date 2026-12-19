@@ -885,6 +885,14 @@ var (
 	reSecretName = regexp.MustCompile(`(?i)pass(?:word|wd)?|secret|token|api[_-]?key|access[_-]?key|private[_-]?key|credential`)
 	reSecretFlag = regexp.MustCompile(`(?i)^(--?[a-z0-9._-]*(?:pass(?:word|wd)?|secret|token|api[_-]?key|access[_-]?key|private[_-]?key|credential)[a-z0-9._-]*=)(.+)$`)
 	reURLSecret  = regexp.MustCompile(`(://[^/\s:@]*:)([^/\s@]+)(@)`)
+	// The same flag inside a longer line, a script under sh -c or an exec probe's command, with its value after = or
+	// a space; and a flag written alone, whose value is the next word of a command or args list.
+	reSecretFlagInLine = regexp.MustCompile(`(?i)(^|[\s"'])(--?[a-z0-9._-]*(?:pass(?:word|wd)?|secret|token|api[_-]?key|access[_-]?key|private[_-]?key|credential)[a-z0-9._-]*)(=|[ \t]+)([^\s"'$-][^\s"']*)`)
+	reSecretFlagAlone  = regexp.MustCompile(`(?i)^--?[a-z0-9._-]*(?:pass(?:word|wd)?|secret|token|api[_-]?key|access[_-]?key|private[_-]?key|credential)[a-z0-9._-]*$`)
+	// A flag that names where a credential is (a file, a variable, a Secret), not the credential: its value stays.
+	reSecretFlagNamesPlace = regexp.MustCompile(`(?i)[._-](?:file|path|dir|name|ref|env|from)$`)
+	// A bearer token written into a command: curl -H "Authorization: Bearer eyJhbGciOi...".
+	reBearer = regexp.MustCompile(`(?i)\b(bearer\s+)([A-Za-z0-9._~+/-]+=*)`)
 )
 
 // credential replaces a literal credential with a pseudonym. A final newline is kept: a value that ends with one,
@@ -958,6 +966,25 @@ func (r *redactor) triggers(v any) any {
 	return list
 }
 
+// words redacts a command or args list: a credential flag written alone (--password) has its value in the next word.
+func (r *redactor) words(v any) any {
+	list, ok := v.([]any)
+	if !ok {
+		return r.walk(v)
+	}
+	for i := 0; i < len(list); i++ {
+		w, _ := list[i].(string)
+		list[i] = r.walk(list[i])
+		if i+1 < len(list) && reSecretFlagAlone.MatchString(w) && !reSecretFlagNamesPlace.MatchString(w) {
+			if next, ok := list[i+1].(string); ok && next != "" && !strings.HasPrefix(next, "-") && !strings.HasPrefix(next, "$") {
+				list[i+1] = r.credential(next)
+				i++
+			}
+		}
+	}
+	return list
+}
+
 func (r *redactor) text(s string) string {
 	s = reURLSecret.ReplaceAllStringFunc(s, func(m string) string {
 		sub := reURLSecret.FindStringSubmatch(m)
@@ -966,6 +993,21 @@ func (r *redactor) text(s string) string {
 	if m := reSecretFlag.FindStringSubmatch(s); m != nil {
 		return m[1] + r.credential(m[2])
 	}
+	s = reSecretFlagInLine.ReplaceAllStringFunc(s, func(m string) string {
+		sub := reSecretFlagInLine.FindStringSubmatch(m)
+		if reSecretFlagNamesPlace.MatchString(sub[2]) {
+			return m
+		}
+		return sub[1] + sub[2] + sub[3] + r.pseudonym("credential", sub[4])
+	})
+	s = reBearer.ReplaceAllStringFunc(s, func(m string) string {
+		sub := reBearer.FindStringSubmatch(m)
+		// A token, not a word: "Bearer authentication required" in an event names no secret.
+		if len(sub[2]) < 16 || !strings.ContainsAny(sub[2], "0123456789") {
+			return m
+		}
+		return sub[1] + r.pseudonym("credential", sub[2])
+	})
 	repos := make([]string, 0, len(r.images))
 	for repo := range r.images {
 		repos = append(repos, repo)
@@ -1067,6 +1109,10 @@ func (r *redactor) walk(v any) any {
 			}
 			if k == "env" {
 				out[k] = r.env(val)
+				continue
+			}
+			if k == "command" || k == "args" {
+				out[k] = r.words(val)
 				continue
 			}
 			if k == "triggers" {

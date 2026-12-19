@@ -552,6 +552,41 @@ func TestRedactReplacesLiteralCredentials(t *testing.T) {
 	}
 }
 
+// TestRedactReplacesCredentialsInCommandLines covers a credential flag's value written as the next word of the
+// list, one inside a script handed to a shell, and a bearer token in an exec probe's curl command.
+func TestRedactReplacesCredentialsInCommandLines(t *testing.T) {
+	var p kube.Pod
+	p.Metadata = kube.ObjectMeta{Name: "web-1", Namespace: "shop"}
+	p.Spec.Containers = []kube.Container{{Name: "web", Image: "nginx",
+		Command: []string{"sh", "-c", "exec app --db-password=pw-in-script-1 --api-key apikey-in-script-2 --port 8080"},
+		Args:    []string{"--token", "tok-alone-3", "--password-file", "/etc/app/pw", "--secret", "$(APP_SECRET)", "--verbose"},
+		LivenessProbe: &kube.Probe{Exec: &kube.ExecAction{Command: []string{"curl", "-fsH",
+			"Authorization: Bearer eyJhbGciOiJIUzI1NiJ9.e30.4bd8f1", "http://localhost:8080/healthz"}}},
+	}}
+	s := &Snapshot{SchemaVersion: SchemaVersion, Namespaces: []string{"shop"}, Pods: []kube.Pod{p}}
+	red, err := redactWithKey(s, []byte("k"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, _ := json.Marshal(red)
+	for _, leak := range []string{"pw-in-script-1", "apikey-in-script-2", "tok-alone-3", "eyJhbGciOiJIUzI1NiJ9"} {
+		if strings.Contains(string(b), leak) {
+			t.Errorf("redacted snapshot still contains %q: %s", leak, b)
+		}
+	}
+	c := red.Pods[0].Spec.Containers[0]
+	// What is not a credential stays: a path to one, a reference to a variable, the flags around them.
+	if c.Args[3] != "/etc/app/pw" || c.Args[5] != "$(APP_SECRET)" || c.Args[6] != "--verbose" || !strings.HasPrefix(c.Args[1], "credential-") {
+		t.Errorf("args %q", c.Args)
+	}
+	if !strings.Contains(c.Command[2], "--port 8080") || !strings.HasPrefix(c.Command[2], "exec app --db-password=credential-") {
+		t.Errorf("command %q", c.Command)
+	}
+	if got := c.LivenessProbe.Exec.Command[2]; !strings.HasPrefix(got, "Authorization: Bearer credential-") {
+		t.Errorf("probe %q", got)
+	}
+}
+
 // TestRedactRenamesWhatAClaimIsFilledFromAndALoadBalancerClass covers two names 0.20.0 began to read.
 func TestRedactRenamesWhatAClaimIsFilledFromAndALoadBalancerClass(t *testing.T) {
 	var claim kube.PersistentVolumeClaim
