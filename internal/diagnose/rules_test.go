@@ -2721,6 +2721,10 @@ func TestNetworkPolicyBlocksTheAPIServer(t *testing.T) {
 	// The cluster IP, as client-go reports it.
 	s.Logs[0].Lines = []string{`Get "https://10.96.0.1:443/api?timeout=32s": dial tcp 10.96.0.1:443: i/o timeout`}
 	expect(t, only(t, Diagnose(s)), "KD267", "ReplicaSet shop/operator-rs", "API server (10.96.0.1)")
+	// EKS assigns the Service range from 10.100.0.0/16 or 172.20.0.0/16 when none is given, so the API server's
+	// cluster IP there is 10.100.0.1 or 172.20.0.1.
+	s.Logs[0].Lines = []string{`Get "https://10.100.0.1:443/api?timeout=32s": dial tcp 10.100.0.1:443: i/o timeout`}
+	expect(t, only(t, Diagnose(s)), "KD267", "ReplicaSet shop/operator-rs", "API server (10.100.0.1)")
 
 	// A rule with an ipBlock on 6443 might allow it: no claim.
 	api := port(6443)

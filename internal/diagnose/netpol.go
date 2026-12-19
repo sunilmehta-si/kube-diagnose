@@ -189,7 +189,9 @@ func allowsServicePort(ix *index, ns, dir string, subject, peer map[string]strin
 }
 
 // apiServerHost reports whether a host a pod connected to is the Kubernetes API server's Service: its DNS names, or its
-// cluster IP when the snapshot holds default/kubernetes (else the first address of the usual Service range).
+// cluster IP when the snapshot holds default/kubernetes (else the first address of a usual Service range: kubeadm's
+// and kind's 10.96.0.0/12, AKS's 10.0.0.0/16, and EKS's 10.100.0.0/16 or 172.20.0.0/16, which EKS picks from when the
+// cluster is created without one).
 func apiServerHost(ix *index, host string, port int32) bool {
 	switch strings.TrimSuffix(host, ".") {
 	case "kubernetes.default", "kubernetes.default.svc", "kubernetes.default.svc.cluster.local":
@@ -200,7 +202,7 @@ func apiServerHost(ix *index, host string, port int32) bool {
 			return host == svc.Spec.ClusterIP
 		}
 	}
-	return port == 443 && (host == "10.96.0.1" || host == "10.0.0.1" || host == "172.20.0.1")
+	return port == 443 && (host == "10.96.0.1" || host == "10.0.0.1" || host == "10.100.0.1" || host == "172.20.0.1")
 }
 
 // apiServerBlocked finds a container that exits after its connection to the API server timed out while an egress
