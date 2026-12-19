@@ -990,7 +990,9 @@ func (r *redactor) text(s string) string {
 		sub := reURLSecret.FindStringSubmatch(m)
 		return sub[1] + r.pseudonym("credential", sub[2]) + sub[3]
 	})
-	if m := reSecretFlag.FindStringSubmatch(s); m != nil {
+	// A value that refers to a variable, $(DB_PASSWORD) or the shell's $DB_PASSWORD, is no credential, and the rules
+	// read such references (KD205, KD213), as they do in env.
+	if m := reSecretFlag.FindStringSubmatch(s); m != nil && !strings.HasPrefix(m[2], "$") {
 		return m[1] + r.credential(m[2])
 	}
 	s = reSecretFlagInLine.ReplaceAllStringFunc(s, func(m string) string {

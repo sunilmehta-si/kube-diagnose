@@ -513,7 +513,7 @@ func TestRedactReplacesLiteralCredentials(t *testing.T) {
 	var p kube.Pod
 	p.Metadata = kube.ObjectMeta{Name: "web-1", Namespace: "shop"}
 	p.Spec.Containers = []kube.Container{{Name: "web", Image: "nginx",
-		Args: []string{"--listen=:8080", "--admin-password=s3cr3t-admin", "--log-level=debug"},
+		Args: []string{"--listen=:8080", "--admin-password=s3cr3t-admin", "--log-level=debug", "--db-password=$(DB_PASSWORD)", "--api-key=$API_KEY"},
 		Env: []kube.EnvVar{
 			{Name: "DB_PASSWORD", Value: "hunter2\n"},
 			{Name: "API_TOKEN", Value: "tok-9f8e7d"},
@@ -547,7 +547,8 @@ func TestRedactReplacesLiteralCredentials(t *testing.T) {
 	if !strings.HasPrefix(env["DATABASE_URL"], "postgres://app:credential-") || !strings.Contains(env["DATABASE_URL"], "@db:5432/") || !strings.HasPrefix(env["REDIS_URL"], "redis://") {
 		t.Errorf("urls %q", env)
 	}
-	if c.Args[0] != "--listen=:8080" || !strings.HasPrefix(c.Args[1], "--admin-password=credential-") || c.Args[2] != "--log-level=debug" || c.Env[6].ValueFrom == nil {
+	if c.Args[0] != "--listen=:8080" || !strings.HasPrefix(c.Args[1], "--admin-password=credential-") || c.Args[2] != "--log-level=debug" || c.Env[6].ValueFrom == nil ||
+		c.Args[3] != "--db-password=$(DB_PASSWORD)" || c.Args[4] != "--api-key=$API_KEY" {
 		t.Errorf("args %q env %+v", c.Args, c.Env[6])
 	}
 }
