@@ -38,6 +38,9 @@ func CheckReadOnly(args []string) error {
 			a == "-k", strings.HasPrefix(a, "--kustomize"):
 			return fmt.Errorf("%w: flag %s", ErrNotReadOnly, a)
 		}
+		if c := blockedShorthand(a); c != 0 {
+			return fmt.Errorf("%w: flag -%c in %s", ErrNotReadOnly, c, a)
+		}
 	}
 	switch args[0] {
 	case "get", "logs", "version":
@@ -48,6 +51,25 @@ func CheckReadOnly(args []string) error {
 		}
 	}
 	return fmt.Errorf("%w: kubectl %s", ErrNotReadOnly, strings.Join(args, " "))
+}
+
+// blockedShorthand finds -w, -f or -k in a group of short flags, the way kubectl's flag parser reads one: "-Aw" is
+// -A and -w, "-f=x.yaml" and "-fx.yaml" are -f with a value. It reads the group up to the first flag that takes a
+// value, so "-nkube-system" is -n and its value, not -k.
+func blockedShorthand(a string) byte {
+	if len(a) < 2 || a[0] != '-' || a[1] == '-' {
+		return 0
+	}
+	for i := 1; i < len(a); i++ {
+		switch c := a[i]; c {
+		case 'w', 'f', 'k':
+			return c
+		case 'A', 'R', 'h', 'p': // flags without a value: the next character is another flag
+		default:
+			return 0
+		}
+	}
+	return 0
 }
 
 // Kubectl runs the kubectl binary, adding --context when one is set.
