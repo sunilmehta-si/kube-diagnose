@@ -1,5 +1,28 @@
 # Changelog
 
+## [Unreleased]
+
+### Fixed
+- The read-only allowlist refuses `-w`, `-f` and `-k` inside a group of short flags (`get pods -Aw`, `logs x -pf`,
+  `-f=x.yaml`), read the way kubectl's flag parser reads them.
+- `record --redact` and `mcp --redact`: a credential flag's value is replaced also when it is the next word of the
+  list (`--token`, `abc`) or inside a script under `sh -c`, and so is a bearer token in a command; a flag whose value
+  is a variable reference (`--db-password=$(DB_PASSWORD)`) is kept, as such env values are. IPv6 addresses are
+  replaced too, not only IPv4 ones.
+- A snapshot written over an existing file is made readable by its owner only, as a new one is.
+- KD215 no longer blames a loopback listener on another port (a metrics address on `127.0.0.1:8080` beside an app
+  probed on port 80).
+- The Service port rules (KD161, KD164, KD265, KD271) and KD217 count the ports of native sidecars, init containers
+  with `restartPolicy: Always`, where Kubernetes looks up a named `targetPort` too.
+- Failed connections with IPv6 addresses are read: Node's `ECONNREFUSED ::1:6379`, which a Node app prints when
+  localhost resolves to `::1`, was read as host `:` and port 1; Go's unreachable and timeout lines and Node's
+  `ETIMEDOUT` matched IPv4 only.
+- KD267 knows EKS's API server address, `10.100.0.1`, when the snapshot has no `default/kubernetes`.
+- Quoted log lines are cut between characters, not inside one, so the JSON report stays valid UTF-8.
+- `-o markdown` escapes what quoted log text holds (`[text](url)`, `*`, `_`, backticks), and a code fence is longer
+  than any run of backticks inside it.
+- `-n` with `-A`, a namespace name the API cannot have, and an unknown `--color` are refused with exit 2.
+
 ## [0.27.0] - 2026-12-09
 
 - The fault suite's committed run (48249288356): kube-diagnose names the root cause in its first finding, with the
