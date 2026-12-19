@@ -236,6 +236,27 @@ func TestRedactLeavesLoopbackAddresses(t *testing.T) {
 	}
 }
 
+// TestRedactReplacesIPv6Addresses: a dual-stack or IPv6 cluster's pod and node addresses are replaced as IPv4 ones
+// are, the same address by the same pseudonym, and text that only looks like one is left alone.
+func TestRedactReplacesIPv6Addresses(t *testing.T) {
+	r := &redactor{key: []byte("k"), names: map[string]string{}, images: map[string]string{}, ips: map[string]string{}}
+	r.build()
+	got := r.text("dial tcp [fd00:10:244::5]:8080: refused; peer 2001:db8:0:0:0:0:0:7 and 2001:DB8::7; FD00:10:244:0::5")
+	for _, gone := range []string{"fd00:10:244::5", "2001:db8", "2001:DB8", "FD00:10:244"} {
+		if strings.Contains(got, gone) {
+			t.Errorf("%q still in %q", gone, got)
+		}
+	}
+	a, b := r.text("fd00:10:244::5"), r.text("2001:db8::7")
+	if !strings.Contains(got, "["+a+"]:8080") || strings.Count(got, b) != 2 || strings.Count(got, a) != 2 || a == b {
+		t.Errorf("not one pseudonym per address: %q (%s, %s)", got, a, b)
+	}
+	kept := "listen [::1]:8080 and [::]:80; at 2026-12-19T10:58:00Z 10:58:00; mac aa:bb:cc:dd:ee:ff; std::string; sha256:abcd"
+	if got := r.text(kept); got != kept {
+		t.Errorf("changed %q to %q", kept, got)
+	}
+}
+
 func TestRedactRenamesEveryNamespaceOfTheCluster(t *testing.T) {
 	s := &Snapshot{SchemaVersion: SchemaVersion, Namespaces: []string{"shop"}}
 	s.NamespaceObjects = []kube.Namespace{

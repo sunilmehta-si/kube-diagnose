@@ -7,6 +7,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"net/netip"
 	"regexp"
 	"slices"
 	"sort"
@@ -879,6 +880,50 @@ func (r *redactor) build() {
 
 var reIPv4 = regexp.MustCompile(`\b(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})\b`)
 
+// reIPv6 is a run of hex digits and at least two colons, which may be an IPv6 address (fd00:10:244::5); ipv6 parses
+// each to be sure, so a timestamp's 10:58:00 or a MAC address is left alone.
+var reIPv6 = regexp.MustCompile(`[0-9A-Fa-f]*:[0-9A-Fa-f]*:[0-9A-Fa-f:]*`)
+
+// ipv6 replaces the IPv6 addresses in s, as text does the IPv4 ones, in a dual-stack or IPv6 cluster: pod and node
+// addresses, and the ones events and logs quote ([fd00:10:244::5]:8080). The loopback and unspecified addresses name
+// no machine and are kept, as 127.0.0.1 and 0.0.0.0 are.
+func (r *redactor) ipv6(s string) string {
+	if !strings.Contains(s, "::") && strings.Count(s, ":") < 7 {
+		return s // an address has :: or eight groups
+	}
+	word := func(c byte) bool {
+		return c == '_' || c == '.' || c >= '0' && c <= '9' || c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z'
+	}
+	var b strings.Builder
+	last := 0
+	for _, m := range reIPv6.FindAllStringIndex(s, -1) {
+		start, end := m[0], m[1]
+		// Part of a longer word (std::string, a hash, an IPv4-mapped tail) is no address.
+		if start > 0 && word(s[start-1]) || end < len(s) && word(s[end]) {
+			continue
+		}
+		a, err := netip.ParseAddr(s[start:end])
+		if err != nil || !a.Is6() || a.Is4In6() || a.IsLoopback() || a.IsUnspecified() {
+			continue
+		}
+		key := a.String()
+		if _, ok := r.ips[key]; !ok {
+			mac := hmac.New(sha256.New, r.key)
+			mac.Write([]byte("ip6\x00" + key))
+			h := mac.Sum(nil)
+			r.ips[key] = fmt.Sprintf("fd%02x:%02x%02x:%02x%02x::%02x%02x", h[0], h[1], h[2], h[3], h[4], h[5], h[6])
+		}
+		b.WriteString(s[last:start])
+		b.WriteString(r.ips[key])
+		last = end
+	}
+	if last == 0 {
+		return s
+	}
+	b.WriteString(s[last:])
+	return b.String()
+}
+
 // What holds a credential in a pod's spec: a variable named for one, a flag named for one, and the password in a
 // connection URL (postgres://app:hunter2@db/shop).
 var (
@@ -1032,6 +1077,7 @@ func (r *redactor) text(s string) string {
 		}
 		return r.ips[ip]
 	})
+	s = r.ipv6(s)
 	if r.nameRe == nil {
 		return s
 	}
