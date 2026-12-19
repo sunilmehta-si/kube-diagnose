@@ -180,6 +180,11 @@ func Write(path string, s *Snapshot) error {
 	if err != nil {
 		return err
 	}
+	// The mode above applies only to a new file: one that existed keeps its own, often readable by everyone.
+	if err := f.Chmod(0o600); err != nil {
+		f.Close()
+		return err
+	}
 	var w io.Writer = f
 	var gz *gzip.Writer
 	if strings.HasSuffix(path, ".gz") {
