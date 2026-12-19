@@ -108,7 +108,7 @@ var reAnyProbeFailure = regexp.MustCompile(`(?i)probe (failed|errored)`)
 var (
 	reProbeRefused = regexp.MustCompile(`connect: connection refused`)
 	// A flag that sets the address a server binds: --host 127.0.0.1, --bind=localhost, -b 127.0.0.1 and the like.
-	reBindFlag = regexp.MustCompile(`(?i)(?:^|\s)(--?(?:host|bind|bind-address|bind-addr|listen|listen-address|listen-addr|address|addr|b|H))[= ]+(127\.0\.0\.1|localhost|\[?::1\]?)(?::\d+)?(?:\s|$)`)
+	reBindFlag = regexp.MustCompile(`(?i)(?:^|\s)(--?(?:host|bind|bind-address|bind-addr|listen|listen-address|listen-addr|address|addr|b|H))[= ]+(127\.0\.0\.1|localhost|\[?::1\]?)(?::(\d+))?(?:\s|$)`)
 	// A server saying where it listens: "Listening on 127.0.0.1:8080", "Running on http://localhost:8080".
 	reLoopbackLog = regexp.MustCompile(`(?i)(?:listen|running|serving|started|bound|available)[^\n]*?(?:127\.0\.0\.1|localhost|\[::1\]):(\d+)`)
 )
@@ -123,13 +123,24 @@ var bindEnv = map[string]bool{"HOST": true, "BIND": true, "BIND_ADDR": true, "BI
 func loopbackOnly(c kube.Container, lines []string, port int32) (string, bool) {
 	ps := strconv.Itoa(int(port))
 	cmd := strings.Join(append(append([]string{}, c.Command...), c.Args...), " ")
+	// The whole port: 127.0.0.1:8080 says nothing about a probe of port 80. A metrics or admin listener on the
+	// loopback address beside the app's own is common.
 	for _, a := range []string{"127.0.0.1:" + ps, "localhost:" + ps, "[::1]:" + ps} {
-		if strings.Contains(cmd, a) {
-			return fmt.Sprintf("its command binds %s", a), true
+		for rest := cmd; ; {
+			i := strings.Index(rest, a)
+			if i < 0 {
+				break
+			}
+			if end := i + len(a); end == len(rest) || rest[end] < '0' || rest[end] > '9' {
+				return fmt.Sprintf("its command binds %s", a), true
+			}
+			rest = rest[i+len(a):]
 		}
 	}
-	if m := reBindFlag.FindStringSubmatch(cmd); m != nil {
-		return fmt.Sprintf("its command sets %s %s", m[1], m[2]), true
+	for _, m := range reBindFlag.FindAllStringSubmatch(cmd, -1) {
+		if m[3] == "" || m[3] == ps {
+			return fmt.Sprintf("its command sets %s %s", m[1], m[2]), true
+		}
 	}
 	for _, e := range c.Env {
 		v := strings.TrimSuffix(e.Value, ":"+ps)

@@ -3177,6 +3177,23 @@ func TestAppListensOnLocalhostOnly(t *testing.T) {
 	if f := only(t, Diagnose(s)); f.Rule == "KD215" {
 		t.Errorf("blamed a client setting or another port: %s", f.Cause)
 	}
+
+	// Nor is a loopback listener on another port in the command, one whose number starts with the probe's above all:
+	// a metrics address on 127.0.0.1:8080 beside an app probed on port 80.
+	s.Logs = nil
+	c.ReadinessProbe.HTTPGet.Port = port(80)
+	for _, cmd := range [][]string{{"app", "--metrics-addr=127.0.0.1:8080"}, {"app", "--listen", "127.0.0.1:9090"}} {
+		c.Command = cmd
+		s.Pods = []kube.Pod{p}
+		s.Events = []kube.Event{event("Pod", p.Metadata.Name, "Unhealthy", `Readiness probe failed: Get "http://10.244.0.9:80/": dial tcp 10.244.0.9:80: connect: connection refused`, time.Minute)}
+		if f := only(t, Diagnose(s)); f.Rule == "KD215" {
+			t.Errorf("%q: blamed a loopback listener on another port: %s", cmd, f.Cause)
+		}
+	}
+	// A bind flag with the probe's own port still shows it.
+	c.Command = []string{"app", "--listen", "127.0.0.1:80"}
+	s.Pods = []kube.Pod{p}
+	expect(t, only(t, Diagnose(s)), "KD215", "ReplicaSet shop/web-rs", "refused on port 80")
 }
 
 func TestServiceAlsoSelectsAnotherWorkloadsPods(t *testing.T) {
