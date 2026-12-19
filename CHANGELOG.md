@@ -23,6 +23,10 @@
   than any run of backticks inside it.
 - `-n` with `-A`, a namespace name the API cannot have, and an unknown `--color` are refused with exit 2.
 
+### Security
+- Built with Go 1.27.5, which fixes GO-2026-7038 (excessive memory use decoding JSON in `encoding/json`),
+  reachable from reading a snapshot.
+
 ## [0.27.0] - 2026-12-09
 
 - The fault suite's committed run (48249288356): kube-diagnose names the root cause in its first finding, with the
