@@ -1742,6 +1742,15 @@ func TestNetworkPolicyBlocksAServiceConnection(t *testing.T) {
 		t.Errorf("fix: %s", f.Fix)
 	}
 
+	// Python's requests, a connect timeout by Service name; a read timeout reached the server and says nothing.
+	s.Logs[0].Lines = []string{`requests.exceptions.ConnectTimeout: HTTPConnectionPool(host='db', port=5432): Max retries exceeded with url: / (Caused by ConnectTimeoutError(<urllib3.connection.HTTPConnection object at 0x7f3a>, 'Connection to db timed out. (connect timeout=5)'))`}
+	expect(t, only(t, Diagnose(s)), "KD127", "Deployment shop/web", "NetworkPolicy db-from-api allows no ingress traffic", "requests.exceptions.ConnectTimeout")
+	s.Logs[0].Lines = []string{`requests.exceptions.ReadTimeout: HTTPConnectionPool(host='db', port=5432): Read timed out. (read timeout=5)`}
+	if f := only(t, Diagnose(s)); f.Rule == "KD127" {
+		t.Errorf("a read timeout: %s", f.Cause)
+	}
+	s.Logs[0].Lines = []string{`error: dial tcp 10.96.40.12:5432: i/o timeout`}
+
 	// A rule that allows the client by label, by named port, lifts the block.
 	s.NetworkPolicies[0].Spec.Ingress[0].From[0].PodSelector.MatchLabels["app"] = "web"
 	pg := kube.IntOrString{Str: "pg", IsName: true}

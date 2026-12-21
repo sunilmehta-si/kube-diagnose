@@ -19,6 +19,8 @@ var (
 		regexp.MustCompile(`(?i)failed to connect to ([A-Za-z0-9.-]+) port (\d+).*(?:timed out|Timeout was reached)`),
 		regexp.MustCompile(`ETIMEDOUT ([0-9a-fA-F.:]+):(\d+)\b`),
 		regexp.MustCompile(`connection to server at "([A-Za-z0-9.-]+)"[^,]*, port (\d+) failed: (?:timeout expired|Connection timed out)`),
+		// Python's requests and urllib3: a connect timeout, not a read timeout (which means the server was reached).
+		regexp.MustCompile(`HTTPS?ConnectionPool\(host='([A-Za-z0-9.:-]+)', port=(\d+)\).*(?:ConnectTimeoutError|Connection to \S+ timed out)`),
 	}
 	reBareTimeout = regexp.MustCompile(`(?i)download timed out|connection timed out|operation timed out`)
 )
