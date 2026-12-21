@@ -539,6 +539,20 @@ type Mount struct {
 	Rel string
 }
 
+// InVolume is the path's place inside the volume: the mount's subPath, then the path below the mount point. A
+// ConfigMap mounted with subPath run.sh at /scripts/run.sh holds the file as key run.sh, though Rel is empty.
+func (m Mount) InVolume() string {
+	if m.SubPath == "" {
+		return m.Rel
+	}
+	return strings.TrimSuffix(strings.TrimSuffix(m.SubPath, "/")+"/"+m.Rel, "/")
+}
+
+// Key is the first part of the path inside the volume: the key of a ConfigMap or Secret, or the item's path.
+func (m Mount) Key() string {
+	return strings.SplitN(m.InVolume(), "/", 2)[0]
+}
+
 // MountAt finds the volume mount of the named container that holds path: the one with the longest mount path that
 // is the path or one of its parent directories.
 func (p Pod) MountAt(container, path string) (Mount, bool) {

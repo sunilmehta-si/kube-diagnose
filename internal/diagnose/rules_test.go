@@ -3780,6 +3780,17 @@ func TestCommandsInterpreterIsNotInTheImage(t *testing.T) {
 		t.Errorf("fix %q", f.Fix)
 	}
 
+	// The script mounted on its own with subPath: Rel is empty, the key is the subPath.
+	c.VolumeMounts = []kube.VolumeMount{{Name: "scripts", MountPath: "/scripts/run.sh", SubPath: "run.sh"}}
+	s.Pods = []kube.Pod{p}
+	f = only(t, Diagnose(s))
+	expect(t, f, "KD222", "ReplicaSet shop/web-rs", "(key run.sh of ConfigMap scripts)")
+	if !strings.Contains(f.Fix, "Read the first line of run.sh in ConfigMap scripts") {
+		t.Errorf("fix %q", f.Fix)
+	}
+	c.VolumeMounts = []kube.VolumeMount{{Name: "scripts", MountPath: "/scripts"}}
+	s.Pods = []kube.Pod{p}
+
 	// The key is not in the ConfigMap: the file itself is missing, which is KD230's.
 	s.ConfigMaps = []kube.KeySet{keys("shop", "scripts", "start.sh")}
 	if f := only(t, Diagnose(s)); f.Rule == "KD222" {
