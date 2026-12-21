@@ -105,7 +105,7 @@ func policyVerdict(ix *index, ns, dir string, subject, peer map[string]string, p
 			peerOK := peerAllowed(ix, ns, peers, peer, peerIP)
 			portOK := len(r.Ports) == 0
 			for _, pp := range r.Ports {
-				if pp.Port == nil || (!pp.Port.IsName && pp.Port.Int == port) || (pp.Port.IsName && pp.Port.Str == portName && portName != "") {
+				if pp.Admits(port, portName) {
 					portOK = true
 				}
 			}
@@ -179,7 +179,7 @@ func allowsServicePort(ix *index, ns, dir string, subject, peer map[string]strin
 				continue
 			}
 			for _, pp := range r.Ports {
-				if pp.Port != nil && !pp.Port.IsName && pp.Port.Int == servicePort {
+				if pp.Port != nil && !pp.Port.IsName && pp.Admits(servicePort, "") {
 					return np.Metadata.Name, true
 				}
 			}
@@ -231,7 +231,7 @@ func apiServerBlocked(ix *index, p kube.Pod, cs kube.ContainerStatus, lines []st
 			}
 			ports := len(rule.Ports) == 0
 			for _, pp := range rule.Ports {
-				if pp.Port == nil || (!pp.Port.IsName && (pp.Port.Int == 443 || pp.Port.Int == 6443)) {
+				if pp.Admits(443, "") || pp.Admits(6443, "") {
 					ports = true
 				}
 			}
@@ -607,7 +607,7 @@ func blockedByNamespaceSelector(ix *index, p kube.Pod, cs kube.ContainerStatus, 
 			}
 			portOK := len(d.rule.Ports) == 0
 			for _, pp := range d.rule.Ports {
-				portOK = portOK || pp.Port == nil || (!pp.Port.IsName && pp.Port.Int == port) || (pp.Port.IsName && pp.Port.Str == portName && portName != "")
+				portOK = portOK || pp.Admits(port, portName)
 			}
 			if !portOK {
 				continue

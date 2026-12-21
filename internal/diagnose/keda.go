@@ -1161,7 +1161,7 @@ func triggerSourceBehindPolicy(k *scaled) *Finding {
 			for _, r := range np.Spec.Ingress {
 				portOK := len(r.Ports) == 0
 				for _, pp := range r.Ports {
-					if pp.Port == nil || (!pp.Port.IsName && pp.Port.Int == port) || (pp.Port.IsName && pp.Port.Str == portName && portName != "") {
+					if pp.Admits(port, portName) {
 						portOK = true
 					}
 				}

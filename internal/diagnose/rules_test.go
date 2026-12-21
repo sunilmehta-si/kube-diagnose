@@ -1419,6 +1419,14 @@ func TestNetworkPolicyBlocksDNS(t *testing.T) {
 		t.Errorf("DNS is allowed: %s", f.Cause)
 	}
 
+	// A range of ports that holds 53 lets DNS out as well.
+	low, high := kube.IntOrString{Int: 1}, int32(1024)
+	s.NetworkPolicies[0].Spec.Egress[1].Ports = []kube.NetworkPolicyPort{{Port: &low, EndPort: &high}}
+	if f := Diagnose(s).Findings[0]; f.Rule == "KD123" {
+		t.Errorf("DNS is allowed by the range 1-1024: %s", f.Cause)
+	}
+	s.NetworkPolicies[0].Spec.Egress[1].Ports = []kube.NetworkPolicyPort{{Port: &dns}}
+
 	// Port 53 allowed to the DNS pods by podSelector alone: that names pods of shop, not kube-system's.
 	s.NetworkPolicies[0].Spec.Egress[1].To = []kube.NetworkPolicyPeer{{PodSelector: &kube.LabelSelector{MatchLabels: map[string]string{"k8s-app": "kube-dns"}}}}
 	f = Diagnose(s).Findings[0]
@@ -1731,6 +1739,15 @@ func TestNetworkPolicyBlocksAServiceConnection(t *testing.T) {
 	if f := only(t, Diagnose(s)); f.Rule == "KD127" {
 		t.Errorf("the policy allows the client: %s", f.Cause)
 	}
+
+	// A port range (endPort) that holds the pods' port lifts the block too.
+	from, to := kube.IntOrString{Int: 5000}, int32(5999)
+	s.NetworkPolicies[0].Spec.Ingress[0].Ports = []kube.NetworkPolicyPort{{Port: &from, EndPort: &to}}
+	if f := only(t, Diagnose(s)); f.Rule == "KD127" {
+		t.Errorf("the range 5000-5999 allows port 5432: %s", f.Cause)
+	}
+	to = 5431
+	expect(t, only(t, Diagnose(s)), "KD127", "Deployment shop/web", "NetworkPolicy db-from-api allows no ingress traffic")
 
 	// A peer chosen by namespace selector may be this namespace: the rule claims only what it can prove.
 	s.NetworkPolicies[0].Spec.Ingress[0].From = []kube.NetworkPolicyPeer{{NamespaceSelector: &kube.LabelSelector{}}}

@@ -107,7 +107,7 @@ func dnsBlockedBy(ix *index, p kube.Pod) (*kube.NetworkPolicy, *kube.NetworkPoli
 		for r, rule := range np.Spec.Egress {
 			dns := len(rule.Ports) == 0
 			for _, port := range rule.Ports {
-				if port.Port == nil || (!port.Port.IsName && port.Port.Int == 53) || (port.Port.IsName && strings.HasPrefix(port.Port.Str, "dns")) {
+				if port.Admits(53, "") || (port.Port.IsName && strings.HasPrefix(port.Port.Str, "dns")) {
 					dns = true
 				}
 			}

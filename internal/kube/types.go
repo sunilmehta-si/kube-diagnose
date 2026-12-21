@@ -1154,6 +1154,20 @@ type NetworkPolicyPort struct {
 	EndPort *int32 `json:"endPort,omitempty"`
 }
 
+// Admits reports whether the entry lets traffic through to a pod's port: no port means every port, a name is the
+// container port of that name, and a number with endPort is the start of a range.
+func (p NetworkPolicyPort) Admits(port int32, name string) bool {
+	switch {
+	case p.Port == nil:
+		return true
+	case p.Port.IsName:
+		return name != "" && p.Port.Str == name
+	case p.EndPort != nil:
+		return port >= p.Port.Int && port <= *p.EndPort
+	}
+	return p.Port.Int == port
+}
+
 type NetworkPolicyRule struct {
 	From  []NetworkPolicyPeer `json:"from,omitempty"`
 	To    []NetworkPolicyPeer `json:"to,omitempty"`

@@ -306,7 +306,7 @@ func externalEgressBlocked(ix *index, p kube.Pod) string {
 		for _, r := range np.Spec.Egress {
 			portOK := len(r.Ports) == 0
 			for _, pp := range r.Ports {
-				portOK = portOK || pp.Port == nil || (!pp.Port.IsName && pp.Port.Int == 443)
+				portOK = portOK || pp.Admits(443, "")
 			}
 			peerOK := len(r.To) == 0
 			for _, pe := range r.To {
