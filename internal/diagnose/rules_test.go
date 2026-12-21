@@ -3256,6 +3256,14 @@ func TestAppListensOnLocalhostOnly(t *testing.T) {
 			t.Errorf("%q: blamed a loopback listener on another port: %s", cmd, f.Cause)
 		}
 	}
+	// A URL the command connects to is not where it listens: a wait loop that curls the app, or a proxy's upstream.
+	for _, cmd := range [][]string{{"sh", "-c", "app & until curl -fs http://localhost:80/healthz; do sleep 1; done; wait"}, {"proxy", "--upstream=http://127.0.0.1:80"}} {
+		c.Command = cmd
+		s.Pods = []kube.Pod{p}
+		if f := only(t, Diagnose(s)); f.Rule == "KD215" {
+			t.Errorf("%q: blamed a URL it connects to: %s", cmd, f.Cause)
+		}
+	}
 	// A bind flag with the probe's own port still shows it.
 	c.Command = []string{"app", "--listen", "127.0.0.1:80"}
 	s.Pods = []kube.Pod{p}
