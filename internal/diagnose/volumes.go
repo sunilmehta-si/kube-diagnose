@@ -235,7 +235,7 @@ func volumeFileProblem(p kube.Pod, container string, m kube.Mount, cause string,
 // fileMode is the mode the kubelet gives a file of a ConfigMap, Secret or projected volume: the item's mode, else
 // the volume's defaultMode, else 0644.
 func fileMode(m kube.Mount) (int32, string, bool) {
-	first := strings.SplitN(m.Rel, "/", 2)[0]
+	first := m.Key()
 	var items []kube.KeyToPath
 	var def *int32
 	switch v := m.Volume; {
