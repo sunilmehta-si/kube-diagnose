@@ -1427,6 +1427,16 @@ func TestNetworkPolicyBlocksDNS(t *testing.T) {
 	}
 	s.NetworkPolicies[0].Spec.Egress[1].Ports = []kube.NetworkPolicyPort{{Port: &dns}}
 
+	// Port 53 over TCP alone: lookups go over UDP and do not get out. With UDP beside it, they do.
+	s.NetworkPolicies[0].Spec.Egress[1].Ports = []kube.NetworkPolicyPort{{Protocol: "TCP", Port: &dns}}
+	f = Diagnose(s).Findings[0]
+	expect(t, f, "KD123", "Deployment shop/web", "cannot resolve db", "allows port 53 over TCP only, while lookups go over UDP")
+	s.NetworkPolicies[0].Spec.Egress[1].Ports = append(s.NetworkPolicies[0].Spec.Egress[1].Ports, kube.NetworkPolicyPort{Protocol: "UDP", Port: &dns})
+	if f := Diagnose(s).Findings[0]; f.Rule == "KD123" {
+		t.Errorf("UDP 53 is allowed: %s", f.Cause)
+	}
+	s.NetworkPolicies[0].Spec.Egress[1].Ports = []kube.NetworkPolicyPort{{Port: &dns}}
+
 	// Port 53 allowed to the DNS pods by podSelector alone: that names pods of shop, not kube-system's.
 	s.NetworkPolicies[0].Spec.Egress[1].To = []kube.NetworkPolicyPeer{{PodSelector: &kube.LabelSelector{MatchLabels: map[string]string{"k8s-app": "kube-dns"}}}}
 	f = Diagnose(s).Findings[0]
@@ -1747,6 +1757,9 @@ func TestNetworkPolicyBlocksAServiceConnection(t *testing.T) {
 		t.Errorf("the range 5000-5999 allows port 5432: %s", f.Cause)
 	}
 	to = 5431
+	expect(t, only(t, Diagnose(s)), "KD127", "Deployment shop/web", "NetworkPolicy db-from-api allows no ingress traffic")
+	// The port over UDP alone does not let a TCP connection in.
+	s.NetworkPolicies[0].Spec.Ingress[0].Ports = []kube.NetworkPolicyPort{{Protocol: "UDP", Port: &pg}}
 	expect(t, only(t, Diagnose(s)), "KD127", "Deployment shop/web", "NetworkPolicy db-from-api allows no ingress traffic")
 
 	// A peer chosen by namespace selector may be this namespace: the rule claims only what it can prove.

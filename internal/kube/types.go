@@ -1149,14 +1149,26 @@ type IPBlock struct {
 }
 
 type NetworkPolicyPort struct {
-	Port *IntOrString `json:"port,omitempty"`
+	// Protocol is TCP, UDP or SCTP: the entry allows that protocol only. The API server fills in TCP when a policy
+	// gives none, so it is empty only in a snapshot recorded before kube-diagnose kept it; then it is not known.
+	Protocol string       `json:"protocol,omitempty"`
+	Port     *IntOrString `json:"port,omitempty"`
 	// EndPort makes a numbered port the start of a range that ends here.
 	EndPort *int32 `json:"endPort,omitempty"`
 }
 
-// Admits reports whether the entry lets traffic through to a pod's port: no port means every port, a name is the
-// container port of that name, and a number with endPort is the start of a range.
+// Admits reports whether the entry lets a TCP connection through to a pod's port: no port means every port, a name
+// is the container port of that name, and a number with endPort is the start of a range.
 func (p NetworkPolicyPort) Admits(port int32, name string) bool {
+	return p.AdmitsProtocol("TCP", port, name)
+}
+
+// AdmitsProtocol is Admits for traffic of the given protocol. An entry whose protocol is not known (an older
+// snapshot) is taken to admit any, so that no block is claimed that may not be there.
+func (p NetworkPolicyPort) AdmitsProtocol(protocol string, port int32, name string) bool {
+	if p.Protocol != "" && p.Protocol != protocol {
+		return false
+	}
 	switch {
 	case p.Port == nil:
 		return true
