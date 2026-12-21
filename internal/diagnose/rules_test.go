@@ -1467,6 +1467,9 @@ func TestCrashOnARefusedServiceWithNoPods(t *testing.T) {
 	s.Logs[0].Lines = []string{`psql: error: connection to server at "db" (10.96.12.7), port 5432 failed: Connection refused`}
 	expect(t, Diagnose(s).Findings[0], "KD124", "Deployment shop/web", "Service db refuses its connection")
 
+	s.Logs[0].Lines = []string{`requests.exceptions.ConnectionError: HTTPConnectionPool(host='db', port=5432): Max retries exceeded with url: / (Caused by NewConnectionError('<urllib3.connection.HTTPConnection object at 0x7f>: Failed to establish a new connection: [Errno 111] Connection refused'))`}
+	expect(t, Diagnose(s).Findings[0], "KD124", "Deployment shop/web", "Service db refuses its connection")
+
 	// A Service with a ready pod whose readiness probe reaches the port refuses for another reason: the crash rule
 	// quotes the log.
 	q := pod("db-1", "")

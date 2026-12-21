@@ -173,14 +173,15 @@ func dnsBlocked(ix *index, p kube.Pod, cs kube.ContainerStatus, lines []string, 
 		"dnsblocked|"+np.Metadata.Name, fmt.Sprintf("Add an egress rule to %s (or another policy selecting these pods) that allows UDP and TCP port 53 to the cluster DNS (namespace kube-system, k8s-app: kube-dns).", np.Metadata.Name), ev...)
 }
 
-// reRefused matches a refused connection and captures the host or IP it went to: busybox wget, curl, Go, Node and
-// libpq.
+// reRefused matches a refused connection and captures the host or IP it went to: busybox wget, curl, Go, Node, libpq
+// and Python's requests.
 var reRefused = []*regexp.Regexp{
 	regexp.MustCompile(`can't connect to remote host \(([0-9.]+)\): Connection refused`),
 	regexp.MustCompile(`(?i)failed to connect to ([A-Za-z0-9.-]+) port \d+.*(?:Connection refused|Couldn't connect to server)`),
 	regexp.MustCompile(`dial tcp ([0-9.]+):\d+: connect: connection refused`),
 	regexp.MustCompile(`ECONNREFUSED ([0-9.]+):\d+`),
 	regexp.MustCompile(`connection to server at "([A-Za-z0-9.-]+)".*Connection refused`),
+	regexp.MustCompile(`HTTPS?ConnectionPool\(host='([A-Za-z0-9.-]+)', port=\d+\).*\[Errno 111\] Connection refused`),
 }
 
 // refusedService finds, in a container's log, a refused connection to a Service of the pod's namespace, by name or
