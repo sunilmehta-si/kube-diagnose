@@ -99,17 +99,22 @@ func (s *scopeFlags) register(fs *flag.FlagSet) {
 	fs.BoolVar(&s.allNamespaces, "A", false, "shorthand for --all-namespaces")
 	fs.StringVar(&s.context, "context", "", "kubectl context (default: the current context)")
 	fs.IntVar(&s.logLines, "log-lines", 20, "lines of log to read from each crashed container")
-	fs.IntVar(&s.maxLogs, "max-logs", 40, "most containers to read logs from")
+	fs.IntVar(&s.maxLogs, "max-logs", 40, "most containers to read logs from (0 reads none)")
 }
 
 // check refuses scope flags that kubectl would read otherwise than meant: -n with -A, where -A wins and every
-// namespace is read, and a namespace the API cannot have, which kubectl would be asked for and fail on.
+// namespace is read, a namespace the API cannot have, which kubectl would be asked for and fail on, and a count of
+// log lines or logs below what it can mean (kubectl logs --tail=-1 reads the whole log).
 func (s *scopeFlags) check() error {
 	switch {
 	case s.namespace != "" && s.allNamespaces:
 		return fmt.Errorf("give -n or -A, not both")
 	case s.namespace != "" && !validNamespace.MatchString(s.namespace):
 		return fmt.Errorf("-n %q is not a namespace name", s.namespace)
+	case s.logLines < 1:
+		return fmt.Errorf("--log-lines must be at least 1, not %d", s.logLines)
+	case s.maxLogs < 0:
+		return fmt.Errorf("--max-logs must be 0 or more, not %d", s.maxLogs)
 	}
 	return nil
 }
@@ -125,6 +130,10 @@ func (s *scopeFlags) collect(ctx context.Context, env Env) (*snapshot.Snapshot, 
 	defer cancel()
 	r := env.Kubectl(s.context)
 	ns := s.namespace
+	maxLogs := s.maxLogs
+	if maxLogs == 0 {
+		maxLogs = -1 // none; the collector reads its default for 0
+	}
 	if ns == "" && !s.allNamespaces {
 		out, err := r.Run(ctx, strings.Fields(collect.CurrentNamespace)...)
 		ns = strings.TrimSpace(string(out))
@@ -133,7 +142,7 @@ func (s *scopeFlags) collect(ctx context.Context, env Env) (*snapshot.Snapshot, 
 		}
 	}
 	return collect.Collect(ctx, r, collect.Options{Namespace: ns, AllNamespaces: s.allNamespaces, Context: s.context,
-		LogLines: s.logLines, MaxLogs: s.maxLogs, Tool: "kube-diagnose " + version, Now: env.Now})
+		LogLines: s.logLines, MaxLogs: maxLogs, Tool: "kube-diagnose " + version, Now: env.Now})
 }
 
 func newFlagSet(name string, env Env, extra string) *flag.FlagSet {

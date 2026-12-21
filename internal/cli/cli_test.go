@@ -172,6 +172,8 @@ func TestUsageErrors(t *testing.T) {
 		// -A would win over -n and read every namespace; a name the API cannot have would reach kubectl.
 		{"-n", "shop", "-A"}, {"-n", "Shop"}, {"-n", "shop_prod"}, {"--color", "alwyas"},
 		{"record", "-n", "shop", "-A", "-o", "x.json"}, {"mcp", "-n", "-shop"},
+		// kubectl logs --tail=-1 reads the whole log, and a negative cap means nothing.
+		{"--log-lines", "0"}, {"--log-lines", "-1"}, {"--max-logs", "-1"}, {"record", "--log-lines", "-5", "-o", "x.json"},
 	} {
 		env, _, _, _ := testEnv(broken())
 		if code := Run(args, env); code != 2 {
@@ -367,5 +369,35 @@ func TestIgnoreRules(t *testing.T) {
 	env, _, errb, _ = testEnv(broken())
 	if code := Run([]string{"-n", "shop", "--ignore", "KD999"}, env); code != 2 || !strings.Contains(errb.String(), "no rule KD999") {
 		t.Errorf("unknown rule: exit %d, %s", code, errb)
+	}
+}
+
+// TestMaxLogsZeroReadsNoLogs: --max-logs 0 reads no log at all, rather than falling back to the default of 40.
+func TestMaxLogsZeroReadsNoLogs(t *testing.T) {
+	crashed := strings.Replace(brokenPods, `"restartCount":0,
+   "state":{"waiting":{"reason":"ImagePullBackOff","message":"Back-off pulling image"}}`, `"restartCount":3,
+   "state":{"waiting":{"reason":"CrashLoopBackOff"}},"lastState":{"terminated":{"exitCode":1,"reason":"Error"}}`, 1)
+	if crashed == brokenPods {
+		t.Fatal("pod not rewritten")
+	}
+	read := func(args ...string) (logs int) {
+		a := broken()
+		a["get pods"] = crashed
+		env, _, _, calls := testEnv(a)
+		if code := Run(args, env); code != 0 {
+			t.Fatalf("%v: exit %d", args, code)
+		}
+		for _, c := range *calls {
+			if c[1] == "logs" {
+				logs++
+			}
+		}
+		return logs
+	}
+	if n := read("-n", "shop"); n == 0 {
+		t.Fatal("the crashed container's log is read by default")
+	}
+	if n := read("-n", "shop", "--max-logs", "0"); n != 0 {
+		t.Errorf("--max-logs 0 read %d logs", n)
 	}
 }
