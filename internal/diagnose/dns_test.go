@@ -31,6 +31,10 @@ func TestUnresolvedHost(t *testing.T) {
 		`%3|1764999601.123|FAIL|rdkafka#producer-1| [thrd:kafka:9092/bootstrap]: kafka:9092/bootstrap: Failed to resolve 'kafka:9092': Name or service not known`: "kafka",
 		`Couldn't resolve server kafka:9092 from bootstrap.servers as DNS resolution failed for kafka`:                                                            "kafka",
 		`System.Net.Sockets.SocketException (00000001, 11): Name or service not known (db:5432)`:                                                                  "db",
+		`requests.exceptions.ConnectionError: HTTPConnectionPool(host='orders', port=8080): Max retries exceeded with url: / (Caused by NewConnectionError('<urllib3.connection.HTTPConnection object at 0x7f>: Failed to establish a new connection: [Errno -2] Name or service not known'))`: "orders",
+		`aiohttp.client_exceptions.ClientConnectorError: Cannot connect to host payments:8000 ssl:default [Name or service not known]`:                                                                                                                                                         "payments",
+		`PHP Warning:  mysqli::__construct(): php_network_getaddresses: getaddrinfo for mysql failed: Name or service not known in /var/www/html/db.php on line 3`:                                                                                                                             "mysql",
+		`aiohttp.client_exceptions.ClientConnectorError: Cannot connect to host payments:8000 ssl:default [Connection refused]`:                                                                                                                                                                "",
 		"connection refused": "",
 	} {
 		if got, _ := unresolvedHost([]string{line}); got != want {

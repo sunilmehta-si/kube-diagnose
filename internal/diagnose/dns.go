@@ -10,7 +10,7 @@ import (
 )
 
 // reUnresolved matches the ways common clients report a host name that DNS does not know, capturing the name:
-// busybox wget, curl, Go's resolver, glibc-based clients via Python, Node, Java and libpq.
+// busybox wget, curl, Go's resolver, glibc-based clients via Python, Node, Java, PHP and libpq.
 var reUnresolved = []*regexp.Regexp{
 	regexp.MustCompile(`bad address '([A-Za-z0-9.-]+)`),
 	regexp.MustCompile(`(?i)could not resolve host:? ['"]?([A-Za-z0-9.-]+)`),
@@ -32,6 +32,10 @@ var reUnresolved = []*regexp.Regexp{
 	regexp.MustCompile(`Error -[23] connecting to ([A-Za-z0-9.-]+):\d+\. (?:Name or service not known|Temporary failure in name resolution)`),
 	regexp.MustCompile(`DNS resolution failed for ([A-Za-z0-9.-]+)`),
 	regexp.MustCompile(`(?:Name or service not known|No such host is known) \(([A-Za-z0-9.-]+):\d+\)`),
+	// urllib3 1.x names the host in the pool and the failure in the cause; aiohttp; PHP.
+	regexp.MustCompile(`HTTPS?ConnectionPool\(host='([A-Za-z0-9.-]+)', port=\d+\).*\[Errno -[235]\] (?:Name or service not known|Temporary failure in name resolution|No address associated with hostname)`),
+	regexp.MustCompile(`Cannot connect to host ([A-Za-z0-9.-]+):\d+ ssl:\S+ \[(?:Name or service not known|Temporary failure in name resolution|Domain name not found|No address associated with hostname)\]`),
+	regexp.MustCompile(`getaddrinfo for ([A-Za-z0-9.-]+) failed: (?:Name or service not known|Temporary failure in name resolution|Name does not resolve)`),
 }
 
 // unresolvedHost returns the host name the newest log line failed to resolve, and that line.
