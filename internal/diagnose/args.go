@@ -95,7 +95,7 @@ func interpreterMissing(ix *index, p kube.Pod, cs kube.ContainerStatus, lines []
 		if kind != "" && name != "" {
 			src = kind + " " + name
 		}
-		key := strings.SplitN(m.Rel, "/", 2)[0]
+		key := m.Key()
 		return newProblem(p, cs.Name, "KD222", "Command's interpreter is not in the image", Critical,
 			fmt.Sprintf("container %s cannot run %s, though the file is there (key %s of %s): the kernel reports \"no such file or directory\" for the interpreter named on the script's first line (#!), which image %s does not have; its log says: %q",
 				cs.Name, path, key, src, imageOf(p, cs), line),

@@ -10,7 +10,7 @@ import (
 )
 
 // reUnresolved matches the ways common clients report a host name that DNS does not know, capturing the name:
-// busybox wget, curl, Go's resolver, glibc-based clients via Python, Node, Java and libpq.
+// busybox wget, curl, Go's resolver, glibc-based clients via Python, Node, Java, PHP and libpq.
 var reUnresolved = []*regexp.Regexp{
 	regexp.MustCompile(`bad address '([A-Za-z0-9.-]+)`),
 	regexp.MustCompile(`(?i)could not resolve host:? ['"]?([A-Za-z0-9.-]+)`),
@@ -32,6 +32,10 @@ var reUnresolved = []*regexp.Regexp{
 	regexp.MustCompile(`Error -[23] connecting to ([A-Za-z0-9.-]+):\d+\. (?:Name or service not known|Temporary failure in name resolution)`),
 	regexp.MustCompile(`DNS resolution failed for ([A-Za-z0-9.-]+)`),
 	regexp.MustCompile(`(?:Name or service not known|No such host is known) \(([A-Za-z0-9.-]+):\d+\)`),
+	// urllib3 1.x names the host in the pool and the failure in the cause; aiohttp; PHP.
+	regexp.MustCompile(`HTTPS?ConnectionPool\(host='([A-Za-z0-9.-]+)', port=\d+\).*\[Errno -[235]\] (?:Name or service not known|Temporary failure in name resolution|No address associated with hostname)`),
+	regexp.MustCompile(`Cannot connect to host ([A-Za-z0-9.-]+):\d+ ssl:\S+ \[(?:Name or service not known|Temporary failure in name resolution|Domain name not found|No address associated with hostname)\]`),
+	regexp.MustCompile(`getaddrinfo for ([A-Za-z0-9.-]+) failed: (?:Name or service not known|Temporary failure in name resolution|Name does not resolve)`),
 }
 
 // unresolvedHost returns the host name the newest log line failed to resolve, and that line.
@@ -92,11 +96,12 @@ func (ix *index) missingService(podNS string, lines []string) (svcNS, svc, line 
 }
 
 // dnsBlockedBy returns the egress NetworkPolicy that leaves a pod no way to reach DNS: the pod is selected by
-// egress policies and none of their rules allows port 53 (a rule without ports allows every port to its peers).
-// It returns nil when the pod's egress is not restricted or DNS is allowed.
-func dnsBlockedBy(ix *index, p kube.Pod) (*kube.NetworkPolicy, *kube.NetworkPolicyPeer) {
+// egress policies and none of their rules allows UDP port 53 (a rule without ports allows every port to its peers;
+// lookups go over UDP). It returns nil when the pod's egress is not
+// restricted or DNS is allowed; tcpOnly says a rule allows port 53 over TCP alone.
+func dnsBlockedBy(ix *index, p kube.Pod) (np *kube.NetworkPolicy, local *kube.NetworkPolicyPeer, tcpOnly bool) {
 	var first *kube.NetworkPolicy
-	var local *kube.NetworkPolicyPeer // a port-53 rule's peer that names pods of the policy's own namespace only
+	// local is a port-53 rule's peer that names pods of the policy's own namespace only.
 	for i, np := range ix.s.NetworkPolicies {
 		if np.Metadata.Namespace != p.Metadata.Namespace || !np.AppliesToEgress() || !np.Spec.PodSelector.Matches(p.Metadata.Labels) {
 			continue
@@ -107,8 +112,11 @@ func dnsBlockedBy(ix *index, p kube.Pod) (*kube.NetworkPolicy, *kube.NetworkPoli
 		for r, rule := range np.Spec.Egress {
 			dns := len(rule.Ports) == 0
 			for _, port := range rule.Ports {
-				if port.Port == nil || (!port.Port.IsName && port.Port.Int == 53) || (port.Port.IsName && strings.HasPrefix(port.Port.Str, "dns")) {
+				named := port.Port != nil && port.Port.IsName && strings.HasPrefix(port.Port.Str, "dns")
+				if port.AdmitsProtocol("UDP", 53, "") || named && port.Protocol != "TCP" && port.Protocol != "SCTP" {
 					dns = true
+				} else if port.Admits(53, "") || named {
+					tcpOnly = true
 				}
 			}
 			if !dns {
@@ -117,11 +125,11 @@ func dnsBlockedBy(ix *index, p kube.Pod) (*kube.NetworkPolicy, *kube.NetworkPoli
 			// The rule lets port 53 out; to where? A podSelector with no namespaceSelector picks pods of the policy's
 			// own namespace, and cluster DNS runs in kube-system, so such a peer lets no lookup out.
 			if len(rule.To) == 0 {
-				return nil, nil
+				return nil, nil, false
 			}
 			for j, peer := range rule.To {
 				if peer.NamespaceSelector != nil || peer.IPBlock != nil {
-					return nil, nil
+					return nil, nil, false
 				}
 				if local == nil && p.Metadata.Namespace != "kube-system" {
 					local = &ix.s.NetworkPolicies[i].Spec.Egress[r].To[j]
@@ -130,7 +138,7 @@ func dnsBlockedBy(ix *index, p kube.Pod) (*kube.NetworkPolicy, *kube.NetworkPoli
 			}
 		}
 	}
-	return first, local
+	return first, local, tcpOnly && local == nil
 }
 
 // dnsBlocked finds a container that exits after a failed lookup while an egress NetworkPolicy blocks its DNS.
@@ -139,7 +147,7 @@ func dnsBlocked(ix *index, p kube.Pod, cs kube.ContainerStatus, lines []string, 
 	if host == "" {
 		return nil
 	}
-	np, local := dnsBlockedBy(ix, p)
+	np, local, tcpOnly := dnsBlockedBy(ix, p)
 	if np == nil {
 		return nil
 	}
@@ -157,21 +165,27 @@ func dnsBlocked(ix *index, p kube.Pod, cs kube.ContainerStatus, lines []string, 
 				cs.Name, host, np.Metadata.Name, sel, ns, clip(line, 200)),
 			"dnsblocked|"+np.Metadata.Name, fmt.Sprintf("Add namespaceSelector {matchLabels: {kubernetes.io/metadata.name: kube-system}} to that peer of %s, in the same entry as its podSelector, so it picks the DNS pods in kube-system.", np.Metadata.Name), ev...)
 	}
-	ev = append(ev, Evidence{Object: ref, What: fmt.Sprintf("NetworkPolicy %s restricts the pod's egress and allows no traffic to port 53", np.Metadata.Name),
+	allows, what := "allows nothing to port 53", "allows no traffic to port 53"
+	if tcpOnly {
+		allows = "allows port 53 over TCP only, while lookups go over UDP"
+		what = "allows port 53 over TCP only"
+	}
+	ev = append(ev, Evidence{Object: ref, What: fmt.Sprintf("NetworkPolicy %s restricts the pod's egress and %s", np.Metadata.Name, what),
 		Command: cmdGet("networkpolicy", ns, np.Metadata.Name, "{.spec.egress}")})
 	return newProblem(p, cs.Name, "KD123", "NetworkPolicy blocks the pod's DNS lookups", Critical,
-		fmt.Sprintf("container %s exits because it cannot resolve %s: NetworkPolicy %s restricts its egress and allows nothing to port 53, so no DNS lookup gets out; its log says: %q", cs.Name, host, np.Metadata.Name, clip(line, 200)),
+		fmt.Sprintf("container %s exits because it cannot resolve %s: NetworkPolicy %s restricts its egress and %s, so no DNS lookup gets out; its log says: %q", cs.Name, host, np.Metadata.Name, allows, clip(line, 200)),
 		"dnsblocked|"+np.Metadata.Name, fmt.Sprintf("Add an egress rule to %s (or another policy selecting these pods) that allows UDP and TCP port 53 to the cluster DNS (namespace kube-system, k8s-app: kube-dns).", np.Metadata.Name), ev...)
 }
 
-// reRefused matches a refused connection and captures the host or IP it went to: busybox wget, curl, Go, Node and
-// libpq.
+// reRefused matches a refused connection and captures the host or IP it went to: busybox wget, curl, Go, Node, libpq
+// and Python's requests.
 var reRefused = []*regexp.Regexp{
 	regexp.MustCompile(`can't connect to remote host \(([0-9.]+)\): Connection refused`),
 	regexp.MustCompile(`(?i)failed to connect to ([A-Za-z0-9.-]+) port \d+.*(?:Connection refused|Couldn't connect to server)`),
 	regexp.MustCompile(`dial tcp ([0-9.]+):\d+: connect: connection refused`),
 	regexp.MustCompile(`ECONNREFUSED ([0-9.]+):\d+`),
 	regexp.MustCompile(`connection to server at "([A-Za-z0-9.-]+)".*Connection refused`),
+	regexp.MustCompile(`HTTPS?ConnectionPool\(host='([A-Za-z0-9.-]+)', port=\d+\).*\[Errno 111\] Connection refused`),
 }
 
 // refusedService finds, in a container's log, a refused connection to a Service of the pod's namespace, by name or
@@ -740,7 +754,7 @@ func dnsNotAnswering(ix *index, p kube.Pod, cs kube.ContainerStatus, lines []str
 	if (policy != "" && policy != "ClusterFirst" && policy != "ClusterFirstWithHostNet") || (p.Spec.HostNetwork && policy != "ClusterFirstWithHostNet") {
 		return nil // the pod does not use cluster DNS: its own rules say what it uses instead
 	}
-	if np, _ := dnsBlockedBy(ix, p); np != nil {
+	if np, _, _ := dnsBlockedBy(ix, p); np != nil {
 		return nil
 	}
 	line, m := lastMatch(lines, reResolverSilent)

@@ -160,6 +160,10 @@ func TestCommandNotExecutable(t *testing.T) {
 	p.Spec.Volumes[0].ConfigMap.Items = []kube.KeyToPath{{Key: "run.sh", Path: "run.sh", Mode: &mode}}
 	expect(t, only(t, Diagnose(s)), "KD200", "Deployment shop/web", "mode 0640 (the item's mode)")
 
+	// The script mounted on its own with subPath keeps its item's mode.
+	p.Spec.Containers[0].VolumeMounts[0].MountPath, p.Spec.Containers[0].VolumeMounts[0].SubPath = "/scripts/run.sh", "run.sh"
+	expect(t, only(t, Diagnose(s)), "KD200", "Deployment shop/web", "mode 0640 (the item's mode)")
+
 	// A file in the image: the fix is in the image.
 	s = snap()
 	p = volumePod(s, kube.Volume{EmptyDir: &kube.EmptyDirVolumeSource{}}, "/data", false)

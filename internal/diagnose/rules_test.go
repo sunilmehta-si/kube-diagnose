@@ -1419,6 +1419,24 @@ func TestNetworkPolicyBlocksDNS(t *testing.T) {
 		t.Errorf("DNS is allowed: %s", f.Cause)
 	}
 
+	// A range of ports that holds 53 lets DNS out as well.
+	low, high := kube.IntOrString{Int: 1}, int32(1024)
+	s.NetworkPolicies[0].Spec.Egress[1].Ports = []kube.NetworkPolicyPort{{Port: &low, EndPort: &high}}
+	if f := Diagnose(s).Findings[0]; f.Rule == "KD123" {
+		t.Errorf("DNS is allowed by the range 1-1024: %s", f.Cause)
+	}
+	s.NetworkPolicies[0].Spec.Egress[1].Ports = []kube.NetworkPolicyPort{{Port: &dns}}
+
+	// Port 53 over TCP alone: lookups go over UDP and do not get out. With UDP beside it, they do.
+	s.NetworkPolicies[0].Spec.Egress[1].Ports = []kube.NetworkPolicyPort{{Protocol: "TCP", Port: &dns}}
+	f = Diagnose(s).Findings[0]
+	expect(t, f, "KD123", "Deployment shop/web", "cannot resolve db", "allows port 53 over TCP only, while lookups go over UDP")
+	s.NetworkPolicies[0].Spec.Egress[1].Ports = append(s.NetworkPolicies[0].Spec.Egress[1].Ports, kube.NetworkPolicyPort{Protocol: "UDP", Port: &dns})
+	if f := Diagnose(s).Findings[0]; f.Rule == "KD123" {
+		t.Errorf("UDP 53 is allowed: %s", f.Cause)
+	}
+	s.NetworkPolicies[0].Spec.Egress[1].Ports = []kube.NetworkPolicyPort{{Port: &dns}}
+
 	// Port 53 allowed to the DNS pods by podSelector alone: that names pods of shop, not kube-system's.
 	s.NetworkPolicies[0].Spec.Egress[1].To = []kube.NetworkPolicyPeer{{PodSelector: &kube.LabelSelector{MatchLabels: map[string]string{"k8s-app": "kube-dns"}}}}
 	f = Diagnose(s).Findings[0]
@@ -1447,6 +1465,9 @@ func TestCrashOnARefusedServiceWithNoPods(t *testing.T) {
 	expect(t, f, "KD124", "Deployment shop/web", "Service db refuses its connection", "no pod has its selector's labels app=db")
 
 	s.Logs[0].Lines = []string{`psql: error: connection to server at "db" (10.96.12.7), port 5432 failed: Connection refused`}
+	expect(t, Diagnose(s).Findings[0], "KD124", "Deployment shop/web", "Service db refuses its connection")
+
+	s.Logs[0].Lines = []string{`requests.exceptions.ConnectionError: HTTPConnectionPool(host='db', port=5432): Max retries exceeded with url: / (Caused by NewConnectionError('<urllib3.connection.HTTPConnection object at 0x7f>: Failed to establish a new connection: [Errno 111] Connection refused'))`}
 	expect(t, Diagnose(s).Findings[0], "KD124", "Deployment shop/web", "Service db refuses its connection")
 
 	// A Service with a ready pod whose readiness probe reaches the port refuses for another reason: the crash rule
@@ -1724,6 +1745,15 @@ func TestNetworkPolicyBlocksAServiceConnection(t *testing.T) {
 		t.Errorf("fix: %s", f.Fix)
 	}
 
+	// Python's requests, a connect timeout by Service name; a read timeout reached the server and says nothing.
+	s.Logs[0].Lines = []string{`requests.exceptions.ConnectTimeout: HTTPConnectionPool(host='db', port=5432): Max retries exceeded with url: / (Caused by ConnectTimeoutError(<urllib3.connection.HTTPConnection object at 0x7f3a>, 'Connection to db timed out. (connect timeout=5)'))`}
+	expect(t, only(t, Diagnose(s)), "KD127", "Deployment shop/web", "NetworkPolicy db-from-api allows no ingress traffic", "requests.exceptions.ConnectTimeout")
+	s.Logs[0].Lines = []string{`requests.exceptions.ReadTimeout: HTTPConnectionPool(host='db', port=5432): Read timed out. (read timeout=5)`}
+	if f := only(t, Diagnose(s)); f.Rule == "KD127" {
+		t.Errorf("a read timeout: %s", f.Cause)
+	}
+	s.Logs[0].Lines = []string{`error: dial tcp 10.96.40.12:5432: i/o timeout`}
+
 	// A rule that allows the client by label, by named port, lifts the block.
 	s.NetworkPolicies[0].Spec.Ingress[0].From[0].PodSelector.MatchLabels["app"] = "web"
 	pg := kube.IntOrString{Str: "pg", IsName: true}
@@ -1731,6 +1761,18 @@ func TestNetworkPolicyBlocksAServiceConnection(t *testing.T) {
 	if f := only(t, Diagnose(s)); f.Rule == "KD127" {
 		t.Errorf("the policy allows the client: %s", f.Cause)
 	}
+
+	// A port range (endPort) that holds the pods' port lifts the block too.
+	from, to := kube.IntOrString{Int: 5000}, int32(5999)
+	s.NetworkPolicies[0].Spec.Ingress[0].Ports = []kube.NetworkPolicyPort{{Port: &from, EndPort: &to}}
+	if f := only(t, Diagnose(s)); f.Rule == "KD127" {
+		t.Errorf("the range 5000-5999 allows port 5432: %s", f.Cause)
+	}
+	to = 5431
+	expect(t, only(t, Diagnose(s)), "KD127", "Deployment shop/web", "NetworkPolicy db-from-api allows no ingress traffic")
+	// The port over UDP alone does not let a TCP connection in.
+	s.NetworkPolicies[0].Spec.Ingress[0].Ports = []kube.NetworkPolicyPort{{Protocol: "UDP", Port: &pg}}
+	expect(t, only(t, Diagnose(s)), "KD127", "Deployment shop/web", "NetworkPolicy db-from-api allows no ingress traffic")
 
 	// A peer chosen by namespace selector may be this namespace: the rule claims only what it can prove.
 	s.NetworkPolicies[0].Spec.Ingress[0].From = []kube.NetworkPolicyPeer{{NamespaceSelector: &kube.LabelSelector{}}}
@@ -3214,6 +3256,14 @@ func TestAppListensOnLocalhostOnly(t *testing.T) {
 			t.Errorf("%q: blamed a loopback listener on another port: %s", cmd, f.Cause)
 		}
 	}
+	// A URL the command connects to is not where it listens: a wait loop that curls the app, or a proxy's upstream.
+	for _, cmd := range [][]string{{"sh", "-c", "app & until curl -fs http://localhost:80/healthz; do sleep 1; done; wait"}, {"proxy", "--upstream=http://127.0.0.1:80"}} {
+		c.Command = cmd
+		s.Pods = []kube.Pod{p}
+		if f := only(t, Diagnose(s)); f.Rule == "KD215" {
+			t.Errorf("%q: blamed a URL it connects to: %s", cmd, f.Cause)
+		}
+	}
 	// A bind flag with the probe's own port still shows it.
 	c.Command = []string{"app", "--listen", "127.0.0.1:80"}
 	s.Pods = []kube.Pod{p}
@@ -3779,6 +3829,17 @@ func TestCommandsInterpreterIsNotInTheImage(t *testing.T) {
 	if !strings.Contains(f.Fix, "#!/bin/sh where there is no bash") || !strings.Contains(f.Fix, "Unix line endings") {
 		t.Errorf("fix %q", f.Fix)
 	}
+
+	// The script mounted on its own with subPath: Rel is empty, the key is the subPath.
+	c.VolumeMounts = []kube.VolumeMount{{Name: "scripts", MountPath: "/scripts/run.sh", SubPath: "run.sh"}}
+	s.Pods = []kube.Pod{p}
+	f = only(t, Diagnose(s))
+	expect(t, f, "KD222", "ReplicaSet shop/web-rs", "(key run.sh of ConfigMap scripts)")
+	if !strings.Contains(f.Fix, "Read the first line of run.sh in ConfigMap scripts") {
+		t.Errorf("fix %q", f.Fix)
+	}
+	c.VolumeMounts = []kube.VolumeMount{{Name: "scripts", MountPath: "/scripts"}}
+	s.Pods = []kube.Pod{p}
 
 	// The key is not in the ConfigMap: the file itself is missing, which is KD230's.
 	s.ConfigMaps = []kube.KeySet{keys("shop", "scripts", "start.sh")}

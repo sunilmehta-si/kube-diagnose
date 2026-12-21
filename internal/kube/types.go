@@ -539,6 +539,20 @@ type Mount struct {
 	Rel string
 }
 
+// InVolume is the path's place inside the volume: the mount's subPath, then the path below the mount point. A
+// ConfigMap mounted with subPath run.sh at /scripts/run.sh holds the file as key run.sh, though Rel is empty.
+func (m Mount) InVolume() string {
+	if m.SubPath == "" {
+		return m.Rel
+	}
+	return strings.TrimSuffix(strings.TrimSuffix(m.SubPath, "/")+"/"+m.Rel, "/")
+}
+
+// Key is the first part of the path inside the volume: the key of a ConfigMap or Secret, or the item's path.
+func (m Mount) Key() string {
+	return strings.SplitN(m.InVolume(), "/", 2)[0]
+}
+
 // MountAt finds the volume mount of the named container that holds path: the one with the longest mount path that
 // is the path or one of its parent directories.
 func (p Pod) MountAt(container, path string) (Mount, bool) {
@@ -1135,9 +1149,35 @@ type IPBlock struct {
 }
 
 type NetworkPolicyPort struct {
-	Port *IntOrString `json:"port,omitempty"`
+	// Protocol is TCP, UDP or SCTP: the entry allows that protocol only. The API server fills in TCP when a policy
+	// gives none, so it is empty only in a snapshot recorded before kube-diagnose kept it; then it is not known.
+	Protocol string       `json:"protocol,omitempty"`
+	Port     *IntOrString `json:"port,omitempty"`
 	// EndPort makes a numbered port the start of a range that ends here.
 	EndPort *int32 `json:"endPort,omitempty"`
+}
+
+// Admits reports whether the entry lets a TCP connection through to a pod's port: no port means every port, a name
+// is the container port of that name, and a number with endPort is the start of a range.
+func (p NetworkPolicyPort) Admits(port int32, name string) bool {
+	return p.AdmitsProtocol("TCP", port, name)
+}
+
+// AdmitsProtocol is Admits for traffic of the given protocol. An entry whose protocol is not known (an older
+// snapshot) is taken to admit any, so that no block is claimed that may not be there.
+func (p NetworkPolicyPort) AdmitsProtocol(protocol string, port int32, name string) bool {
+	if p.Protocol != "" && p.Protocol != protocol {
+		return false
+	}
+	switch {
+	case p.Port == nil:
+		return true
+	case p.Port.IsName:
+		return name != "" && p.Port.Str == name
+	case p.EndPort != nil:
+		return port >= p.Port.Int && port <= *p.EndPort
+	}
+	return p.Port.Int == port
 }
 
 type NetworkPolicyRule struct {

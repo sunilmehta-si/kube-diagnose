@@ -543,6 +543,8 @@ func TestRedactReplacesLiteralCredentials(t *testing.T) {
 			{Name: "ADMIN_PASSWORD", Value: "$(DB_PASSWORD)"},
 			{Name: "LOG_LEVEL", Value: "debug"},
 			{Name: "SESSION_SECRET", ValueFrom: &kube.EnvVarSource{SecretKeyRef: &kube.KeyRef{Name: "web", Key: "session"}}},
+			{Name: "SIGNING_KEY", Value: "sk-signing-77aa"},
+			{Name: "TLS_KEY", Value: "/etc/tls/tls.key"},
 		}}}
 	s := &Snapshot{SchemaVersion: SchemaVersion, Namespaces: []string{"shop"}, Pods: []kube.Pod{p}}
 	red, err := redactWithKey(s, []byte("k"))
@@ -550,7 +552,7 @@ func TestRedactReplacesLiteralCredentials(t *testing.T) {
 		t.Fatal(err)
 	}
 	b, _ := json.Marshal(red)
-	for _, leak := range []string{"hunter2", "tok-9f8e7d", "pg-pass-123", "s3cr3t-admin"} {
+	for _, leak := range []string{"hunter2", "tok-9f8e7d", "pg-pass-123", "s3cr3t-admin", "sk-signing-77aa"} {
 		if strings.Contains(string(b), leak) {
 			t.Errorf("redacted snapshot still contains %q: %s", leak, b)
 		}
@@ -562,6 +564,10 @@ func TestRedactReplacesLiteralCredentials(t *testing.T) {
 	}
 	// The final newline of a block scalar is a fault the rules name, so it survives; a reference to another
 	// variable, and values that are no credential, are what the rules read.
+	// A variable named for a key holds one, unless its value is the path to a key file.
+	if !strings.HasPrefix(env["SIGNING_KEY"], "credential-") || env["TLS_KEY"] != "/etc/tls/tls.key" {
+		t.Errorf("keys %q", env)
+	}
 	if !strings.HasPrefix(env["DB_PASSWORD"], "credential-") || !strings.HasSuffix(env["DB_PASSWORD"], "\n") || env["ADMIN_PASSWORD"] != "$(DB_PASSWORD)" || env["LOG_LEVEL"] != "debug" {
 		t.Errorf("env %q", env)
 	}
@@ -581,7 +587,8 @@ func TestRedactReplacesCredentialsInCommandLines(t *testing.T) {
 	p.Metadata = kube.ObjectMeta{Name: "web-1", Namespace: "shop"}
 	p.Spec.Containers = []kube.Container{{Name: "web", Image: "nginx",
 		Command: []string{"sh", "-c", "exec app --db-password=pw-in-script-1 --api-key apikey-in-script-2 --port 8080"},
-		Args:    []string{"--token", "tok-alone-3", "--password-file", "/etc/app/pw", "--secret", "$(APP_SECRET)", "--verbose"},
+		Args: []string{"--token", "tok-alone-3", "--password-file", "/etc/app/pw", "--secret", "$(APP_SECRET)", "--verbose",
+			"--encryption-key", "enc-alone-4", "--license-key=lic-inline-5", "--tls-key", "/etc/tls/tls.key", "--key", "client.pem"},
 		LivenessProbe: &kube.Probe{Exec: &kube.ExecAction{Command: []string{"curl", "-fsH",
 			"Authorization: Bearer eyJhbGciOiJIUzI1NiJ9.e30.4bd8f1", "http://localhost:8080/healthz"}}},
 	}}
@@ -591,13 +598,16 @@ func TestRedactReplacesCredentialsInCommandLines(t *testing.T) {
 		t.Fatal(err)
 	}
 	b, _ := json.Marshal(red)
-	for _, leak := range []string{"pw-in-script-1", "apikey-in-script-2", "tok-alone-3", "eyJhbGciOiJIUzI1NiJ9"} {
+	for _, leak := range []string{"pw-in-script-1", "apikey-in-script-2", "tok-alone-3", "eyJhbGciOiJIUzI1NiJ9", "enc-alone-4", "lic-inline-5"} {
 		if strings.Contains(string(b), leak) {
 			t.Errorf("redacted snapshot still contains %q: %s", leak, b)
 		}
 	}
 	c := red.Pods[0].Spec.Containers[0]
 	// What is not a credential stays: a path to one, a reference to a variable, the flags around them.
+	if !strings.HasPrefix(c.Args[8], "credential-") || !strings.HasPrefix(c.Args[9], "--license-key=credential-") || c.Args[11] != "/etc/tls/tls.key" || c.Args[13] != "client.pem" {
+		t.Errorf("key args %q", c.Args)
+	}
 	if c.Args[3] != "/etc/app/pw" || c.Args[5] != "$(APP_SECRET)" || c.Args[6] != "--verbose" || !strings.HasPrefix(c.Args[1], "credential-") {
 		t.Errorf("args %q", c.Args)
 	}

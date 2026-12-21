@@ -23,7 +23,7 @@ type Options struct {
 	AllNamespaces bool
 	Context       string // recorded in the snapshot; the Runner applies it
 	LogLines      int    // lines of log to keep per container (default 20)
-	MaxLogs       int    // most containers to read logs from (default 40)
+	MaxLogs       int    // most containers to read logs from (default 40; negative reads none)
 	Tool          string // kube-diagnose version, recorded in the snapshot
 	Now           func() time.Time
 }
@@ -45,8 +45,11 @@ func Collect(ctx context.Context, r Runner, o Options) (*snapshot.Snapshot, erro
 	if o.LogLines <= 0 {
 		o.LogLines = 20
 	}
-	if o.MaxLogs <= 0 {
+	if o.MaxLogs == 0 {
 		o.MaxLogs = 40
+	}
+	if o.MaxLogs < 0 {
+		o.MaxLogs = 0
 	}
 	now := time.Now
 	if o.Now != nil {

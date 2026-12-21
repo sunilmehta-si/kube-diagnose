@@ -22,6 +22,18 @@
 - `-o markdown` escapes what quoted log text holds (`[text](url)`, `*`, `_`, backticks), and a code fence is longer
   than any run of backticks inside it.
 - `-n` with `-A`, a namespace name the API cannot have, and an unknown `--color` are refused with exit 2.
+- `--max-logs 0` reads no logs, instead of the default 40; `--log-lines` below 1 and a negative `--max-logs` are
+  refused with exit 2 (kubectl reads a whole log for `--tail=-1`).
+- `--redact` replaces the value of a variable or flag whose last word is key (`SIGNING_KEY`, `--encryption-key`),
+  as the README says it does; a value that is a path to a key file, or a variable reference, is kept.
+- NetworkPolicy ports: a range (`endPort`) allows every port in it, and a port's protocol is read. KD127 called a
+  connection blocked that a range allowed, and KD123 said DNS was blocked by a policy allowing `1-1024`; KD123 now
+  says when port 53 is allowed over TCP only, since lookups go over UDP.
+- Python's requests and urllib3 are read: connect timeouts (KD127 and the egress rules), refused and unreachable
+  connections (KD124, KD217), and failed lookups in urllib3 1.x, aiohttp and PHP (KD123 and the DNS rules).
+- KD215 no longer reads a URL in the command (a wait loop's `curl http://localhost:8080`, a proxy's upstream) as an
+  address the app listens on.
+- KD222 and KD200 read a script mounted on its own with `subPath`: KD222 names its key, and KD200 its item's mode.
 
 ### Security
 - Built with Go 1.27.5, which fixes GO-2026-7038 (excessive memory use decoding JSON in `encoding/json`),

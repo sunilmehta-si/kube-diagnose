@@ -79,7 +79,7 @@ func egressBlocksOutside(ix *index, p kube.Pod, cs kube.ContainerStatus, lines [
 		for _, rule := range np.Spec.Egress {
 			ports := len(rule.Ports) == 0
 			for _, pp := range rule.Ports {
-				if pp.Port == nil || pp.Port.IsName || pp.Port.Int == port || port == 0 {
+				if pp.Port == nil || pp.Port.IsName || port == 0 || pp.Admits(port, "") {
 					ports = true
 				}
 			}

@@ -131,7 +131,9 @@ func loopbackOnly(c kube.Container, lines []string, port int32) (string, bool) {
 			if i < 0 {
 				break
 			}
-			if end := i + len(a); end == len(rest) || rest[end] < '0' || rest[end] > '9' {
+			// After "://" it is a URL the command connects to, such as a wait loop's curl http://localhost:8080.
+			url := i >= 3 && rest[i-3:i] == "://"
+			if end := i + len(a); !url && (end == len(rest) || rest[end] < '0' || rest[end] > '9') {
 				return fmt.Sprintf("its command binds %s", a), true
 			}
 			rest = rest[i+len(a):]

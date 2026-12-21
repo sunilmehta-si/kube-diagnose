@@ -10,7 +10,8 @@ import (
 	"github.com/sunilmehta-si/kube-diagnose/internal/kube"
 )
 
-// Failed connections as clients print them, with the host or IP and the port: Go, curl, Node, libpq and redis-py.
+// Failed connections as clients print them, with the host or IP and the port: Go, curl, Node, libpq, redis-py and
+// Python's requests and urllib3.
 var reConnectFailed = []struct {
 	re  *regexp.Regexp
 	how string
@@ -22,6 +23,8 @@ var reConnectFailed = []struct {
 	{regexp.MustCompile(`connection to server at "([A-Za-z0-9.-]+)"[^,]*, port (\d+) failed: Connection refused`), "refused"},
 	{regexp.MustCompile(`(?i)connecting to ([A-Za-z0-9.-]+):(\d+)\. Connection refused`), "refused"},
 	{regexp.MustCompile(`dial tcp \[?([0-9a-fA-F.:]+?)\]?:(\d+): connect: (?:no route to host|network is unreachable)`), "unreachable"},
+	{regexp.MustCompile(`HTTPS?ConnectionPool\(host='([A-Za-z0-9.:-]+)', port=(\d+)\).*\[Errno 111\] Connection refused`), "refused"},
+	{regexp.MustCompile(`HTTPS?ConnectionPool\(host='([A-Za-z0-9.:-]+)', port=(\d+)\).*\[Errno 1(?:13|01)\] (?:No route to host|Network is unreachable)`), "unreachable"},
 }
 
 // busybox wget and nc name the address but not the port; the "Connecting to" line before it has both.

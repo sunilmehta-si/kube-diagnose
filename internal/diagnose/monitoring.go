@@ -1312,16 +1312,7 @@ func (m *monitored) scrapeTargets() []scrapeTarget {
 func policyAdmitsFrom(r kube.NetworkPolicyRule, port int32, portName string, fromLabels map[string]string, known bool) bool {
 	portOK := len(r.Ports) == 0
 	for _, pp := range r.Ports {
-		switch {
-		case pp.Port == nil:
-			portOK = true
-		case pp.Port.IsName:
-			portOK = portOK || pp.Port.Str == portName && portName != ""
-		case pp.EndPort != nil:
-			portOK = portOK || port >= pp.Port.Int && port <= *pp.EndPort
-		default:
-			portOK = portOK || pp.Port.Int == port
-		}
+		portOK = portOK || pp.Admits(port, portName)
 	}
 	if !portOK {
 		return false
