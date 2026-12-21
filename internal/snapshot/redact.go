@@ -938,7 +938,19 @@ var (
 	reSecretFlagNamesPlace = regexp.MustCompile(`(?i)[._-](?:file|path|dir|name|ref|env|from)$`)
 	// A bearer token written into a command: curl -H "Authorization: Bearer eyJhbGciOi...".
 	reBearer = regexp.MustCompile(`(?i)\b(bearer\s+)([A-Za-z0-9._~+/-]+=*)`)
+	// A variable or flag whose last word is key holds one: SIGNING_KEY, JWT_KEY, --encryption-key. A bare --key is
+	// usually a file (curl --key), and a value that is a path names where the key is, not the key.
+	reKeyName      = regexp.MustCompile(`(?i)[a-z0-9][._-]key$`)
+	reKeyFlag      = regexp.MustCompile(`(?i)^(--?[a-z0-9][a-z0-9._-]*[._-]key=)(.+)$`)
+	reKeyFlagAlone = regexp.MustCompile(`(?i)^--?[a-z0-9][a-z0-9._-]*[._-]key$`)
 )
+
+// namesKey says whether a variable or flag named name holds the key it is named for in val: its last word is key,
+// and val is no path to a key file and no reference to a variable.
+func namesKey(name, val string) bool {
+	return reKeyName.MatchString(name) && !strings.HasPrefix(val, "$") && !strings.HasPrefix(val, "/") &&
+		!strings.HasPrefix(val, "./") && !strings.HasPrefix(val, "~/")
+}
 
 // credential replaces a literal credential with a pseudonym. A final newline is kept: a value that ends with one,
 // from a YAML block, is a fault the rules name (KD238).
@@ -962,7 +974,7 @@ func (r *redactor) env(v any) any {
 		m, ok := e.(map[string]any)
 		name, _ := m["name"].(string)
 		val, isText := m["value"].(string)
-		if ok && isText && val != "" && reSecretName.MatchString(name) && !strings.HasPrefix(val, "$(") {
+		if ok && isText && val != "" && (reSecretName.MatchString(name) && !strings.HasPrefix(val, "$(") || namesKey(name, val)) {
 			out := make(map[string]any, len(m))
 			for k, x := range m {
 				out[k] = r.walk(x)
@@ -1025,6 +1037,11 @@ func (r *redactor) words(v any) any {
 				list[i+1] = r.credential(next)
 				i++
 			}
+		} else if i+1 < len(list) && reKeyFlagAlone.MatchString(w) {
+			if next, ok := list[i+1].(string); ok && next != "" && !strings.HasPrefix(next, "-") && namesKey(w, next) {
+				list[i+1] = r.credential(next)
+				i++
+			}
 		}
 	}
 	return list
@@ -1038,6 +1055,9 @@ func (r *redactor) text(s string) string {
 	// A value that refers to a variable, $(DB_PASSWORD) or the shell's $DB_PASSWORD, is no credential, and the rules
 	// read such references (KD205, KD213), as they do in env.
 	if m := reSecretFlag.FindStringSubmatch(s); m != nil && !strings.HasPrefix(m[2], "$") {
+		return m[1] + r.credential(m[2])
+	}
+	if m := reKeyFlag.FindStringSubmatch(s); m != nil && namesKey(strings.TrimSuffix(m[1], "="), m[2]) {
 		return m[1] + r.credential(m[2])
 	}
 	s = reSecretFlagInLine.ReplaceAllStringFunc(s, func(m string) string {
