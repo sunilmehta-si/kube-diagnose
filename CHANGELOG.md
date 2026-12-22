@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+## [0.28.0] - 2026-12-22
+
+### Added
+- The release archives hold the LICENSE beside the binaries, which the Apache License asks of every copy and Krew
+  requires of a plugin. `make dist` on macOS no longer adds `._` files to them.
+
 ### Fixed
 - The read-only allowlist refuses `-w`, `-f` and `-k` inside a group of short flags (`get pods -Aw`, `logs x -pf`,
   `-f=x.yaml`), read the way kubectl's flag parser reads them.
