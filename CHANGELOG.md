@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Added
+- `plugins/diagnose.yaml`, a Krew manifest, so `kubectl krew install --manifest-url` installs the released binaries.
+
 ## [0.28.0] - 2026-12-22
 
 ### Added
