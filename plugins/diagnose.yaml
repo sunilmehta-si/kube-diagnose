@@ -1,0 +1,56 @@
+apiVersion: krew.googlecontainertools.github.com/v1alpha2
+kind: Plugin
+metadata:
+  name: diagnose
+spec:
+  version: v0.28.0
+  homepage: https://github.com/sunilmehta-si/kube-diagnose
+  shortDescription: Find why a workload is broken, with evidence
+  description: |
+    Reads a namespace and names the root cause of what is broken, the object
+    to change, the evidence behind it, and the read-only kubectl command that
+    shows each piece of evidence. It runs only get, logs and version, and
+    reads Secrets as key names only, never their values.
+  platforms:
+  - selector:
+      matchLabels:
+        os: darwin
+        arch: amd64
+    uri: https://github.com/sunilmehta-si/kube-diagnose/releases/download/v0.28.0/kube-diagnose-v0.28.0-darwin-amd64.tar.gz
+    sha256: ffc4b5def9bf042d35f0732de016baf4bb335e7ca9becdad391983af7490eddf
+    bin: kubectl-diagnose
+  - selector:
+      matchLabels:
+        os: darwin
+        arch: arm64
+    uri: https://github.com/sunilmehta-si/kube-diagnose/releases/download/v0.28.0/kube-diagnose-v0.28.0-darwin-arm64.tar.gz
+    sha256: f6620efe3a22499e18bdc44ae5d3bca971dcb7ea67c0e0e3d3f32f7818a85a06
+    bin: kubectl-diagnose
+  - selector:
+      matchLabels:
+        os: linux
+        arch: amd64
+    uri: https://github.com/sunilmehta-si/kube-diagnose/releases/download/v0.28.0/kube-diagnose-v0.28.0-linux-amd64.tar.gz
+    sha256: 1ea0d9a73424a24c72dca45af609c516c492dca1a8df01092553f33f89523321
+    bin: kubectl-diagnose
+  - selector:
+      matchLabels:
+        os: linux
+        arch: arm64
+    uri: https://github.com/sunilmehta-si/kube-diagnose/releases/download/v0.28.0/kube-diagnose-v0.28.0-linux-arm64.tar.gz
+    sha256: f3f0e2f81b13a4d85adf841bac32f48ea25d613e8a4aa11bec9e3ca20e7aa1a1
+    bin: kubectl-diagnose
+  - selector:
+      matchLabels:
+        os: windows
+        arch: amd64
+    uri: https://github.com/sunilmehta-si/kube-diagnose/releases/download/v0.28.0/kube-diagnose-v0.28.0-windows-amd64.tar.gz
+    sha256: beda24d47ef0ace734d6968226586387e22c705e6bf1f66d349e761168ea3a24
+    bin: kubectl-diagnose.exe
+  - selector:
+      matchLabels:
+        os: windows
+        arch: arm64
+    uri: https://github.com/sunilmehta-si/kube-diagnose/releases/download/v0.28.0/kube-diagnose-v0.28.0-windows-arm64.tar.gz
+    sha256: a79f0c48da86244a5154fe2aec70a0c770e2394cb7f83775f167482f0f72dbbb
+    bin: kubectl-diagnose.exe

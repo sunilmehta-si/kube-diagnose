@@ -239,7 +239,16 @@ namespace over is called as db.data, an Ingress cannot reach it, and a Gateway r
 
 ## Install
 
-Download an archive for your platform from the [releases](https://github.com/sunilmehta-si/kube-diagnose/releases),
+With [Krew](https://krew.sigs.k8s.io), kubectl's plugin manager, from the manifest in this repository (it is not in
+Krew's own index):
+
+```bash
+kubectl krew install --manifest-url=https://raw.githubusercontent.com/sunilmehta-si/kube-diagnose/main/plugins/diagnose.yaml
+```
+
+Run `kubectl krew uninstall diagnose` before installing a newer version that way.
+
+Or download an archive for your platform from the [releases](https://github.com/sunilmehta-si/kube-diagnose/releases),
 check it, and put both binaries on your PATH; `kubectl-diagnose` makes it a kubectl plugin:
 
 ```bash
