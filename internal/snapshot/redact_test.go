@@ -1030,3 +1030,48 @@ func TestRedactDropsTheContextAndTheUserFromWhatCouldNotBeRead(t *testing.T) {
 		t.Errorf("gap %+v", g)
 	}
 }
+
+// TestRedactReplacesCredentialsAScriptAssigns covers a variable named for a credential that is given its value in
+// a script (export DB_PASSWORD=..., API_TOKEN=... ./run), as a word of the command (env PGPASSWORD=... psql), or
+// inside a connection string held in a variable of another name.
+func TestRedactReplacesCredentialsAScriptAssigns(t *testing.T) {
+	var p kube.Pod
+	p.Metadata = kube.ObjectMeta{Name: "web-1", Namespace: "shop"}
+	p.Spec.Containers = []kube.Container{{Name: "web", Image: "nginx",
+		Command: []string{"sh", "-c", `export DB_PASSWORD=pw-exported-1 PORT=8080; API_TOKEN="tok quoted 2" SIGNING_KEY='key-quoted-3' ./run --level=debug && TOKEN=$(cat /run/token) PASSWORD_FILE=/run/pw LICENSE_KEY=$LICENSE ./next`},
+		Args:    []string{"env", "PGPASSWORD=pw-word-4", "LOG_LEVEL=debug", "psql"},
+		Env: []kube.EnvVar{
+			{Name: "CONNECTION", Value: "Server=db.internal;User Id=app;Password=pw-connstr-5;Encrypt=true"},
+			{Name: "BUS", Value: "Endpoint=sb://bus.example.net/;SharedAccessKey=c2FzLWtleS02Cg=="},
+			{Name: "JAVA_OPTS", Value: "-Xmx1g -Dfile.encoding=UTF-8"},
+		},
+		Lifecycle: &kube.Lifecycle{PreStop: &kube.LifecycleHandler{Exec: &kube.ExecAction{Command: []string{"sh", "-c", "ADMIN_SECRET=pw-hook-7 drain"}}}},
+	}}
+	s := &Snapshot{SchemaVersion: SchemaVersion, Namespaces: []string{"shop"}, Pods: []kube.Pod{p}}
+	red, err := redactWithKey(s, []byte("k"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, _ := json.Marshal(red)
+	for _, leak := range []string{"pw-exported-1", "tok quoted 2", "quoted 2", "key-quoted-3", "pw-word-4", "pw-connstr-5", "c2FzLWtleS02Cg", "pw-hook-7"} {
+		if strings.Contains(string(b), leak) {
+			t.Errorf("redacted snapshot still contains %q: %s", leak, b)
+		}
+	}
+	c := red.Pods[0].Spec.Containers[0]
+	// The script keeps its shape, and what is no credential stays: another variable, a flag, a reference to a
+	// variable or a command's output, and the path of a file that holds the credential.
+	script := regexp.MustCompile(`credential-[0-9a-f]{8}`).ReplaceAllString(c.Command[2], "X")
+	if want := `export DB_PASSWORD=X PORT=8080; API_TOKEN="X" SIGNING_KEY='X' ./run --level=debug && TOKEN=$(cat /run/token) PASSWORD_FILE=/run/pw LICENSE_KEY=$LICENSE ./next`; script != want {
+		t.Errorf("script\n got %s\nwant %s", script, want)
+	}
+	if c.Args[0] != "env" || !strings.HasPrefix(c.Args[1], "PGPASSWORD=credential-") || c.Args[2] != "LOG_LEVEL=debug" || c.Args[3] != "psql" {
+		t.Errorf("args %q", c.Args)
+	}
+	if v := c.Env[0].Value; !strings.Contains(v, ";User Id=app;Password=credential-") || !strings.HasSuffix(v, ";Encrypt=true") {
+		t.Errorf("connection string %q", v)
+	}
+	if c.Env[2].Value != "-Xmx1g -Dfile.encoding=UTF-8" {
+		t.Errorf("JAVA_OPTS %q", c.Env[2].Value)
+	}
+}

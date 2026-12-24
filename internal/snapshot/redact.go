@@ -1002,6 +1002,9 @@ func (r *redactor) env(v any) any {
 			list[i] = out
 			continue
 		}
+		if ok && isText {
+			m["value"] = r.assignments(val) // a connection string, or options, with a credential inside
+		}
 		list[i] = r.walk(e)
 	}
 	return list
@@ -1042,6 +1045,29 @@ func (r *redactor) triggers(v any) any {
 	return list
 }
 
+// reAssignment is a variable given its value where a pod's spec holds scripts and settings: in a shell script
+// (export DB_PASSWORD=..., API_TOKEN=... ./run), as a word of a command (env PGPASSWORD=... psql), or in a
+// connection string (Server=db;Password=...;). The value is quoted, or runs to the next space or separator.
+var reAssignment = regexp.MustCompile("(^|[\\s;&|(\"'`])([A-Za-z_][A-Za-z0-9_]*)=(\"[^\"]*\"|'[^']*'|[^\\s\"'`;&|)]+)")
+
+// assignments redacts the values such variables are given in a command, an args item or a variable's value, when
+// the variable is named for a credential. As in env, a value that refers to a variable or a command's output
+// ($DB_PASSWORD, $(cat /run/token)) is none, and neither is the path a variable named ..._FILE holds.
+func (r *redactor) assignments(s string) string {
+	return reAssignment.ReplaceAllStringFunc(s, func(m string) string {
+		sub := reAssignment.FindStringSubmatch(m)
+		name, val, quote := sub[2], sub[3], ""
+		if val[0] == '"' || val[0] == '\'' {
+			quote, val = val[:1], val[1:len(val)-1]
+		}
+		if val == "" || strings.HasPrefix(val, "$") || reSecretFlagNamesPlace.MatchString(name) ||
+			!reSecretName.MatchString(name) && !namesKey(name, val) {
+			return m
+		}
+		return sub[1] + name + "=" + quote + r.pseudonym("credential", val) + quote
+	})
+}
+
 // words redacts a command or args list: a credential flag written alone (--password) has its value in the next word.
 func (r *redactor) words(v any) any {
 	list, ok := v.([]any)
@@ -1049,7 +1075,10 @@ func (r *redactor) words(v any) any {
 		return r.walk(v)
 	}
 	for i := 0; i < len(list); i++ {
-		w, _ := list[i].(string)
+		w, isText := list[i].(string)
+		if isText {
+			list[i] = r.assignments(w)
+		}
 		list[i] = r.walk(list[i])
 		if i+1 < len(list) && reSecretFlagAlone.MatchString(w) && !reSecretFlagNamesPlace.MatchString(w) {
 			if next, ok := list[i+1].(string); ok && next != "" && !strings.HasPrefix(next, "-") && !strings.HasPrefix(next, "$") {
