@@ -11,6 +11,7 @@ import (
 	"sync"
 	"testing"
 	"time"
+	"unicode/utf8"
 
 	"github.com/sunilmehta-si/kube-diagnose/internal/kube"
 	"github.com/sunilmehta-si/kube-diagnose/internal/snapshot"
@@ -909,5 +910,26 @@ func TestCollectCutOffWhileReadingLogsIsNoSnapshot(t *testing.T) {
 	s, err := Collect(ctx, f, Options{Namespace: "shop"})
 	if !errors.Is(err, context.Canceled) || s != nil {
 		t.Fatalf("Collect = %v, snapshot %v; want the read's cancellation as its error and no snapshot", err, s != nil)
+	}
+}
+
+// TestCollectCutsLongLinesBetweenCharacters: a log line is kept to 400 bytes and an error to 300, and a line in
+// another script has characters of two to four bytes: a cut inside one leaves invalid UTF-8, which the snapshot's
+// JSON then holds as U+FFFD.
+func TestCollectCutsLongLinesBetweenCharacters(t *testing.T) {
+	long := strings.Repeat("世", 200) // 600 bytes, and neither 400 nor 300 is the start of a character
+	f := &fake{answers: map[string]string{"get pods": pods, "logs web-1 web": "started\n" + long + "\n"},
+		errs: map[string]error{"get services": &CommandError{Message: "Error from server (Forbidden): " + long}}}
+	s, err := Collect(context.Background(), f, Options{Namespace: "shop"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(s.Logs) != 1 || len(s.Logs[0].Lines) != 2 || len(s.Gaps) != 1 {
+		t.Fatalf("logs %+v gaps %+v", s.Logs, s.Gaps)
+	}
+	for what, got := range map[string]string{"log line": s.Logs[0].Lines[1], "gap": s.Gaps[0].Error} {
+		if !utf8.ValidString(got) || !strings.HasSuffix(got, "世…") || len(got) > 410 {
+			t.Errorf("%s is cut inside a character, or not cut: %d bytes, %q", what, len(got), got)
+		}
 	}
 }
