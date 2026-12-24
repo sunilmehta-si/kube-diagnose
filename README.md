@@ -2,13 +2,16 @@
 
 [![ci](https://github.com/sunilmehta-si/kube-diagnose/actions/workflows/ci.yml/badge.svg)](https://github.com/sunilmehta-si/kube-diagnose/actions/workflows/ci.yml) [![faults](https://github.com/sunilmehta-si/kube-diagnose/actions/workflows/faults.yml/badge.svg)](https://github.com/sunilmehta-si/kube-diagnose/actions/workflows/faults.yml)
 
+**381/381 faults diagnosed · 25/25 healthy namespaces clean (0 false alarms)** in the last recorded run of the [fault suite](#the-fault-suite), on a
+real cluster.
+
 **Why is this Kubernetes workload broken?** kube-diagnose reads a namespace and answers with the root cause, the
 object to change, the evidence the answer rests on, and for each piece of evidence the read-only `kubectl` command
 that shows it to you. It never changes anything: every kubectl command it runs is `get`, `logs` or `version`.
 
 ```text
 $ kubectl diagnose -n kd-liveness-wrong-port
-kube-diagnose · context kind-kd-faults · namespace kd-liveness-wrong-port · 2026-12-09 07:22 UTC
+kube-diagnose · context kind-kd-faults · namespace kd-liveness-wrong-port · 2026-12-24 09:10 UTC
 1 problem: 1 critical.
 
 1. CRITICAL  Liveness probe kills the container  KD112
@@ -17,15 +20,15 @@ kube-diagnose · context kind-kd-faults · namespace kd-liveness-wrong-port · 2
           port 8080), so the kubelet restarts it (7 restarts); Deployment web has 0 of 1 replicas
           ready
    Evidence:
-     [1] Pod kd-liveness-wrong-port/web-67fbcb44db-5s6n9: event Unhealthy (8 times)
-         │ Liveness probe failed: Get "http://10.244.0.180:9090/": dial tcp 10.244.0.180:9090: connect: connection refused
-         $ kubectl get events -n kd-liveness-wrong-port --field-selector involvedObject.kind=Pod,involvedObject.name=web-67fbcb44db-5s6n9
-     [2] Pod kd-liveness-wrong-port/web-67fbcb44db-5s6n9: event Killing (6 times)
+     [1] Pod kd-liveness-wrong-port/web-67fbcb44db-9czmr: event Unhealthy (8 times)
+         │ Liveness probe failed: Get "http://10.244.0.220:9090/": dial tcp 10.244.0.220:9090: connect: connection refused
+         $ kubectl get events -n kd-liveness-wrong-port --field-selector involvedObject.kind=Pod,involvedObject.name=web-67fbcb44db-9czmr
+     [2] Pod kd-liveness-wrong-port/web-67fbcb44db-9czmr: event Killing (6 times)
          │ Container web failed liveness probe, will be restarted
-         $ kubectl get events -n kd-liveness-wrong-port --field-selector involvedObject.kind=Pod,involvedObject.name=web-67fbcb44db-5s6n9
+         $ kubectl get events -n kd-liveness-wrong-port --field-selector involvedObject.kind=Pod,involvedObject.name=web-67fbcb44db-9czmr
    Fix: Point the probe at a port and path the app serves, or give it a startupProbe or longer
         initialDelaySeconds if it starts slowly.
-   Affects: Pod web-67fbcb44db-5s6n9
+   Affects: Pod web-67fbcb44db-9czmr
 ```
 
 That is a real run: the [fault suite](#the-fault-suite)'s recording of a Deployment whose liveness probe checks the
@@ -49,8 +52,11 @@ wrong port, on kind ([`testdata/faults`](testdata/faults)). A test keeps this bl
   that refuses anything but `get`, `logs`, `version` and two `config` reads, and the tests hold every command the
   tool prints as evidence to the same allowlist. Secrets are read as key names only, through a kubectl template, so
   their values never reach the process.
-- **Measured against real broken clusters.** The [fault suite](#the-fault-suite) breaks a kind cluster in 381 ways on
-  every push and scores kube-diagnose, k8sgpt and HolmesGPT by the same test.
+- **Measured against real broken clusters, and healthy ones.** The [fault suite](#the-fault-suite)
+  breaks a kind cluster in 381 ways on every push and scores kube-diagnose, k8sgpt and HolmesGPT by the same test.
+  Beside the broken namespaces it runs 25 healthy ones that look like trouble (a finished Job, a Deployment kept at 0
+  replicas, a default-deny NetworkPolicy), where the right answer is no finding, and one false alarm there fails the
+  build.
 
 It knows 395 rules ([docs/rules.md](docs/rules.md)): images that do not exist, cannot be pulled, are rate-limited, have
 no build for the node's platform or are not on the node with pull policy Never, pull secrets that are missing (one a ServiceAccount adds to every pod among them) or of
@@ -314,7 +320,7 @@ shows are lost with the logs).
 
 ## The fault suite
 
-[`faults/`](faults) holds 381 broken namespaces and one healthy one. Each broken one is a manifest that breaks it in a
+[`faults/`](faults) holds 381 broken namespaces and 25 healthy ones. Each broken one is a manifest that breaks it in a
 known way (an image tag that does not exist, a liveness probe on the wrong port, a Service selector that matches no
 pod, a claim for a StorageClass that does not exist, a quota that is used up, an image built for another CPU
 architecture, and more) and an `expect.json` with the words that name its root cause. On every push,
@@ -332,20 +338,63 @@ A tool scores a fault when what it reported for that namespace contains the word
 `expect.json` before any run: for the liveness probe, both "liveness" and the wrong port "9090". kube-diagnose is judged
 on its titles and causes only, not on the evidence, which quotes the cluster's own messages. The namespace's own name is
 taken out of what a tool reported before it is judged: each namespace is named for its fault (kd-oomkilled), so a tool
-that only repeats that name, as in the path of an object it lists, has named nothing. Findings on the healthy namespace
-count as false alarms. The workflow's summary shows the table for each run; `hack/faults.sh` runs the same suite on any
+that only repeats that name, as in the path of an object it lists, has named nothing.
+
+The healthy namespaces (`faults/healthy*`) are the other half of the test: a tool that always finds a cause would score
+well on the faults and be useless. Each is a pattern that works and is easy to take for a fault: Jobs whose pods have
+exited, one of them after a failed first try; a CronJob's history; a Deployment kept at 0 replicas with its Service and
+budget; a rollout that left an empty ReplicaSet behind; a startup probe that failed while the app warmed up; a sidecar
+that is an init container; an optional ConfigMap that does not exist; scheduling preferences one node cannot meet; a
+default-deny NetworkPolicy with the rules that open it again; an HPA, a KEDA ScaledObject, a ServiceMonitor and a
+Kueue queue that do their work. Whatever a tool reports there is a false alarm, a namespace counts as clean only when
+it reports nothing at all, and a run that failed on one is not clean either. The suite checks from the objects' own
+status that each of them was healthy when it was read, and the workflow fails if kube-diagnose reports anything on any.
+The cluster has no metrics server, which one of the faults needs, so the healthy HPA scales on a metric KEDA serves;
+and no controller serves its Ingress and Gateway, so those two are healthy in what they name.
+
+The workflow's summary shows the table for each run; `hack/faults.sh` runs the same suite on any
 machine with Docker and Go, on its own kind cluster, and `cmd/faultsuite` refuses any kubeconfig context that is not
 kind-*.
 
-The run committed in [`results/faults`](results/faults) ([run 48249288356](https://github.com/sunilmehta-si/kube-diagnose/actions/runs/48249288356),
-9 December 2026, Kubernetes v1.37.0 on kind v0.33.0 with Kueue v0.20.7, KEDA v2.21.1 and the
+The run committed in [`results/faults`](results/faults) ([run 51549985633](https://github.com/sunilmehta-si/kube-diagnose/actions/runs/51549985633),
+24 December 2026, Kubernetes v1.37.0 on kind v0.33.0 with Kueue v0.20.7, KEDA v2.21.1 and the
 Prometheus Operator v0.95.2 (Prometheus v3.16.0), k8sgpt v0.4.41):
 
-| Tool | Named the root cause | In its first finding | False alarms on the healthy namespace | Other findings on the faults |
+**kube-diagnose: 381/381 faults diagnosed · 25/25 healthy namespaces clean (0 false alarms)**
+
+| Tool | Named the root cause | Healthy namespaces clean | False alarms | In its first finding | Other findings on the faults |
+|---|---|---|---|---|---|
+| kube-diagnose | 381 of 381 (exact rule and object: 379) | 25 of 25 (100%) | 0 | 379 | 2 |
+| k8sgpt | 36 of 381 | 22 of 25 (88%) | 4 | 11 | 556 |
+| holmesgpt | not run | | | | |
+
+| Healthy namespace | What works in it | kube-diagnose | k8sgpt | holmesgpt |
 |---|---|---|---|---|
-| kube-diagnose | 379 of 381 (exact rule and object: 379) | 379 | 0 | 1 |
-| k8sgpt | 36 of 381 | 8 | 0 | 555 |
-| holmesgpt | not run | | | |
+| healthy-config | Control: a Deployment that takes settings from a ConfigMap and a Secret as variables and files, and names an optional ConfigMap that does not exist. It is ready only when all of them arrived. | ✅ quiet | ✅ quiet | – |
+| healthy-cronjob | Control: a CronJob that runs every minute, whose runs succeed in a second and stay as history up to its limit. | ✅ quiet | ✅ quiet | – |
+| healthy-daemonset | Control: a DaemonSet that runs on every node, tolerates every NoSchedule taint and reads the node's logs from a read-only hostPath. | ✅ quiet | ✅ quiet | – |
+| healthy-gateway | Control: a Gateway with an HTTPRoute that splits traffic 90 to 10 with a canary, matches one path by header, and keeps a retired backend at weight 0. | ✅ quiet | ✅ quiet | – |
+| healthy-headless | Control: three peers behind a headless Service that publishes them before they are ready; each is ready once it has looked the others up by that name. | ✅ quiet | ✅ quiet | – |
+| healthy-hpa | Control: a Deployment with requests and limits under an autoscaling/v2 HPA that reads its metric and holds it at two replicas. The metric is KEDA's, as the cluster has no metrics server. | ✅ quiet | ✅ quiet | – |
+| healthy-ingress-tls | Control: an Ingress with TLS for its host, routing two paths to a Service that has ready pods. A Job issued the certificate into the Secret it names. | ✅ quiet | ✅ quiet | – |
+| healthy-job-retried | Control: a Job whose first pod failed and whose second succeeded, within its backoffLimit. The Job is Complete; the failed pod is history. | ✅ quiet | ⚠️ 1 | – |
+| healthy-job | Control: a one-shot Job that ran three pods, two at a time, and is Complete. Its pods have exited and are not ready, as they should be. | ✅ quiet | ✅ quiet | – |
+| healthy-keda | Control: a worker that KEDA scales on the length of a Redis list. The list is empty and the worker stays at its minimum of one replica, which is running. | ✅ quiet | ✅ quiet | – |
+| healthy-kueue | Control: a Job that Kueue admitted from its LocalQueue, with quota left in the ClusterQueue, and that ran to completion. | ✅ quiet | ✅ quiet | – |
+| healthy-multi-port | Control: a Service with three ports, one mapped by name, one by number and one to the same number, all served by its pods; a client calls two of them. | ✅ quiet | ✅ quiet | – |
+| healthy-networkpolicy | Control: a namespace closed by a default-deny policy in both directions, with rules that allow DNS and the client's calls to the api. The client is ready because its calls get through. | ✅ quiet | ✅ quiet | – |
+| healthy-pdb | Control: three ready replicas under a PodDisruptionBudget with minAvailable 2, which leaves a drain one pod to move at a time. | ✅ quiet | ✅ quiet | – |
+| healthy-probes | Control: a pod whose init container passed and whose startup probe failed a few times while the app warmed up, as it is there to do; its readiness and liveness probes pass. | ✅ quiet | ✅ quiet | – |
+| healthy-prometheus | Control: a Service scraped through a ServiceMonitor the cluster's Prometheus selects, with an alerting rule it loads and the Role that lets it find the pods. | ✅ quiet | ✅ quiet | – |
+| healthy-quota | Control: a namespace with a ResourceQuota that has room left and a LimitRange that gives the pods, which set no resources, their requests and limits. | ✅ quiet | ✅ quiet | – |
+| healthy-rbac | Control: a pod that reads its namespace's ConfigMaps from the API server as a ServiceAccount of its own, which a Role and RoleBinding allow. It is ready only while the API server answers it. | ✅ quiet | ✅ quiet | – |
+| healthy-restricted | Control: a pod that meets the restricted Pod Security Standard its namespace enforces: non-root, read-only root filesystem, no capabilities, and an emptyDir for what it writes. | ✅ quiet | ⚠️ 1 | – |
+| healthy-rollout | Control: a Deployment that was updated and finished rolling out: both replicas run the new template, and the old ReplicaSet stays at 0 for a rollback. | ✅ quiet | ✅ quiet | – |
+| healthy-scaled-to-zero | Control: a Deployment kept at replicas 0 on purpose, with the Service and PodDisruptionBudget it has when it runs. Nothing routes to it. | ✅ quiet | ⚠️ 2 | – |
+| healthy-scheduling | Control: pods with a nodeSelector and a required affinity the node meets, a toleration for a taint no node has, and preferences (spread, anti-affinity, zone) that one node cannot meet and need not. | ✅ quiet | ✅ quiet | – |
+| healthy-sidecar | Control: a pod with a native sidecar (an init container that restarts always), an app and a log shipper beside it, all three running and ready. | ✅ quiet | ✅ quiet | – |
+| healthy-statefulset | Control: a StatefulSet of two replicas behind its headless Service, each writing to a claim of its own that is bound. | ✅ quiet | ✅ quiet | – |
+| healthy | Control: a working Deployment and Service. Every finding here is a false alarm. | ✅ quiet | ✅ quiet | – |
 
 | Scenario | Fault | kube-diagnose | k8sgpt | holmesgpt |
 |---|---|---|---|---|
@@ -372,8 +421,8 @@ Prometheus Operator v0.95.2 (Prometheus v3.16.0), k8sgpt v0.4.41):
 | configmap-read-only | A container rewrites a file of the ConfigMap volume it mounts, which the kubelet always mounts read-only, so it exits. | ✅ | ❌ | – |
 | cpu-request-no-millicores | A Deployment asks for cpu: 500, meaning half a core; without the m suffix it is 500 cores, which no node has, so the pod is never scheduled. | ✅ | ❌ | – |
 | crashloop-missing-env | The app exits because an environment variable it needs is not set. | ✅ | ❌ | – |
-| cronjob-fails | A CronJob runs every minute and every run fails because BACKUP_TARGET is not set. | ✅ | ❌ | – |
-| cronjob-failures-deleted | CronJob backup fails every run, and its failedJobsHistoryLimit is 0, so each failed Job and its pod are deleted at once and no log is left to read. | ✅ | ❌ | – |
+| cronjob-fails | A CronJob runs every minute and every run fails because BACKUP_TARGET is not set. | ☑️ | ❌ | – |
+| cronjob-failures-deleted | CronJob backup fails every run, and its failedJobsHistoryLimit is 0, so each failed Job and its pod are deleted at once and no log is left to read. | ☑️ | ❌ | – |
 | cronjob-forbid-overlap | A CronJob runs every minute with concurrencyPolicy Forbid, and its first run never ends, so every later run is skipped. | ✅ | ❌ | – |
 | cronjob-misses-starts | A CronJob runs every minute with startingDeadlineSeconds: 0, meant as no deadline; the controller always acts a moment after the scheduled time, so every run is missed (MissSchedule) and no Job ever starts. | ✅ | ❌ | – |
 | cronjob-never-due | A CronJob is scheduled for midnight on 30 February; the API accepts the schedule, and the controller finds no next run and never starts a Job. | ✅ | ❌ | – |
@@ -438,7 +487,6 @@ Prometheus Operator v0.95.2 (Prometheus v3.16.0), k8sgpt v0.4.41):
 | gateway-route-zero-weights | HTTPRoute shop sends its traffic to storefront and storefront-v2, both with weight 0, so the Gateway answers every request with a 500. | ✅ | ❌ | – |
 | gateway-tls-secret-missing | The https listener of Gateway public terminates TLS with Secret shop-tls, which does not exist. | ✅ | ❌ | – |
 | headless-port-remap | A headless Service (clusterIP: None) maps port 80 to targetPort 8080 for web servers on 8080; with no proxy to map it, clients that dial peers:80 reach the pods on port 80 and are refused. | ✅ | ❌ | – |
-| healthy | Control: a working Deployment and Service. Every finding here is a false alarm. | ✅ quiet | ✅ quiet | – |
 | hostalias-stale-service-ip | The api reaches the database by the name db, but its pod's hostAliases pin db to 10.96.255.250, the Service's address before it was created again; /etc/hosts is read before DNS, so the connection goes nowhere and the api exits. | ✅ | ❌ | – |
 | hostnetwork-dns | A pod on the host network keeps the default dnsPolicy, so it resolves with the node's DNS, cannot find the api Service, and exits. | ✅ | ❌ | – |
 | hostnetwork-port-taken | The node agent runs on the host network and listens on 10250, which the kubelet holds on every node, so the bind fails and it exits. | ✅ | ❌ | – |
@@ -453,7 +501,7 @@ Prometheus Operator v0.95.2 (Prometheus v3.16.0), k8sgpt v0.4.41):
 | hpa-two-on-one-workload | Two HPAs scale the same Deployment, one on CPU and one on memory; the HPA controller does not act on pods that more than one HPA controls, so neither scales it. | ✅ | ❌ | – |
 | image-localhost-registry | Deployment web runs image localhost/kube-diagnose-missing/web:dev, built with podman on a workstation, which names local builds localhost/; on the node, localhost is the node itself, where no registry answers. | ✅ | ❌ | – |
 | image-never-pull | A Deployment's image is not on the node and its imagePullPolicy is Never, so the kubelet will not pull it. | ✅ | ☑️ | – |
-| image-wrong-platform | A Deployment's image is published only for arm64, and the node is amd64, so there is no build to pull. | ✅ | ☑️ | – |
+| image-wrong-platform | A Deployment's image is published only for arm64, and the node is amd64, so there is no build to pull. | ✅ | ✅ | – |
 | indexed-job-index-fails | Indexed Job shard runs three shards with backoffLimitPerIndex 0; shard 1 exits 3 because its input is missing, so index 1 fails and the Job fails once shards 0 and 2 finish. | ✅ | ❌ | – |
 | ingress-class-missing | An Ingress asks for an IngressClass that does not exist, so no controller serves it. | ✅ | ✅ | – |
 | ingress-class-name-near | The Ingress asks for IngressClass kd-fault, and the cluster's class is kd-faults, so no controller serves it. | ✅ | ❌ | – |
@@ -536,8 +584,8 @@ Prometheus Operator v0.95.2 (Prometheus v3.16.0), k8sgpt v0.4.41):
 | missing-secret-key | A container reads a key the Secret does not have. | ✅ | ☑️ | – |
 | missing-serviceaccount | Pods run as a ServiceAccount that does not exist, so none is created. | ✅ | ☑️ | – |
 | module-not-in-image | The worker Deployment runs a Python script that imports requests in the python slim image, which does not have the requests package, so it exits with ModuleNotFoundError. | ✅ | ❌ | – |
-| mongo-replica-set-unreachable-members | StatefulSet mongo starts a one-member replica set with rs.initiate() and no configuration, so the set lists its member by the pod's bare host name, mongo-0; the api Deployment finds the set through Service mongo and cannot resolve mongo-0, so it exits. | ❌ | ❌ | – |
-| mongo-transaction-on-standalone | The namespace's MongoDB runs mongod without --replSet, a standalone server, and the api Deployment writes inside a transaction, which MongoDB allows only on a replica set or through mongos, so the write is refused and the app exits. | ❌ | ❌ | – |
+| mongo-replica-set-unreachable-members | StatefulSet mongo starts a one-member replica set with rs.initiate() and no configuration, so the set lists its member by the pod's bare host name, mongo-0; the api Deployment finds the set through Service mongo and cannot resolve mongo-0, so it exits. | ✅ | ❌ | – |
+| mongo-transaction-on-standalone | The namespace's MongoDB runs mongod without --replSet, a standalone server, and the api Deployment writes inside a transaction, which MongoDB allows only on a replica set or through mongos, so the write is refused and the app exits. | ✅ | ❌ | – |
 | namespace-stuck-terminating | The namespace was deleted while ConfigMap tenant-settings still carries the finalizer tenants.example.com/cleanup, whose controller is not installed, so the ConfigMap is never deleted and the namespace stays Terminating. | ✅ | ❌ | – |
 | netpol-blocks-outside-address | The notifier Deployment calls http://1.1.1.1, outside the cluster, and NetworkPolicy dns-only allows its pods name lookups and nothing else, so the connection times out and the app exits. | ✅ | ❌ | – |
 | netpol-port-name-unknown | A NetworkPolicy lets other pods reach the web servers on port "web", but the containers name their port http; a named port matches only the selected pods' own port names, so the rule allows nothing. | ✅ | ❌ | – |
@@ -637,7 +685,7 @@ Prometheus Operator v0.95.2 (Prometheus v3.16.0), k8sgpt v0.4.41):
 | pvc-missing-storageclass | A claim asks for a StorageClass that does not exist, and the pod waits for it. | ✅ | ☑️ | – |
 | pvc-selector-dynamic | Claim data has a selector, tier=fast, and asks StorageClass standard, whose provisioner does not provision for a claim with a selector, so the claim stays Pending. | ✅ | ❌ | – |
 | python-module-removed | The worker Deployment imports an installed package, legacyver, that imports distutils, which Python 3.12 removed from the standard library; the image runs Python 3.14, so it exits with ModuleNotFoundError. | ✅ | ❌ | – |
-| quota-exceeded | A ResourceQuota allows one pod and the Deployment wants three. | ✅ | ☑️ | – |
+| quota-exceeded | A ResourceQuota allows one pod and the Deployment wants three. | ✅ | ✅ | – |
 | quota-requires-limits | A ResourceQuota limits limits.memory in the namespace and a Deployment sets requests only, so the API server refuses its pods for having no memory limit, though the quota is unused. | ✅ | ☑️ | – |
 | rbac-all-namespaces | Role pod-reader, bound by a RoleBinding, lets the app list and watch pods in its own namespace, and the app watches the pods of all namespaces, a request at the cluster scope that only a ClusterRoleBinding grants. | ✅ | ❌ | – |
 | rbac-clusterrole-rolebinding | ClusterRole node-reader, which allows reading nodes, is bound with a RoleBinding, which grants its rules only within the namespace; nodes belong to no namespace, so the API server refuses the tool. | ✅ | ❌ | – |
@@ -677,7 +725,7 @@ Prometheus Operator v0.95.2 (Prometheus v3.16.0), k8sgpt v0.4.41):
 | script-interpreter-missing | A start script from a ConfigMap begins with #!/bin/bash, and the image has only sh, so the kernel cannot run the script though the file is there. | ✅ | ❌ | – |
 | script-not-executable | A container runs a script from a ConfigMap volume that sets no defaultMode, so the file is 0644 and the runtime cannot execute it. | ✅ | ❌ | – |
 | script-not-found | The web Deployment runs python3 manage.py runserver with no workingDir; the python image's working directory is /, where there is no manage.py, so python exits at once saying it cannot open the file. | ✅ | ❌ | – |
-| seccomp-profile-missing | A Deployment hardens its container with a Localhost seccomp profile, profiles/kd-hardened.json, that was never installed on the node, so containerd cannot create the container. | ✅ | ☑️ | – |
+| seccomp-profile-missing | A Deployment hardens its container with a Localhost seccomp profile, profiles/kd-hardened.json, that was never installed on the node, so containerd cannot create the container. | ✅ | ✅ | – |
 | secret-key-case | Deployment api reads key DB_PASSWORD from Secret db, written the way the variable is named; the Secret, made with --from-file, has key db-password, so the container is never created. | ✅ | ❌ | – |
 | secret-key-mode-open | The deploy key comes from a Secret volume with no defaultMode, so the file is 0644, and the app refuses a private key others may read. | ✅ | ❌ | – |
 | secret-mode-decimal | The deploy key's Secret volume sets defaultMode: 400, meant as 0400; without the leading zero YAML reads the decimal number 400, which is mode 0620, so the group may write the key and the app refuses it. | ✅ | ❌ | – |
@@ -732,15 +780,30 @@ Prometheus Operator v0.95.2 (Prometheus v3.16.0), k8sgpt v0.4.41):
 | volume-permission-denied | A container that runs as user 1000 writes to a hostPath directory the kubelet created for root, so it exits with permission denied. | ✅ | ❌ | – |
 | workdir-is-a-file | Deployment report sets workingDir to /bin/busybox, the program, not the directory that holds it; the runtime cannot create a working directory where the image has a file, so the container never starts. | ✅ | ❌ | – |
 
-✅ named the root cause in its first finding · ☑️ named it, but not first · ❌ did not name it · ⚠️ N: N false alarms · – not run
+✅ named the root cause in its first finding · ☑️ named it, but not first · ❌ did not name it · ✅ quiet: nothing reported on a healthy namespace · ⚠️ N: N false alarms · – not run
 
-The two misses in this run are the MongoDB scenarios, and the fault in neither happened: mongod 8.3.13 refuses to start
-on the runner's kernel (Linux 6.19 or newer, MongoDB's SERVER-121912), and kube-diagnose names that refusal in
-mongo-transaction-on-standalone (KD446). In mongo-replica-set-unreachable-members, on the same node, mongod runs in the
-background of a shell that keeps waiting for it, so its container stayed Running with no restart and the api was still
-waiting for the replica set when the namespace was collected; the same refusal is the likely cause, though with no
-failing pod the snapshot holds no log to show it. Their recordings are left out of testdata/faults, as they hold no
-fault; the two scenarios are held meanwhile by the unit tests of KD438 and KD443.
+False alarms:
+
+- k8sgpt on kd-healthy-job-retried: Pod kd-healthy-job-retried/import-d8l9t: the termination reason is Error exitCode=1 container=import pod=import-d8l9t
+- k8sgpt on kd-healthy-restricted: ConfigMap kd-healthy-restricted/kube-root-ca.crt: ConfigMap kube-root-ca.crt is not used by any pods in the namespace
+- k8sgpt on kd-healthy-scaled-to-zero: ConfigMap kd-healthy-scaled-to-zero/kube-root-ca.crt: ConfigMap kube-root-ca.crt is not used by any pods in the namespace
+- k8sgpt on kd-healthy-scaled-to-zero: Service kd-healthy-scaled-to-zero/batch-api: Service has no endpoints, expected label app=batch-api
+
+Adding the healthy namespaces turned up four mistakes, three of them kube-diagnose's. On their first run it was
+quiet on 24 of the 25: it reported a crash (KD110) on a Job that had completed, whose first pod had failed and whose
+second did the work. Replaying the recordings through `--redact` found the second: a pod with a volume called `tls`
+turned the Secret's key `tls.crt` into another, and the redacted snapshot said the Ingress has no certificate. The
+MongoDB scenarios, whose server refused the runner's kernel until they moved to 8.3.17, then ran for the first time and
+found the third: MongoDB's drivers log a sentence of their own when a transaction reaches a standalone server, and KD443
+knew only the server's. The fourth was the suite's. The healthy KEDA namespace brought the Redis image to the node
+early, so in keda-source-behind-policy Redis started before the node enforced the policy, KEDA kept the connection it
+had made, and there was no fault to find; the run before this one counts that as a miss. Redis now opens its port after
+the policy is in force.
+
+In this run two CronJob scenarios were named second, behind a vaguer finding (KD110). The namespaces were read seconds
+after the schedule started a new run, and Kubernetes deleted an older failed pod after it was listed and before its log
+was read. Such a run now joins the finding that explains it, and the recordings of both, replayed through the current
+code, are named first.
 
 k8sgpt reports what each of its analyzers sees: the symptom where kube-diagnose names the cause behind it. For the crash
 it said only that the last termination reason is Error (earlier runs added exit code 1), not that the log says
