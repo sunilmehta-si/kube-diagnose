@@ -64,10 +64,29 @@ func controllerFindings(ix *index) []Finding {
 		check(w.Ref(), owner, w.Status.Replicas < w.Desired() || w.Kind == "DaemonSet" && w.Status.DesiredNumberScheduled > w.Status.NumberReady)
 	}
 	for _, j := range ix.s.Jobs {
-		failed, _ := kube.FindCondition(j.Status.Conditions, "Failed")
-		check(j.Ref(), j.Ref(), failed.Status != "True" || j.Status.Active == 0)
+		check(j.Ref(), j.Ref(), jobLacksPods(j))
 	}
 	return out
+}
+
+// jobLacksPods reports whether a Job has fewer pods than it wants now, so that a FailedCreate event says why. A Job
+// that completed, or whose pods all exist, was refused earlier and has got past it: the event outlives the refusal
+// by an hour. A Job that failed is short when it has no pod left, since never getting one may be why it failed.
+func jobLacksPods(j kube.Job) bool {
+	if c, _ := kube.FindCondition(j.Status.Conditions, "Complete"); c.Status == "True" {
+		return false
+	}
+	if c, _ := kube.FindCondition(j.Status.Conditions, "Failed"); c.Status == "True" {
+		return j.Status.Active == 0
+	}
+	want := int32(1)
+	if j.Spec.Parallelism != nil {
+		want = *j.Spec.Parallelism
+	}
+	if j.Spec.Completions != nil {
+		want = min(want, *j.Spec.Completions-j.Status.Succeeded)
+	}
+	return j.Status.Active < want
 }
 
 func failedCreate(ix *index, src, owner kube.Ref, e kube.Event) Finding {

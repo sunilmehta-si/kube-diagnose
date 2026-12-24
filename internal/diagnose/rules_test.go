@@ -536,6 +536,44 @@ func TestQuotaExhausted(t *testing.T) {
 	expect(t, only(t, Diagnose(s)), "KD170", "Deployment shop/web", "ResourceQuota pod-limit is used up", "limit pods=2")
 }
 
+func TestQuotaThatHeldUpAJobWhichHasSinceRun(t *testing.T) {
+	const refused = `Error creating: pods "migrate-x7k2q" is forbidden: exceeded quota: pod-limit, requested: pods=1, used: pods=2, limited: pods=2`
+	s := snap()
+	var j kube.Job
+	j.Metadata = kube.ObjectMeta{Name: "migrate", Namespace: "shop", CreationTimestamp: t0.Add(-30 * time.Minute)}
+	s.Jobs = []kube.Job{j}
+	s.Events = []kube.Event{event("Job", "migrate", "FailedCreate", refused, 20*time.Minute)}
+	expect(t, only(t, Diagnose(s)), "KD170", "Job shop/migrate", "ResourceQuota pod-limit is used up")
+
+	// The quota was freed and the Job ran to its end: the event, which the API server keeps for an hour, is history.
+	s.Jobs[0].Status.Succeeded = 1
+	s.Jobs[0].Status.Conditions = []kube.Condition{{Type: "Complete", Status: "True"}}
+	if r := Diagnose(s); len(r.Findings) != 0 {
+		t.Errorf("a completed Job: %+v", r.Findings)
+	}
+
+	// Its one pod exists and runs: nothing is waiting to be created.
+	s.Jobs[0].Status.Succeeded, s.Jobs[0].Status.Conditions = 0, nil
+	s.Jobs[0].Status.Active = 1
+	p := pod("migrate-x7k2q", "")
+	p.Metadata.OwnerReferences = []kube.OwnerReference{{Kind: "Job", Name: "migrate", Controller: yes()}}
+	s.Pods = []kube.Pod{p}
+	if r := Diagnose(s); len(r.Findings) != 0 {
+		t.Errorf("a Job whose pod runs: %+v", r.Findings)
+	}
+
+	// Three pods at a time and one exists: the other two are still refused.
+	three := int32(3)
+	s.Jobs[0].Spec.Parallelism, s.Jobs[0].Spec.Completions = &three, &three
+	expect(t, only(t, Diagnose(s)), "KD170", "Job shop/migrate", "ResourceQuota pod-limit is used up")
+
+	// Two of its three completions are done, so the one pod that runs is all it wants.
+	s.Jobs[0].Status.Succeeded = 2
+	if r := Diagnose(s); len(r.Findings) != 0 {
+		t.Errorf("a Job on its last pod: %+v", r.Findings)
+	}
+}
+
 func TestQuotaStopsAStatefulSetsClaim(t *testing.T) {
 	s := snap()
 	var replicas int32 = 1
