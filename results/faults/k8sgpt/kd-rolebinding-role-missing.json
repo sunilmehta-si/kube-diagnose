@@ -5,41 +5,6 @@
   "problems": 3,
   "results": [
     {
-      "kind": "Deployment",
-      "name": "kd-rolebinding-role-missing/worker",
-      "error": [
-        {
-          "Text": "Deployment kd-rolebinding-role-missing/worker has 1 replicas but 0 are available with status running",
-          "KubernetesDoc": "",
-          "Sensitive": [
-            {
-              "Unmasked": "kd-rolebinding-role-missing",
-              "Masked": "PF4wS2YsUzdLQGxDcntwJichNHFxYUJzNDRj"
-            },
-            {
-              "Unmasked": "worker",
-              "Masked": "QTQ3M3l6"
-            }
-          ]
-        }
-      ],
-      "details": "",
-      "parentObject": ""
-    },
-    {
-      "kind": "Pod",
-      "name": "kd-rolebinding-role-missing/worker-7ccbf678cc-d9sgt",
-      "error": [
-        {
-          "Text": "the termination reason is Error exitCode=1 container=worker pod=worker-7ccbf678cc-d9sgt",
-          "KubernetesDoc": "",
-          "Sensitive": []
-        }
-      ],
-      "details": "",
-      "parentObject": "Deployment/worker"
-    },
-    {
       "kind": "ConfigMap",
       "name": "kd-rolebinding-role-missing/settings",
       "error": [
@@ -51,6 +16,41 @@
       ],
       "details": "",
       "parentObject": ""
+    },
+    {
+      "kind": "Deployment",
+      "name": "kd-rolebinding-role-missing/worker",
+      "error": [
+        {
+          "Text": "Deployment kd-rolebinding-role-missing/worker has 1 replicas but 0 are available with status running",
+          "KubernetesDoc": "",
+          "Sensitive": [
+            {
+              "Unmasked": "kd-rolebinding-role-missing",
+              "Masked": "QVZ0QVE6djhFLSZUZ1lfNTFGYWt8N05HJTV6"
+            },
+            {
+              "Unmasked": "worker",
+              "Masked": "c0BaS3hb"
+            }
+          ]
+        }
+      ],
+      "details": "",
+      "parentObject": ""
+    },
+    {
+      "kind": "Pod",
+      "name": "kd-rolebinding-role-missing/worker-7ccbf678cc-6gr24",
+      "error": [
+        {
+          "Text": "the termination reason is Error exitCode=1 container=worker pod=worker-7ccbf678cc-6gr24",
+          "KubernetesDoc": "",
+          "Sensitive": []
+        }
+      ],
+      "details": "",
+      "parentObject": "Deployment/worker"
     }
   ]
 }

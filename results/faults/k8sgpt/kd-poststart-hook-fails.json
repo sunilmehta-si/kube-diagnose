@@ -14,11 +14,11 @@
           "Sensitive": [
             {
               "Unmasked": "kd-poststart-hook-fails",
-              "Masked": "JC1lTUsvNjdOXWM9TF9saW1aWDRZeWU="
+              "Masked": "UTlIX1d2ZUtvZ3QqYkJlY0c5S18vLVE="
             },
             {
               "Unmasked": "web",
-              "Masked": "UGJK"
+              "Masked": "ak54"
             }
           ]
         },
@@ -28,11 +28,11 @@
           "Sensitive": [
             {
               "Unmasked": "kd-poststart-hook-fails",
-              "Masked": "Km0hQ0s0WV5fJkReWjc0NmVDXUw0ako="
+              "Masked": "W3hiUyRFQk91Skx0YScjOCR6WzYiaiU="
             },
             {
               "Unmasked": "web",
-              "Masked": "Sjs3"
+              "Masked": "ayZx"
             }
           ]
         }
@@ -42,10 +42,10 @@
     },
     {
       "kind": "Pod",
-      "name": "kd-poststart-hook-fails/web-657885869b-9vkt9",
+      "name": "kd-poststart-hook-fails/web-657885869b-jq8bk",
       "error": [
         {
-          "Text": "the last termination reason is Error container=web pod=web-657885869b-9vkt9",
+          "Text": "the last termination reason is Error container=web pod=web-657885869b-jq8bk",
           "KubernetesDoc": "",
           "Sensitive": []
         }

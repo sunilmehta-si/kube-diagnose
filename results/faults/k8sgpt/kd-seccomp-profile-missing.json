@@ -5,44 +5,8 @@
   "problems": 3,
   "results": [
     {
-      "kind": "Deployment",
-      "name": "kd-seccomp-profile-missing/api",
-      "error": [
-        {
-          "Text": "Deployment kd-seccomp-profile-missing/api has 1 replicas but 0 are available with status running",
-          "KubernetesDoc": "",
-          "Sensitive": [
-            {
-              "Unmasked": "kd-seccomp-profile-missing",
-              "Masked": "UFg8ZVRiWkxzIjJfUlcvZ2Z0Z2ZvOjUlUmE="
-            },
-            {
-              "Unmasked": "api",
-              "Masked": "M2tN"
-            }
-          ]
-        },
-        {
-          "Text": "Deployment kd-seccomp-profile-missing/api has condition Progressing=False, reason ProgressDeadlineExceeded: ReplicaSet \"api-69c86f6c44\" has timed out progressing.",
-          "KubernetesDoc": "",
-          "Sensitive": [
-            {
-              "Unmasked": "kd-seccomp-profile-missing",
-              "Masked": "LzVXZHNLdXN2TzpKVkFxb3V5bUI4W0JhR2g="
-            },
-            {
-              "Unmasked": "api",
-              "Masked": "VTlJ"
-            }
-          ]
-        }
-      ],
-      "details": "",
-      "parentObject": ""
-    },
-    {
       "kind": "Pod",
-      "name": "kd-seccomp-profile-missing/api-69c86f6c44-4jq9h",
+      "name": "kd-seccomp-profile-missing/api-69c86f6c44-2tdrh",
       "error": [
         {
           "Text": "failed to create containerd container: cannot load seccomp profile \"/var/lib/kubelet/seccomp/profiles/kd-hardened.json\": open /var/lib/kubelet/seccomp/profiles/kd-hardened.json: no such file or directory",
@@ -52,6 +16,42 @@
       ],
       "details": "",
       "parentObject": "Deployment/api"
+    },
+    {
+      "kind": "Deployment",
+      "name": "kd-seccomp-profile-missing/api",
+      "error": [
+        {
+          "Text": "Deployment kd-seccomp-profile-missing/api has 1 replicas but 0 are available with status running",
+          "KubernetesDoc": "",
+          "Sensitive": [
+            {
+              "Unmasked": "kd-seccomp-profile-missing",
+              "Masked": "bjNHaS8meG5nVWo4UjUqcG55UjhqOWZZX00="
+            },
+            {
+              "Unmasked": "api",
+              "Masked": "az46"
+            }
+          ]
+        },
+        {
+          "Text": "Deployment kd-seccomp-profile-missing/api has condition Progressing=False, reason ProgressDeadlineExceeded: ReplicaSet \"api-69c86f6c44\" has timed out progressing.",
+          "KubernetesDoc": "",
+          "Sensitive": [
+            {
+              "Unmasked": "kd-seccomp-profile-missing",
+              "Masked": "KF10R2VfVndOT2twZEBuN19hTUQ7RDwoRCs="
+            },
+            {
+              "Unmasked": "api",
+              "Masked": "ZGEm"
+            }
+          ]
+        }
+      ],
+      "details": "",
+      "parentObject": ""
     }
   ]
 }

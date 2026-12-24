@@ -14,11 +14,11 @@
           "Sensitive": [
             {
               "Unmasked": "kd-config-file-unparsable",
-              "Masked": "ZldiSkdBRldxeD94dl4yJXoyZ1NXdnwyOg=="
+              "Masked": "VVE3PSVvOyI9YVBeMHpTKCUuVkBqNEdmMQ=="
             },
             {
               "Unmasked": "api",
-              "Masked": "UzIp"
+              "Masked": "T08/"
             }
           ]
         }
@@ -28,10 +28,10 @@
     },
     {
       "kind": "Pod",
-      "name": "kd-config-file-unparsable/api-6764f54fb7-9rpzp",
+      "name": "kd-config-file-unparsable/api-6764f54fb7-qgwgb",
       "error": [
         {
-          "Text": "the last termination reason is Error container=api pod=api-6764f54fb7-9rpzp",
+          "Text": "the last termination reason is Error container=api pod=api-6764f54fb7-qgwgb",
           "KubernetesDoc": "",
           "Sensitive": []
         }

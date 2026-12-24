@@ -5,6 +5,19 @@
   "problems": 2,
   "results": [
     {
+      "kind": "Pod",
+      "name": "kd-redis-cluster-never-created/api-8bb8cd687-5zx2d",
+      "error": [
+        {
+          "Text": "the termination reason is Error exitCode=1 container=api pod=api-8bb8cd687-5zx2d",
+          "KubernetesDoc": "",
+          "Sensitive": []
+        }
+      ],
+      "details": "",
+      "parentObject": "Deployment/api"
+    },
+    {
       "kind": "Deployment",
       "name": "kd-redis-cluster-never-created/api",
       "error": [
@@ -14,30 +27,17 @@
           "Sensitive": [
             {
               "Unmasked": "kd-redis-cluster-never-created",
-              "Masked": "dzMrKjNPQComP2EhXXFvS29LaDlVNyJVaCMtLmNk"
+              "Masked": "Tnl5eXVWcWUlSjRPKTFaKjdlVnxWN1YkIid1Pkkv"
             },
             {
               "Unmasked": "api",
-              "Masked": "KG9G"
+              "Masked": "RDBR"
             }
           ]
         }
       ],
       "details": "",
       "parentObject": ""
-    },
-    {
-      "kind": "Pod",
-      "name": "kd-redis-cluster-never-created/api-8bb8cd687-g4tjr",
-      "error": [
-        {
-          "Text": "the last termination reason is Error container=api pod=api-8bb8cd687-g4tjr",
-          "KubernetesDoc": "",
-          "Sensitive": []
-        }
-      ],
-      "details": "",
-      "parentObject": "Deployment/api"
     }
   ]
 }

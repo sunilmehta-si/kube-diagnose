@@ -5,19 +5,6 @@
   "problems": 2,
   "results": [
     {
-      "kind": "Pod",
-      "name": "kd-postgres-init-script-default-role/db-7b987fb895-l8wk9",
-      "error": [
-        {
-          "Text": "the last termination reason is Error container=postgres pod=db-7b987fb895-l8wk9",
-          "KubernetesDoc": "",
-          "Sensitive": []
-        }
-      ],
-      "details": "",
-      "parentObject": "Deployment/db"
-    },
-    {
       "kind": "Deployment",
       "name": "kd-postgres-init-script-default-role/db",
       "error": [
@@ -27,17 +14,30 @@
           "Sensitive": [
             {
               "Unmasked": "kd-postgres-init-script-default-role",
-              "Masked": "clZMb05xV1F7QGZKa2kxNSFiX2I+I2hAOyUjX3sxTUl1T2NI"
+              "Masked": "PC5zWzpMZT0pR2soKl9DQURfbUd5ST16e05JSnN3WnVvTG9L"
             },
             {
               "Unmasked": "db",
-              "Masked": "Mj8="
+              "Masked": "USM="
             }
           ]
         }
       ],
       "details": "",
       "parentObject": ""
+    },
+    {
+      "kind": "Pod",
+      "name": "kd-postgres-init-script-default-role/db-7b987fb895-t6p8l",
+      "error": [
+        {
+          "Text": "the last termination reason is Error container=postgres pod=db-7b987fb895-t6p8l",
+          "KubernetesDoc": "",
+          "Sensitive": []
+        }
+      ],
+      "details": "",
+      "parentObject": "Deployment/db"
     }
   ]
 }

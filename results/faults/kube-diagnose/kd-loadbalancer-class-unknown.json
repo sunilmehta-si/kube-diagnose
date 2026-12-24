@@ -4,7 +4,7 @@
   "namespaces": [
     "kd-loadbalancer-class-unknown"
   ],
-  "collectedAt": "2026-12-09 07:22 UTC",
+  "collectedAt": "2026-12-24 09:10 UTC",
   "findings": [
     {
       "rule": "KD168",

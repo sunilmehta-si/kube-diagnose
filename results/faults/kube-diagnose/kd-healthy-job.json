@@ -1,0 +1,15 @@
+{
+  "context": "kind-kd-faults",
+  "serverVersion": "v1.37.0",
+  "namespaces": [
+    "kd-healthy-job"
+  ],
+  "collectedAt": "2026-12-24 09:06 UTC",
+  "findings": [],
+  "checked": {
+    "pods": 3,
+    "services": 0,
+    "persistentVolumeClaims": 0,
+    "nodes": 1
+  }
+}

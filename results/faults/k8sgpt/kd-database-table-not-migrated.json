@@ -14,11 +14,11 @@
           "Sensitive": [
             {
               "Unmasked": "kd-database-table-not-migrated",
-              "Masked": "KShxWEdpJXJkXjFnISgnQFlaenc1U0FlJWxDeHB8"
+              "Masked": "RVhKNzQyRzItNWx4IWg5V2JkKlhbXjRXTn16Vjci"
             },
             {
               "Unmasked": "api",
-              "Masked": "dWcw"
+              "Masked": "KTUi"
             }
           ]
         }
@@ -28,10 +28,10 @@
     },
     {
       "kind": "Pod",
-      "name": "kd-database-table-not-migrated/api-695ffbc665-h9974",
+      "name": "kd-database-table-not-migrated/api-695ffbc665-pcd2r",
       "error": [
         {
-          "Text": "the termination reason is Error exitCode=1 container=api pod=api-695ffbc665-h9974",
+          "Text": "the termination reason is Error exitCode=1 container=api pod=api-695ffbc665-pcd2r",
           "KubernetesDoc": "",
           "Sensitive": []
         }

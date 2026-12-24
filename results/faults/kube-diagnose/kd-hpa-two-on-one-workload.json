@@ -4,7 +4,7 @@
   "namespaces": [
     "kd-hpa-two-on-one-workload"
   ],
-  "collectedAt": "2026-12-09 07:19 UTC",
+  "collectedAt": "2026-12-24 09:07 UTC",
   "findings": [
     {
       "rule": "KD291",

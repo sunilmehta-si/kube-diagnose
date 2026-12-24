@@ -14,11 +14,11 @@
           "Sensitive": [
             {
               "Unmasked": "kd-node-selector",
-              "Masked": "Y1dCb1pte0IoUDlZUFU4Wg=="
+              "Masked": "WlV3SGshYj10WF45YmkkbQ=="
             },
             {
               "Unmasked": "web",
-              "Masked": "WlVZ"
+              "Masked": "Si51"
             }
           ]
         },
@@ -28,11 +28,11 @@
           "Sensitive": [
             {
               "Unmasked": "kd-node-selector",
-              "Masked": "TkhYJEhXIl9ELU1VJCgrOQ=="
+              "Masked": "cDBNI2ZjKXAhMnY0QmJVfA=="
             },
             {
               "Unmasked": "web",
-              "Masked": "S3Qp"
+              "Masked": "RVBH"
             }
           ]
         }
@@ -42,7 +42,7 @@
     },
     {
       "kind": "Pod",
-      "name": "kd-node-selector/web-6f58b76845-4qt77",
+      "name": "kd-node-selector/web-6f58b76845-j5fr7",
       "error": [
         {
           "Text": "0/1 nodes are available: 1 node(s) didn't match Pod's node affinity/selector. preemption: 0/1 nodes are available: 1 Preemption is not helpful for scheduling.",

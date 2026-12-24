@@ -1,7 +1,43 @@
 {
   "provider": "",
   "errors": null,
-  "status": "OK",
-  "problems": 0,
-  "results": null
+  "status": "ProblemDetected",
+  "problems": 2,
+  "results": [
+    {
+      "kind": "Deployment",
+      "name": "kd-mongo-replica-set-unreachable-members/api",
+      "error": [
+        {
+          "Text": "Deployment kd-mongo-replica-set-unreachable-members/api has 1 replicas but 0 are available with status running",
+          "KubernetesDoc": "",
+          "Sensitive": [
+            {
+              "Unmasked": "kd-mongo-replica-set-unreachable-members",
+              "Masked": "Pi1zQWVwSmJ4VzEwN3lYSzZwYlp0NUV6TiM5eWg3TE4qaSt6K3A4MA=="
+            },
+            {
+              "Unmasked": "api",
+              "Masked": "cz9H"
+            }
+          ]
+        }
+      ],
+      "details": "",
+      "parentObject": ""
+    },
+    {
+      "kind": "Pod",
+      "name": "kd-mongo-replica-set-unreachable-members/api-56649f575f-t9px2",
+      "error": [
+        {
+          "Text": "the last termination reason is Error container=api pod=api-56649f575f-t9px2",
+          "KubernetesDoc": "",
+          "Sensitive": []
+        }
+      ],
+      "details": "",
+      "parentObject": "Deployment/api"
+    }
+  ]
 }

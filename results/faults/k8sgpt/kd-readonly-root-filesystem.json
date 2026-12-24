@@ -1,7 +1,43 @@
 {
   "provider": "",
   "errors": null,
-  "status": "OK",
-  "problems": 0,
-  "results": null
+  "status": "ProblemDetected",
+  "problems": 2,
+  "results": [
+    {
+      "kind": "Pod",
+      "name": "kd-readonly-root-filesystem/web-5ff6c69c94-t9whb",
+      "error": [
+        {
+          "Text": "the termination reason is Error exitCode=1 container=web pod=web-5ff6c69c94-t9whb",
+          "KubernetesDoc": "",
+          "Sensitive": []
+        }
+      ],
+      "details": "",
+      "parentObject": "Deployment/web"
+    },
+    {
+      "kind": "Deployment",
+      "name": "kd-readonly-root-filesystem/web",
+      "error": [
+        {
+          "Text": "Deployment kd-readonly-root-filesystem/web has 1 replicas but 0 are available with status running",
+          "KubernetesDoc": "",
+          "Sensitive": [
+            {
+              "Unmasked": "kd-readonly-root-filesystem",
+              "Masked": "bHVHXnxjdXlAaWY4ODdPIi0yLUMmQiwwfEx7"
+            },
+            {
+              "Unmasked": "web",
+              "Masked": "YkZz"
+            }
+          ]
+        }
+      ],
+      "details": "",
+      "parentObject": ""
+    }
+  ]
 }

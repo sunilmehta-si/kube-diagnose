@@ -14,11 +14,11 @@
           "Sensitive": [
             {
               "Unmasked": "kd-keda-paused-at-zero",
-              "Masked": "R31Pcm9KJ0wiel1kInJ6VmlhS2lrfQ=="
+              "Masked": "O1I/azczS0A+TFk8d0JyY1BjXipNLQ=="
             },
             {
               "Unmasked": "client",
-              "Masked": "WUc6XjNY"
+              "Masked": "WitVbXVn"
             }
           ]
         }
@@ -28,10 +28,10 @@
     },
     {
       "kind": "Pod",
-      "name": "kd-keda-paused-at-zero/client-9996b555f-2fvlf",
+      "name": "kd-keda-paused-at-zero/client-9996b555f-prc45",
       "error": [
         {
-          "Text": "the last termination reason is Error container=client pod=client-9996b555f-2fvlf",
+          "Text": "the termination reason is Error exitCode=1 container=client pod=client-9996b555f-prc45",
           "KubernetesDoc": "",
           "Sensitive": []
         }
@@ -49,11 +49,11 @@
           "Sensitive": [
             {
               "Unmasked": "app",
-              "Masked": "aVM8"
+              "Masked": "XXwq"
             },
             {
               "Unmasked": "api",
-              "Masked": "O3ha"
+              "Masked": "RHJm"
             }
           ]
         }

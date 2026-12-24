@@ -14,11 +14,11 @@
           "Sensitive": [
             {
               "Unmasked": "kd-script-crlf-line-endings",
-              "Masked": "MXdCTSEkckRISlsqWj9vakc7PTw5JEprNypK"
+              "Masked": "PXVPX1EvVWk3ciUvYzgyR3o6I1o4Vlo5X1VC"
             },
             {
               "Unmasked": "worker",
-              "Masked": "alVKVW1A"
+              "Masked": "ajVIfTZ3"
             }
           ]
         }
@@ -28,10 +28,10 @@
     },
     {
       "kind": "Pod",
-      "name": "kd-script-crlf-line-endings/worker-58f8845f4f-hcjsz",
+      "name": "kd-script-crlf-line-endings/worker-58f8845f4f-8vnkw",
       "error": [
         {
-          "Text": "the termination reason is Error exitCode=1 container=worker pod=worker-58f8845f4f-hcjsz",
+          "Text": "the termination reason is Error exitCode=1 container=worker pod=worker-58f8845f4f-8vnkw",
           "KubernetesDoc": "",
           "Sensitive": []
         }

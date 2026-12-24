@@ -4,8 +4,58 @@
   "namespaces": [
     "kd-mongo-replica-set-unreachable-members"
   ],
-  "collectedAt": "2026-12-09 07:22 UTC",
-  "findings": [],
+  "collectedAt": "2026-12-24 09:10 UTC",
+  "findings": [
+    {
+      "rule": "KD438",
+      "title": "MongoDB replica set lists members the app cannot reach",
+      "severity": "critical",
+      "object": {
+        "kind": "Deployment",
+        "namespace": "kd-mongo-replica-set-unreachable-members",
+        "name": "api"
+      },
+      "cause": "container api exits because it finds the MongoDB replica set through MONGO_URL and then cannot reach its member at mongo-0, the address the set's configuration lists: the name does not resolve outside the member's own pod: a pod's bare host name, which rs.initiate() lists when given no configuration, resolves only inside it; its log says: \"MongoServerSelectionError: getaddrinfo EAI_AGAIN mongo-0\"; Deployment api has 0 of 1 replicas ready",
+      "evidence": [
+        {
+          "object": {
+            "kind": "Pod",
+            "namespace": "kd-mongo-replica-set-unreachable-members",
+            "name": "api-56649f575f-t9px2"
+          },
+          "what": "container api exited with code 1 (Error), restarted 6 times",
+          "command": "kubectl get pod api-56649f575f-t9px2 -n kd-mongo-replica-set-unreachable-members -o jsonpath='{.status.containerStatuses[?(@.name==\"api\")].lastState.terminated}'"
+        },
+        {
+          "object": {
+            "kind": "Pod",
+            "namespace": "kd-mongo-replica-set-unreachable-members",
+            "name": "api-56649f575f-t9px2"
+          },
+          "what": "last lines of container api's log (run that exited)",
+          "detail": "MongoServerSelectionError: getaddrinfo EAI_AGAIN mongo-0",
+          "command": "kubectl logs api-56649f575f-t9px2 -n kd-mongo-replica-set-unreachable-members -c api --tail=20 --previous"
+        },
+        {
+          "object": {
+            "kind": "Pod",
+            "namespace": "kd-mongo-replica-set-unreachable-members",
+            "name": "api-56649f575f-t9px2"
+          },
+          "what": "container api's variables and where they come from",
+          "command": "kubectl get pod api-56649f575f-t9px2 -n kd-mongo-replica-set-unreachable-members -o jsonpath='{.spec.containers[?(@.name==\"api\")].env}'"
+        }
+      ],
+      "fix": "Reconfigure the replica set with addresses clients reach: each member's stable name through a headless Service (mongo-0.mongo.\u003cnamespace\u003e.svc.cluster.local:27017) in rs.initiate or rs.reconfig. To use one member's address alone, connect with directConnection=true, which skips the set's discovery.",
+      "affects": [
+        {
+          "kind": "Pod",
+          "namespace": "kd-mongo-replica-set-unreachable-members",
+          "name": "api-56649f575f-t9px2"
+        }
+      ]
+    }
+  ],
   "checked": {
     "pods": 2,
     "services": 1,

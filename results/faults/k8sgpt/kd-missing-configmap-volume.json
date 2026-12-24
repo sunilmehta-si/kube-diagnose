@@ -14,11 +14,11 @@
           "Sensitive": [
             {
               "Unmasked": "kd-missing-configmap-volume",
-              "Masked": "ZTYrfG9BazdsQVhoeW5QZ01VZFh2J0U7STJj"
+              "Masked": "XSFTUyU2JCQlUCsnKSJFcXA0Pktod0lmOHEx"
             },
             {
               "Unmasked": "web",
-              "Masked": "aSsm"
+              "Masked": "V2F3"
             }
           ]
         },
@@ -28,11 +28,11 @@
           "Sensitive": [
             {
               "Unmasked": "kd-missing-configmap-volume",
-              "Masked": "RzU/MmdlNDE9W3BQS1JANTRPRm5fJk0tcFBn"
+              "Masked": "YUloQzNKe3NzSzUxamlBTHNqfENAanw0TDEo"
             },
             {
               "Unmasked": "web",
-              "Masked": "dDI6"
+              "Masked": "Nj1Q"
             }
           ]
         }
@@ -42,7 +42,7 @@
     },
     {
       "kind": "Pod",
-      "name": "kd-missing-configmap-volume/web-6cfc54975f-xvssm",
+      "name": "kd-missing-configmap-volume/web-6cfc54975f-bz76d",
       "error": [
         {
           "Text": "MountVolume.SetUp failed for volume \"config\" : configmap \"nginx-conf\" not found",

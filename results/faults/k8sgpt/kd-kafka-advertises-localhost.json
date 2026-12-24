@@ -1,7 +1,43 @@
 {
   "provider": "",
   "errors": null,
-  "status": "OK",
-  "problems": 0,
-  "results": null
+  "status": "ProblemDetected",
+  "problems": 2,
+  "results": [
+    {
+      "kind": "Deployment",
+      "name": "kd-kafka-advertises-localhost/api",
+      "error": [
+        {
+          "Text": "Deployment kd-kafka-advertises-localhost/api has 1 replicas but 0 are available with status running",
+          "KubernetesDoc": "",
+          "Sensitive": [
+            {
+              "Unmasked": "kd-kafka-advertises-localhost",
+              "Masked": "bkdVU0QlJTdXSVlLfGNOMWVTQ1NWXjw0OzJEZWU="
+            },
+            {
+              "Unmasked": "api",
+              "Masked": "a2ta"
+            }
+          ]
+        }
+      ],
+      "details": "",
+      "parentObject": ""
+    },
+    {
+      "kind": "Pod",
+      "name": "kd-kafka-advertises-localhost/api-6864d67695-8hvxp",
+      "error": [
+        {
+          "Text": "the termination reason is Error exitCode=1 container=api pod=api-6864d67695-8hvxp",
+          "KubernetesDoc": "",
+          "Sensitive": []
+        }
+      ],
+      "details": "",
+      "parentObject": "Deployment/api"
+    }
+  ]
 }

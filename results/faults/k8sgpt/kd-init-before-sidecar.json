@@ -2,7 +2,7 @@
   "provider": "",
   "errors": null,
   "status": "ProblemDetected",
-  "problems": 2,
+  "problems": 3,
   "results": [
     {
       "kind": "Deployment",
@@ -14,11 +14,25 @@
           "Sensitive": [
             {
               "Unmasked": "kd-init-before-sidecar",
-              "Masked": "K19tdWxwJUtqMnVKQHN7PU4kWEdWYg=="
+              "Masked": "bmpSNHJvJ15WY25yOCY3NmJdIio1Yg=="
             },
             {
               "Unmasked": "api",
-              "Masked": "TDco"
+              "Masked": "NUAo"
+            }
+          ]
+        },
+        {
+          "Text": "Deployment kd-init-before-sidecar/api has condition Progressing=False, reason ProgressDeadlineExceeded: ReplicaSet \"api-5b67f84bb9\" has timed out progressing.",
+          "KubernetesDoc": "",
+          "Sensitive": [
+            {
+              "Unmasked": "kd-init-before-sidecar",
+              "Masked": "I3d6aHs9IyF6N1lUJUY0Sj10bVdFZg=="
+            },
+            {
+              "Unmasked": "api",
+              "Masked": "QjNi"
             }
           ]
         }
@@ -28,10 +42,10 @@
     },
     {
       "kind": "Pod",
-      "name": "kd-init-before-sidecar/api-5b67f84bb9-5rqkk",
+      "name": "kd-init-before-sidecar/api-5b67f84bb9-67rbf",
       "error": [
         {
-          "Text": "the last termination reason is Error container=migrate pod=api-5b67f84bb9-5rqkk",
+          "Text": "the last termination reason is Error container=migrate pod=api-5b67f84bb9-67rbf",
           "KubernetesDoc": "",
           "Sensitive": []
         }

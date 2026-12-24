@@ -18,28 +18,6 @@
       "parentObject": "StatefulSet/reporting-analytics-worker"
     },
     {
-      "kind": "Service",
-      "name": "kd-pod-fqdn-too-long/reporting-analytics",
-      "error": [
-        {
-          "Text": "Service has no endpoints, expected label app=reporting-analytics",
-          "KubernetesDoc": "",
-          "Sensitive": [
-            {
-              "Unmasked": "app",
-              "Masked": "Km4q"
-            },
-            {
-              "Unmasked": "reporting-analytics",
-              "Masked": "WTJ0VlhiPjJDUEg7T2JPS14ufQ=="
-            }
-          ]
-        }
-      ],
-      "details": "",
-      "parentObject": ""
-    },
-    {
       "kind": "StatefulSet",
       "name": "kd-pod-fqdn-too-long/reporting-analytics-worker",
       "error": [
@@ -49,11 +27,33 @@
           "Sensitive": [
             {
               "Unmasked": "reporting-analytics-worker-0",
-              "Masked": "PElYIUpFZi8qS3g6YlhIfGhzR3B4NzIqc2tPOQ=="
+              "Masked": "bndrMEVDM0YkNnxzbUcsKEBoN1RANG1VUjktLw=="
             },
             {
               "Unmasked": "kd-pod-fqdn-too-long",
-              "Masked": "QUROe3tDeV5pZm1vPiVJRnw9LSo="
+              "Masked": "KyZSO2ZTLnM7NnBEMFByYVB4cUs="
+            }
+          ]
+        }
+      ],
+      "details": "",
+      "parentObject": ""
+    },
+    {
+      "kind": "Service",
+      "name": "kd-pod-fqdn-too-long/reporting-analytics",
+      "error": [
+        {
+          "Text": "Service has no endpoints, expected label app=reporting-analytics",
+          "KubernetesDoc": "",
+          "Sensitive": [
+            {
+              "Unmasked": "app",
+              "Masked": "YnBR"
+            },
+            {
+              "Unmasked": "reporting-analytics",
+              "Masked": "eHVNMXheemJ8IzdfLj5Pc1QmJw=="
             }
           ]
         }
