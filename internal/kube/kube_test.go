@@ -2,6 +2,7 @@ package kube
 
 import (
 	"encoding/json"
+	"strconv"
 	"testing"
 	"time"
 )
@@ -36,6 +37,39 @@ func TestFormatQuantity(t *testing.T) {
 	for _, c := range cases {
 		if got := FormatQuantity(c.res, c.v); got != c.want {
 			t.Errorf("FormatQuantity(%s, %v) = %s; want %s", c.res, c.v, got, c.want)
+		}
+	}
+}
+
+// TestFormatQuantityOfAParsedOrSummedCPU: 9m is read as 9 thousandths, which no float holds exactly, and a pod's
+// request is the sum of its containers'; neither may print the noise of the arithmetic.
+func TestFormatQuantityOfAParsedOrSummedCPU(t *testing.T) {
+	sum := func(qs ...string) (v float64) {
+		for _, q := range qs {
+			f, err := ParseQuantity(q)
+			if err != nil {
+				t.Fatal(err)
+			}
+			v += f
+		}
+		return v
+	}
+	cases := []struct {
+		v    float64
+		want string
+	}{
+		{sum("9m"), "9m"}, {sum("13m"), "13m"}, {sum("100m", "200m"), "300m"}, {sum("1100m", "2200m"), "3.3"},
+		{sum("250u"), "0.25m"}, {sum("700m", "300m"), "1"}, {sum("1500m"), "1.5"},
+	}
+	for _, c := range cases {
+		if got := FormatQuantity("cpu", c.v); got != c.want {
+			t.Errorf("FormatQuantity(cpu, %v) = %s; want %s", c.v, got, c.want)
+		}
+	}
+	for m := 1; m < 4000; m++ {
+		q := strconv.Itoa(m) + "m"
+		if got := FormatQuantity("cpu", sum(q)); len(got) > 5 {
+			t.Fatalf("FormatQuantity(cpu, %s) = %s", q, got)
 		}
 	}
 }
