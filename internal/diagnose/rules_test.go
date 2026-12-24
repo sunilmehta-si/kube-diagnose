@@ -3474,6 +3474,29 @@ func TestStartupProbeThatCannotPass(t *testing.T) {
 	expect(t, only(t, Diagnose(s)), "KD202", "Pod shop/api", "startup probe uses scheme HTTPS", "before it is ever marked started (6 restarts)")
 }
 
+func TestStartupProbeKillsAContainerThatAlsoHasALivenessProbe(t *testing.T) {
+	// Both probes, as the documentation advises: the startup probe is the one that fails here, and the liveness
+	// probe has not run yet.
+	s := snap()
+	p := pod("api", "")
+	p.Spec.Containers[0].StartupProbe = &kube.Probe{HTTPGet: &kube.HTTPGetAction{Path: "/started", Port: port(8080)}}
+	p.Spec.Containers[0].LivenessProbe = &kube.Probe{HTTPGet: &kube.HTTPGetAction{Path: "/live", Port: port(8080)}}
+	crashed(&p, 137, "Error", 6)
+	s.Pods = []kube.Pod{p}
+	s.Events = []kube.Event{event("Pod", "api", "Unhealthy", "Startup probe failed: HTTP probe failed with statuscode: 404", time.Minute),
+		event("Pod", "api", "Killing", "Container web failed startup probe, will be restarted", time.Minute)}
+	f := only(t, Diagnose(s))
+	expect(t, f, "KD112", "Pod shop/api", "container web fails its startup probe (GET /started on port 8080)", "the app answers 404")
+	if strings.Contains(f.Cause, "/live") {
+		t.Errorf("the liveness probe did not fail: %s", f.Cause)
+	}
+
+	// The liveness probe fails later, once the app has started: it is the one named.
+	s.Events = []kube.Event{event("Pod", "api", "Unhealthy", "Liveness probe failed: HTTP probe failed with statuscode: 404", time.Minute),
+		event("Pod", "api", "Killing", "Container web failed liveness probe, will be restarted", time.Minute)}
+	expect(t, only(t, Diagnose(s)), "KD112", "Pod shop/api", "container web fails its liveness probe (GET /live on port 8080)", "the app answers 404")
+}
+
 func TestPodsCoveredByMoreThanOnePDB(t *testing.T) {
 	s := snap()
 	s.Pods = []kube.Pod{pod("web-1", "web"), pod("web-2", "web")}

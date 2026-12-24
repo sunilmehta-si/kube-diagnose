@@ -2257,8 +2257,13 @@ func mentionsContainer(e kube.Event, container string) bool {
 
 func livenessKilled(ix *index, p kube.Pod, cs kube.ContainerStatus) *problem {
 	c, _ := containerSpec(p, cs.Name)
+	// A container may have both probes: the one that failed is the one the newest event of the kill names.
 	probe, kind := c.LivenessProbe, "liveness"
-	if probe == nil && c.StartupProbe != nil {
+	byStartup := false
+	if e := probeKilled(ix, p, cs.Name); e != nil {
+		byStartup = strings.Contains(strings.ToLower(e.Message), "startup probe")
+	}
+	if c.StartupProbe != nil && (probe == nil || byStartup) {
 		probe, kind = c.StartupProbe, "startup"
 	}
 	for _, k := range []string{"startup", "liveness"} {
