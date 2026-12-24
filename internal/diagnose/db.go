@@ -25,6 +25,9 @@ var (
 		`|(?i:nats: (authorization violation))`)
 	reDBMissing = regexp.MustCompile(`database "([^"]+)" does not exist|Unknown database '([^']+)'`)
 	reDBFull    = regexp.MustCompile(`(?i)sorry, too many clients already|remaining connection slots are reserved|too many connections for (?:role|database) "[^"]+"|\bToo many connections\b|max number of clients reached`)
+	// reDBOwnLimit is PostgreSQL refusing a connection under a role's or a database's own CONNECTION LIMIT, which is
+	// reached while the server still has slots.
+	reDBOwnLimit = regexp.MustCompile(`too many connections for (role|database) "([^"]+)"`)
 )
 
 // dbKind names the database a refusal comes from, by its words.
@@ -228,6 +231,17 @@ func dbFull(ix *index, p kube.Pod, cs kube.ContainerStatus, lines []string, ev [
 	}
 	limit := map[string]string{"PostgreSQL": "max_connections, 100 by default", "MySQL": "max_connections, 151 by default", "Redis": "maxclients"}[kind]
 	cause := fmt.Sprintf("container %s exits because %s has no connections left (%s): every one is taken, by this app's pools and the database's other clients", cs.Name, kind, limit)
+	under, raise := "the database's limit", "a higher limit on the database, which costs memory per connection"
+	if own := reDBOwnLimit.FindStringSubmatch(line); own != nil {
+		kind = "PostgreSQL"
+		users := "the clients that log in as it"
+		if own[1] == "database" {
+			users = "the clients that connect to it"
+		}
+		cause = fmt.Sprintf("container %s exits because PostgreSQL allows %s %s no more connections (the %s's CONNECTION LIMIT): every one it allows is taken, by %s, while the server itself has slots left",
+			cs.Name, own[1], own[2], own[1], users)
+		under, raise = "the "+own[1]+"'s limit", fmt.Sprintf("a higher limit (ALTER %s %s CONNECTION LIMIT <n>; -1 removes it)", strings.ToUpper(own[1]), own[2])
+	}
 	owner := ix.owner(p)
 	replicas := int32(0)
 	if w, ok := ix.workloads[owner]; ok && w.Spec.Replicas != nil {
@@ -248,7 +262,7 @@ func dbFull(ix *index, p kube.Pod, cs kube.ContainerStatus, lines []string, ev [
 		}
 		break
 	}
-	fix := "Make the connections the clients may open, replicas times pool size for each, fit under the database's limit: smaller pools, a connection pooler in front (PgBouncer, ProxySQL), or a higher limit on the database, which costs memory per connection."
+	fix := "Make the connections the clients may open, replicas times pool size for each, fit under " + under + ": smaller pools, a connection pooler in front (PgBouncer, ProxySQL), or " + raise + "."
 	return newProblem(p, cs.Name, "KD412", "Database has no connections left", Critical, fmt.Sprintf("%s%s; its log says: %q", cause, initNote(p, cs.Name), clip(line, 200)), "dbfull|"+kind, fix,
 		append(ev, envEvidence(p, cs.Name))...)
 }
@@ -935,8 +949,10 @@ func migrationBlocked(ix *index, p kube.Pod, cs kube.ContainerStatus, lines []st
 	case m[1] != "" || m[3] != "":
 		key = "liquibaselock"
 		cause = fmt.Sprintf("container %s cannot migrate because Liquibase's changelog lock (table DATABASECHANGELOGLOCK) is held", cs.Name)
-		if m[1] != "" {
-			holder := strings.TrimSpace(m[1])
+		// A lock row whose LOCKEDBY is empty prints no holder between the words: there is no name to look for.
+		if holder := strings.TrimSpace(m[1]); m[1] != "" && holder == "" {
+			cause += fmt.Sprintf(" since %s, by a holder it does not name; a run killed while it held the lock (a deleted pod, a timeout) never releases it", strings.TrimSpace(m[2]))
+		} else if m[1] != "" {
 			cause += fmt.Sprintf(" by %s since %s", holder, strings.TrimSpace(m[2]))
 			name := strings.Fields(holder)[0]
 			alive := false

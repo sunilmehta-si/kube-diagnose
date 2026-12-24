@@ -337,6 +337,9 @@ var reNeedVar = regexp.MustCompile(`\b([A-Z][A-Z0-9_]{2,})\b['"]?\s+(?:environme
 	`|KeyError: '([A-Z][A-Z0-9_]{2,})'` +
 	`|(?i:environment variable)\s+['"]?([A-Z][A-Z0-9_]{2,})['"]?\s+(?i:is not set|not set|is missing|is required|not found)`)
 
+// logLevels is the words a log line gives its level in, which stand where reNeedVar looks for a variable's name.
+var logLevels = []string{"TRACE", "DEBUG", "INFO", "NOTICE", "WARN", "WARNING", "ERR", "ERROR", "CRITICAL", "FATAL", "PANIC", "SEVERE"}
+
 // envNames is the variables a container sets, from env and from the ConfigMaps and Secrets it loads with envFrom;
 // known is false when an envFrom's keys are not known.
 func envNames(ix *index, p kube.Pod, c kube.Container) (names []string, known bool) {
@@ -371,8 +374,12 @@ func varNeverSet(ix *index, p kube.Pod, cs kube.ContainerStatus, lines []string,
 	ns := p.Metadata.Namespace
 	var name, line string
 	for i := len(lines) - 1; i >= 0 && name == ""; i-- {
-		if m := reNeedVar.FindStringSubmatch(lines[i]); m != nil {
-			name, line = m[1]+m[2]+m[3]+m[4], lines[i]
+		for _, m := range reNeedVar.FindAllStringSubmatch(lines[i], -1) {
+			// A line's level, in capitals before a message that begins "missing" or "required", is no variable.
+			if n := m[1] + m[2] + m[3] + m[4]; !slices.Contains(logLevels, n) {
+				name, line = n, lines[i]
+				break
+			}
 		}
 	}
 	if name == "" || definesVar(c, name) || strings.HasPrefix(name, "KUBERNETES_") || serviceLinkVar(ix, ns, name) {

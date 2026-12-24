@@ -50,6 +50,37 @@ func TestCronJobSkipsRunsWhileOneIsRunning(t *testing.T) {
 	expect(t, only(t, Diagnose(s)), "KD110", "CronJob shop/report")
 }
 
+func TestCronJobSkippedARunBeforeTheOneNowRunning(t *testing.T) {
+	// The run that overran has ended, and the next one started on schedule two minutes ago: the skip event, from
+	// before it began, says nothing about it.
+	s := snap()
+	cj := cronJob("report", "Forbid")
+	cj.Status.Active = append(cj.Status.Active, struct {
+		Name string `json:"name"`
+	}{Name: "report-29002"})
+	s.CronJobs = []kube.CronJob{cj}
+	var j kube.Job
+	j.Metadata = kube.ObjectMeta{Name: "report-29002", Namespace: "shop", OwnerReferences: []kube.OwnerReference{{Kind: "CronJob", Name: "report", Controller: yes()}}}
+	start := t0.Add(-2 * time.Minute)
+	j.Status.StartTime, j.Status.Active = &start, 1
+	s.Jobs = []kube.Job{j}
+	p := pod("report-29002-x", "")
+	p.Metadata.OwnerReferences = []kube.OwnerReference{{Kind: "Job", Name: "report-29002", Controller: yes()}}
+	s.Pods = []kube.Pod{p}
+	e := event("CronJob", "report", "JobAlreadyActive", "Not starting job because prior execution is running and concurrency policy is Forbid", 7*time.Minute)
+	e.Type, e.Count = "Normal", 1
+	s.Events = []kube.Event{e}
+	if r := Diagnose(s); len(r.Findings) != 0 {
+		t.Errorf("the Job now running was not the one in the way: %+v", r.Findings)
+	}
+
+	// Skipped again since it started: now it is the one in the way.
+	s.Events[0] = event("CronJob", "report", "JobAlreadyActive", e.Message, time.Minute)
+	s.Jobs[0].Status.StartTime = nil // a Job without a start time is read by its creation
+	s.Jobs[0].Metadata.CreationTimestamp = t0.Add(-6 * time.Minute)
+	expect(t, only(t, Diagnose(s)), "KD188", "CronJob shop/report", "Job report-29002 is still running (for 6m0s)")
+}
+
 func TestCronJobSuspended(t *testing.T) {
 	s := snap()
 	cj := cronJob("report", "Allow")

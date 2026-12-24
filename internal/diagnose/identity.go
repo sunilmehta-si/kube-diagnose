@@ -15,6 +15,9 @@ const (
 	gcpAccountAnnotation = "iam.gke.io/gcp-service-account"
 	azureClientIDAnnot   = "azure.workload.identity/client-id"
 	azureUseLabel        = "azure.workload.identity/use"
+	// awsPodIdentityEnv is what EKS Pod Identity adds to the pods of a ServiceAccount that has an association: the
+	// link is made in the EKS API, and the ServiceAccount carries no annotation for it.
+	awsPodIdentityEnv = "AWS_CONTAINER_CREDENTIALS_FULL_URI"
 )
 
 // An SDK that walked its whole credential chain and found nothing, per cloud.
@@ -83,6 +86,8 @@ func noCloudCredentials(ix *index, p kube.Pod, cs kube.ContainerStatus, lines []
 	switch cloud {
 	case "aws":
 		switch {
+		case hasEnv(c, awsPodIdentityEnv):
+			return nil // linked by an EKS Pod Identity association
 		case ann[awsRoleAnnotation] == "":
 			cause = fmt.Sprintf("%s: ServiceAccount %s, which the pod runs as, names no IAM role (it has no %s annotation), so nothing gives the pod an AWS identity", head, name, awsRoleAnnotation)
 			fix = fmt.Sprintf("Annotate ServiceAccount %s with %s: the ARN of a role whose trust policy admits system:serviceaccount:%s:%s (or make an EKS Pod Identity association for it). %s", name, awsRoleAnnotation, ns, name, restart)
@@ -213,6 +218,9 @@ func actsAsNode(ix *index, p kube.Pod, cs kube.ContainerStatus, lines []string, 
 			cloud = "aws"
 			cause = fmt.Sprintf("container %s exits because AWS refuses it a permission, and the caller AWS names is the node (role %s, instance %s), not the pod: the app has no identity of its own and fell back on the node's", cs.Name, m[1], m[2])
 			switch {
+			case ann[awsRoleAnnotation] == "" && hasEnv(c, awsPodIdentityEnv):
+				cause += fmt.Sprintf("; the pod has an EKS Pod Identity association (%s is set), so the app's SDK is not using it: an SDK released before EKS Pod Identity, or credentials set another way that come first", awsPodIdentityEnv)
+				fix = "Update the AWS SDK the app uses to a release that supports EKS Pod Identity (the EKS documentation lists the first one of each SDK; none from before late 2023 does) and remove other credential settings from the container. Do not add the permission to the node's role."
 			case ann[awsRoleAnnotation] == "":
 				cause += fmt.Sprintf("; ServiceAccount %s, which the pod runs as, names no IAM role", name)
 				fix = fmt.Sprintf("Give the pod its own role: annotate ServiceAccount %s with %s (a role with the permission, whose trust policy admits system:serviceaccount:%s:%s) and recreate the pods. Do not add the permission to the node's role: every pod on the node would have it.", name, awsRoleAnnotation, ns, name)

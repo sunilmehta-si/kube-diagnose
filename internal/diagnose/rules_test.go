@@ -73,6 +73,29 @@ func TestRegistryAnswers403(t *testing.T) {
 	expect(t, only(t, Diagnose(s)), "KD102", "Pod shop/web", "refused to serve image ghcr.io/acme/missing:1.0.0 (it answered 403 forbidden)")
 }
 
+func TestImageTagThatLooksLikeAStatusCodeIsNotARefusal(t *testing.T) {
+	// A tag with 403 or 401 in it (a version, a build number) is not the registry's answer.
+	for _, image := range []string{"registry.example.com/shop/web:1.403.0", "registry.example.com/shop/web:401", "registry.example.com/forbidden-planet/web:2"} {
+		s := snap()
+		p := pod("web", "")
+		p.Spec.Containers[0].Image = image
+		waiting(&p, "ImagePullBackOff", `Back-off pulling image "`+image+`"`)
+		s.Pods = []kube.Pod{p}
+		s.Events = []kube.Event{event("Pod", "web", "Failed", `Failed to pull image "`+image+`": rpc error: code = NotFound desc = failed to pull and unpack image "`+image+`": failed to resolve reference "`+image+`": `+image+`: not found`, time.Minute)}
+		expect(t, only(t, Diagnose(s)), "KD101", "Pod shop/web", image+" does not exist")
+
+		// The same answer read from the manifest's URL, which ends in the tag.
+		if tag := image[strings.LastIndex(image, ":")+1:]; tag != "2" {
+			s.Events[0].Message = `Failed to pull image "` + image + `": failed to resolve reference "` + image + `": unexpected status from HEAD request to https://registry.example.com/v2/shop/web/manifests/` + tag + `: 404 Not Found`
+			expect(t, only(t, Diagnose(s)), "KD101", "Pod shop/web", image+" does not exist")
+		}
+
+		// The registry does refuse it: its own words say so.
+		s.Events = []kube.Event{event("Pod", "web", "Failed", `Failed to pull image "`+image+`": failed to resolve reference "`+image+`": pull access denied, repository does not exist or may require authorization: server message: insufficient_scope: authorization failed`, time.Minute)}
+		expect(t, only(t, Diagnose(s)), "KD102", "Pod shop/web", "it answered pull access denied")
+	}
+}
+
 func TestCrashLoopCaughtWhileRunning(t *testing.T) {
 	s := snap()
 	p := pod("web", "")
@@ -87,6 +110,32 @@ func TestCrashLoopCaughtWhileRunning(t *testing.T) {
 	if r := Diagnose(s); len(r.Findings) != 0 {
 		t.Errorf("%+v", r.Findings)
 	}
+}
+
+func TestCrashesLongPastAreNotACrashLoop(t *testing.T) {
+	// It failed three times while its database came up, and has run since: Running 1/1, 3 restarts (6h ago). The
+	// kubelet itself forgets a container's back-off once it has run for ten minutes.
+	s := snap()
+	p := pod("web", "")
+	p.Status.ContainerStatuses[0].RestartCount = 3
+	p.Status.ContainerStatuses[0].State.Running.StartedAt = t0.Add(-6 * time.Hour)
+	p.Status.ContainerStatuses[0].LastTerminationState = kube.ContainerState{Terminated: &kube.ContainerStateTerminated{ExitCode: 1, Reason: "Error",
+		StartedAt: t0.Add(-6*time.Hour - 3*time.Minute), FinishedAt: t0.Add(-6*time.Hour - 2*time.Minute)}}
+	s.Pods = []kube.Pod{p}
+	s.Logs = []snapshot.Log{{Pod: p.Ref(), Container: "web", Previous: true, Lines: []string{"error: connect to db:5432: connection refused"}}}
+	if r := Diagnose(s); len(r.Findings) != 0 {
+		t.Errorf("a container that has run for six hours: %+v", r.Findings)
+	}
+
+	// Restarted again a minute ago: it is caught between two crashes.
+	s.Pods[0].Status.ContainerStatuses[0].State.Running.StartedAt = t0.Add(-time.Minute)
+	expect(t, only(t, Diagnose(s)), "KD110", "Pod shop/web", "connection refused")
+
+	// One that fails every half hour has run for twelve minutes: it has not outlived its last run yet.
+	s.Pods[0].Status.ContainerStatuses[0].State.Running.StartedAt = t0.Add(-12 * time.Minute)
+	s.Pods[0].Status.ContainerStatuses[0].LastTerminationState.Terminated.StartedAt = t0.Add(-43 * time.Minute)
+	s.Pods[0].Status.ContainerStatuses[0].LastTerminationState.Terminated.FinishedAt = t0.Add(-13 * time.Minute)
+	expect(t, only(t, Diagnose(s)), "KD110", "Pod shop/web", "connection refused")
 }
 
 func TestNodeProblemsInANamespaceScanOnlyWhenTheyRunItsPods(t *testing.T) {
@@ -275,6 +324,37 @@ func TestReadinessProbeFailing(t *testing.T) {
 	}
 }
 
+func TestSidecarFailsItsReadinessProbe(t *testing.T) {
+	// A sidecar (an init container with restartPolicy Always) that is not ready keeps the pod not ready, as a
+	// container would: its readiness probe is read the same way.
+	s := snap()
+	deployment(s, "web", 1, 0)
+	p := pod("web-rs-a", "web")
+	p.Spec.InitContainers = []kube.Container{{Name: "proxy", Image: "registry.example.com/mesh/proxy:2", RestartPolicy: "Always",
+		ReadinessProbe: &kube.Probe{HTTPGet: &kube.HTTPGetAction{Path: "/ready", Port: port(15021)}}}}
+	started := true
+	p.Status.InitContainerStatuses = []kube.ContainerStatus{{Name: "proxy", Started: &started, State: kube.ContainerState{Running: &kube.ContainerStateRunning{StartedAt: t0.Add(-time.Hour)}}}}
+	p.Status.Conditions[1].Status = "False" // the app's own container is ready; the pod is not
+	s.Pods = []kube.Pod{p}
+	e := event("Pod", "web-rs-a", "Unhealthy", "Readiness probe failed: HTTP probe failed with statuscode: 503", 0)
+	e.InvolvedObject.FieldPath = "spec.initContainers{proxy}"
+	s.Events = []kube.Event{e}
+	f := only(t, Diagnose(s))
+	expect(t, f, "KD120", "Deployment shop/web", "container proxy runs but fails its readiness probe (GET /ready on port 15021)", "the app answers 503")
+	if !strings.Contains(f.Evidence[1].Command, "initContainerStatuses") {
+		t.Errorf("a sidecar's state is among the init containers': %s", f.Evidence[1].Command)
+	}
+
+	// An init container that runs to its end has no readiness to fail.
+	s.Pods[0].Spec.InitContainers[0].RestartPolicy = ""
+	s.Pods[0].Status.Phase = "Pending"
+	for _, f := range Diagnose(s).Findings {
+		if f.Rule == "KD120" {
+			t.Errorf("an init container: %s", f.Cause)
+		}
+	}
+}
+
 func TestMissingConfigMapForEnv(t *testing.T) {
 	s := snap()
 	p := pod("web", "")
@@ -358,6 +438,59 @@ func TestUnschedulableInsufficientCPU(t *testing.T) {
 	if f := only(t, Diagnose(s)); strings.Contains(f.Cause, "LimitRange") {
 		t.Errorf("a defaulted limit is not a defaulted request: %s", f.Cause)
 	}
+}
+
+func TestUnschedulableCountsASidecarsRequestWithTheApps(t *testing.T) {
+	// A sidecar (an init container with restartPolicy Always) runs beside the app for the pod's life, so the
+	// scheduler adds its request to the containers'; an ordinary init container only has to fit before them.
+	s := snap()
+	p := pod("web", "")
+	p.Spec.NodeName = ""
+	p.Spec.Containers[0].Resources.Requests = map[string]string{"cpu": "5"}
+	p.Spec.InitContainers = []kube.Container{{Name: "proxy", RestartPolicy: "Always", Resources: kube.Resources{Requests: map[string]string{"cpu": "4"}}}}
+	p.Status.Phase = "Pending"
+	p.Status.Conditions = []kube.Condition{{Type: "PodScheduled", Status: "False", Reason: "Unschedulable",
+		Message: "0/1 nodes are available: 1 Insufficient cpu. preemption: 0/1 nodes are available: 1 No preemption victims found for incoming pod."}}
+	p.Status.ContainerStatuses = nil
+	s.Pods = []kube.Pod{p}
+	expect(t, only(t, Diagnose(s)), "KD140", "Pod shop/web", "requests 9 cpu, more than any node can offer", "node-1, has 8 allocatable")
+
+	// The same init container without restartPolicy Always is done before the app starts: the pod needs 5.
+	s.Pods[0].Spec.InitContainers[0].RestartPolicy = ""
+	expect(t, only(t, Diagnose(s)), "KD140", "Pod shop/web", "requests 5 cpu and no node has that much free")
+
+	// An init container that runs after a sidecar has started runs beside it.
+	s.Pods[0].Spec.InitContainers = []kube.Container{
+		{Name: "proxy", RestartPolicy: "Always", Resources: kube.Resources{Requests: map[string]string{"cpu": "2"}}},
+		{Name: "migrate", Resources: kube.Resources{Requests: map[string]string{"cpu": "7"}}}}
+	expect(t, only(t, Diagnose(s)), "KD140", "Pod shop/web", "requests 9 cpu, more than any node can offer")
+}
+
+func TestUnschedulableByThePodLevelRequest(t *testing.T) {
+	// A request on the pod itself (spec.resources) is what the scheduler counts, whatever its containers ask for.
+	s := snap()
+	p := pod("web", "")
+	p.Spec.NodeName = ""
+	p.Spec.Containers[0].Resources.Requests = map[string]string{"cpu": "1"}
+	p.Spec.Resources = &kube.Resources{Requests: map[string]string{"cpu": "12"}}
+	p.Status.Phase = "Pending"
+	p.Status.Conditions = []kube.Condition{{Type: "PodScheduled", Status: "False", Reason: "Unschedulable",
+		Message: "0/1 nodes are available: 1 Insufficient cpu. preemption: 0/1 nodes are available: 1 No preemption victims found for incoming pod."}}
+	p.Status.ContainerStatuses = nil
+	s.Pods = []kube.Pod{p}
+	f := only(t, Diagnose(s))
+	expect(t, f, "KD140", "Pod shop/web", "requests 12 cpu, more than any node can offer", "node-1, has 8 allocatable")
+	shown := false
+	for _, e := range f.Evidence {
+		shown = shown || e.What == "pod requests 12 cpu (spec.resources)" && strings.Contains(e.Command, "{.spec.resources.requests}")
+	}
+	if !shown {
+		t.Errorf("the evidence should show the pod's own request: %+v", f.Evidence)
+	}
+
+	// A pod-level request for another resource leaves cpu to the containers.
+	s.Pods[0].Spec.Resources = &kube.Resources{Requests: map[string]string{"memory": "1Gi"}}
+	expect(t, only(t, Diagnose(s)), "KD140", "Pod shop/web", "requests 1 cpu and no node has that much free")
 }
 
 func TestUnschedulableNodeSelector(t *testing.T) {
@@ -536,6 +669,44 @@ func TestQuotaExhausted(t *testing.T) {
 	expect(t, only(t, Diagnose(s)), "KD170", "Deployment shop/web", "ResourceQuota pod-limit is used up", "limit pods=2")
 }
 
+func TestQuotaThatHeldUpAJobWhichHasSinceRun(t *testing.T) {
+	const refused = `Error creating: pods "migrate-x7k2q" is forbidden: exceeded quota: pod-limit, requested: pods=1, used: pods=2, limited: pods=2`
+	s := snap()
+	var j kube.Job
+	j.Metadata = kube.ObjectMeta{Name: "migrate", Namespace: "shop", CreationTimestamp: t0.Add(-30 * time.Minute)}
+	s.Jobs = []kube.Job{j}
+	s.Events = []kube.Event{event("Job", "migrate", "FailedCreate", refused, 20*time.Minute)}
+	expect(t, only(t, Diagnose(s)), "KD170", "Job shop/migrate", "ResourceQuota pod-limit is used up")
+
+	// The quota was freed and the Job ran to its end: the event, which the API server keeps for an hour, is history.
+	s.Jobs[0].Status.Succeeded = 1
+	s.Jobs[0].Status.Conditions = []kube.Condition{{Type: "Complete", Status: "True"}}
+	if r := Diagnose(s); len(r.Findings) != 0 {
+		t.Errorf("a completed Job: %+v", r.Findings)
+	}
+
+	// Its one pod exists and runs: nothing is waiting to be created.
+	s.Jobs[0].Status.Succeeded, s.Jobs[0].Status.Conditions = 0, nil
+	s.Jobs[0].Status.Active = 1
+	p := pod("migrate-x7k2q", "")
+	p.Metadata.OwnerReferences = []kube.OwnerReference{{Kind: "Job", Name: "migrate", Controller: yes()}}
+	s.Pods = []kube.Pod{p}
+	if r := Diagnose(s); len(r.Findings) != 0 {
+		t.Errorf("a Job whose pod runs: %+v", r.Findings)
+	}
+
+	// Three pods at a time and one exists: the other two are still refused.
+	three := int32(3)
+	s.Jobs[0].Spec.Parallelism, s.Jobs[0].Spec.Completions = &three, &three
+	expect(t, only(t, Diagnose(s)), "KD170", "Job shop/migrate", "ResourceQuota pod-limit is used up")
+
+	// Two of its three completions are done, so the one pod that runs is all it wants.
+	s.Jobs[0].Status.Succeeded = 2
+	if r := Diagnose(s); len(r.Findings) != 0 {
+		t.Errorf("a Job on its last pod: %+v", r.Findings)
+	}
+}
+
 func TestQuotaStopsAStatefulSetsClaim(t *testing.T) {
 	s := snap()
 	var replicas int32 = 1
@@ -604,6 +775,30 @@ func TestInitContainerFails(t *testing.T) {
 	if !strings.Contains(f.Evidence[0].Command, "initContainerStatuses") {
 		t.Errorf("init container evidence should read initContainerStatuses: %s", f.Evidence[0].Command)
 	}
+}
+
+func TestInitContainerFailsAfterAMountThatWasSlow(t *testing.T) {
+	// The kubelet mounts every volume before it starts the first container, so a FailedMount event on a pod whose
+	// init container has run is of a mount that went through later; what holds the pod is the init container.
+	s := snap()
+	p := pod("web", "")
+	p.Spec.InitContainers = []kube.Container{{Name: "migrate", Image: "registry.example.com/shop/migrate:3"}}
+	p.Spec.Volumes = []kube.Volume{{Name: "config", ConfigMap: &kube.ConfigMapVolumeSource{Name: "web-config"}}}
+	p.Status.Phase = "Pending"
+	notReady(&p)
+	p.Status.InitContainerStatuses = []kube.ContainerStatus{{Name: "migrate", RestartCount: 4,
+		State:                kube.ContainerState{Waiting: &kube.ContainerStateWaiting{Reason: "CrashLoopBackOff"}},
+		LastTerminationState: kube.ContainerState{Terminated: &kube.ContainerStateTerminated{ExitCode: 2, Reason: "Error"}}}}
+	p.Status.ContainerStatuses[0].State = kube.ContainerState{Waiting: &kube.ContainerStateWaiting{Reason: "PodInitializing"}}
+	s.Pods = []kube.Pod{p}
+	s.ConfigMaps = []kube.KeySet{keys("shop", "web-config", "app.yaml")}
+	s.Logs = []snapshot.Log{{Pod: p.Ref(), Container: "migrate", Previous: true, Lines: []string{"migrating", "error: migration 0042_orders failed: column \"total\" contains null values"}}}
+	s.Events = []kube.Event{event("Pod", "web", "FailedMount", `MountVolume.SetUp failed for volume "config" : failed to sync configmap cache: timed out waiting for the condition`, 8*time.Minute)}
+	expect(t, only(t, Diagnose(s)), "KD115", "Pod shop/web", "container migrate exits with code 2", "migration 0042_orders failed")
+
+	// With no container started yet, the mount is what the pod waits for.
+	s.Pods[0].Status.InitContainerStatuses = []kube.ContainerStatus{{Name: "migrate", State: kube.ContainerState{Waiting: &kube.ContainerStateWaiting{Reason: "PodInitializing"}}}}
+	expect(t, only(t, Diagnose(s)), "KD133", "Pod shop/web", "failed to sync configmap cache")
 }
 
 func TestCommandNotFound(t *testing.T) {
@@ -1130,6 +1325,20 @@ func TestIngressBackendPortMissing(t *testing.T) {
 	if r := Diagnose(s); len(r.Findings) != 0 {
 		t.Errorf("%+v", r.Findings)
 	}
+
+	// An ExternalName Service needs no ports, and usually has none: a controller that follows it connects to the
+	// name on the backend's port number. That is the Service KD165's own fix has the reader add.
+	var ext kube.Service
+	ext.Metadata = kube.ObjectMeta{Name: "billing", Namespace: "shop"}
+	ext.Spec.Type, ext.Spec.ExternalName = "ExternalName", "billing.payments.svc.cluster.local"
+	s.Services = append(s.Services, ext)
+	s.Ingresses = []kube.Ingress{ingress("shop", "billing", 8080, "")}
+	if r := Diagnose(s); len(r.Findings) != 0 {
+		t.Errorf("an ExternalName Service without ports: %+v", r.Findings)
+	}
+	// A port name has nothing to stand for there.
+	s.Ingresses = []kube.Ingress{ingress("shop", "billing", 0, "http")}
+	expect(t, only(t, Diagnose(s)), "KD166", "Ingress shop/shop", `port "http" of Service billing`, "which has no ports")
 }
 
 func TestIngressClassMissing(t *testing.T) {
@@ -1256,6 +1465,29 @@ func TestPortAlreadyInUse(t *testing.T) {
 	s.Logs = []snapshot.Log{{Pod: p.Ref(), Container: "metrics", Previous: true, Lines: []string{"listen tcp :8080: bind: address already in use"}}}
 	f := only(t, Diagnose(s))
 	expect(t, f, "KD122", "Deployment shop/web", "port 8080 is already in use", "container web of the same pod also listens on 8080")
+}
+
+func TestPortInUseIsNotHeldByAnInitContainerThatHasEnded(t *testing.T) {
+	// The init container declares the app's port (it is the same image, run to migrate) and is long done: only a
+	// sidecar, which keeps running, can hold a port against the app.
+	s := snap()
+	deployment(s, "web", 1, 0)
+	p := pod("web-rs-a", "web")
+	p.Spec.InitContainers = []kube.Container{{Name: "migrate", Image: p.Spec.Containers[0].Image, Ports: []kube.ContainerPort{{ContainerPort: 8080}}}}
+	p.Status.InitContainerStatuses = []kube.ContainerStatus{{Name: "migrate", Ready: true, State: kube.ContainerState{Terminated: &kube.ContainerStateTerminated{ExitCode: 0, Reason: "Completed"}}}}
+	crashed(&p, 1, "Error", 3)
+	s.Pods = []kube.Pod{p}
+	s.Logs = []snapshot.Log{{Pod: p.Ref(), Container: "web", Previous: true, Lines: []string{"listen tcp :8080: bind: address already in use"}}}
+	f := only(t, Diagnose(s))
+	expect(t, f, "KD122", "Deployment shop/web", "the port it listens on is already in use")
+	if strings.Contains(f.Cause, "migrate") {
+		t.Errorf("an init container that has ended holds no port: %s", f.Cause)
+	}
+
+	// As a sidecar it runs beside the app, and does hold it.
+	s.Pods[0].Spec.InitContainers[0].RestartPolicy = "Always"
+	s.Pods[0].Status.InitContainerStatuses[0].State = kube.ContainerState{Running: &kube.ContainerStateRunning{StartedAt: t0}}
+	expect(t, only(t, Diagnose(s)), "KD122", "Deployment shop/web", "container migrate of the same pod also listens on 8080")
 }
 
 func TestServiceOfAWorkloadScaledToZero(t *testing.T) {
@@ -1449,6 +1681,37 @@ func TestNetworkPolicyBlocksDNS(t *testing.T) {
 	if f := Diagnose(s).Findings[0]; f.Rule == "KD123" {
 		t.Errorf("DNS is allowed to kube-system: %s", f.Cause)
 	}
+}
+
+// In kube-system a podSelector alone does pick the DNS pods: a policy there that lets port 53 out to them allows
+// the lookups, and is not the one to blame for a name that does not resolve.
+func TestNetworkPolicyInKubeSystemAllowsDNSByPodSelector(t *testing.T) {
+	s := snap()
+	s.Namespaces = []string{"kube-system"}
+	deployment(s, "web", 1, 0)
+	for i := range s.Workloads {
+		s.Workloads[i].Metadata.Namespace = "kube-system"
+	}
+	p := pod("web-rs-a", "web")
+	p.Metadata.Namespace = "kube-system"
+	crashed(&p, 1, "Error", 3)
+	s.Pods = []kube.Pod{p}
+	s.Logs = []snapshot.Log{{Pod: p.Ref(), Container: "web", Previous: true, Lines: []string{"wget: bad address 'api.partner.example'"}}}
+	var np kube.NetworkPolicy
+	np.Metadata = kube.ObjectMeta{Name: "dns-only", Namespace: "kube-system"}
+	np.Spec.PodSelector = kube.LabelSelector{MatchLabels: map[string]string{"app": "web"}}
+	np.Spec.PolicyTypes = []string{"Egress"}
+	dns := kube.IntOrString{Int: 53}
+	np.Spec.Egress = []kube.NetworkPolicyRule{{To: []kube.NetworkPolicyPeer{{PodSelector: &kube.LabelSelector{MatchLabels: map[string]string{"k8s-app": "kube-dns"}}}},
+		Ports: []kube.NetworkPolicyPort{{Protocol: "UDP", Port: &dns}}}}
+	s.NetworkPolicies = []kube.NetworkPolicy{np}
+	if f := Diagnose(s).Findings[0]; f.Rule == "KD123" {
+		t.Errorf("the policy lets port 53 out to the DNS pods beside it: %s", f.Cause)
+	}
+
+	// Without that rule the policy does block the lookups, in kube-system as anywhere.
+	s.NetworkPolicies[0].Spec.Egress = nil
+	expect(t, Diagnose(s).Findings[0], "KD123", "Deployment kube-system/web", "allows nothing to port 53")
 }
 
 func TestCrashOnARefusedServiceWithNoPods(t *testing.T) {
@@ -1675,6 +1938,20 @@ func TestServiceAccountLacksRBACPermission(t *testing.T) {
 	f = only(t, Diagnose(s))
 	expect(t, f, "KD126", "Deployment shop/web", "it may not list nodes.metrics.k8s.io across the cluster")
 	if !strings.Contains(f.Fix, "kubectl create clusterrole operator-nodes --verb=list --resource=nodes.metrics.k8s.io") {
+		t.Errorf("fix: %s", f.Fix)
+	}
+
+	// A subresource: its slash cannot go into the Role's name, and the API group goes before it, as kubectl writes it.
+	s.Logs[0].Lines = []string{`pods "web-1" is forbidden: User "system:serviceaccount:shop:operator" cannot get resource "pods/log" in API group "" in the namespace "shop"`}
+	f = only(t, Diagnose(s))
+	expect(t, f, "KD126", "Deployment shop/web", "it may not get pods/log in namespace shop")
+	if !strings.Contains(f.Fix, "kubectl create role operator-pods-log -n shop --verb=get --resource=pods/log, then kubectl create rolebinding operator-pods-log -n shop --role=operator-pods-log ") {
+		t.Errorf("fix: %s", f.Fix)
+	}
+	s.Logs[0].Lines = []string{`deployments.apps "web" is forbidden: User "system:serviceaccount:shop:operator" cannot update resource "deployments/scale" in API group "apps" in the namespace "shop"`}
+	f = only(t, Diagnose(s))
+	expect(t, f, "KD126", "Deployment shop/web", "it may not update deployments.apps/scale in namespace shop")
+	if !strings.Contains(f.Fix, "kubectl create role operator-deployments-scale -n shop --verb=update --resource=deployments.apps/scale") {
 		t.Errorf("fix: %s", f.Fix)
 	}
 }
@@ -2908,6 +3185,25 @@ func TestMemoryLimitWithoutAUnit(t *testing.T) {
 	}
 }
 
+func TestMemoryLimitOfZeroIsNoLimit(t *testing.T) {
+	// memory: 0 is how a pod opts out of a LimitRange's default limit: the kubelet sets no limit for it.
+	s := snap()
+	p := pod("api", "")
+	p.Spec.Containers[0].Resources.Limits = map[string]string{"memory": "0", "cpu": "0"}
+	crashed(&p, 1, "Error", 4)
+	s.Pods = []kube.Pod{p}
+	s.Logs = []snapshot.Log{{Pod: p.Ref(), Container: "web", Previous: true, Lines: []string{"error: schema version 12 is newer than this build supports (11)"}}}
+	expect(t, only(t, Diagnose(s)), "KD110", "Pod shop/api", "schema version 12")
+
+	// Killed for memory with no limit of its own: the node ran out, and there is no 0 limit to raise.
+	s.Pods[0].Status.ContainerStatuses[0].LastTerminationState.Terminated = &kube.ContainerStateTerminated{ExitCode: 137, Reason: "OOMKilled"}
+	f := only(t, Diagnose(s))
+	expect(t, f, "KD111", "Pod shop/api", "OOMKilled")
+	if strings.Contains(f.Cause, "its 0 memory limit") {
+		t.Errorf("a limit of 0 is no limit: %s", f.Cause)
+	}
+}
+
 func TestReadinessProbeHasNotRunYet(t *testing.T) {
 	s := snap()
 	p := pod("api-7d9f-k2x8q", "api")
@@ -3015,6 +3311,30 @@ func TestServicePortProtocolDiffersFromThePods(t *testing.T) {
 	if r := Diagnose(s); len(r.Findings) != 0 {
 		t.Errorf("both protocols declared: %v", r.Findings)
 	}
+}
+
+// A Service that lists the port once per protocol already forwards the protocol the pods declare: the finding
+// would say that UDP never reaches them and to add the UDP port the Service has.
+func TestServiceListsThePortOncePerProtocol(t *testing.T) {
+	s := snap()
+	p := pod("dns-1", "dns")
+	p.Spec.Containers[0].Ports = []kube.ContainerPort{{Name: "dns", ContainerPort: 53, Protocol: "UDP"}}
+	s.Pods = []kube.Pod{p}
+	svc := service("dns", map[string]string{"app": "web"}, port(53))
+	svc.Spec.Ports[0].Port, svc.Spec.Ports[0].Name = 53, "dns-tcp"
+	udp := svc.Spec.Ports[0]
+	udp.Name, udp.Protocol = "dns", "UDP"
+	svc.Spec.Ports = append(svc.Spec.Ports, udp)
+	s.Services = []kube.Service{svc}
+	s.EndpointSlices = []kube.EndpointSlice{slice("dns", 1)}
+	if r := Diagnose(s); len(r.Findings) != 0 {
+		t.Errorf("53/TCP and 53/UDP on the Service, 53/UDP on the pods: %v", r.Findings)
+	}
+
+	// The same two Service ports in front of pods that declare the port as SCTP: neither port forwards that.
+	p.Spec.Containers[0].Ports[0].Protocol = "SCTP"
+	s.Pods = []kube.Pod{p}
+	expect(t, only(t, Diagnose(s)), "KD271", "Service shop/dns", "as SCTP only")
 }
 
 func TestIngressServesAHostItsTLSDoesNotCover(t *testing.T) {
@@ -3434,6 +3754,29 @@ func TestStartupProbeThatCannotPass(t *testing.T) {
 	s.Events = []kube.Event{event("Pod", "api", "Unhealthy", `Startup probe failed: Get "https://10.244.0.9:8080/": http: server gave HTTP response to HTTPS client`, time.Minute),
 		event("Pod", "api", "Killing", "Container web failed startup probe, will be restarted", time.Minute)}
 	expect(t, only(t, Diagnose(s)), "KD202", "Pod shop/api", "startup probe uses scheme HTTPS", "before it is ever marked started (6 restarts)")
+}
+
+func TestStartupProbeKillsAContainerThatAlsoHasALivenessProbe(t *testing.T) {
+	// Both probes, as the documentation advises: the startup probe is the one that fails here, and the liveness
+	// probe has not run yet.
+	s := snap()
+	p := pod("api", "")
+	p.Spec.Containers[0].StartupProbe = &kube.Probe{HTTPGet: &kube.HTTPGetAction{Path: "/started", Port: port(8080)}}
+	p.Spec.Containers[0].LivenessProbe = &kube.Probe{HTTPGet: &kube.HTTPGetAction{Path: "/live", Port: port(8080)}}
+	crashed(&p, 137, "Error", 6)
+	s.Pods = []kube.Pod{p}
+	s.Events = []kube.Event{event("Pod", "api", "Unhealthy", "Startup probe failed: HTTP probe failed with statuscode: 404", time.Minute),
+		event("Pod", "api", "Killing", "Container web failed startup probe, will be restarted", time.Minute)}
+	f := only(t, Diagnose(s))
+	expect(t, f, "KD112", "Pod shop/api", "container web fails its startup probe (GET /started on port 8080)", "the app answers 404")
+	if strings.Contains(f.Cause, "/live") {
+		t.Errorf("the liveness probe did not fail: %s", f.Cause)
+	}
+
+	// The liveness probe fails later, once the app has started: it is the one named.
+	s.Events = []kube.Event{event("Pod", "api", "Unhealthy", "Liveness probe failed: HTTP probe failed with statuscode: 404", time.Minute),
+		event("Pod", "api", "Killing", "Container web failed liveness probe, will be restarted", time.Minute)}
+	expect(t, only(t, Diagnose(s)), "KD112", "Pod shop/api", "container web fails its liveness probe (GET /live on port 8080)", "the app answers 404")
 }
 
 func TestPodsCoveredByMoreThanOnePDB(t *testing.T) {
@@ -7609,4 +7952,14 @@ func TestProbeRefusedForItsHostHeaderNamesTheFramework(t *testing.T) {
 	// A 403 with no such line still means credentials.
 	s.Logs = nil
 	expect(t, only(t, Diagnose(s)), "KD120", "ReplicaSet shop/web-rs", "needs credentials")
+}
+
+// wordIn with no name to look for finds nothing. It read one byte past the end of a line that is one character
+// long: the API server refuses a variable without a name, but a snapshot file may hold one.
+func TestWordInWithNoNameFindsNothing(t *testing.T) {
+	for _, line := range []string{"", "x", "a b"} {
+		if wordIn(line, "") {
+			t.Errorf("wordIn(%q, \"\") = true", line)
+		}
+	}
 }

@@ -12,8 +12,9 @@ import (
 // namespace, the API server, a pod's address, or a cluster DNS name.
 func insideCluster(ix *index, host string, port int32) bool {
 	h := strings.TrimSuffix(host, ".")
-	if strings.HasSuffix(h, ".svc") || strings.Contains(h, ".svc.") || strings.HasSuffix(h, ".cluster.local") || !strings.Contains(h, ".") {
-		return true // a cluster name, or a bare name the search path makes one
+	// A cluster name, or a bare name the search path makes one. An IPv6 address has no dot either, and is no name.
+	if strings.HasSuffix(h, ".svc") || strings.Contains(h, ".svc.") || strings.HasSuffix(h, ".cluster.local") || !strings.Contains(h, ".") && net.ParseIP(h) == nil {
+		return true
 	}
 	if apiServerHost(ix, h, port) {
 		return true

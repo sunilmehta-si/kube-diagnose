@@ -16,11 +16,18 @@ type denial struct {
 	ns                              string
 }
 
-func (d denial) res() string {
-	if d.group == "" {
-		return d.resource
+func (d denial) res() string { return resourceInGroup(d.resource, d.group) }
+
+// resourceInGroup writes a resource with its API group as kubectl does: deployments.apps, and, for a subresource,
+// deployments.apps/scale, the group before the slash.
+func resourceInGroup(resource, group string) string {
+	if group == "" {
+		return resource
 	}
-	return d.resource + "." + d.group
+	if base, sub, ok := strings.Cut(resource, "/"); ok {
+		return base + "." + group + "/" + sub
+	}
+	return resource + "." + group
 }
 
 func (d denial) scope() string {

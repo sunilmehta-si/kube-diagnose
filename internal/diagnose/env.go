@@ -382,6 +382,9 @@ func definesVar(c kube.Container, name string) bool {
 
 // wordIn reports whether name occurs in line as a whole word.
 func wordIn(line, name string) bool {
+	if name == "" {
+		return false
+	}
 	for i := strings.Index(line, name); i >= 0; {
 		end := i + len(name)
 		before := i == 0 || !isIdent(line[i-1])

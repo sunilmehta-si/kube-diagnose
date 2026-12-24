@@ -99,6 +99,15 @@ func podProblem(ix *index, p kube.Pod) *problem {
 			return pr
 		}
 	}
+	// A sidecar (an init container with restartPolicy Always) has a readiness of its own, and the pod is not ready
+	// until it is.
+	for _, cs := range p.Status.InitContainerStatuses {
+		if p.IsSidecar(cs.Name) {
+			if pr := probeProblem(ix, p, cs); pr != nil {
+				return pr
+			}
+		}
+	}
 	for _, cs := range p.Status.ContainerStatuses {
 		if pr := probeProblem(ix, p, cs); pr != nil {
 			return pr
@@ -483,11 +492,30 @@ func containerProblem(ix *index, p kube.Pod, cs kube.ContainerStatus) *problem {
 		}
 		// Caught in the moment between two crashes: the container runs, but it has exited non-zero and been
 		// restarted again and again.
-		if cs.RestartCount >= 2 && (lt.ExitCode != 0 || lt.Reason == "Completed") {
+		if cs.RestartCount >= 2 && (lt.ExitCode != 0 || lt.Reason == "Completed") && !ranPastItsCrash(ix, cs) {
 			return crash(ix, p, cs)
 		}
 	}
 	return nil
+}
+
+// backOffForgotten is how long a container runs before the kubelet resets its crash back-off, and so stops treating
+// it as one that keeps crashing.
+const backOffForgotten = 10 * time.Minute
+
+// ranPastItsCrash reports whether a running container that was restarted has since got past whatever stopped it (a
+// dependency that was not up yet, a node that restarted): it has run for longer than backOffForgotten, and for longer
+// than the run that failed, so its restarts are history. One that fails every half hour is still on its way there.
+func ranPastItsCrash(ix *index, cs kube.ContainerStatus) bool {
+	started := cs.State.Running.StartedAt
+	if started.IsZero() {
+		return false
+	}
+	ran := ix.s.CollectedAt.Sub(started)
+	if lt := cs.LastTerminationState.Terminated; lt != nil && !lt.StartedAt.IsZero() && ran <= lt.FinishedAt.Sub(lt.StartedAt) {
+		return false
+	}
+	return ran >= backOffForgotten
 }
 
 func newProblem(p kube.Pod, container, rule, title string, sev Severity, cause, key, fix string, ev ...Evidence) *problem {
@@ -601,13 +629,14 @@ func imagePull(ix *index, p kube.Pod, cs kube.ContainerStatus) *problem {
 			}
 		}
 		return newProblem(p, cs.Name, "KD103", "Registry cannot be reached", Critical, cause, "net|"+registry(image), fix, ev...)
-	case reDenied.MatchString(msg):
+	case reDenied.MatchString(pullSaid(msg, image)):
 		if pr := pullSecretProblem(ix, p, cs, image, ev); pr != nil {
 			return pr
 		}
-		cause := fmt.Sprintf("the registry refused to serve image %s (%s)", image, deniedReason(msg))
-		if strings.Contains(strings.ToLower(msg), "does not exist") {
-			cause = fmt.Sprintf("image %s does not exist, or it is private and the pod has no credentials for it (%s)", image, deniedReason(msg))
+		said := pullSaid(msg, image)
+		cause := fmt.Sprintf("the registry refused to serve image %s (%s)", image, deniedReason(said))
+		if strings.Contains(strings.ToLower(said), "does not exist") {
+			cause = fmt.Sprintf("image %s does not exist, or it is private and the pod has no credentials for it (%s)", image, deniedReason(said))
 		}
 		fix := "Check the repository name; if it is private, create a docker-registry Secret and list it in imagePullSecrets."
 		if len(p.Spec.ImagePullSecrets) > 0 {
@@ -622,6 +651,16 @@ func imagePull(ix *index, p kube.Pod, cs kube.ContainerStatus) *problem {
 	return newProblem(p, cs.Name, "KD100", "Image cannot be pulled", Critical,
 		fmt.Sprintf("image %s cannot be pulled", image), "pull|"+image,
 		"Read the pull error in the evidence; the node's container runtime reported it.", ev...)
+}
+
+// pullSaid is a pull error without the image's own name in it, so that a tag or repository that reads like a
+// registry's answer (web:1.403.0, a build numbered 401) is not taken for one. The tag goes from the manifest's URL too.
+func pullSaid(msg, image string) string {
+	msg = strings.ReplaceAll(msg, image, "")
+	if i := strings.LastIndex(image, ":"); i > strings.LastIndex(image, "/") {
+		msg = strings.ReplaceAll(msg, "/manifests/"+image[i+1:], "/manifests/")
+	}
+	return msg
 }
 
 // pullSecretProblem finds an imagePullSecrets entry that names a Secret that does not exist, the usual reason a
@@ -990,8 +1029,8 @@ func volumeModeMismatch(p kube.Pod, vol, mode, field string, ev []Evidence) *pro
 
 // mountProblem finds a pod stuck creating its containers because a volume cannot be mounted.
 func mountProblem(ix *index, p kube.Pod) *problem {
-	if p.Status.Phase != "Pending" {
-		return nil
+	if p.Status.Phase != "Pending" || anyContainerStarted(p) {
+		return nil // the kubelet mounts every volume before the first container: one has run, so they are mounted
 	}
 	for _, e := range ix.eventsFor(p.Ref(), "FailedAttachVolume", "FailedMount") {
 		if m := reCSIMissing.FindStringSubmatch(e.Message); m != nil {
@@ -1053,6 +1092,17 @@ func mountProblem(ix *index, p kube.Pod) *problem {
 	return nil
 }
 
+// anyContainerStarted reports whether a container of the pod, init containers included, runs or has run. The kubelet
+// creates the sandbox and mounts the volumes before the first of them, so their failures are over by then.
+func anyContainerStarted(p kube.Pod) bool {
+	for _, cs := range append(append([]kube.ContainerStatus{}, p.Status.InitContainerStatuses...), p.Status.ContainerStatuses...) {
+		if cs.State.Running != nil || cs.State.Terminated != nil || cs.RestartCount > 0 {
+			return true
+		}
+	}
+	return false
+}
+
 // volumeSourceFor finds which ConfigMap or Secret volume lists the missing key.
 func volumeSourceFor(p kube.Pod, kind, key string) (string, string) {
 	for _, v := range p.Spec.Volumes {
@@ -1088,9 +1138,10 @@ var (
 var reSeccompProfile = regexp.MustCompile(`cannot load seccomp profile \\?"([^"\\]+)\\?": (.*)`)
 
 // bareSmallMemory reports whether a memory quantity is a bare number of bytes under 4 MiB, too little for any process.
+// A limit of 0 is none at all: the kubelet sets no limit for it.
 func bareSmallMemory(v string) bool {
 	n, err := strconv.ParseInt(v, 10, 64)
-	return err == nil && n < 4<<20
+	return err == nil && n > 0 && n < 4<<20
 }
 
 // memoryInBytesMount finds a pod that never starts because a container's memory limit is a bare number of bytes: the
@@ -2011,7 +2062,10 @@ func portInUse(p kube.Pod, cs kube.ContainerStatus, lines []string, ev []Evidenc
 	fix := "Make the container listen on a free port; containers in one pod share its network, so each needs its own port."
 	key := "addrinuse"
 	for _, other := range append(append([]kube.Container{}, p.Spec.InitContainers...), p.Spec.Containers...) {
-		if other.Name == cs.Name {
+		// Only a container that runs at the same time holds a port: an init container has ended before the next
+		// one starts, unless it is a sidecar, and the app's containers start after every init container.
+		ordinaryInit := func(name string) bool { return isInit(p, name) && !p.IsSidecar(name) }
+		if other.Name == cs.Name || ordinaryInit(other.Name) || ordinaryInit(cs.Name) && !p.IsSidecar(other.Name) {
 			continue
 		}
 		for _, op := range other.Ports {
@@ -2148,6 +2202,9 @@ func oomKilled(ix *index, p kube.Pod, cs kube.ContainerStatus) *problem {
 	t := lastExit(cs)
 	c, _ := containerSpec(p, cs.Name)
 	limit := c.Resources.Limits["memory"]
+	if q, err := kube.ParseQuantity(limit); err == nil && q == 0 {
+		limit = "" // a limit of 0 is no limit
+	}
 	cause := fmt.Sprintf("container %s uses more memory than its limit and is killed (OOMKilled)", cs.Name)
 	ev := []Evidence{terminatedEvidence(p, cs, t)}
 	if limit != "" {
@@ -2257,8 +2314,13 @@ func mentionsContainer(e kube.Event, container string) bool {
 
 func livenessKilled(ix *index, p kube.Pod, cs kube.ContainerStatus) *problem {
 	c, _ := containerSpec(p, cs.Name)
+	// A container may have both probes: the one that failed is the one the newest event of the kill names.
 	probe, kind := c.LivenessProbe, "liveness"
-	if probe == nil && c.StartupProbe != nil {
+	byStartup := false
+	if e := probeKilled(ix, p, cs.Name); e != nil {
+		byStartup = strings.Contains(strings.ToLower(e.Message), "startup probe")
+	}
+	if c.StartupProbe != nil && (probe == nil || byStartup) {
 		probe, kind = c.StartupProbe, "startup"
 	}
 	for _, k := range []string{"startup", "liveness"} {

@@ -1003,3 +1003,239 @@ func TestRedactKeepsTheShapeOfARulesTemplates(t *testing.T) {
 		t.Errorf("a pod's annotation: %q", got)
 	}
 }
+
+// TestRedactDropsTheContextAndTheUserFromWhatCouldNotBeRead: a gap holds kubectl's own words, the command with its
+// --context and the API server's refusal, which names the user.
+func TestRedactDropsTheContextAndTheUserFromWhatCouldNotBeRead(t *testing.T) {
+	const context = "arn:aws:eks:eu-west-1:123456789012:cluster/prod-eu"
+	s := &Snapshot{SchemaVersion: SchemaVersion, Context: context, Namespaces: []string{"shop"}, Gaps: []Gap{
+		{Resource: "events", Namespace: "shop", Error: "kubectl get events -o json -n shop --context " + context +
+			`: Error from server (Forbidden): events is forbidden: User "jane.doe@acme.example" cannot list resource "events" in API group "" in the namespace "shop"`},
+		{Resource: "secrets", Namespace: "shop", Error: "kubectl get secrets -n shop --context " + context +
+			`: Error from server (Forbidden): secrets is forbidden: User "system:serviceaccount:ci:deploy-bo…`},
+	}}
+	red, err := redactWithKey(s, []byte("k"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, _ := json.Marshal(red)
+	for _, leak := range []string{"123456789012", "prod-eu", "eu-west-1", "jane", "acme.example", "deploy-bo", `"shop"`} {
+		if strings.Contains(string(b), leak) {
+			t.Errorf("redacted snapshot still contains %q: %s", leak, b)
+		}
+	}
+	// What the gap says is kept: which resource, and that the read was forbidden.
+	if g := red.Gaps[0]; g.Resource != "events" || !strings.Contains(g.Error, "Error from server (Forbidden): events is forbidden: User \"user-") ||
+		!strings.Contains(g.Error, "cannot list resource \"events\"") || !strings.Contains(g.Error, "--context context-") {
+		t.Errorf("gap %+v", g)
+	}
+}
+
+// TestRedactReplacesCredentialsAScriptAssigns covers a variable named for a credential that is given its value in
+// a script (export DB_PASSWORD=..., API_TOKEN=... ./run), as a word of the command (env PGPASSWORD=... psql), or
+// inside a connection string held in a variable of another name.
+func TestRedactReplacesCredentialsAScriptAssigns(t *testing.T) {
+	var p kube.Pod
+	p.Metadata = kube.ObjectMeta{Name: "web-1", Namespace: "shop"}
+	p.Spec.Containers = []kube.Container{{Name: "web", Image: "nginx",
+		Command: []string{"sh", "-c", `export DB_PASSWORD=pw-exported-1 PORT=8080; API_TOKEN="tok quoted 2" SIGNING_KEY='key-quoted-3' ./run --level=debug && TOKEN=$(cat /run/token) PASSWORD_FILE=/run/pw LICENSE_KEY=$LICENSE ./next`},
+		Args:    []string{"env", "PGPASSWORD=pw-word-4", "LOG_LEVEL=debug", "psql"},
+		Env: []kube.EnvVar{
+			{Name: "CONNECTION", Value: "Server=db.internal;User Id=app;Password=pw-connstr-5;Encrypt=true"},
+			{Name: "BUS", Value: "Endpoint=sb://bus.example.net/;SharedAccessKey=c2FzLWtleS02Cg=="},
+			{Name: "JAVA_OPTS", Value: "-Xmx1g -Dfile.encoding=UTF-8"},
+		},
+		Lifecycle: &kube.Lifecycle{PreStop: &kube.LifecycleHandler{Exec: &kube.ExecAction{Command: []string{"sh", "-c", "ADMIN_SECRET=pw-hook-7 drain"}}}},
+	}}
+	s := &Snapshot{SchemaVersion: SchemaVersion, Namespaces: []string{"shop"}, Pods: []kube.Pod{p}}
+	red, err := redactWithKey(s, []byte("k"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, _ := json.Marshal(red)
+	for _, leak := range []string{"pw-exported-1", "tok quoted 2", "quoted 2", "key-quoted-3", "pw-word-4", "pw-connstr-5", "c2FzLWtleS02Cg", "pw-hook-7"} {
+		if strings.Contains(string(b), leak) {
+			t.Errorf("redacted snapshot still contains %q: %s", leak, b)
+		}
+	}
+	c := red.Pods[0].Spec.Containers[0]
+	// The script keeps its shape, and what is no credential stays: another variable, a flag, a reference to a
+	// variable or a command's output, and the path of a file that holds the credential.
+	script := regexp.MustCompile(`credential-[0-9a-f]{8}`).ReplaceAllString(c.Command[2], "X")
+	if want := `export DB_PASSWORD=X PORT=8080; API_TOKEN="X" SIGNING_KEY='X' ./run --level=debug && TOKEN=$(cat /run/token) PASSWORD_FILE=/run/pw LICENSE_KEY=$LICENSE ./next`; script != want {
+		t.Errorf("script\n got %s\nwant %s", script, want)
+	}
+	if c.Args[0] != "env" || !strings.HasPrefix(c.Args[1], "PGPASSWORD=credential-") || c.Args[2] != "LOG_LEVEL=debug" || c.Args[3] != "psql" {
+		t.Errorf("args %q", c.Args)
+	}
+	if v := c.Env[0].Value; !strings.Contains(v, ";User Id=app;Password=credential-") || !strings.HasSuffix(v, ";Encrypt=true") {
+		t.Errorf("connection string %q", v)
+	}
+	if c.Env[2].Value != "-Xmx1g -Dfile.encoding=UTF-8" {
+		t.Errorf("JAVA_OPTS %q", c.Env[2].Value)
+	}
+}
+
+// TestRedactReplacesAQuotedFlagValueInAScript: inside a script a flag's value is often quoted, after = or a space.
+func TestRedactReplacesAQuotedFlagValueInAScript(t *testing.T) {
+	var p kube.Pod
+	p.Metadata = kube.ObjectMeta{Name: "web-1", Namespace: "shop"}
+	p.Spec.Containers = []kube.Container{{Name: "web", Image: "nginx", Command: []string{"sh", "-c",
+		`mysql --password="pw-dq-1" --user "app" && sync --token 'tok sq 2' --api-key "$API_KEY" --secret '' --password-file "/run/pw" --port "8080"`}}}
+	s := &Snapshot{SchemaVersion: SchemaVersion, Namespaces: []string{"shop"}, Pods: []kube.Pod{p}}
+	red, err := redactWithKey(s, []byte("k"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := regexp.MustCompile(`credential-[0-9a-f]{8}`).ReplaceAllString(red.Pods[0].Spec.Containers[0].Command[2], "X")
+	// The quotes stay, and so does what is no credential: a reference to a variable, an empty value, a path.
+	if want := `mysql --password="X" --user "app" && sync --token 'X' --api-key "$API_KEY" --secret '' --password-file "/run/pw" --port "8080"`; got != want {
+		t.Errorf("script\n got %s\nwant %s", got, want)
+	}
+}
+
+// TestRedactReplacesCredentialsInAURLsQuery: a token rides in a URL's query in a probe's path, in the kubelet's
+// event that quotes the probe's URL, and in the URLs a container is given.
+func TestRedactReplacesCredentialsInAURLsQuery(t *testing.T) {
+	var p kube.Pod
+	p.Metadata = kube.ObjectMeta{Name: "web-1", Namespace: "shop"}
+	p.Spec.Containers = []kube.Container{{Name: "web", Image: "nginx",
+		Args: []string{"--blob=https://acct.blob.example.net/c/f?sv=2024-11-04&sig=c2lnLTM%3D&sp=r", "--jdbc=jdbc:postgresql://db/shop?user=app&password=pw-jdbc-4"},
+		Env: []kube.EnvVar{{Name: "WEBHOOK_URL", Value: "https://hooks.example.com/in?channel=ops&access_token=tok-url-2"},
+			{Name: "MAPS_URL", Value: "https://maps.example.com/api?key=AIza-key-5&size=$(SIZE)&token=$(MAP_TOKEN)"}},
+		ReadinessProbe: &kube.Probe{HTTPGet: &kube.HTTPGetAction{Path: "/healthz?token=tok-probe-1&verbose=1", Port: kube.IntOrString{Int: 8080}}},
+	}}
+	var e kube.Event
+	e.InvolvedObject.Kind, e.InvolvedObject.Namespace, e.InvolvedObject.Name = "Pod", "shop", "web-1"
+	e.Reason, e.Message = "Unhealthy", `Readiness probe failed: Get "http://10.244.1.7:8080/healthz?token=tok-probe-1&verbose=1": context deadline exceeded`
+	s := &Snapshot{SchemaVersion: SchemaVersion, Namespaces: []string{"shop"}, Pods: []kube.Pod{p}, Events: []kube.Event{e}}
+	red, err := redactWithKey(s, []byte("k"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, _ := json.Marshal(red)
+	for _, leak := range []string{"tok-probe-1", "tok-url-2", "c2lnLTM", "pw-jdbc-4", "AIza-key-5"} {
+		if strings.Contains(string(b), leak) {
+			t.Errorf("redacted snapshot still contains %q: %s", leak, b)
+		}
+	}
+	c := red.Pods[0].Spec.Containers[0]
+	x := func(s string) string { return regexp.MustCompile(`credential-[0-9a-f]{8}`).ReplaceAllString(s, "X") }
+	// The rest of each URL stays, and so does a reference to a variable.
+	if got := c.ReadinessProbe.HTTPGet.Path; x(got) != "/healthz?token=X&verbose=1" || !strings.Contains(red.Events[0].Message, got+`": context deadline exceeded`) {
+		t.Errorf("probe path %q, event %q", got, red.Events[0].Message)
+	}
+	if got := x(c.Env[0].Value); got != "https://hooks.example.com/in?channel=ops&access_token=X" {
+		t.Errorf("webhook %q", got)
+	}
+	if got := x(c.Env[1].Value); got != "https://maps.example.com/api?key=X&size=$(SIZE)&token=$(MAP_TOKEN)" {
+		t.Errorf("maps %q", got)
+	}
+	if got := x(c.Args[0]); got != "--blob=https://acct.blob.example.net/c/f?sv=2024-11-04&sig=X&sp=r" {
+		t.Errorf("blob %q", got)
+	}
+}
+
+// TestRedactReplacesBasicAuthInACommand: a probe that signs in with a user and password holds them as curl's -u
+// user:password or as the header that says the same in base64.
+func TestRedactReplacesBasicAuthInACommand(t *testing.T) {
+	var p kube.Pod
+	p.Metadata = kube.ObjectMeta{Name: "web-1", Namespace: "shop"}
+	p.Spec.Containers = []kube.Container{{Name: "web", Image: "nginx",
+		// YWRtaW46cHctaGVhZGVyLTE= is admin:pw-header-1
+		Command:        []string{"sh", "-c", `curl -fs -u admin:pw-inline-2 http://localhost:9200/_health || curl -H "Authorization: Basic YWRtaW46cHctaGVhZGVyLTE=" http://localhost:9200/ && sort -u names:all`},
+		LivenessProbe:  &kube.Probe{Exec: &kube.ExecAction{Command: []string{"curl", "-s", "--user", "probe:pw-word-3", "http://localhost:15672/api/health"}}},
+		ReadinessProbe: &kube.Probe{Exec: &kube.ExecAction{Command: []string{"curl", "-u", "elastic:$ELASTIC_PASSWORD", "http://localhost:9200"}}},
+	}}
+	var e kube.Event
+	e.InvolvedObject.Kind, e.InvolvedObject.Namespace, e.InvolvedObject.Name = "Pod", "shop", "web-1"
+	e.Message = "Readiness probe failed: HTTP probe failed with statuscode: 401: Basic authentication is required"
+	s := &Snapshot{SchemaVersion: SchemaVersion, Namespaces: []string{"shop"}, Pods: []kube.Pod{p}, Events: []kube.Event{e}}
+	red, err := redactWithKey(s, []byte("k"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, _ := json.Marshal(red)
+	for _, leak := range []string{"pw-inline-2", "YWRtaW46cHctaGVhZGVyLTE", "pw-word-3"} {
+		if strings.Contains(string(b), leak) {
+			t.Errorf("redacted snapshot still contains %q: %s", leak, b)
+		}
+	}
+	c := red.Pods[0].Spec.Containers[0]
+	x := func(s string) string { return regexp.MustCompile(`credential-[0-9a-f]{8}`).ReplaceAllString(s, "X") }
+	if got, want := x(c.Command[2]), `curl -fs -u admin:X http://localhost:9200/_health || curl -H "Authorization: Basic X" http://localhost:9200/ && sort -u names:all`; got != want {
+		t.Errorf("script\n got %s\nwant %s", got, want)
+	}
+	if got := x(c.LivenessProbe.Exec.Command[3]); got != "probe:X" {
+		t.Errorf("--user word %q", got)
+	}
+	// A password that is a reference to a variable is none, and "Basic authentication" is no header.
+	if got := c.ReadinessProbe.Exec.Command[2]; got != "elastic:$ELASTIC_PASSWORD" {
+		t.Errorf("reference %q", got)
+	}
+	if red.Events[0].Message != e.Message {
+		t.Errorf("event %q", red.Events[0].Message)
+	}
+}
+
+// TestRedactReplacesAVariableNamedPwd: MYSQL_PWD is the variable MySQL's clients read the password from.
+func TestRedactReplacesAVariableNamedPwd(t *testing.T) {
+	var p kube.Pod
+	p.Metadata = kube.ObjectMeta{Name: "db-1", Namespace: "shop"}
+	p.Spec.Containers = []kube.Container{{Name: "dump", Image: "mysql",
+		Command: []string{"sh", "-c", "DB_PWD=pw-script-2 mysqldump shop"},
+		Env: []kube.EnvVar{{Name: "MYSQL_PWD", Value: "pw-env-1"}, {Name: "PWD", Value: "/srv/app"}, {Name: "OLDPWD", Value: "/srv"},
+			{Name: "REDIS_PWD", Value: "$(REDIS_PASSWORD)"}}}}
+	s := &Snapshot{SchemaVersion: SchemaVersion, Namespaces: []string{"shop"}, Pods: []kube.Pod{p}}
+	red, err := redactWithKey(s, []byte("k"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	c := red.Pods[0].Spec.Containers[0]
+	if !strings.HasPrefix(c.Env[0].Value, "credential-") || !strings.HasPrefix(c.Command[2], "DB_PWD=credential-") {
+		t.Errorf("a password kept: env %q, script %q", c.Env[0].Value, c.Command[2])
+	}
+	// PWD is the working directory, and a reference to another variable is no password.
+	if c.Env[1].Value != "/srv/app" || c.Env[2].Value != "/srv" || c.Env[3].Value != "$(REDIS_PASSWORD)" {
+		t.Errorf("env %+v", c.Env)
+	}
+}
+
+// TestRedactReplacesWhatPeopleWriteUnderKubernetesDomains: the load balancer, ingress and DNS controllers read their
+// settings from annotations under kubernetes.io, and those are written by people: a certificate's ARN with the
+// account number, the host name to publish, the address of a sign-in service.
+func TestRedactReplacesWhatPeopleWriteUnderKubernetesDomains(t *testing.T) {
+	var svc kube.Service
+	svc.Metadata = kube.ObjectMeta{Name: "web", Namespace: "shop", Annotations: map[string]string{
+		"external-dns.alpha.kubernetes.io/hostname":               "shop.acme.example",
+		"service.beta.kubernetes.io/aws-load-balancer-ssl-cert":   "arn:aws:acm:eu-west-1:123456789012:certificate/0f3b",
+		"service.beta.kubernetes.io/aws-load-balancer-internal":   "true",
+		"service.beta.kubernetes.io/azure-load-balancer-internal": "true",
+	}}
+	var ing kube.Ingress
+	ing.Metadata = kube.ObjectMeta{Name: "web", Namespace: "shop", Annotations: map[string]string{
+		"alb.ingress.kubernetes.io/certificate-arn": "arn:aws:acm:eu-west-1:123456789012:certificate/77aa",
+		"nginx.ingress.kubernetes.io/auth-url":      "https://sso.corp.example/oauth2/auth",
+		"kubernetes.io/description":                 "Shop front end, owned by jane.doe@acme.example",
+		"kubernetes.io/ingress.class":               "edge",
+	}}
+	s := &Snapshot{SchemaVersion: SchemaVersion, Namespaces: []string{"shop"}, Services: []kube.Service{svc}, Ingresses: []kube.Ingress{ing},
+		IngressClasses: []kube.IngressClass{{Metadata: kube.ObjectMeta{Name: "edge"}}}}
+	red, err := redactWithKey(s, []byte("k"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, _ := json.Marshal(red)
+	for _, leak := range []string{"acme.example", "123456789012", "0f3b", "77aa", "corp.example", "jane.doe", "Shop front end"} {
+		if strings.Contains(string(b), leak) {
+			t.Errorf("redacted snapshot still contains %q: %s", leak, b)
+		}
+	}
+	sa, ia := red.Services[0].Metadata.Annotations, red.Ingresses[0].Metadata.Annotations
+	// The keys stay, and so do a plain value and what the rules read: the class an Ingress asks for by annotation
+	// is still the IngressClass's name.
+	if len(sa) != 4 || len(ia) != 4 || sa["service.beta.kubernetes.io/aws-load-balancer-internal"] != "true" ||
+		ia["kubernetes.io/ingress.class"] != red.IngressClasses[0].Metadata.Name {
+		t.Errorf("annotations %v %v in %s", sa, ia, b)
+	}
+}

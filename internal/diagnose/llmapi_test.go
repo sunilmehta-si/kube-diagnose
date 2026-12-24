@@ -50,7 +50,14 @@ func TestModelServerDoesNotServeTheModel(t *testing.T) {
 	if !strings.HasPrefix(f.Fix, "Set the app's model to llama-3.1-8b-instruct") || !hasEvidence(f, "Pod shop/vllm-0") {
 		t.Errorf("fix %q, evidence %+v", f.Fix, f.Evidence)
 	}
+	// Ollama's refusal, with the vLLM pod still beside it: the answer came from Ollama, and what vLLM serves is
+	// not where to send the app.
 	s.Logs[0].Lines = []string{`ollama._types.ResponseError: model "llama3.2" not found, try pulling it first (status code: 404)`}
+	f = only(t, Diagnose(s))
+	expect(t, f, "KD437", "Deployment shop/web", "Ollama has no model llama3.2")
+	if strings.Contains(f.Cause, "vLLM") || !strings.Contains(f.Fix, "ollama pull llama3.2") {
+		t.Errorf("cause %q, fix %q", f.Cause, f.Fix)
+	}
 	s.Pods = s.Pods[:1]
 	f = only(t, Diagnose(s))
 	expect(t, f, "KD437", "Deployment shop/web", "Ollama has no model llama3.2")

@@ -59,6 +59,9 @@ func cronJobSkips(ix *index, cj kube.CronJob) *Finding {
 			start = *j.Status.StartTime
 		}
 		if !start.IsZero() {
+			if last := evs[0].Last(); !last.IsZero() && last.Before(start) {
+				return nil // skipped for an earlier run, which has ended: this one started after it
+			}
 			running = fmt.Sprintf(" (for %s)", ix.s.CollectedAt.Sub(start).Round(time.Second))
 		}
 	}

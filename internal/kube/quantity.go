@@ -52,8 +52,11 @@ func number(digits string, mult float64, orig string) (float64, error) {
 func FormatQuantity(resource string, v float64) string {
 	switch {
 	case resource == "cpu":
+		// A float holds 9m as 0.009000000000000001, and a sum of requests adds to that: round to the millionth of
+		// a core, finer than any request, so the noise of the arithmetic is not printed (9.000000000000002m).
+		v = math.Round(v*1e6) / 1e6
 		if v < 1 && v > 0 {
-			return strconv.FormatFloat(v*1000, 'f', -1, 64) + "m"
+			return strconv.FormatFloat(math.Round(v*1e6)/1e3, 'f', -1, 64) + "m"
 		}
 		return strconv.FormatFloat(v, 'f', -1, 64)
 	case resource == "memory" || resource == "storage" || strings.HasPrefix(resource, "ephemeral-storage"):

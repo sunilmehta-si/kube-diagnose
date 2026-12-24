@@ -401,3 +401,15 @@ func TestMaxLogsZeroReadsNoLogs(t *testing.T) {
 		t.Errorf("--max-logs 0 read %d logs", n)
 	}
 }
+
+// TestAnOutputFormatThatDoesNotExistIsRefusedBeforeTheClusterIsRead: every other flag is checked first. This one was
+// checked when the report was written, after the whole read (minutes on a large cluster) and the diagnosis.
+func TestAnOutputFormatThatDoesNotExistIsRefusedBeforeTheClusterIsRead(t *testing.T) {
+	env, out, errb, calls := testEnv(broken())
+	if code := Run([]string{"-n", "shop", "-o", "yaml"}, env); code != 2 || out.Len() != 0 || !strings.Contains(errb.String(), "--output must be text, markdown or json") {
+		t.Errorf("exit %d, stdout %q, stderr %q", code, out, errb)
+	}
+	if len(*calls) != 0 {
+		t.Errorf("kubectl was run %d times for a report that cannot be written: %v", len(*calls), (*calls)[0])
+	}
+}

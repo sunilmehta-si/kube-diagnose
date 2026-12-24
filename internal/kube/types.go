@@ -183,6 +183,43 @@ type Resources struct {
 	Limits   map[string]string `json:"limits,omitempty"`
 }
 
+// quantity reads a resource quantity as text. The API server writes a built-in object's quantities as strings, but
+// keeps a custom resource as its author wrote it, so the pod template of a KEDA ScaledJob (cpu: 1) and a Kueue
+// ClusterQueue's quota (nominalQuota: 9) hold bare numbers.
+type quantity string
+
+func (q *quantity) UnmarshalJSON(b []byte) error {
+	if len(b) > 0 && (b[0] == '-' || b[0] >= '0' && b[0] <= '9') {
+		*q = quantity(b)
+		return nil
+	}
+	return json.Unmarshal(b, (*string)(q))
+}
+
+func quantities(m map[string]quantity) map[string]string {
+	if m == nil {
+		return nil
+	}
+	out := make(map[string]string, len(m))
+	for k, v := range m {
+		out[k] = string(v)
+	}
+	return out
+}
+
+// UnmarshalJSON reads requests and limits whose quantities are strings or bare numbers.
+func (r *Resources) UnmarshalJSON(b []byte) error {
+	var raw struct {
+		Requests map[string]quantity `json:"requests"`
+		Limits   map[string]quantity `json:"limits"`
+	}
+	if err := json.Unmarshal(b, &raw); err != nil {
+		return err
+	}
+	r.Requests, r.Limits = quantities(raw.Requests), quantities(raw.Limits)
+	return nil
+}
+
 type HTTPGetAction struct {
 	// Host is the address the kubelet connects to; empty means the pod's IP.
 	Host   string      `json:"host,omitempty"`
@@ -1736,6 +1773,30 @@ type FlavorQuotas struct {
 		NominalQuota   string  `json:"nominalQuota,omitempty"`
 		BorrowingLimit *string `json:"borrowingLimit,omitempty"`
 	} `json:"resources,omitempty"`
+}
+
+// UnmarshalJSON reads quotas written as strings or as bare numbers (nominalQuota: 9), as Kueue's own examples are.
+func (f *FlavorQuotas) UnmarshalJSON(b []byte) error {
+	var raw struct {
+		Name      string `json:"name"`
+		Resources []struct {
+			Name           string    `json:"name"`
+			NominalQuota   quantity  `json:"nominalQuota"`
+			BorrowingLimit *quantity `json:"borrowingLimit"`
+		} `json:"resources"`
+	}
+	if err := json.Unmarshal(b, &raw); err != nil {
+		return err
+	}
+	*f = FlavorQuotas{Name: raw.Name}
+	for _, r := range raw.Resources {
+		f.Resources = append(f.Resources, struct {
+			Name           string  `json:"name"`
+			NominalQuota   string  `json:"nominalQuota,omitempty"`
+			BorrowingLimit *string `json:"borrowingLimit,omitempty"`
+		}{r.Name, string(r.NominalQuota), (*string)(r.BorrowingLimit)})
+	}
+	return nil
 }
 
 // ResourceFlavor is a kind of node Kueue's quota is counted in: the labels its nodes carry, which Kueue adds to an
