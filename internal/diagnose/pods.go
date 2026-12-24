@@ -36,7 +36,7 @@ func podProblem(ix *index, p kube.Pod) *problem {
 	if p.Metadata.DeletionTimestamp != nil {
 		return terminating(ix, p)
 	}
-	if p.Status.Phase == "Succeeded" {
+	if p.Status.Phase == "Succeeded" || retried(ix, p) {
 		return nil
 	}
 	if p.Status.Reason == "Evicted" {
@@ -1930,6 +1930,22 @@ func crash(ix *index, p kube.Pod, cs kube.ContainerStatus) *problem {
 			Command: cmdGet("job", j.Metadata.Namespace, j.Metadata.Name, `{.status.failedIndexes}{" of "}{.spec.completions}{", backoffLimitPerIndex "}{.spec.backoffLimitPerIndex}`)})
 	}
 	return newProblem(p, cs.Name, rule, title, Critical, cause, "exit|"+strconv.Itoa(int(t.ExitCode)), fix, ev...)
+}
+
+// retried reports whether a failed pod's Job completed all the same: a later pod did the work, which is what
+// backoffLimit is for, and the failed pod is kept as history until the Job is deleted. A Job that is still at it may
+// yet fail for the same reason, so its failed pods count.
+func retried(ix *index, p kube.Pod) bool {
+	o, ok := p.Metadata.Controller()
+	if p.Status.Phase != "Failed" || !ok || o.Kind != "Job" {
+		return false
+	}
+	j, ok := ix.jobs[kube.Ref{Kind: "Job", Namespace: p.Metadata.Namespace, Name: o.Name}]
+	if !ok {
+		return false
+	}
+	c, _ := kube.FindCondition(j.Status.Conditions, "Complete")
+	return c.Status == "True"
 }
 
 // indexedJob returns the Job that owns the pod when it is an Indexed Job with retries per index, and the pod's index.
