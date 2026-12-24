@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/sunilmehta-si/kube-diagnose/internal/kube"
+	"github.com/sunilmehta-si/kube-diagnose/internal/snapshot"
 )
 
 func cronJob(name, policy string) kube.CronJob {
@@ -251,6 +252,63 @@ func TestCronJobsRunsFailAndTheirJobsAreDeletedAtOnce(t *testing.T) {
 			t.Errorf("default limit: %s", f.Cause)
 		}
 	}
+}
+
+// failedRun adds a failed run of a CronJob: its Job, unless it is deleted already, and its pod.
+func failedRun(s *snapshot.Snapshot, cron, job string, code int32, deleted bool) kube.Pod {
+	if !deleted {
+		var j kube.Job
+		j.Metadata = kube.ObjectMeta{Name: job, Namespace: "shop", CreationTimestamp: t0.Add(-5 * time.Minute),
+			OwnerReferences: []kube.OwnerReference{{Kind: "CronJob", Name: cron, Controller: yes()}}}
+		j.Status.Failed = 1
+		j.Status.Conditions = []kube.Condition{{Type: "Failed", Status: "True", Reason: "BackoffLimitExceeded"}}
+		s.Jobs = append(s.Jobs, j)
+	}
+	p := pod(job+"-gsxmp", "")
+	p.Metadata.OwnerReferences = []kube.OwnerReference{{Kind: "Job", Name: job, Controller: yes()}}
+	p.Status.Phase = "Failed"
+	p.Status.ContainerStatuses = []kube.ContainerStatus{{Name: "web", State: kube.ContainerState{Terminated: &kube.ContainerStateTerminated{ExitCode: code, Reason: "Error"}}}}
+	s.Pods = append(s.Pods, p)
+	return p
+}
+
+// The fault suite met both of these at 09:03:04, as the schedule turned over: a pod is listed, and deleted before its
+// log is read.
+func TestCronJobRunDeletedWhileTheNamespaceIsRead(t *testing.T) {
+	s := snap()
+	s.CronJobs = []kube.CronJob{cronJob("backup", "Allow")}
+	failedRun(s, "backup", "backup-29968380", 2, false)
+	read := failedRun(s, "backup", "backup-29968381", 2, false)
+	s.Logs = []snapshot.Log{{Pod: read.Ref(), Container: "web", Lines: []string{"starting backup", "ERROR: BACKUP_TARGET is not set"}}}
+	f := only(t, Diagnose(s))
+	expect(t, f, "KD404", "CronJob shop/backup", "BACKUP_TARGET is not set")
+	if len(f.Affects) != 2 {
+		t.Errorf("the run without a log belongs to the finding too: %v", f.Affects)
+	}
+	// Another exit code may have another cause, and is a finding of its own.
+	s.Pods[0].Status.ContainerStatuses[0].State.Terminated.ExitCode = 137
+	if r := Diagnose(s); len(r.Findings) != 2 {
+		t.Errorf("exit 137 beside exit 2: %+v", r.Findings)
+	}
+	// No run left a log: the exit code is all there is, and it is said once.
+	s.Pods[0].Status.ContainerStatuses[0].State.Terminated.ExitCode = 2
+	s.Logs = nil
+	if f := only(t, Diagnose(s)); f.Rule != "KD110" || len(f.Affects) != 2 {
+		t.Errorf("no log at all: %+v", f)
+	}
+
+	// failedJobsHistoryLimit 0: the Job is gone from its list too, and why is the finding.
+	s = snap()
+	cj := cronJob("backup", "Allow")
+	zero := int32(0)
+	cj.Spec.FailedJobsHistoryLimit = &zero
+	s.CronJobs = []kube.CronJob{cj}
+	last := failedRun(s, "backup", "backup-29968383", 1, true)
+	s.Events = []kube.Event{event("CronJob", "backup", "SawCompletedJob", "Saw completed job: backup-29968382, condition: Failed", time.Minute)}
+	expect(t, only(t, Diagnose(s)), "KD297", "CronJob shop/backup", "failedJobsHistoryLimit is 0")
+	// Its log was read in time: what the run itself says comes first.
+	s.Logs = []snapshot.Log{{Pod: last.Ref(), Container: "web", Lines: []string{"ERROR: disk quota exceeded for tenant 7"}}}
+	expect(t, only(t, Diagnose(s)), "KD110", "CronJob shop/backup", "disk quota exceeded for tenant 7")
 }
 
 func TestCronJobFailuresSeenOnlyInTheDeletedJobsEvents(t *testing.T) {
