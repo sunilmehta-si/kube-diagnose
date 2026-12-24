@@ -1,0 +1,182 @@
+# Control: a Gateway with an HTTPRoute that splits traffic 90 to 10 with a canary, matches one path by header, and keeps a retired backend at weight 0. Every finding here is a false alarm.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: kd-healthy-gateway
+
+---
+# The suite's class, shared by its Gateway scenarios; no controller runs it.
+apiVersion: gateway.networking.k8s.io/v1
+kind: GatewayClass
+metadata:
+  name: kd-faults
+spec:
+  controllerName: example.com/kd-faults
+
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: web
+  namespace: kd-healthy-gateway
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: web
+  template:
+    metadata:
+      labels:
+        app: web
+    spec:
+      containers:
+        - name: web
+          image: docker.io/library/busybox:1.37.0@sha256:a7dbc319b1438115a207e11930dc4bb3e643dcb3ec0bdd694bb36cd8fad289ec
+          command: ["sh", "-c", "mkdir -p /www && echo ok > /www/index.html && exec httpd -f -p 8080 -h /www"]
+          ports:
+            - name: http
+              containerPort: 8080
+          readinessProbe:
+            httpGet:
+              path: /
+              port: http
+            periodSeconds: 3
+          resources:
+            requests:
+              cpu: 5m
+              memory: 16Mi
+            limits:
+              memory: 64Mi
+
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: web
+  namespace: kd-healthy-gateway
+spec:
+  selector:
+    app: web
+  ports:
+    - name: http
+      port: 80
+      targetPort: http
+
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: web-canary
+  namespace: kd-healthy-gateway
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: web-canary
+  template:
+    metadata:
+      labels:
+        app: web-canary
+    spec:
+      containers:
+        - name: web
+          image: docker.io/library/busybox:1.37.0@sha256:a7dbc319b1438115a207e11930dc4bb3e643dcb3ec0bdd694bb36cd8fad289ec
+          command: ["sh", "-c", "mkdir -p /www && echo ok > /www/index.html && exec httpd -f -p 8080 -h /www"]
+          ports:
+            - name: http
+              containerPort: 8080
+          readinessProbe:
+            httpGet:
+              path: /
+              port: http
+            periodSeconds: 3
+          resources:
+            requests:
+              cpu: 5m
+              memory: 16Mi
+            limits:
+              memory: 64Mi
+
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: web-canary
+  namespace: kd-healthy-gateway
+spec:
+  selector:
+    app: web-canary
+  ports:
+    - name: http
+      port: 80
+      targetPort: http
+
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: Gateway
+metadata:
+  name: public
+  namespace: kd-healthy-gateway
+spec:
+  gatewayClassName: kd-faults
+  listeners:
+    - name: http
+      protocol: HTTP
+      port: 80
+      hostname: "*.example.com"
+      allowedRoutes:
+        namespaces:
+          from: Same
+    - name: internal
+      protocol: HTTP
+      port: 8080
+
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: web
+  namespace: kd-healthy-gateway
+spec:
+  parentRefs:
+    - name: public
+      sectionName: http
+  hostnames: ["shop.example.com"]
+  rules:
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /beta
+          headers:
+            - name: x-beta
+              value: "1"
+      backendRefs:
+        - name: web-canary
+          port: 80
+    - backendRefs:
+        - name: web
+          port: 80
+          weight: 90
+        - name: web-canary
+          port: 80
+          weight: 10
+
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: internal
+  namespace: kd-healthy-gateway
+spec:
+  parentRefs:
+    - name: public
+      sectionName: internal
+  rules:
+    - backendRefs:
+        - name: web
+          port: 80
+          weight: 1
+        # The canary takes no internal traffic for now.
+        - name: web-canary
+          port: 80
+          weight: 0

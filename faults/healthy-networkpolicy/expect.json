@@ -1,0 +1,7 @@
+{
+  "namespace": "kd-healthy-networkpolicy",
+  "description": "Control: a namespace closed by a default-deny policy in both directions, with rules that allow DNS and the client's calls to the api. The client is ready because its calls get through.",
+  "rule": "",
+  "object": "",
+  "keywords": []
+}

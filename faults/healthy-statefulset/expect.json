@@ -1,0 +1,7 @@
+{
+  "namespace": "kd-healthy-statefulset",
+  "description": "Control: a StatefulSet of two replicas behind its headless Service, each writing to a claim of its own that is bound.",
+  "rule": "",
+  "object": "",
+  "keywords": []
+}

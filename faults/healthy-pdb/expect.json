@@ -1,0 +1,7 @@
+{
+  "namespace": "kd-healthy-pdb",
+  "description": "Control: three ready replicas under a PodDisruptionBudget with minAvailable 2, which leaves a drain one pod to move at a time.",
+  "rule": "",
+  "object": "",
+  "keywords": []
+}

@@ -1,0 +1,100 @@
+# Control: a pod with a native sidecar (an init container that restarts always), an app and a log shipper beside it, all three running and ready. Every finding here is a false alarm.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: kd-healthy-sidecar
+
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: web
+  namespace: kd-healthy-sidecar
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: web
+  template:
+    metadata:
+      labels:
+        app: web
+    spec:
+      initContainers:
+        - name: proxy
+          image: docker.io/library/busybox:1.37.0@sha256:a7dbc319b1438115a207e11930dc4bb3e643dcb3ec0bdd694bb36cd8fad289ec
+          restartPolicy: Always
+          command: ["sh", "-c", "mkdir -p /www && echo ready > /www/ready && exec httpd -f -p 15021 -h /www"]
+          ports:
+            - name: health
+              containerPort: 15021
+          startupProbe:
+            httpGet:
+              path: /ready
+              port: health
+            periodSeconds: 2
+          readinessProbe:
+            httpGet:
+              path: /ready
+              port: health
+            periodSeconds: 3
+          resources:
+            requests:
+              cpu: 5m
+              memory: 16Mi
+            limits:
+              memory: 64Mi
+      volumes:
+        - name: logs
+          emptyDir: {}
+      containers:
+        - name: web
+          image: docker.io/library/busybox:1.37.0@sha256:a7dbc319b1438115a207e11930dc4bb3e643dcb3ec0bdd694bb36cd8fad289ec
+          command: ["sh", "-c", "mkdir -p /www && echo ok > /www/index.html && httpd -p 8080 -h /www && while true; do date >> /logs/access.log; sleep 5; done"]
+          ports:
+            - name: http
+              containerPort: 8080
+          readinessProbe:
+            httpGet:
+              path: /
+              port: http
+            periodSeconds: 3
+          resources:
+            requests:
+              cpu: 5m
+              memory: 16Mi
+            limits:
+              memory: 64Mi
+          volumeMounts:
+            - name: logs
+              mountPath: /logs
+        - name: log-shipper
+          image: docker.io/library/busybox:1.37.0@sha256:a7dbc319b1438115a207e11930dc4bb3e643dcb3ec0bdd694bb36cd8fad289ec
+          command: ["sh", "-c", "touch /logs/access.log && exec tail -f /logs/access.log"]
+          readinessProbe:
+            exec:
+              command: ["test", "-s", "/logs/access.log"]
+            periodSeconds: 3
+          resources:
+            requests:
+              cpu: 5m
+              memory: 16Mi
+            limits:
+              memory: 64Mi
+          volumeMounts:
+            - name: logs
+              mountPath: /logs
+
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: web
+  namespace: kd-healthy-sidecar
+spec:
+  selector:
+    app: web
+  ports:
+    - name: http
+      port: 80
+      targetPort: http

@@ -1,0 +1,7 @@
+{
+  "namespace": "kd-healthy-gateway",
+  "description": "Control: a Gateway with an HTTPRoute that splits traffic 90 to 10 with a canary, matches one path by header, and keeps a retired backend at weight 0.",
+  "rule": "",
+  "object": "",
+  "keywords": []
+}

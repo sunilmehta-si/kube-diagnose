@@ -1,0 +1,7 @@
+{
+  "namespace": "kd-healthy-scheduling",
+  "description": "Control: pods with a nodeSelector and a required affinity the node meets, a toleration for a taint no node has, and preferences (spread, anti-affinity, zone) that one node cannot meet and need not.",
+  "rule": "",
+  "object": "",
+  "keywords": []
+}

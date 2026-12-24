@@ -1,0 +1,51 @@
+# Control: a DaemonSet that runs on every node, tolerates every NoSchedule taint and reads the node's logs from a read-only hostPath. Every finding here is a false alarm.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: kd-healthy-daemonset
+
+---
+apiVersion: apps/v1
+kind: DaemonSet
+metadata:
+  name: log-agent
+  namespace: kd-healthy-daemonset
+spec:
+  updateStrategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 1
+  selector:
+    matchLabels:
+      app: log-agent
+  template:
+    metadata:
+      labels:
+        app: log-agent
+    spec:
+      tolerations:
+        - operator: Exists
+          effect: NoSchedule
+      volumes:
+        - name: log
+          hostPath:
+            path: /var/log
+            type: Directory
+      containers:
+        - name: agent
+          image: docker.io/library/busybox:1.37.0@sha256:a7dbc319b1438115a207e11930dc4bb3e643dcb3ec0bdd694bb36cd8fad289ec
+          command: ["sh", "-c", "while true; do ls /host/log > /tmp/seen; sleep 10; done"]
+          readinessProbe:
+            exec:
+              command: ["test", "-s", "/tmp/seen"]
+            periodSeconds: 3
+          resources:
+            requests:
+              cpu: 5m
+              memory: 16Mi
+            limits:
+              memory: 64Mi
+          volumeMounts:
+            - name: log
+              mountPath: /host/log
+              readOnly: true

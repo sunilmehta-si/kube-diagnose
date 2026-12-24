@@ -1,0 +1,7 @@
+{
+  "namespace": "kd-healthy-prometheus",
+  "description": "Control: a Service scraped through a ServiceMonitor the cluster's Prometheus selects, with an alerting rule it loads and the Role that lets it find the pods.",
+  "rule": "",
+  "object": "",
+  "keywords": []
+}

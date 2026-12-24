@@ -1,0 +1,96 @@
+# Control: a Service with three ports, one mapped by name, one by number and one to the same number, all served by its pods; a client calls two of them. Every finding here is a false alarm.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: kd-healthy-multi-port
+
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: web
+  namespace: kd-healthy-multi-port
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: web
+  template:
+    metadata:
+      labels:
+        app: web
+    spec:
+      containers:
+        - name: web
+          image: docker.io/library/busybox:1.37.0@sha256:a7dbc319b1438115a207e11930dc4bb3e643dcb3ec0bdd694bb36cd8fad289ec
+          command: ["sh", "-c", "mkdir -p /www && echo ok > /www/index.html && httpd -p 8080 -h /www && httpd -p 8443 -h /www && exec httpd -f -p 9090 -h /www"]
+          ports:
+            - name: http
+              containerPort: 8080
+            - name: admin
+              containerPort: 8443
+            - name: metrics
+              containerPort: 9090
+          readinessProbe:
+            httpGet:
+              path: /
+              port: metrics
+            periodSeconds: 3
+          resources:
+            requests:
+              cpu: 5m
+              memory: 16Mi
+            limits:
+              memory: 64Mi
+
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: web
+  namespace: kd-healthy-multi-port
+spec:
+  selector:
+    app: web
+  ports:
+    - name: http
+      port: 80
+      targetPort: http
+    - name: admin
+      port: 81
+      targetPort: 8443
+    - name: metrics
+      port: 9090
+      targetPort: 9090
+
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: client
+  namespace: kd-healthy-multi-port
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: client
+  template:
+    metadata:
+      labels:
+        app: client
+    spec:
+      containers:
+        - name: client
+          image: docker.io/library/busybox:1.37.0@sha256:a7dbc319b1438115a207e11930dc4bb3e643dcb3ec0bdd694bb36cd8fad289ec
+          # Ready only after a call has gone through.
+          command: ["sh", "-c", "while true; do if wget -q -T 5 -O /dev/null http://web/ http://web:9090/; then touch /tmp/called; else rm -f /tmp/called; fi; sleep 5; done"]
+          readinessProbe:
+            exec:
+              command: ["test", "-e", "/tmp/called"]
+            periodSeconds: 3
+          resources:
+            requests:
+              cpu: 5m
+              memory: 16Mi
+            limits:
+              memory: 64Mi

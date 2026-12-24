@@ -1,0 +1,124 @@
+# Control: a Service scraped through a ServiceMonitor the cluster's Prometheus selects, with an alerting rule it loads and the Role that lets it find the pods. Every finding here is a false alarm.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: kd-healthy-prometheus
+  labels:
+    monitoring: enabled
+
+---
+# What lets the Prometheus of namespace monitoring find this namespace's Services and pods.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: prometheus-k8s
+  namespace: kd-healthy-prometheus
+rules:
+  - apiGroups: [""]
+    resources: ["services", "endpoints", "pods"]
+    verbs: ["get", "list", "watch"]
+  - apiGroups: ["discovery.k8s.io"]
+    resources: ["endpointslices"]
+    verbs: ["get", "list", "watch"]
+
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: prometheus-k8s
+  namespace: kd-healthy-prometheus
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: prometheus-k8s
+subjects:
+  - kind: ServiceAccount
+    name: prometheus-k8s
+    namespace: monitoring
+
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: web
+  namespace: kd-healthy-prometheus
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: web
+  template:
+    metadata:
+      labels:
+        app: web
+    spec:
+      containers:
+        - name: web
+          image: docker.io/library/busybox:1.37.0@sha256:a7dbc319b1438115a207e11930dc4bb3e643dcb3ec0bdd694bb36cd8fad289ec
+          command: ["sh", "-c", "mkdir -p /www && printf 'web_requests_total 1\n' > /www/metrics && exec httpd -f -p 8080 -h /www"]
+          ports:
+            - name: http-metrics
+              containerPort: 8080
+          readinessProbe:
+            httpGet:
+              path: /metrics
+              port: http-metrics
+            periodSeconds: 3
+          resources:
+            requests:
+              cpu: 5m
+              memory: 16Mi
+            limits:
+              memory: 64Mi
+
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: web
+  namespace: kd-healthy-prometheus
+  labels:
+    app: web
+spec:
+  selector:
+    app: web
+  ports:
+    - name: http-metrics
+      port: 8080
+      targetPort: http-metrics
+
+---
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: web
+  namespace: kd-healthy-prometheus
+  labels:
+    release: kd
+spec:
+  selector:
+    matchLabels:
+      app: web
+  endpoints:
+    - port: http-metrics
+      interval: 30s
+
+---
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: web
+  namespace: kd-healthy-prometheus
+  labels:
+    release: kd
+spec:
+  groups:
+    - name: web
+      rules:
+        - alert: WebDown
+          expr: up{namespace="kd-healthy-prometheus", job="web"} == 0
+          for: 5m
+          labels:
+            severity: critical
+          annotations:
+            summary: "{{ $labels.pod }} has not answered a scrape for five minutes"

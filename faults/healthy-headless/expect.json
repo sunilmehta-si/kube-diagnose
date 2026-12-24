@@ -1,0 +1,7 @@
+{
+  "namespace": "kd-healthy-headless",
+  "description": "Control: three peers behind a headless Service that publishes them before they are ready; each is ready once it has looked the others up by that name.",
+  "rule": "",
+  "object": "",
+  "keywords": []
+}

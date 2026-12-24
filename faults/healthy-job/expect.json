@@ -1,0 +1,7 @@
+{
+  "namespace": "kd-healthy-job",
+  "description": "Control: a one-shot Job that ran three pods, two at a time, and is Complete. Its pods have exited and are not ready, as they should be.",
+  "rule": "",
+  "object": "",
+  "keywords": []
+}

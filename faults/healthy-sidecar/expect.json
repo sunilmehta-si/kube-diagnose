@@ -1,0 +1,7 @@
+{
+  "namespace": "kd-healthy-sidecar",
+  "description": "Control: a pod with a native sidecar (an init container that restarts always), an app and a log shipper beside it, all three running and ready.",
+  "rule": "",
+  "object": "",
+  "keywords": []
+}

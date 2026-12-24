@@ -1,0 +1,7 @@
+{
+  "namespace": "kd-healthy-quota",
+  "description": "Control: a namespace with a ResourceQuota that has room left and a LimitRange that gives the pods, which set no resources, their requests and limits.",
+  "rule": "",
+  "object": "",
+  "keywords": []
+}

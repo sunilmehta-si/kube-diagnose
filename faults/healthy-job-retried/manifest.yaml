@@ -1,0 +1,47 @@
+# Control: a Job whose first pod failed and whose second succeeded, within its backoffLimit. The Job is Complete; the failed pod is history. Every finding here is a false alarm.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: kd-healthy-job-retried
+
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: state
+  namespace: kd-healthy-job-retried
+spec:
+  accessModes: ["ReadWriteOnce"]
+  resources:
+    requests:
+      storage: 16Mi
+
+---
+# The first pod leaves a mark on the claim and fails; the next finds the mark and succeeds.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: import
+  namespace: kd-healthy-job-retried
+spec:
+  backoffLimit: 3
+  template:
+    spec:
+      restartPolicy: Never
+      volumes:
+        - name: state
+          persistentVolumeClaim:
+            claimName: state
+      containers:
+        - name: import
+          image: docker.io/library/busybox:1.37.0@sha256:a7dbc319b1438115a207e11930dc4bb3e643dcb3ec0bdd694bb36cd8fad289ec
+          command: ["sh", "-c", "if [ -e /state/tried ]; then echo import finished; else touch /state/tried; echo upstream not ready >&2; exit 1; fi"]
+          resources:
+            requests:
+              cpu: 5m
+              memory: 16Mi
+            limits:
+              memory: 64Mi
+          volumeMounts:
+            - name: state
+              mountPath: /state

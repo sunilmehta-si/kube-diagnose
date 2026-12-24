@@ -1,0 +1,7 @@
+{
+  "namespace": "kd-healthy-job-retried",
+  "description": "Control: a Job whose first pod failed and whose second succeeded, within its backoffLimit. The Job is Complete; the failed pod is history.",
+  "rule": "",
+  "object": "",
+  "keywords": []
+}

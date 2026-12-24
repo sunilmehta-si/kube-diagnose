@@ -1,0 +1,54 @@
+# Control: three peers behind a headless Service that publishes them before they are ready; each is ready once it has looked the others up by that name. Every finding here is a false alarm.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: kd-healthy-headless
+
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: peers
+  namespace: kd-healthy-headless
+spec:
+  clusterIP: None
+  publishNotReadyAddresses: true
+  selector:
+    app: peer
+  ports:
+    - name: gossip
+      port: 7946
+
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: peer
+  namespace: kd-healthy-headless
+spec:
+  replicas: 3
+  selector:
+    matchLabels:
+      app: peer
+  template:
+    metadata:
+      labels:
+        app: peer
+    spec:
+      containers:
+        - name: peer
+          image: docker.io/library/busybox:1.37.0@sha256:a7dbc319b1438115a207e11930dc4bb3e643dcb3ec0bdd694bb36cd8fad289ec
+          command: ["sh", "-c", "httpd -p 7946 -h /tmp && while true; do nslookup peers.kd-healthy-headless.svc.cluster.local > /tmp/peers && touch /tmp/joined; sleep 5; done"]
+          ports:
+            - name: gossip
+              containerPort: 7946
+          readinessProbe:
+            exec:
+              command: ["test", "-e", "/tmp/joined"]
+            periodSeconds: 3
+          resources:
+            requests:
+              cpu: 5m
+              memory: 16Mi
+            limits:
+              memory: 64Mi

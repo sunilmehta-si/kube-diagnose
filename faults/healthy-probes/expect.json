@@ -1,0 +1,7 @@
+{
+  "namespace": "kd-healthy-probes",
+  "description": "Control: a pod whose init container passed and whose startup probe failed a few times while the app warmed up, as it is there to do; its readiness and liveness probes pass.",
+  "rule": "",
+  "object": "",
+  "keywords": []
+}
