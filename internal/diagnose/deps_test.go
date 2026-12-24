@@ -255,7 +255,25 @@ func TestAppNeedsAMongoReplicaSet(t *testing.T) {
 	if !strings.Contains(f.Fix, "--replSet rs0, run rs.initiate()") || !hasEvidence(f, "Pod shop/mongo-0") {
 		t.Errorf("fix %q, evidence %+v", f.Fix, f.Evidence)
 	}
+	// What the app logs when a driver rewrites the server's sentence: mongosh in the fault suite's run, and Go's driver.
+	for _, l := range []string{"MongoServerError: This MongoDB deployment does not support retryable writes. Please add retryWrites=false to your connection string.",
+		"2026/12/24 08:19:02 insert order: this MongoDB deployment does not support retryable writes. Please add retryWrites=false to your connection string"} {
+		s.Logs[0].Lines = []string{l}
+		f := only(t, Diagnose(s))
+		expect(t, f, "KD443", "Deployment shop/web", "the app uses a transaction, which MongoDB allows only on a replica set", "runs mongod without --replSet")
+		if !strings.Contains(f.Fix, "retryWrites=false, does not help") {
+			t.Errorf("fix %q", f.Fix)
+		}
+	}
+	// Said of a server that is not known to be a standalone mongod, it is quoted and no more.
+	s.Pods[1].Spec.Containers[0].Args = []string{"--replSet", "rs0"}
+	if f := only(t, Diagnose(s)); f.Rule != "KD110" {
+		t.Errorf("a replica set's member: %s %s", f.Rule, f.Cause)
+	}
 	s.Pods, s.Services, s.EndpointSlices = s.Pods[:1], nil, nil
+	if f := only(t, Diagnose(s)); f.Rule != "KD110" {
+		t.Errorf("a server outside the cluster: %s %s", f.Rule, f.Cause)
+	}
 	for _, tc := range []struct{ line, has string }{
 		{"Invalid `prisma.order.create()` invocation: Prisma needs to perform transactions, which requires your MongoDB server to be run as a replica set. https://pris.ly/d/mongodb-replica-set", "transactions, which Prisma uses for every write"},
 		{"pymongo.errors.OperationFailure: The $changeStream stage is only supported on replica sets, full error: {'ok': 0.0, 'code': 40573}", "a change stream"},
