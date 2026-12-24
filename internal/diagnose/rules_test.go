@@ -697,6 +697,30 @@ func TestInitContainerFails(t *testing.T) {
 	}
 }
 
+func TestInitContainerFailsAfterAMountThatWasSlow(t *testing.T) {
+	// The kubelet mounts every volume before it starts the first container, so a FailedMount event on a pod whose
+	// init container has run is of a mount that went through later; what holds the pod is the init container.
+	s := snap()
+	p := pod("web", "")
+	p.Spec.InitContainers = []kube.Container{{Name: "migrate", Image: "registry.example.com/shop/migrate:3"}}
+	p.Spec.Volumes = []kube.Volume{{Name: "config", ConfigMap: &kube.ConfigMapVolumeSource{Name: "web-config"}}}
+	p.Status.Phase = "Pending"
+	notReady(&p)
+	p.Status.InitContainerStatuses = []kube.ContainerStatus{{Name: "migrate", RestartCount: 4,
+		State:                kube.ContainerState{Waiting: &kube.ContainerStateWaiting{Reason: "CrashLoopBackOff"}},
+		LastTerminationState: kube.ContainerState{Terminated: &kube.ContainerStateTerminated{ExitCode: 2, Reason: "Error"}}}}
+	p.Status.ContainerStatuses[0].State = kube.ContainerState{Waiting: &kube.ContainerStateWaiting{Reason: "PodInitializing"}}
+	s.Pods = []kube.Pod{p}
+	s.ConfigMaps = []kube.KeySet{keys("shop", "web-config", "app.yaml")}
+	s.Logs = []snapshot.Log{{Pod: p.Ref(), Container: "migrate", Previous: true, Lines: []string{"migrating", "error: migration 0042_orders failed: column \"total\" contains null values"}}}
+	s.Events = []kube.Event{event("Pod", "web", "FailedMount", `MountVolume.SetUp failed for volume "config" : failed to sync configmap cache: timed out waiting for the condition`, 8*time.Minute)}
+	expect(t, only(t, Diagnose(s)), "KD115", "Pod shop/web", "container migrate exits with code 2", "migration 0042_orders failed")
+
+	// With no container started yet, the mount is what the pod waits for.
+	s.Pods[0].Status.InitContainerStatuses = []kube.ContainerStatus{{Name: "migrate", State: kube.ContainerState{Waiting: &kube.ContainerStateWaiting{Reason: "PodInitializing"}}}}
+	expect(t, only(t, Diagnose(s)), "KD133", "Pod shop/web", "failed to sync configmap cache")
+}
+
 func TestCommandNotFound(t *testing.T) {
 	s := snap()
 	p := pod("web", "")

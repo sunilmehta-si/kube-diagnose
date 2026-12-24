@@ -990,8 +990,8 @@ func volumeModeMismatch(p kube.Pod, vol, mode, field string, ev []Evidence) *pro
 
 // mountProblem finds a pod stuck creating its containers because a volume cannot be mounted.
 func mountProblem(ix *index, p kube.Pod) *problem {
-	if p.Status.Phase != "Pending" {
-		return nil
+	if p.Status.Phase != "Pending" || anyContainerStarted(p) {
+		return nil // the kubelet mounts every volume before the first container: one has run, so they are mounted
 	}
 	for _, e := range ix.eventsFor(p.Ref(), "FailedAttachVolume", "FailedMount") {
 		if m := reCSIMissing.FindStringSubmatch(e.Message); m != nil {
@@ -1051,6 +1051,17 @@ func mountProblem(ix *index, p kube.Pod) *problem {
 			"Read the mount error in the evidence; it names the volume and why it failed.", ev...)
 	}
 	return nil
+}
+
+// anyContainerStarted reports whether a container of the pod, init containers included, runs or has run. The kubelet
+// creates the sandbox and mounts the volumes before the first of them, so their failures are over by then.
+func anyContainerStarted(p kube.Pod) bool {
+	for _, cs := range append(append([]kube.ContainerStatus{}, p.Status.InitContainerStatuses...), p.Status.ContainerStatuses...) {
+		if cs.State.Running != nil || cs.State.Terminated != nil || cs.RestartCount > 0 {
+			return true
+		}
+	}
+	return false
 }
 
 // volumeSourceFor finds which ConfigMap or Secret volume lists the missing key.
