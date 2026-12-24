@@ -1,0 +1,167 @@
+# Control: an Ingress with TLS for its host, routing two paths to a Service that has ready pods. A Job issued the certificate into the Secret it names. Every finding here is a false alarm.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: kd-healthy-ingress-tls
+
+---
+# The suite's class, shared by its Ingress scenarios; no controller runs it.
+apiVersion: networking.k8s.io/v1
+kind: IngressClass
+metadata:
+  name: kd-faults
+spec:
+  controller: example.com/kd-faults
+
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: web
+  namespace: kd-healthy-ingress-tls
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: web
+  template:
+    metadata:
+      labels:
+        app: web
+    spec:
+      containers:
+        - name: web
+          image: docker.io/library/busybox:1.37.0@sha256:a7dbc319b1438115a207e11930dc4bb3e643dcb3ec0bdd694bb36cd8fad289ec
+          command: ["sh", "-c", "mkdir -p /www && echo ok > /www/index.html && exec httpd -f -p 8080 -h /www"]
+          ports:
+            - name: http
+              containerPort: 8080
+          readinessProbe:
+            httpGet:
+              path: /
+              port: http
+            periodSeconds: 3
+          resources:
+            requests:
+              cpu: 5m
+              memory: 16Mi
+            limits:
+              memory: 64Mi
+
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: web
+  namespace: kd-healthy-ingress-tls
+spec:
+  selector:
+    app: web
+  ports:
+    - name: http
+      port: 80
+      targetPort: http
+
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: issuer
+  namespace: kd-healthy-ingress-tls
+
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: issuer
+  namespace: kd-healthy-ingress-tls
+rules:
+  - apiGroups: [""]
+    resources: ["secrets"]
+    verbs: ["create"]
+
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: issuer
+  namespace: kd-healthy-ingress-tls
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: issuer
+subjects:
+  - kind: ServiceAccount
+    name: issuer
+    namespace: kd-healthy-ingress-tls
+
+---
+# Issues the certificate when the scenario starts, so the repository holds no private key.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: issue-certificate
+  namespace: kd-healthy-ingress-tls
+spec:
+  backoffLimit: 3
+  template:
+    spec:
+      restartPolicy: Never
+      serviceAccountName: issuer
+      initContainers:
+        - name: openssl
+          image: docker.io/library/python:3.14.9-slim@sha256:35caba83af2fe6da9a5d922f9b0156f21d1246a48278c58a08bd253303ba42e8
+          command:
+            - sh
+            - -c
+            - openssl req -x509 -newkey rsa:2048 -nodes -keyout /tls/tls.key -out /tls/tls.crt -days 30 -subj /CN=shop.example.com -addext subjectAltName=DNS:shop.example.com && chmod 0444 /tls/tls.key
+          volumeMounts:
+            - name: tls
+              mountPath: /tls
+      volumes:
+        - name: tls
+          emptyDir: {}
+      containers:
+        - name: issue-certificate
+          image: registry.k8s.io/kubectl:v1.37.2@sha256:fe049faa65ae483ac200009a949a68fa4c9985daea12c9cb1195c9c7965301fc
+          command: ["kubectl", "create", "secret", "tls", "shop-tls", "--namespace=kd-healthy-ingress-tls", "--cert=/tls/tls.crt", "--key=/tls/tls.key"]
+          resources:
+            requests:
+              cpu: 5m
+              memory: 16Mi
+            limits:
+              memory: 64Mi
+          volumeMounts:
+            - name: tls
+              mountPath: /tls
+              readOnly: true
+
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: web
+  namespace: kd-healthy-ingress-tls
+spec:
+  ingressClassName: kd-faults
+  tls:
+    - hosts: [shop.example.com]
+      secretName: shop-tls
+  rules:
+    - host: shop.example.com
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: web
+                port:
+                  name: http
+          - path: /healthz
+            pathType: Exact
+            backend:
+              service:
+                name: web
+                port:
+                  number: 80

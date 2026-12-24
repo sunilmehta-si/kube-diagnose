@@ -1,0 +1,7 @@
+{
+  "namespace": "kd-healthy-multi-port",
+  "description": "Control: a Service with three ports, one mapped by name, one by number and one to the same number, all served by its pods; a client calls two of them.",
+  "rule": "",
+  "object": "",
+  "keywords": []
+}

@@ -5,30 +5,8 @@
   "problems": 2,
   "results": [
     {
-      "kind": "Deployment",
-      "name": "kd-image-wrong-platform/web",
-      "error": [
-        {
-          "Text": "Deployment kd-image-wrong-platform/web has 1 replicas but 0 are available with status running",
-          "KubernetesDoc": "",
-          "Sensitive": [
-            {
-              "Unmasked": "kd-image-wrong-platform",
-              "Masked": "O2I0JC9EX2VSLW9vPUQuaCk4YyledWU="
-            },
-            {
-              "Unmasked": "web",
-              "Masked": "K3xI"
-            }
-          ]
-        }
-      ],
-      "details": "",
-      "parentObject": ""
-    },
-    {
       "kind": "Pod",
-      "name": "kd-image-wrong-platform/web-56dcc9c758-qk4gr",
+      "name": "kd-image-wrong-platform/web-56dcc9c758-smgt8",
       "error": [
         {
           "Text": "Back-off pulling image \"docker.io/arm64v8/busybox:1.37.0@sha256:b3b1fa492bae35fe28c5ff48dddb493b9d8a429b3d8b0a92b2e3f0774968acd7\": ErrImagePull: rpc error: code = NotFound desc = failed to pull and unpack image \"docker.io/arm64v8/busybox@sha256:b3b1fa492bae35fe28c5ff48dddb493b9d8a429b3d8b0a92b2e3f0774968acd7\": no match for platform in manifest: not found",
@@ -38,6 +16,28 @@
       ],
       "details": "",
       "parentObject": "Deployment/web"
+    },
+    {
+      "kind": "Deployment",
+      "name": "kd-image-wrong-platform/web",
+      "error": [
+        {
+          "Text": "Deployment kd-image-wrong-platform/web has 1 replicas but 0 are available with status running",
+          "KubernetesDoc": "",
+          "Sensitive": [
+            {
+              "Unmasked": "kd-image-wrong-platform",
+              "Masked": "bDhqLTkydSt5JG1SR15DLWonYi12TTw="
+            },
+            {
+              "Unmasked": "web",
+              "Masked": "c2Vi"
+            }
+          ]
+        }
+      ],
+      "details": "",
+      "parentObject": ""
     }
   ]
 }

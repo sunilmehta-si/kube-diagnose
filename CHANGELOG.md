@@ -3,6 +3,11 @@
 ## [Unreleased]
 
 ### Added
+- The fault suite runs 25 healthy namespaces beside the 381 broken ones, where it had one: Jobs, a CronJob, a
+  StatefulSet, a DaemonSet, a Deployment at 0 replicas, sidecars, probes, a finished rollout, an Ingress with TLS, a
+  Gateway, NetworkPolicies, RBAC, quotas, budgets, an HPA, KEDA, Prometheus and Kueue, each working. The score gives the
+  share that came back clean beside the faults named, lists each false alarm by namespace and rule, and the workflow
+  fails on one. A control that was not healthy itself when it was read fails it too.
 - `plugins/diagnose.yaml`, a Krew manifest, so `kubectl krew install --manifest-url` installs the released binaries.
 
 ### Changed
@@ -22,6 +27,9 @@
   - the context and the user named in the errors of what could not be read;
   - annotations people write under `kubernetes.io`: an ingress controller's, a cloud load balancer's and
     external-dns's settings, and `kubernetes.io/description`. They hold ARNs with account numbers and host names.
+- `--redact` keeps the keys of Kubernetes' own Secret types (`tls.crt`, `tls.key`, `ca.crt`, `.dockerconfigjson`). A pod
+  with a volume called `tls` turned `tls.crt` into another key, and the redacted snapshot said the Ingress's Secret has
+  no certificate (KD169). A healthy control of the fault suite found it.
 - Evidence commands quote a name a shell would read otherwise. A RoleBinding may be named `x; touch /tmp/y`, and
   the command to paste ran the second half. The commands a rule writes by hand are not all quoted yet.
 - A snapshot whose custom resources hold quantities as bare numbers (Kueue's `nominalQuota: 9`, `cpu: 1` in a
@@ -46,7 +54,22 @@
   its major and minor; it counted as 3.0.
 - KD333: Go's older sentence "has expired or is not yet valid" is not read as "not valid yet, check the clocks".
 - KD384 takes an IPv6 address outside the cluster for an address, not for a bare Service name.
+- A CronJob's failed run whose pod was deleted before its log was read joins the finding of the runs that left one, or
+  KD297 when failedJobsHistoryLimit is 0. It had a vaguer finding of its own (KD110), listed ahead of the exact one,
+  when a diagnosis was made as the schedule turned over.
+- The kubelet's "failed to try resolving symlinks in path ... no such file or directory", which kubectl prints in place
+  of a log while a container is being replaced, is no longer read as the app's own. The log is read once more a moment
+  later. KD110 had quoted that sentence as the cause.
+- KD438 reads Node's `MongoNetworkError: getaddrinfo ENOTFOUND <member>` as it does MongoServerSelectionError. It was
+  answered with KD121, a missing Service named for the member's pod.
+- KD443 reads what MongoDB's drivers log in place of the server's "Transaction numbers are only allowed on a replica
+  set member or mongos": "This MongoDB deployment does not support retryable writes". The fault suite's scenario for it
+  had never run until its MongoDB started on the runner's kernel, and the rule knew the server's sentence only.
+- KD446 reads the refusal of MongoDB 8.0.38 and 8.3.16 and newer, which names a range of kernels (6.19.0 through
+  7.0.13), and its fix says which releases start on a newer one. It had matched the older sentence only.
 - Fewer false findings:
+  - KD110, and any other pod rule, for a failed pod of a Job that has completed since: a later pod did the work. The
+    fault suite's new healthy controls found it on their first run;
   - KD166 on an ExternalName Service without ports, and KD271 on a Service that lists a port once per protocol;
   - KD123 in kube-system, where a podSelector does pick the DNS pods;
   - KD122 against an init container that had ended, and KD210 for a memory limit of 0, which is no limit;

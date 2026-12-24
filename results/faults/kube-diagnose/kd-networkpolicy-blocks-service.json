@@ -4,7 +4,7 @@
   "namespaces": [
     "kd-networkpolicy-blocks-service"
   ],
-  "collectedAt": "2026-12-09 07:23 UTC",
+  "collectedAt": "2026-12-24 09:11 UTC",
   "findings": [
     {
       "rule": "KD127",
@@ -21,20 +21,20 @@
           "object": {
             "kind": "Pod",
             "namespace": "kd-networkpolicy-blocks-service",
-            "name": "web-6b85fb4bb8-ws7z8"
+            "name": "web-6b85fb4bb8-cgq86"
           },
           "what": "container web exited with code 1 (Error), restarted 7 times",
-          "command": "kubectl get pod web-6b85fb4bb8-ws7z8 -n kd-networkpolicy-blocks-service -o jsonpath='{.status.containerStatuses[?(@.name==\"web\")].state.terminated}'"
+          "command": "kubectl get pod web-6b85fb4bb8-cgq86 -n kd-networkpolicy-blocks-service -o jsonpath='{.status.containerStatuses[?(@.name==\"web\")].state.terminated}'"
         },
         {
           "object": {
             "kind": "Pod",
             "namespace": "kd-networkpolicy-blocks-service",
-            "name": "web-6b85fb4bb8-ws7z8"
+            "name": "web-6b85fb4bb8-cgq86"
           },
           "what": "last lines of container web's log (current run)",
-          "detail": "Connecting to db (10.96.71.112:80)\nwget: download timed out",
-          "command": "kubectl logs web-6b85fb4bb8-ws7z8 -n kd-networkpolicy-blocks-service -c web --tail=20"
+          "detail": "Connecting to db (10.96.187.87:80)\nwget: download timed out",
+          "command": "kubectl logs web-6b85fb4bb8-cgq86 -n kd-networkpolicy-blocks-service -c web --tail=20"
         },
         {
           "object": {
@@ -51,7 +51,7 @@
         {
           "kind": "Pod",
           "namespace": "kd-networkpolicy-blocks-service",
-          "name": "web-6b85fb4bb8-ws7z8"
+          "name": "web-6b85fb4bb8-cgq86"
         }
       ]
     }

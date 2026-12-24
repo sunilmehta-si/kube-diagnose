@@ -2,7 +2,7 @@
 // and scores whether each tool named the root cause. It refuses to touch any cluster but a kind one.
 //
 //	faultsuite run   --kubeconfig .faults/kubeconfig [--k8sgpt bin/k8sgpt] [--holmes holmes]
-//	faultsuite score --results .faults/results
+//	faultsuite score --results .faults/results [--snapshots .faults/snapshots --require-clean]
 package main
 
 import (
@@ -19,6 +19,7 @@ import (
 	"time"
 
 	"github.com/sunilmehta-si/kube-diagnose/internal/faults"
+	"github.com/sunilmehta-si/kube-diagnose/internal/snapshot"
 )
 
 func main() {
@@ -52,7 +53,7 @@ func run(args []string) error {
 	k8sgptParallel := fs.Int("k8sgpt-parallel", 8, "how many namespaces k8sgpt analyzes at once")
 	holmes := fs.String("holmes", "", "HolmesGPT CLI; empty skips it")
 	holmesModel := fs.String("holmes-model", "", "model for HolmesGPT (its --model flag)")
-	only := fs.String("only", "", "comma-separated scenario names to run (default: all)")
+	only := fs.String("only", "", "comma-separated scenario names or patterns (healthy*) to run (default: all)")
 	fs.Parse(args)
 	if *k8sgptParallel < 1 {
 		return fmt.Errorf("--k8sgpt-parallel must be at least 1")
@@ -75,18 +76,8 @@ func run(args []string) error {
 	if err != nil {
 		return err
 	}
-	if *only != "" {
-		keep := map[string]bool{}
-		for _, n := range strings.Split(*only, ",") {
-			keep[strings.TrimSpace(n)] = true
-		}
-		var picked []faults.Scenario
-		for _, s := range scenarios {
-			if keep[s.Name] {
-				picked = append(picked, s)
-			}
-		}
-		scenarios = picked
+	if scenarios, err = faults.Pick(scenarios, *only); err != nil {
+		return err
 	}
 	for _, s := range scenarios {
 		if _, err := output("kubectl", "--kubeconfig", kc, "apply", "-f", filepath.Join(*dir, s.Name, "manifest.yaml")); err != nil {
@@ -242,9 +233,15 @@ func score(args []string) error {
 	results := fs.String("results", ".faults/results", "directory of tool outputs from faultsuite run")
 	md := fs.String("markdown", "", "also write the Markdown table here")
 	js := fs.String("json", "", "also write the scored results as JSON here")
+	only := fs.String("only", "", "score only these scenarios, as run --only takes them (default: all)")
+	snapshots := fs.String("snapshots", "", "directory of recordings from faultsuite run; checks that each healthy control was healthy")
+	requireClean := fs.Bool("require-clean", false, "fail when kube-diagnose reports anything on a healthy control, or did not run on one")
 	fs.Parse(args)
 	scenarios, err := faults.Load(*dir)
 	if err != nil {
+		return err
+	}
+	if scenarios, err = faults.Pick(scenarios, *only); err != nil {
 		return err
 	}
 	r, err := faults.Score(scenarios, *results)
@@ -260,7 +257,37 @@ func score(args []string) error {
 	}
 	if *js != "" {
 		b, _ := json.MarshalIndent(r, "", "  ")
-		return os.WriteFile(*js, append(b, '\n'), 0o644)
+		if err := os.WriteFile(*js, append(b, '\n'), 0o644); err != nil {
+			return err
+		}
+	}
+	if *snapshots != "" {
+		if err := settled(scenarios, *snapshots); err != nil {
+			return err
+		}
+	}
+	if t := r.Totals["kube-diagnose"]; *requireClean && t.HealthyClean != t.HealthyTotal {
+		return fmt.Errorf("kube-diagnose was clean on %d of %d healthy namespaces; every one must be", t.HealthyClean, t.HealthyTotal)
+	}
+	return nil
+}
+
+// settled fails when a healthy control was not healthy in its recording: then the control is at fault, not the tool
+// that reported something on it, and a tool that reported nothing has not earned it.
+func settled(scenarios []faults.Scenario, dir string) error {
+	var bad []string
+	for _, s := range scenarios {
+		if !s.Healthy() {
+			continue
+		}
+		snap, err := snapshot.Read(filepath.Join(dir, s.Namespace+".snapshot.json.gz"))
+		if err != nil {
+			return err
+		}
+		bad = append(bad, faults.Unsettled(snap)...)
+	}
+	if len(bad) > 0 {
+		return fmt.Errorf("healthy controls that were not healthy when read:\n  %s", strings.Join(bad, "\n  "))
 	}
 	return nil
 }

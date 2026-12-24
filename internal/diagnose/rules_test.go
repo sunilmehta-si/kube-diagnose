@@ -3710,6 +3710,36 @@ func TestDaemonSetMatchesNoNode(t *testing.T) {
 	}
 }
 
+// A Job whose first pod failed and whose second succeeded is Complete, and the failed pod stays beside it: the fault
+// suite's control healthy-job-retried, which KD110 called crashing.
+func TestFailedPodOfACompleteJobIsHistory(t *testing.T) {
+	s := snap()
+	var j kube.Job
+	j.Metadata = kube.ObjectMeta{Name: "import", Namespace: "shop", CreationTimestamp: t0.Add(-10 * time.Minute)}
+	j.Status.Succeeded, j.Status.Failed = 1, 1
+	j.Status.Conditions = []kube.Condition{{Type: "SuccessCriteriaMet", Status: "True"}, {Type: "Complete", Status: "True"}}
+	s.Jobs = []kube.Job{j}
+	p := pod("import-wrpzd", "")
+	p.Metadata.OwnerReferences = []kube.OwnerReference{{Kind: "Job", Name: "import", Controller: yes()}}
+	p.Status.Phase = "Failed"
+	p.Status.ContainerStatuses = []kube.ContainerStatus{{Name: "web", State: kube.ContainerState{Terminated: &kube.ContainerStateTerminated{ExitCode: 1, Reason: "Error"}}}}
+	s.Pods = []kube.Pod{p}
+	if r := Diagnose(s); len(r.Findings) != 0 {
+		t.Errorf("a retry that worked: %+v", r.Findings)
+	}
+	s.Pods[0].Status.Reason = "Evicted"
+	if r := Diagnose(s); len(r.Findings) != 0 {
+		t.Errorf("an evicted pod whose Job was run again and finished: %+v", r.Findings)
+	}
+	s.Pods[0].Status.Reason = ""
+
+	// Still at it, or failed for good: the pod's failure is the finding.
+	s.Jobs[0].Status.Conditions = nil
+	expect(t, only(t, Diagnose(s)), "KD110", "Job shop/import", "exited with code 1")
+	s.Jobs[0].Status.Conditions = []kube.Condition{{Type: "Failed", Status: "True", Reason: "BackoffLimitExceeded"}}
+	expect(t, only(t, Diagnose(s)), "KD110", "Job shop/import", "exited with code 1")
+}
+
 func TestJobWithParallelismZero(t *testing.T) {
 	s := snap()
 	var j kube.Job

@@ -1,0 +1,7 @@
+{
+  "namespace": "kd-healthy-restricted",
+  "description": "Control: a pod that meets the restricted Pod Security Standard its namespace enforces: non-root, read-only root filesystem, no capabilities, and an emptyDir for what it writes.",
+  "rule": "",
+  "object": "",
+  "keywords": []
+}

@@ -1,0 +1,7 @@
+{
+  "namespace": "kd-healthy-keda",
+  "description": "Control: a worker that KEDA scales on the length of a Redis list. The list is empty and the worker stays at its minimum of one replica, which is running.",
+  "rule": "",
+  "object": "",
+  "keywords": []
+}

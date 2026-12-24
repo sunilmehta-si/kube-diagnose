@@ -4,37 +4,37 @@
   "namespaces": [
     "kd-rbac-other-namespace"
   ],
-  "collectedAt": "2026-12-09 07:27 UTC",
+  "collectedAt": "2026-12-24 09:15 UTC",
   "findings": [
     {
       "rule": "KD304",
       "title": "Permission is granted in another namespace",
-      "severity": "critical",
+      "severity": "warning",
       "object": {
         "kind": "Deployment",
         "namespace": "kd-rbac-other-namespace",
         "name": "config-watcher"
       },
-      "cause": "container watcher exits because the API server refuses its ServiceAccount app: it may not list configmaps in namespace default. RoleBinding app-settings-reader grants it, through Role settings-reader, in namespace kd-rbac-other-namespace only: a RoleBinding grants in its own namespace, and the request is for namespace default; its log says: \"Error from server (Forbidden): configmaps is forbidden: User \\\"system:serviceaccount:kd-rbac-other-namespace:app\\\" cannot list resource \\\"configmaps\\\" in API group \\\"\\\" in the namespace \\\"default\\\"\"; Deployment config-watcher has 0 of 1 replicas ready",
+      "cause": "container watcher exits because the API server refuses its ServiceAccount app: it may not list configmaps in namespace default. RoleBinding app-settings-reader grants it, through Role settings-reader, in namespace kd-rbac-other-namespace only: a RoleBinding grants in its own namespace, and the request is for namespace default; its log says: \"Error from server (Forbidden): configmaps is forbidden: User \\\"system:serviceaccount:kd-rbac-other-namespace:app\\\" cannot list resource \\\"configmaps\\\" in API group \\\"\\\" in the namespace \\\"default\\\"\"; Deployment config-watcher has 1 of 1 replicas ready",
       "evidence": [
         {
           "object": {
             "kind": "Pod",
             "namespace": "kd-rbac-other-namespace",
-            "name": "config-watcher-697bc4cb57-gmbpm"
+            "name": "config-watcher-697bc4cb57-5qpwv"
           },
           "what": "container watcher exited with code 1 (Error), restarted 7 times",
-          "command": "kubectl get pod config-watcher-697bc4cb57-gmbpm -n kd-rbac-other-namespace -o jsonpath='{.status.containerStatuses[?(@.name==\"watcher\")].lastState.terminated}'"
+          "command": "kubectl get pod config-watcher-697bc4cb57-5qpwv -n kd-rbac-other-namespace -o jsonpath='{.status.containerStatuses[?(@.name==\"watcher\")].lastState.terminated}'"
         },
         {
           "object": {
             "kind": "Pod",
             "namespace": "kd-rbac-other-namespace",
-            "name": "config-watcher-697bc4cb57-gmbpm"
+            "name": "config-watcher-697bc4cb57-5qpwv"
           },
-          "what": "last lines of container watcher's log (run that exited)",
+          "what": "last lines of container watcher's log (current run)",
           "detail": "Error from server (Forbidden): configmaps is forbidden: User \"system:serviceaccount:kd-rbac-other-namespace:app\" cannot list resource \"configmaps\" in API group \"\" in the namespace \"default\"",
-          "command": "kubectl logs config-watcher-697bc4cb57-gmbpm -n kd-rbac-other-namespace -c watcher --tail=20 --previous"
+          "command": "kubectl logs config-watcher-697bc4cb57-5qpwv -n kd-rbac-other-namespace -c watcher --tail=20"
         },
         {
           "object": {
@@ -60,7 +60,7 @@
         {
           "kind": "Pod",
           "namespace": "kd-rbac-other-namespace",
-          "name": "config-watcher-697bc4cb57-gmbpm"
+          "name": "config-watcher-697bc4cb57-5qpwv"
         }
       ]
     }

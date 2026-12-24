@@ -1,0 +1,15 @@
+{
+  "context": "kind-kd-faults",
+  "serverVersion": "v1.37.0",
+  "namespaces": [
+    "kd-healthy-restricted"
+  ],
+  "collectedAt": "2026-12-24 09:06 UTC",
+  "findings": [],
+  "checked": {
+    "pods": 1,
+    "services": 1,
+    "persistentVolumeClaims": 0,
+    "nodes": 1
+  }
+}

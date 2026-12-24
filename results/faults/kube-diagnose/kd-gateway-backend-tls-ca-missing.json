@@ -4,7 +4,7 @@
   "namespaces": [
     "kd-gateway-backend-tls-ca-missing"
   ],
-  "collectedAt": "2026-12-09 07:17 UTC",
+  "collectedAt": "2026-12-24 09:04 UTC",
   "findings": [
     {
       "rule": "KD376",

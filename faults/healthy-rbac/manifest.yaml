@@ -1,0 +1,76 @@
+# Control: a pod that reads its namespace's ConfigMaps from the API server as a ServiceAccount of its own, which a Role and RoleBinding allow. It is ready only while the API server answers it. Every finding here is a false alarm.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: kd-healthy-rbac
+
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: reader
+  namespace: kd-healthy-rbac
+
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: configmap-reader
+  namespace: kd-healthy-rbac
+rules:
+  - apiGroups: [""]
+    resources: ["configmaps"]
+    verbs: ["get", "list", "watch"]
+
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: reader
+  namespace: kd-healthy-rbac
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: configmap-reader
+subjects:
+  - kind: ServiceAccount
+    name: reader
+    namespace: kd-healthy-rbac
+
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: reader
+  namespace: kd-healthy-rbac
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: reader
+  template:
+    metadata:
+      labels:
+        app: reader
+    spec:
+      serviceAccountName: reader
+      containers:
+        - name: reader
+          image: registry.k8s.io/kubectl:v1.37.2@sha256:fe049faa65ae483ac200009a949a68fa4c9985daea12c9cb1195c9c7965301fc
+          # The API server through the pod's own ServiceAccount: a request the Role does not allow is answered 403.
+          command: ["kubectl", "proxy", "--port=8001", "--address=0.0.0.0", "--accept-hosts=.*", "--accept-paths=^/api/v1/namespaces/kd-healthy-rbac/configmaps$"]
+          ports:
+            - name: http
+              containerPort: 8001
+          readinessProbe:
+            httpGet:
+              path: /api/v1/namespaces/kd-healthy-rbac/configmaps
+              port: http
+            periodSeconds: 5
+            timeoutSeconds: 5
+          resources:
+            requests:
+              cpu: 5m
+              memory: 32Mi
+            limits:
+              memory: 128Mi

@@ -4,7 +4,7 @@
   "namespaces": [
     "kd-hpa-container-renamed"
   ],
-  "collectedAt": "2026-12-09 07:18 UTC",
+  "collectedAt": "2026-12-24 09:07 UTC",
   "findings": [
     {
       "rule": "KD299",

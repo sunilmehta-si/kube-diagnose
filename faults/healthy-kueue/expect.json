@@ -1,0 +1,7 @@
+{
+  "namespace": "kd-healthy-kueue",
+  "description": "Control: a Job that Kueue admitted from its LocalQueue, with quota left in the ClusterQueue, and that ran to completion.",
+  "rule": "",
+  "object": "",
+  "keywords": []
+}

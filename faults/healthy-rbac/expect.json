@@ -1,0 +1,7 @@
+{
+  "namespace": "kd-healthy-rbac",
+  "description": "Control: a pod that reads its namespace's ConfigMaps from the API server as a ServiceAccount of its own, which a Role and RoleBinding allow. It is ready only while the API server answers it.",
+  "rule": "",
+  "object": "",
+  "keywords": []
+}

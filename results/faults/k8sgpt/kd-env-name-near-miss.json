@@ -14,11 +14,11 @@
           "Sensitive": [
             {
               "Unmasked": "kd-env-name-near-miss",
-              "Masked": "NlE1UUpKcmxBL1FVcStQcns3WyhZ"
+              "Masked": "NmJEPXgtNFNKRlRFdkdSN1F2Q1Fl"
             },
             {
               "Unmasked": "api",
-              "Masked": "MW5U"
+              "Masked": "RDEh"
             }
           ]
         }
@@ -28,10 +28,10 @@
     },
     {
       "kind": "Pod",
-      "name": "kd-env-name-near-miss/api-86f7958654-t2pvj",
+      "name": "kd-env-name-near-miss/api-86f7958654-6j2dp",
       "error": [
         {
-          "Text": "the last termination reason is Error container=api pod=api-86f7958654-t2pvj",
+          "Text": "the last termination reason is Error container=api pod=api-86f7958654-6j2dp",
           "KubernetesDoc": "",
           "Sensitive": []
         }

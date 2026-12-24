@@ -1,0 +1,7 @@
+{
+  "namespace": "kd-healthy-scaled-to-zero",
+  "description": "Control: a Deployment kept at replicas 0 on purpose, with the Service and PodDisruptionBudget it has when it runs. Nothing routes to it.",
+  "rule": "",
+  "object": "",
+  "keywords": []
+}

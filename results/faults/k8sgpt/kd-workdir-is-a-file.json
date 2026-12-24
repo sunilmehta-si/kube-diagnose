@@ -14,11 +14,11 @@
           "Sensitive": [
             {
               "Unmasked": "kd-workdir-is-a-file",
-              "Masked": "QUR1czF7I2MmcWdBUElyKU8mT24="
+              "Masked": "LSo0OWtiRWo4bFhld3s+aF5wVXg="
             },
             {
               "Unmasked": "report",
-              "Masked": "WU5UcWF4"
+              "Masked": "Z2dMLUJz"
             }
           ]
         },
@@ -28,11 +28,11 @@
           "Sensitive": [
             {
               "Unmasked": "kd-workdir-is-a-file",
-              "Masked": "OCxYXz5zMyFxOCwtZEU3Jj05XjM="
+              "Masked": "Tm1UKWJkVl16cmVuXzFFVGlQdyg="
             },
             {
               "Unmasked": "report",
-              "Masked": "QmQzcUlV"
+              "Masked": "W01qJHc4"
             }
           ]
         }
@@ -42,10 +42,10 @@
     },
     {
       "kind": "Pod",
-      "name": "kd-workdir-is-a-file/report-66db69c88b-vbwcr",
+      "name": "kd-workdir-is-a-file/report-66db69c88b-nnv28",
       "error": [
         {
-          "Text": "the last termination reason is StartError container=report pod=report-66db69c88b-vbwcr",
+          "Text": "the last termination reason is StartError container=report pod=report-66db69c88b-nnv28",
           "KubernetesDoc": "",
           "Sensitive": []
         }

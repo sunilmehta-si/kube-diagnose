@@ -1228,6 +1228,16 @@ func (r *redactor) text(s string) string {
 		own = append(own, m)
 		return ownToken(len(own) - 1)
 	})
+	// And the keys Kubernetes gives a Secret of its own types: a volume called tls would make tls.crt another key, and
+	// the Secret one without a certificate.
+	// Twice, as a match takes the character after it, which may be the one before the next.
+	for i := 0; i < 2; i++ {
+		s = reTypedKey.ReplaceAllStringFunc(s, func(m string) string {
+			sub := reTypedKey.FindStringSubmatch(m)
+			own = append(own, sub[2])
+			return sub[1] + ownToken(len(own)-1) + sub[3]
+		})
+	}
 	// And so are the extended resources the snapshot's pods and nodes name as keys, which are kept there.
 	for _, name := range r.resources {
 		if strings.Contains(s, name) {
@@ -1262,6 +1272,11 @@ func (r *redactor) text(s string) string {
 // reProjectName is a name under a domain of the Kubernetes project: k8s.io, x-k8s.io, kubernetes.io and their
 // subdomains, with the one path segment a label key, gate or finalizer adds.
 var reProjectName = regexp.MustCompile(`\b(?:[a-z0-9-]+\.)*(?:x-k8s\.io|k8s\.io|kubernetes\.io)(?:/[A-Za-z0-9][A-Za-z0-9._-]*)?`)
+
+// reTypedKey is a key of the Secret types Kubernetes defines (kubernetes.io/tls, dockerconfigjson, dockercfg and
+// ssh-auth) or of the CA bundle it publishes in every namespace. Every cluster has them, and rules look for them. Only a whole name counts:
+// acme-tls.crt is someone's own file.
+var reTypedKey = regexp.MustCompile(`(^|[^A-Za-z0-9._-])(tls\.crt|tls\.key|ca\.crt|\.dockerconfigjson|\.dockercfg|ssh-privatekey)($|[^A-Za-z0-9._-])`)
 
 // ownToken stands in for such a name while names are replaced, as keptToken does for an image.
 func ownToken(i int) string { return "\x00" + strings.Repeat("\x02", i+1) + "\x00" }

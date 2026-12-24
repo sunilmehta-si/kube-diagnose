@@ -1,0 +1,7 @@
+{
+  "namespace": "kd-healthy-ingress-tls",
+  "description": "Control: an Ingress with TLS for its host, routing two paths to a Service that has ready pods. A Job issued the certificate into the Secret it names.",
+  "rule": "",
+  "object": "",
+  "keywords": []
+}

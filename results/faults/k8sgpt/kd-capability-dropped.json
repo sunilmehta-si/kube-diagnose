@@ -14,11 +14,11 @@
           "Sensitive": [
             {
               "Unmasked": "kd-capability-dropped",
-              "Masked": "TSoka21YeD1URE5kQk5UezckT3xm"
+              "Masked": "dHVUeHg3QkFvYmlzLzFuVVN0ajh8"
             },
             {
               "Unmasked": "web",
-              "Masked": "JURf"
+              "Masked": "OXl3"
             }
           ]
         }
@@ -28,10 +28,10 @@
     },
     {
       "kind": "Pod",
-      "name": "kd-capability-dropped/web-5cb88d7c4b-7dbkg",
+      "name": "kd-capability-dropped/web-5cb88d7c4b-gq5jg",
       "error": [
         {
-          "Text": "the last termination reason is Error container=web pod=web-5cb88d7c4b-7dbkg",
+          "Text": "the last termination reason is Error container=web pod=web-5cb88d7c4b-gq5jg",
           "KubernetesDoc": "",
           "Sensitive": []
         }

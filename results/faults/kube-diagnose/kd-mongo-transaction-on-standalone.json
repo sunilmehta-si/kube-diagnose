@@ -4,58 +4,63 @@
   "namespaces": [
     "kd-mongo-transaction-on-standalone"
   ],
-  "collectedAt": "2026-12-09 07:22 UTC",
+  "collectedAt": "2026-12-24 09:11 UTC",
   "findings": [
     {
-      "rule": "KD446",
-      "title": "Server refuses to run on the node's kernel",
-      "severity": "critical",
+      "rule": "KD443",
+      "title": "App needs a MongoDB replica set and reaches a standalone server",
+      "severity": "warning",
       "object": {
         "kind": "Deployment",
         "namespace": "kd-mongo-transaction-on-standalone",
-        "name": "mongo"
+        "name": "api"
       },
-      "cause": "container mongod exits at start because MongoDB refuses to run on Linux 6.19 or newer, which breaks its memory allocator (https://jira.mongodb.org/browse/SERVER-121912); node kd-faults-control-plane runs kernel 7.0.0-1018-aws (Debian GNU/Linux 13 (trixie)); the image is docker.io/library/mongo:8.3.13@sha256:e16e606f792ea89d2b4907b54e5e31eb86a7a23e27231dce3a982cc8f2d73cd2; its log says: \"{\\\"t\\\":{\\\"$date\\\":\\\"2026-12-09T07:22:29.612+00:00\\\"},\\\"s\\\":\\\"F\\\",  \\\"c\\\":\\\"CONTROL\\\",  \\\"id\\\":12257600,\\\"ctx\\\":\\\"main\\\",\\\"msg\\\":\\\"MongoDB cannot start: Linux kernel versions 6.19 and newer has a known incompatibility with this version of MongoDB. See https://jira…\"; Deployment mongo has 0 of 1 replicas ready",
+      "cause": "container api exits because the app uses a transaction, which MongoDB allows only on a replica set or through mongos, and the server it reaches runs standalone; the MongoDB pod mongo-f886d8978-szqfk runs mongod without --replSet; its log says: \"MongoServerError: This MongoDB deployment does not support retryable writes. Please add retryWrites=false to your connection string.\"; Deployment api has 1 of 1 replicas ready",
       "evidence": [
         {
           "object": {
             "kind": "Pod",
             "namespace": "kd-mongo-transaction-on-standalone",
-            "name": "mongo-8bdd76689-pzq92"
+            "name": "api-7fb859545d-g255m"
           },
-          "what": "container mongod exited with code 1 (Error), restarted 7 times",
-          "command": "kubectl get pod mongo-8bdd76689-pzq92 -n kd-mongo-transaction-on-standalone -o jsonpath='{.status.containerStatuses[?(@.name==\"mongod\")].state.terminated}'"
+          "what": "container api exited with code 1 (Error), restarted 7 times",
+          "command": "kubectl get pod api-7fb859545d-g255m -n kd-mongo-transaction-on-standalone -o jsonpath='{.status.containerStatuses[?(@.name==\"api\")].lastState.terminated}'"
         },
         {
           "object": {
             "kind": "Pod",
             "namespace": "kd-mongo-transaction-on-standalone",
-            "name": "mongo-8bdd76689-pzq92"
+            "name": "api-7fb859545d-g255m"
           },
-          "what": "last lines of container mongod's log (current run)",
-          "detail": "{\"t\":{\"$date\":\"2026-12-09T07:22:29.612+00:00\"},\"s\":\"F\",  \"c\":\"CONTROL\",  \"id\":12257600,\"ctx\":\"main\",\"msg\":\"MongoDB cannot start: Linux kernel versions 6.19 and newer has a known incompatibility with this version of MongoDB. See https://jira.mongodb.org/browse/SERVER-121912 for more information.\"}",
-          "command": "kubectl logs mongo-8bdd76689-pzq92 -n kd-mongo-transaction-on-standalone -c mongod --tail=20"
+          "what": "last lines of container api's log (run that exited)",
+          "detail": "MongoServerError: This MongoDB deployment does not support retryable writes. Please add retryWrites=false to your connection string.",
+          "command": "kubectl logs api-7fb859545d-g255m -n kd-mongo-transaction-on-standalone -c api --tail=20 --previous"
         },
         {
           "object": {
-            "kind": "Node",
-            "name": "kd-faults-control-plane"
+            "kind": "Pod",
+            "namespace": "kd-mongo-transaction-on-standalone",
+            "name": "mongo-f886d8978-szqfk"
           },
-          "what": "the node's kernel",
-          "command": "kubectl get node kd-faults-control-plane -o jsonpath='{.status.nodeInfo.kernelVersion}'"
+          "what": "the MongoDB pod's command and args",
+          "command": "kubectl get pod mongo-f886d8978-szqfk -n kd-mongo-transaction-on-standalone -o jsonpath='{.spec.containers[*].args}'"
+        },
+        {
+          "object": {
+            "kind": "Pod",
+            "namespace": "kd-mongo-transaction-on-standalone",
+            "name": "api-7fb859545d-g255m"
+          },
+          "what": "container api's variables and where they come from",
+          "command": "kubectl get pod api-7fb859545d-g255m -n kd-mongo-transaction-on-standalone -o jsonpath='{.spec.containers[?(@.name==\"api\")].env}'"
         }
       ],
-      "fix": "Run a MongoDB release that supports this kernel (the ticket https://jira.mongodb.org/browse/SERVER-121912 lists the fixed versions), or keep the pod on nodes with a kernel before 6.19 (a node label and nodeSelector) until the image is upgraded. Upgrading the node's kernel within its series may not help: the check is by version.",
+      "fix": "Run MongoDB as a replica set: start mongod with --replSet rs0, run rs.initiate() once (a single member is enough for transactions), and add replicaSet=rs0 to the app's connection string; an operator or Helm chart in replica-set mode does all three. The driver's advice, retryWrites=false, does not help: a transaction's writes are numbered either way.",
       "affects": [
         {
           "kind": "Pod",
           "namespace": "kd-mongo-transaction-on-standalone",
-          "name": "mongo-8bdd76689-pzq92"
-        },
-        {
-          "kind": "Service",
-          "namespace": "kd-mongo-transaction-on-standalone",
-          "name": "mongo"
+          "name": "api-7fb859545d-g255m"
         }
       ]
     }

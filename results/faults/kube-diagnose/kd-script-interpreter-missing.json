@@ -4,7 +4,7 @@
   "namespaces": [
     "kd-script-interpreter-missing"
   ],
-  "collectedAt": "2026-12-09 07:28 UTC",
+  "collectedAt": "2026-12-24 09:16 UTC",
   "findings": [
     {
       "rule": "KD222",
@@ -21,29 +21,29 @@
           "object": {
             "kind": "Pod",
             "namespace": "kd-script-interpreter-missing",
-            "name": "web-84b4ff95fc-vj9rh"
+            "name": "web-84b4ff95fc-mdpms"
           },
           "what": "container web exited with code 255 (Error), restarted 8 times",
-          "command": "kubectl get pod web-84b4ff95fc-vj9rh -n kd-script-interpreter-missing -o jsonpath='{.status.containerStatuses[?(@.name==\"web\")].state.terminated}'"
+          "command": "kubectl get pod web-84b4ff95fc-mdpms -n kd-script-interpreter-missing -o jsonpath='{.status.containerStatuses[?(@.name==\"web\")].state.terminated}'"
         },
         {
           "object": {
             "kind": "Pod",
             "namespace": "kd-script-interpreter-missing",
-            "name": "web-84b4ff95fc-vj9rh"
+            "name": "web-84b4ff95fc-mdpms"
           },
           "what": "last lines of container web's log (current run)",
           "detail": "exec /scripts/run.sh: no such file or directory",
-          "command": "kubectl logs web-84b4ff95fc-vj9rh -n kd-script-interpreter-missing -c web --tail=20"
+          "command": "kubectl logs web-84b4ff95fc-mdpms -n kd-script-interpreter-missing -c web --tail=20"
         },
         {
           "object": {
             "kind": "Pod",
             "namespace": "kd-script-interpreter-missing",
-            "name": "web-84b4ff95fc-vj9rh"
+            "name": "web-84b4ff95fc-mdpms"
           },
           "what": "container web mounts volume scripts (ConfigMap scripts) at /scripts",
-          "command": "kubectl get pod web-84b4ff95fc-vj9rh -n kd-script-interpreter-missing -o jsonpath='{.spec.volumes[?(@.name==\"scripts\")]}'"
+          "command": "kubectl get pod web-84b4ff95fc-mdpms -n kd-script-interpreter-missing -o jsonpath='{.spec.volumes[?(@.name==\"scripts\")]}'"
         },
         {
           "object": {
@@ -60,7 +60,7 @@
         {
           "kind": "Pod",
           "namespace": "kd-script-interpreter-missing",
-          "name": "web-84b4ff95fc-vj9rh"
+          "name": "web-84b4ff95fc-mdpms"
         }
       ]
     }

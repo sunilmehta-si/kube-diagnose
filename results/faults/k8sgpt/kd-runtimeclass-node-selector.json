@@ -5,44 +5,8 @@
   "problems": 3,
   "results": [
     {
-      "kind": "Deployment",
-      "name": "kd-runtimeclass-node-selector/scanner",
-      "error": [
-        {
-          "Text": "Deployment kd-runtimeclass-node-selector/scanner has 1 replicas but 0 are available with status running",
-          "KubernetesDoc": "",
-          "Sensitive": [
-            {
-              "Unmasked": "kd-runtimeclass-node-selector",
-              "Masked": "fTEqTlhYPW8hPHojQEBHWUM0TDhWRkFHXjAlb3Y="
-            },
-            {
-              "Unmasked": "scanner",
-              "Masked": "eTxGenpVPg=="
-            }
-          ]
-        },
-        {
-          "Text": "Deployment kd-runtimeclass-node-selector/scanner has condition Progressing=False, reason ProgressDeadlineExceeded: ReplicaSet \"scanner-6bd9474d68\" has timed out progressing.",
-          "KubernetesDoc": "",
-          "Sensitive": [
-            {
-              "Unmasked": "kd-runtimeclass-node-selector",
-              "Masked": "ZC1PVF1VZHdAYilFcDxWIy1Ve3tZLyI4bGovQ3U="
-            },
-            {
-              "Unmasked": "scanner",
-              "Masked": "My83aENMbw=="
-            }
-          ]
-        }
-      ],
-      "details": "",
-      "parentObject": ""
-    },
-    {
       "kind": "Pod",
-      "name": "kd-runtimeclass-node-selector/scanner-6bd9474d68-f6gjz",
+      "name": "kd-runtimeclass-node-selector/scanner-6bd9474d68-59542",
       "error": [
         {
           "Text": "0/1 nodes are available: 1 node(s) didn't match Pod's node affinity/selector. preemption: 0/1 nodes are available: 1 Preemption is not helpful for scheduling.",
@@ -52,6 +16,42 @@
       ],
       "details": "",
       "parentObject": "Deployment/scanner"
+    },
+    {
+      "kind": "Deployment",
+      "name": "kd-runtimeclass-node-selector/scanner",
+      "error": [
+        {
+          "Text": "Deployment kd-runtimeclass-node-selector/scanner has 1 replicas but 0 are available with status running",
+          "KubernetesDoc": "",
+          "Sensitive": [
+            {
+              "Unmasked": "kd-runtimeclass-node-selector",
+              "Masked": "b3doJUBnVGk1Y0VtUGZDdT1BZHI2M296UGExN2s="
+            },
+            {
+              "Unmasked": "scanner",
+              "Masked": "ZmUyaDg5SQ=="
+            }
+          ]
+        },
+        {
+          "Text": "Deployment kd-runtimeclass-node-selector/scanner has condition Progressing=False, reason ProgressDeadlineExceeded: ReplicaSet \"scanner-6bd9474d68\" has timed out progressing.",
+          "KubernetesDoc": "",
+          "Sensitive": [
+            {
+              "Unmasked": "kd-runtimeclass-node-selector",
+              "Masked": "KiV2SXcqX3E0RlJ1ZEVnISlRKTooSmN5SzZiQUU="
+            },
+            {
+              "Unmasked": "scanner",
+              "Masked": "NF5bODBXRA=="
+            }
+          ]
+        }
+      ],
+      "details": "",
+      "parentObject": ""
     }
   ]
 }

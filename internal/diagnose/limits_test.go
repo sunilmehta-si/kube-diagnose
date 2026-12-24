@@ -119,8 +119,19 @@ func TestServerRefusesTheNodesKernel(t *testing.T) {
 	s.Nodes = append(s.Nodes, other, newer)
 	f := only(t, Diagnose(s))
 	expect(t, f, "KD446", "Deployment shop/web", "MongoDB refuses to run on Linux 6.19 or newer", "node node-1 runs kernel 6.19.4-azure (Ubuntu 24.04.4 LTS)", "nodes with an older kernel: node-2;", "the image is docker.io/library/mongo:8.3.13")
-	if !strings.Contains(f.Fix, "SERVER-121912") || !strings.Contains(f.Fix, "nodeSelector") || !hasEvidence(f, "Node node-1") {
+	if !strings.Contains(f.Fix, "8.3.16 or newer") || !strings.Contains(f.Fix, "nodeSelector") || !hasEvidence(f, "Node node-1") {
 		t.Errorf("fix %q, evidence %+v", f.Fix, f.Evidence)
+	}
+
+	// From 8.0.38 and 8.3.16 (src/mongo/db/startup_check_rseq.cpp) the refusal names a range, which ends where Linux
+	// tolerates the allocator again.
+	s.Logs[0].Lines = []string{`{"t":{"$date":"2026-12-24T06:25:39.744+00:00"},"s":"F",  "c":"CONTROL",  "id":12257600,"ctx":"main","msg":"MongoDB cannot start: Linux kernel versions 6.19.0 through 7.0.13 have a known incompatibility with this version of MongoDB. See https://jira.mongodb.org/browse/SERVER-121912 for more information."}`}
+	s.Pods[0].Spec.Containers[0].Image = "docker.io/library/mongo:8.3.17"
+	s.Nodes[2].Status.NodeInfo.KernelVersion = "7.0.14-300.fc44.x86_64"
+	f = only(t, Diagnose(s))
+	expect(t, f, "KD446", "Deployment shop/web", "MongoDB refuses to run on Linux 6.19.0 through 7.0.13", "nodes with an older kernel: node-2; nodes with a kernel past those: node-3;")
+	if !strings.Contains(f.Fix, "Upgrade the node's kernel past 7.0.13") {
+		t.Errorf("fix %q", f.Fix)
 	}
 }
 

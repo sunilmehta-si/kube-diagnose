@@ -71,8 +71,9 @@ func openFileLimit(p kube.Pod, cs kube.ContainerStatus, lines []string, ev []Evi
 }
 
 // reKernelRefused is a server that checks the node's kernel at start and refuses one it knows to break it: MongoDB 8,
-// whose tcmalloc violates the rseq ABI that Linux 6.19 began to enforce.
-var reKernelRefused = regexp.MustCompile(`MongoDB cannot start: Linux kernel versions ([\d.]+) and newer has a known incompatibility with this version of MongoDB\. See (\S+?) for`)
+// whose tcmalloc violates the rseq ABI that Linux 6.19 began to enforce. Linux 7.0.14 tolerates it again, and MongoDB
+// 8.0.38 and 8.3.16, which know that, name the range they refuse.
+var reKernelRefused = regexp.MustCompile(`MongoDB cannot start: Linux kernel versions ([\d.]+) (?:and newer|through ([\d.]+)) ha(?:s|ve) a known incompatibility with this version of MongoDB\. See (\S+?) for`)
 
 // kernelRefused is KD446: the container's server refuses to run on the node's kernel. Every pod of the image fails
 // alike on such nodes and runs on the others, so the node's kernel is named with the nodes that have another.
@@ -81,9 +82,14 @@ func kernelRefused(ix *index, p kube.Pod, cs kube.ContainerStatus, lines []strin
 	if m == nil {
 		return nil
 	}
+	first, last, ticket := m[1], m[2], m[3]
+	refused := first + " or newer"
+	if last != "" {
+		refused = first + " through " + last
+	}
 	c, _ := containerSpec(p, cs.Name)
-	cause := fmt.Sprintf("container %s exits at start because MongoDB refuses to run on Linux %s or newer, which breaks its memory allocator (%s)", cs.Name, m[1], m[2])
-	var older []string
+	cause := fmt.Sprintf("container %s exits at start because MongoDB refuses to run on Linux %s, which breaks its memory allocator (%s)", cs.Name, refused, ticket)
+	var older, newer []string
 	for _, n := range ix.s.Nodes {
 		k := n.Status.NodeInfo.KernelVersion
 		if n.Metadata.Name == p.Spec.NodeName {
@@ -94,17 +100,25 @@ func kernelRefused(ix *index, p kube.Pod, cs kube.ContainerStatus, lines []strin
 				}
 			}
 			ev = append(ev, Evidence{Object: kube.Ref{Kind: "Node", Name: n.Metadata.Name}, What: "the node's kernel", Command: cmdGet("node", "", n.Metadata.Name, "{.status.nodeInfo.kernelVersion}")})
-		} else if k != "" && !kernelAtLeast(k, m[1]) {
+		} else if k != "" && !kernelAtLeast(k, first) {
 			older = append(older, n.Metadata.Name)
+		} else if k != "" && last != "" && kernelAtLeast(k, last) && !kernelAtLeast(last, k) {
+			newer = append(newer, n.Metadata.Name)
 		}
 	}
 	if len(older) > 0 {
 		cause += fmt.Sprintf("; nodes with an older kernel: %s", strings.Join(older, ", "))
 	}
+	if len(newer) > 0 {
+		cause += fmt.Sprintf("; nodes with a kernel past those: %s", strings.Join(newer, ", "))
+	}
 	cause += fmt.Sprintf("; the image is %s", c.Image)
-	fix := fmt.Sprintf("Run a MongoDB release that supports this kernel (the ticket %s lists the fixed versions), or keep the pod on nodes with a kernel before %s (a node label and nodeSelector) until the image is upgraded. Upgrading the node's kernel within its series may not help: the check is by version.", m[2], m[1])
+	fix := fmt.Sprintf("Run MongoDB 8.0.38, 8.3.16 or newer, which start on Linux 7.0.14 and newer and read the version an Ubuntu kernel is built from (uname calls every Ubuntu 7.0 kernel 7.0.0). On a kernel from %s to 7.0.13 MongoDB 8 does not run: upgrade the node's kernel, or keep the pod on nodes with a kernel before %s (a node label and nodeSelector).", first, first)
+	if last != "" {
+		fix = fmt.Sprintf("Upgrade the node's kernel past %s, or keep the pod on nodes with a kernel before %s or after %s (a node label and nodeSelector). This MongoDB release already accepts every kernel it can run on.", last, first, last)
+	}
 	return newProblem(p, cs.Name, "KD446", "Server refuses to run on the node's kernel", Critical,
-		fmt.Sprintf("%s%s; its log says: %q", cause, initNote(p, cs.Name), clip(line, 240)), "kernel|"+m[1], fix, ev...)
+		fmt.Sprintf("%s%s; its log says: %q", cause, initNote(p, cs.Name), clip(line, 240)), "kernel|"+first, fix, ev...)
 }
 
 // kernelAtLeast reports whether kernel release k (6.19.2-generic) is at least version v (6.19).

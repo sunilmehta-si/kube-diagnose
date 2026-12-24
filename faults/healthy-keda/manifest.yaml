@@ -1,0 +1,105 @@
+# Control: a worker that KEDA scales on the length of a Redis list. The list is empty and the worker stays at its minimum of one replica, which is running. Every finding here is a false alarm.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: kd-healthy-keda
+
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: redis
+  namespace: kd-healthy-keda
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: redis
+  template:
+    metadata:
+      labels:
+        app: redis
+    spec:
+      containers:
+        - name: redis
+          image: docker.io/library/redis:8.10.3-alpine@sha256:7958cfbb9d152f87dadfbc89f1b0b15938f0b81ff8982feb327476f4911935c3
+          command: ["redis-server", "--protected-mode", "no", "--save", ""]
+          ports:
+            - name: redis
+              containerPort: 6379
+          readinessProbe:
+            exec:
+              command: ["redis-cli", "ping"]
+            periodSeconds: 3
+          resources:
+            requests:
+              cpu: 5m
+              memory: 16Mi
+            limits:
+              memory: 64Mi
+
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: redis
+  namespace: kd-healthy-keda
+spec:
+  selector:
+    app: redis
+  ports:
+    - name: redis
+      port: 6379
+      targetPort: redis
+
+---
+# No replicas here: KEDA's HPA sets them.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: worker
+  namespace: kd-healthy-keda
+spec:
+  selector:
+    matchLabels:
+      app: worker
+  template:
+    metadata:
+      labels:
+        app: worker
+    spec:
+      containers:
+        - name: worker
+          image: docker.io/library/redis:8.10.3-alpine@sha256:7958cfbb9d152f87dadfbc89f1b0b15938f0b81ff8982feb327476f4911935c3
+          # Waits for jobs on the list; ready while Redis answers it.
+          command: ["sh", "-c", "while true; do redis-cli -h redis blpop jobs 5; sleep 1; done"]
+          readinessProbe:
+            exec:
+              command: ["redis-cli", "-h", "redis", "ping"]
+            periodSeconds: 5
+            timeoutSeconds: 5
+          resources:
+            requests:
+              cpu: 5m
+              memory: 16Mi
+            limits:
+              memory: 64Mi
+
+---
+apiVersion: keda.sh/v1alpha1
+kind: ScaledObject
+metadata:
+  name: worker
+  namespace: kd-healthy-keda
+spec:
+  scaleTargetRef:
+    name: worker
+  minReplicaCount: 1
+  maxReplicaCount: 5
+  pollingInterval: 10
+  triggers:
+    - type: redis
+      metadata:
+        address: redis.kd-healthy-keda.svc.cluster.local:6379
+        listName: jobs
+        listLength: "5"

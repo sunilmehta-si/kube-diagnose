@@ -70,7 +70,7 @@ func newIndex(s *snapshot.Snapshot) *index {
 		ix.classes[s.StorageClasses[i].Metadata.Name] = &s.StorageClasses[i]
 	}
 	for _, l := range s.Logs {
-		if len(l.Lines) > 0 && strings.HasPrefix(l.Lines[0], "unable to retrieve container logs") {
+		if len(l.Lines) > 0 && kube.NoLog(l.Lines[0]) {
 			continue // the kubelet's note that the log is gone, not something the app printed
 		}
 		k := logKey{l.Pod.Namespace, l.Pod.Name, l.Container}
@@ -128,6 +128,11 @@ func (ix *index) owner(p kube.Pod) kube.Ref {
 			if c, ok := j.Metadata.Controller(); ok && c.Kind == "CronJob" {
 				return kube.Ref{Kind: "CronJob", Namespace: p.Metadata.Namespace, Name: c.Name}
 			}
+		} else if i := strings.LastIndex(o.Name, "-"); i > 0 && reScheduledJob.MatchString(o.Name[i+1:]) {
+			// The Job was deleted after the pods were read; its name is its CronJob's and the time it was due.
+			if cj, ok := ix.cronJob(kube.Ref{Kind: "CronJob", Namespace: p.Metadata.Namespace, Name: o.Name[:i]}); ok {
+				return cj.Ref()
+			}
 		}
 	}
 	if o.Kind == "ReplicaSet" {
@@ -138,6 +143,15 @@ func (ix *index) owner(p kube.Pod) kube.Ref {
 		}
 	}
 	return ref
+}
+
+func (ix *index) cronJob(r kube.Ref) (kube.CronJob, bool) {
+	for _, cj := range ix.s.CronJobs {
+		if r.Kind == "CronJob" && cj.Metadata.Namespace == r.Namespace && cj.Metadata.Name == r.Name {
+			return cj, true
+		}
+	}
+	return kube.CronJob{}, false
 }
 
 // containerSpec finds a container or init container by name.

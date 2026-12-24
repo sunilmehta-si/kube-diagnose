@@ -1,0 +1,7 @@
+{
+  "namespace": "kd-healthy-config",
+  "description": "Control: a Deployment that takes settings from a ConfigMap and a Secret as variables and files, and names an optional ConfigMap that does not exist. It is ready only when all of them arrived.",
+  "rule": "",
+  "object": "",
+  "keywords": []
+}

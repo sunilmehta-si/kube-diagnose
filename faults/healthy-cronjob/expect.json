@@ -1,0 +1,7 @@
+{
+  "namespace": "kd-healthy-cronjob",
+  "description": "Control: a CronJob that runs every minute, whose runs succeed in a second and stay as history up to its limit.",
+  "rule": "",
+  "object": "",
+  "keywords": []
+}

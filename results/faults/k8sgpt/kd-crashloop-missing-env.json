@@ -14,11 +14,11 @@
           "Sensitive": [
             {
               "Unmasked": "kd-crashloop-missing-env",
-              "Masked": "Y31hIUhTZnIjREsmQF41ZzVPRiZPLC5E"
+              "Masked": "V1kyaU9ZJUVfbDtOSSF3OW9OWighbT1P"
             },
             {
               "Unmasked": "web",
-              "Masked": "R2Fh"
+              "Masked": "Kkwo"
             }
           ]
         }
@@ -28,10 +28,10 @@
     },
     {
       "kind": "Pod",
-      "name": "kd-crashloop-missing-env/web-dbf954cc7-mz59l",
+      "name": "kd-crashloop-missing-env/web-dbf954cc7-v6sw2",
       "error": [
         {
-          "Text": "the last termination reason is Error container=web pod=web-dbf954cc7-mz59l",
+          "Text": "the termination reason is Error exitCode=1 container=web pod=web-dbf954cc7-v6sw2",
           "KubernetesDoc": "",
           "Sensitive": []
         }

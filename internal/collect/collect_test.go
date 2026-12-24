@@ -285,6 +285,16 @@ func TestLogsOfAJustExitedContainer(t *testing.T) {
 		t.Errorf("fallback: %+v", s.Logs)
 	}
 
+	// The kubelet is between two instances: neither has a log now, and the new one does a moment later.
+	defer func(d time.Duration) { logRetryWait = d }(logRetryWait)
+	logRetryWait = 0
+	gone.until = 3
+	gone.reads = 0
+	s, _ = Collect(context.Background(), gone, Options{AllNamespaces: true})
+	if len(s.Logs) != 1 || len(s.Gaps) != 0 || s.Logs[0].Lines[0] != "the current run's log" {
+		t.Errorf("a log a moment later: logs %+v gaps %+v", s.Logs, s.Gaps)
+	}
+
 	gone.always = true
 	s, _ = Collect(context.Background(), gone, Options{AllNamespaces: true})
 	if len(s.Logs) != 0 || len(s.Gaps) != 1 || !strings.Contains(s.Gaps[0].Error, "unable to retrieve") {
@@ -296,10 +306,15 @@ func TestLogsOfAJustExitedContainer(t *testing.T) {
 type goneLog struct {
 	fake
 	always bool
+	until  int // reads that find no log's file, before one that does
+	reads  int
 }
 
 func (g *goneLog) Run(ctx context.Context, args ...string) ([]byte, error) {
 	if args[0] == "logs" {
+		if g.reads++; g.reads < g.until {
+			return []byte(`failed to try resolving symlinks in path "/var/log/pods/shop_web-1_8fefce00/web/10.log": lstat /var/log/pods/shop_web-1_8fefce00/web/10.log: no such file or directory`), nil
+		}
 		if args[len(args)-1] == "--previous" || g.always {
 			return []byte("unable to retrieve container logs for containerd://81d11b66\n"), nil
 		}

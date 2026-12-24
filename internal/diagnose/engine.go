@@ -23,6 +23,7 @@ func Diagnose(s *snapshot.Snapshot) Report {
 	}
 	groups := map[string]*group{}
 	var order []string
+	var bare []*problem                // failed runs of a CronJob whose log could not be read any more
 	links := map[kube.Ref][]kube.Ref{} // PVC -> pods waiting for it
 	var linked []kube.Pod              // those pods: their owners are explained by the claim's finding
 	pods := append([]kube.Pod(nil), s.Pods...)
@@ -37,8 +38,26 @@ func Diagnose(s *snapshot.Snapshot) Report {
 			linked = append(linked, p)
 			continue
 		}
+		if exitOnly(ix, pr) {
+			bare = append(bare, pr)
+			continue
+		}
 		owner := ix.owner(p)
 		k := owner.String() + "|" + pr.key
+		if groups[k] == nil {
+			groups[k] = &group{owner: owner}
+			order = append(order, k)
+		}
+		groups[k].probs = append(groups[k].probs, pr)
+	}
+	for _, pr := range bare {
+		owner := ix.owner(pr.pod)
+		k := owner.String() + "|" + pr.key
+		if same := sameExit(pr, owner, order, func(k string) []*problem { return groups[k].probs }); same != "" {
+			k = same
+		} else if cj, ok := ix.cronJob(owner); ok && ix.jobs[controllerRef(pr.pod)] == nil && cronJobFailuresDeleted(ix, cj) != nil {
+			continue // KD297 says why this run's Job, pod and log are gone, and that is the finding
+		}
 		if groups[k] == nil {
 			groups[k] = &group{owner: owner}
 			order = append(order, k)
@@ -151,6 +170,55 @@ func Diagnose(s *snapshot.Snapshot) Report {
 		r.Findings = []Finding{}
 	}
 	return r
+}
+
+// exitOnly reports whether all that is known of a CronJob's failed run is its exit code: the pod was deleted after the
+// pods were read and before its log was. An older run goes when a newer one fails (failedJobsHistoryLimit), so a
+// diagnosis made as the schedule turns over meets one now and then.
+func exitOnly(ix *index, pr *problem) bool {
+	if pr.rule != "KD110" || pr.pod.Status.Phase != "Failed" || ix.owner(pr.pod).Kind != "CronJob" {
+		return false
+	}
+	_, logged := ix.logs[logKey{pr.pod.Metadata.Namespace, pr.pod.Metadata.Name, pr.container}]
+	return !logged
+}
+
+// sameExit finds the group of the same CronJob whose runs ended in the same container with the same exit code and left
+// a log that says why. A run without a log is another of those, not a cause of its own.
+func sameExit(pr *problem, owner kube.Ref, order []string, probs func(string) []*problem) string {
+	code, ok := exitCode(pr)
+	if !ok {
+		return ""
+	}
+	for _, k := range order {
+		if !strings.HasPrefix(k, owner.String()+"|") {
+			continue
+		}
+		for _, other := range probs(k) {
+			if c, ok := exitCode(other); ok && c == code && other.container == pr.container {
+				return k
+			}
+		}
+	}
+	return ""
+}
+
+func exitCode(pr *problem) (int32, bool) {
+	for _, cs := range pr.pod.Status.ContainerStatuses {
+		if cs.Name == pr.container && cs.State.Terminated != nil {
+			return cs.State.Terminated.ExitCode, true
+		}
+	}
+	return 0, false
+}
+
+// controllerRef is the object that controls the pod, or the zero Ref.
+func controllerRef(p kube.Pod) kube.Ref {
+	o, ok := p.Metadata.Controller()
+	if !ok {
+		return kube.Ref{}
+	}
+	return kube.Ref{Kind: o.Kind, Namespace: p.Metadata.Namespace, Name: o.Name}
 }
 
 // fromProblems turns the problems of one owner's pods, which share a cause, into one finding on the owner.

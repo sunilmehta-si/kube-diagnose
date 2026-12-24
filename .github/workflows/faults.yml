@@ -1,8 +1,9 @@
 name: faults
 
 # Breaks a kind cluster in every way faults/ describes, runs kube-diagnose and k8sgpt on each broken namespace, and
-# scores whether each named the root cause. HolmesGPT needs a model and a key, so it runs only when started by hand
-# with a model, and only if the repository has that provider's key as a secret.
+# scores whether each named the root cause. It runs them on the healthy namespaces of faults/healthy* too, where every
+# finding is a false alarm, and fails if kube-diagnose has one. HolmesGPT needs a model and a key, so it runs only when
+# started by hand with a model, and only if the repository has that provider's key as a secret.
 on:
   push:
     branches: [main]
@@ -16,7 +17,7 @@ on:
         required: false
         default: ""
       only:
-        description: "Comma-separated scenario names to run, for a quick look at a few; empty runs them all"
+        description: "Comma-separated scenario names or patterns (healthy*) to run, for a quick look at a few; empty runs them all"
         required: false
         default: ""
 

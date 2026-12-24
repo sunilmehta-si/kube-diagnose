@@ -1,0 +1,21 @@
+{
+  "provider": "",
+  "errors": null,
+  "status": "ProblemDetected",
+  "problems": 1,
+  "results": [
+    {
+      "kind": "Pod",
+      "name": "kd-healthy-job-retried/import-d8l9t",
+      "error": [
+        {
+          "Text": "the termination reason is Error exitCode=1 container=import pod=import-d8l9t",
+          "KubernetesDoc": "",
+          "Sensitive": []
+        }
+      ],
+      "details": "",
+      "parentObject": ""
+    }
+  ]
+}

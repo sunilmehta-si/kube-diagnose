@@ -1,0 +1,66 @@
+# Control: a StatefulSet of two replicas behind its headless Service, each writing to a claim of its own that is bound. Every finding here is a false alarm.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: kd-healthy-statefulset
+
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: db
+  namespace: kd-healthy-statefulset
+spec:
+  clusterIP: None
+  selector:
+    app: db
+  ports:
+    - name: db
+      port: 8080
+
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: db
+  namespace: kd-healthy-statefulset
+spec:
+  replicas: 2
+  serviceName: db
+  selector:
+    matchLabels:
+      app: db
+  template:
+    metadata:
+      labels:
+        app: db
+    spec:
+      containers:
+        - name: db
+          image: docker.io/library/busybox:1.37.0@sha256:a7dbc319b1438115a207e11930dc4bb3e643dcb3ec0bdd694bb36cd8fad289ec
+          command: ["sh", "-c", "date >> /data/started && exec httpd -f -p 8080 -h /data"]
+          ports:
+            - name: db
+              containerPort: 8080
+          readinessProbe:
+            httpGet:
+              path: /started
+              port: db
+            periodSeconds: 3
+          resources:
+            requests:
+              cpu: 5m
+              memory: 16Mi
+            limits:
+              memory: 64Mi
+          volumeMounts:
+            - name: data
+              mountPath: /data
+  volumeClaimTemplates:
+    - metadata:
+        name: data
+      spec:
+        accessModes: ["ReadWriteOnce"]
+        resources:
+          requests:
+            storage: 16Mi

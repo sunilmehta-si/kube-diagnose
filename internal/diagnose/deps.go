@@ -335,10 +335,10 @@ func amqpDenied(p kube.Pod, cs kube.ContainerStatus, lines []string, ev []Eviden
 
 // reMongoMembers is a MongoDB driver that found the replica set through the address it was given and cannot reach
 // the members at the addresses the set's configuration lists: pymongo's and Node's server selection errors, with
-// the member it tried.
+// the member it tried. Node's says MongoNetworkError when the member's name fails to resolve after it was selected.
 var reMongoMembers = regexp.MustCompile(`(?:ServerSelectionTimeoutError|MongoServerSelectionError|server selection error)[^\n]*?(?:ReplicaSetNoPrimary|replicaSet)[^\n]*?\('([^']+)', (\d+)\)` +
 	`|(?:ServerSelectionTimeoutError|MongoServerSelectionError): ([\w.-]+):(\d+): \[Errno -?\d+\]` +
-	`|MongoServerSelectionError: getaddrinfo (?:ENOTFOUND|EAI_AGAIN) ([\w.-]+)()`)
+	`|(?:MongoServerSelectionError|MongoNetworkError): getaddrinfo (?:ENOTFOUND|EAI_AGAIN) ([\w.-]+)()`)
 
 // mongoMembers is KD438: the app reaches MongoDB through a Service and then connects to the replica set's members
 // at the host names the set was initiated with, which only the members themselves can reach.
@@ -358,7 +358,7 @@ func mongoMembers(p kube.Pod, cs kube.ContainerStatus, lines []string, ev []Evid
 		member += ":" + port
 	}
 	cause := fmt.Sprintf("container %s exits because it finds the MongoDB replica set through %s and then cannot reach its member at %s, the address the set's configuration lists", cs.Name, urlVar, member)
-	if m[5] != "" {
+	if m[5] != "" && !strings.Contains(host, ".") {
 		cause += ": the name does not resolve outside the member's own pod: a pod's bare host name, which rs.initiate() lists when given no configuration, resolves only inside it"
 	}
 	if loopback(host) {
@@ -434,16 +434,24 @@ func redisCluster(ix *index, p kube.Pod, cs kube.ContainerStatus, lines []string
 }
 
 // reMongoStandalone is MongoDB refusing what only a replica set (or a sharded cluster) does: a transaction, which
-// Prisma uses for every write, and a change stream.
+// Prisma uses for every write, and a change stream. MongoDB's drivers put a sentence of their own in place of the
+// server's "Transaction numbers ...", from the days of a storage engine that could not retry writes (the retryable
+// writes specification asks them to), so an app seldom logs the server's.
 var reMongoStandalone = regexp.MustCompile(`(Transaction numbers are only allowed on a replica set member or mongos)` +
 	`|(Prisma needs to perform transactions, which requires your MongoDB server to be run as a replica set)` +
-	`|(\$changeStream stage is only supported on replica sets)`)
+	`|(\$changeStream stage is only supported on replica sets)` +
+	`|((?i:This MongoDB deployment does not support retryable writes))`)
 
 // mongoStandalone is KD443: the app needs a replica set and the MongoDB it reaches is a single server.
 func mongoStandalone(ix *index, p kube.Pod, cs kube.ContainerStatus, lines []string, ev []Evidence) *problem {
 	line, m := lastMatch(lines, reMongoStandalone)
 	if m == nil {
 		return nil
+	}
+	mp, mc, found := dbPod(ix, p, line, "MongoDB")
+	standalone := found && serverFlag(mc, "replSet") == ""
+	if m[4] != "" && !standalone {
+		return nil // a hosted service that speaks MongoDB's protocol may say it too, of a server that is no standalone mongod
 	}
 	what := "a transaction"
 	switch {
@@ -454,8 +462,11 @@ func mongoStandalone(ix *index, p kube.Pod, cs kube.ContainerStatus, lines []str
 	}
 	cause := fmt.Sprintf("container %s exits because the app uses %s, which MongoDB allows only on a replica set or through mongos, and the server it reaches runs standalone", cs.Name, what)
 	fix := "Run MongoDB as a replica set: start mongod with --replSet rs0, run rs.initiate() once (a single member is enough for transactions), and add replicaSet=rs0 to the app's connection string; an operator or Helm chart in replica-set mode does all three."
-	if mp, mc, found := dbPod(ix, p, line, "MongoDB"); found {
-		if serverFlag(mc, "replSet") == "" {
+	if m[4] != "" {
+		fix += " The driver's advice, retryWrites=false, does not help: a transaction's writes are numbered either way."
+	}
+	if found {
+		if standalone {
 			cause += fmt.Sprintf("; the MongoDB pod %s runs mongod without --replSet", mp.Metadata.Name)
 		}
 		ev = append(ev, Evidence{Object: mp.Ref(), What: "the MongoDB pod's command and args", Command: cmdGet("pod", mp.Metadata.Namespace, mp.Metadata.Name, "{.spec.containers[*].args}")})

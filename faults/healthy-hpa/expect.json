@@ -1,0 +1,7 @@
+{
+  "namespace": "kd-healthy-hpa",
+  "description": "Control: a Deployment with requests and limits under an autoscaling/v2 HPA that reads its metric and holds it at two replicas. The metric is KEDA's, as the cluster has no metrics server.",
+  "rule": "",
+  "object": "",
+  "keywords": []
+}

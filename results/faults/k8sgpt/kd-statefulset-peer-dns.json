@@ -5,17 +5,17 @@
   "problems": 4,
   "results": [
     {
-      "kind": "Pod",
-      "name": "kd-statefulset-peer-dns/quorum-2",
+      "kind": "Service",
+      "name": "kd-statefulset-peer-dns/quorum",
       "error": [
         {
-          "Text": "the last termination reason is Error container=member pod=quorum-2",
+          "Text": "Service has not ready endpoints, pods: [Pod/quorum-0 Pod/quorum-2 Pod/quorum-1], expected 3",
           "KubernetesDoc": "",
           "Sensitive": []
         }
       ],
       "details": "",
-      "parentObject": "StatefulSet/quorum"
+      "parentObject": ""
     },
     {
       "kind": "Pod",
@@ -44,17 +44,17 @@
       "parentObject": "StatefulSet/quorum"
     },
     {
-      "kind": "Service",
-      "name": "kd-statefulset-peer-dns/quorum",
+      "kind": "Pod",
+      "name": "kd-statefulset-peer-dns/quorum-2",
       "error": [
         {
-          "Text": "Service has not ready endpoints, pods: [Pod/quorum-0 Pod/quorum-1 Pod/quorum-2], expected 3",
+          "Text": "the last termination reason is Error container=member pod=quorum-2",
           "KubernetesDoc": "",
           "Sensitive": []
         }
       ],
       "details": "",
-      "parentObject": ""
+      "parentObject": "StatefulSet/quorum"
     }
   ]
 }

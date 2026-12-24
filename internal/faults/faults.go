@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
+	"path"
 	"path/filepath"
 	"sort"
 	"strings"
@@ -19,12 +20,12 @@ type Scenario struct {
 	Name        string     `json:"-"`
 	Namespace   string     `json:"namespace"`
 	Description string     `json:"description"`
-	Rule        string     `json:"rule"`   // the kube-diagnose rule that is the right answer; empty for the control
+	Rule        string     `json:"rule"`   // the kube-diagnose rule that is the right answer; empty for a healthy control
 	Object      string     `json:"object"` // Kind/name where the fix goes
 	Keywords    [][]string `json:"keywords"`
 }
 
-// Healthy reports whether the scenario is the control, where every finding is a false alarm.
+// Healthy reports whether the scenario is a control: a namespace that works, where every finding is a false alarm.
 func (s Scenario) Healthy() bool { return s.Rule == "" }
 
 // Load reads every faults/<name>/expect.json under dir, in name order.
@@ -48,6 +49,13 @@ func Load(dir string) ([]Scenario, error) {
 		if s.Namespace != "kd-"+s.Name {
 			return nil, fmt.Errorf("%s: namespace %q should be kd-%s", p, s.Namespace, s.Name)
 		}
+		// Controls are named for what they are, so a fault whose rule was left out is not counted as one.
+		if named := s.Name == "healthy" || strings.HasPrefix(s.Name, "healthy-"); named != s.Healthy() {
+			return nil, fmt.Errorf("%s: a healthy control is named healthy-<what> and has no rule, and a fault has a rule and another name", p)
+		}
+		if s.Healthy() && (s.Object != "" || len(s.Keywords) > 0) {
+			return nil, fmt.Errorf("%s: a healthy control has no object or keywords to look for", p)
+		}
 		if !s.Healthy() && len(s.Keywords) == 0 {
 			return nil, fmt.Errorf("%s: a fault needs keywords that name its cause", p)
 		}
@@ -55,6 +63,35 @@ func Load(dir string) ([]Scenario, error) {
 	}
 	if len(out) == 0 {
 		return nil, fmt.Errorf("no scenarios under %s", dir)
+	}
+	return out, nil
+}
+
+// Pick keeps the scenarios that only names: a comma-separated list of names, each of which may be a pattern
+// (healthy*). Empty keeps them all, and a name that matches no scenario is an error.
+func Pick(ss []Scenario, only string) ([]Scenario, error) {
+	if only == "" {
+		return ss, nil
+	}
+	keep := map[string]bool{}
+	for _, n := range strings.Split(only, ",") {
+		n, found := strings.TrimSpace(n), false
+		for _, s := range ss {
+			if ok, err := path.Match(n, s.Name); err != nil {
+				return nil, fmt.Errorf("%q: %w", n, err)
+			} else if ok {
+				keep[s.Name], found = true, true
+			}
+		}
+		if !found {
+			return nil, fmt.Errorf("no scenario is named %q", n)
+		}
+	}
+	var out []Scenario
+	for _, s := range ss {
+		if keep[s.Name] {
+			out = append(out, s)
+		}
 	}
 	return out, nil
 }
@@ -88,7 +125,8 @@ func (s Scenario) Names(text string) bool {
 
 // Item is one thing a tool reported, as text to judge.
 type Item struct {
-	Text string
+	Text  string
+	Label string // what it is in a few words, for a list of false alarms: the rule and object it is about
 }
 
 // Outcome is how one tool did on one scenario.
@@ -99,6 +137,8 @@ type Outcome struct {
 	First bool   `json:"first"` // the first item names it
 	Exact bool   `json:"exact"` // kube-diagnose only: the expected rule on the expected object
 	Error string `json:"error,omitempty"`
+	// Alarms are the labels of what the tool reported on a healthy control: each is a false alarm.
+	Alarms []string `json:"alarms,omitempty"`
 }
 
 // Judge scores a tool's items for a scenario.
@@ -110,6 +150,9 @@ func Judge(s Scenario, items []Item) Outcome {
 			if i == 0 {
 				o.First = true
 			}
+		}
+		if s.Healthy() {
+			o.Alarms = append(o.Alarms, it.Label)
 		}
 	}
 	return o
@@ -124,7 +167,8 @@ func KubeDiagnoseItems(b []byte) ([]Item, diagnose.Report, error) {
 	}
 	var items []Item
 	for _, f := range r.Findings {
-		items = append(items, Item{Text: fmt.Sprintf("%s %s/%s: %s. %s", f.Rule, f.Object.Kind, f.Object.Name, f.Title, f.Cause)})
+		items = append(items, Item{Text: fmt.Sprintf("%s %s/%s: %s. %s", f.Rule, f.Object.Kind, f.Object.Name, f.Title, f.Cause),
+			Label: fmt.Sprintf("%s on %s/%s", f.Rule, f.Object.Kind, f.Object.Name)})
 	}
 	return items, r, nil
 }
@@ -160,7 +204,8 @@ func K8sGPTItems(b []byte) ([]Item, error) {
 		for _, e := range r.Error {
 			texts = append(texts, e.Text)
 		}
-		items = append(items, Item{Text: fmt.Sprintf("%s %s: %s %s", r.Kind, r.Name, strings.Join(texts, " "), r.Details)})
+		items = append(items, Item{Text: fmt.Sprintf("%s %s: %s %s", r.Kind, r.Name, strings.Join(texts, " "), r.Details),
+			Label: fmt.Sprintf("%s %s: %s", r.Kind, r.Name, strings.Join(strings.Fields(strings.Join(texts, " ")), " "))})
 	}
 	return items, nil
 }
@@ -171,5 +216,5 @@ func TextItems(b []byte) []Item {
 	if t == "" {
 		return nil
 	}
-	return []Item{{Text: t}}
+	return []Item{{Text: t, Label: "its answer"}}
 }

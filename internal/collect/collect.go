@@ -663,6 +663,15 @@ func logs(ctx context.Context, r Runner, s *snapshot.Snapshot, lines, max int) {
 				previous = !previous
 				b, err = readLog(ctx, r, args, previous)
 				if err == nil && unretrievable(b) {
+					// Neither is there: the kubelet is restarting the container, has removed the dead instance and
+					// has not reported the new one yet. It has a moment later.
+					select {
+					case <-ctx.Done():
+					case <-time.After(logRetryWait):
+						b, err = readLog(ctx, r, args, previous)
+					}
+				}
+				if err == nil && unretrievable(b) {
 					err = fmt.Errorf("kubectl logs %s -c %s: %s", w.pod.Metadata.Name, w.container, firstLine(string(b)))
 				}
 			}
@@ -694,6 +703,10 @@ func logs(ctx context.Context, r Runner, s *snapshot.Snapshot, lines, max int) {
 	}
 }
 
+// logRetryWait is how long a log is waited for when the kubelet has none of the container's: longer than it takes to
+// report a restart (its status sync runs every second).
+var logRetryWait = 2 * time.Second
+
 func readLog(ctx context.Context, r Runner, args []string, previous bool) ([]byte, error) {
 	if previous {
 		args = append(append([]string{}, args...), "--previous")
@@ -703,7 +716,7 @@ func readLog(ctx context.Context, r Runner, args []string, previous bool) ([]byt
 
 // unretrievable reports whether kubectl printed the kubelet's note that a container's log is gone instead of a log.
 func unretrievable(b []byte) bool {
-	return bytes.HasPrefix(bytes.TrimSpace(b), []byte("unable to retrieve container logs"))
+	return kube.NoLog(string(b))
 }
 
 func firstLine(s string) string {

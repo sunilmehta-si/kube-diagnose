@@ -10,12 +10,13 @@ import (
 	"testing"
 
 	"github.com/sunilmehta-si/kube-diagnose/internal/diagnose"
+	"github.com/sunilmehta-si/kube-diagnose/internal/report"
 	"github.com/sunilmehta-si/kube-diagnose/internal/snapshot"
 )
 
 // TestRecordedFaultsAreDiagnosed replays every namespace the fault suite recorded on kind through today's code:
-// each fault's first finding must be the expected rule on the expected object and name the cause, and the healthy
-// namespace must have no finding. It is the fault suite without a cluster.
+// each fault's first finding must be the expected rule on the expected object and name the cause, and each healthy
+// namespace must have no finding, and must have been healthy when it was recorded. It is the fault suite without a cluster.
 func TestRecordedFaultsAreDiagnosed(t *testing.T) {
 	ss, err := Load("../../faults")
 	if err != nil {
@@ -24,7 +25,7 @@ func TestRecordedFaultsAreDiagnosed(t *testing.T) {
 	for _, s := range ss {
 		t.Run(s.Name, func(t *testing.T) {
 			path := filepath.Join("../../testdata/faults", s.Namespace+".snapshot.json.gz")
-			if _, err := os.Stat(path); errors.Is(err, fs.ErrNotExist) {
+			if _, err := os.Stat(path); errors.Is(err, fs.ErrNotExist) && !s.Healthy() {
 				t.Skip("no recording yet: a scenario is recorded by the fault suite's next run in CI")
 			}
 			snap, err := snapshot.Read(path)
@@ -33,8 +34,18 @@ func TestRecordedFaultsAreDiagnosed(t *testing.T) {
 			}
 			r := diagnose.Diagnose(snap)
 			if s.Healthy() {
-				if len(r.Findings) != 0 {
-					t.Errorf("false alarms: %+v", r.Findings)
+				for _, f := range r.Findings {
+					t.Errorf("false alarm: %s on %s/%s: %s", f.Rule, f.Object.Kind, f.Object.Name, f.Cause)
+				}
+				for _, u := range Unsettled(snap) {
+					t.Errorf("the control was not healthy when it was recorded: %s", u)
+				}
+				var js, text strings.Builder
+				if err := errors.Join(report.JSON(&js, r), report.Text(&text, r, report.Style{})); err != nil {
+					t.Fatal(err)
+				}
+				if !strings.Contains(js.String(), `"findings": []`) || !strings.Contains(text.String(), "No problems found in ") {
+					t.Errorf("a clean report should say so: %s\n%s", js.String(), text.String())
 				}
 				return
 			}
@@ -71,10 +82,18 @@ func TestReadmeShowsTheCommittedRun(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	for _, s := range ss {
+		if _, err := os.Stat(filepath.Join("../../results/faults/kube-diagnose", s.Namespace+".json")); s.Healthy() && err != nil {
+			t.Errorf("the committed run lacks the healthy control %s: %v", s.Name, err)
+		}
+	}
 	if r.Totals["kube-diagnose"].Ran != r.Totals["kube-diagnose"].Faults || r.Totals["k8sgpt"].Ran != r.Totals["k8sgpt"].Faults {
 		t.Fatalf("the committed run is incomplete: %+v", r.Totals)
 	}
 	readme, _ := os.ReadFile("../../README.md")
+	if !strings.Contains(string(readme[:min(len(readme), 1500)]), "**"+Headline(r)+"**") {
+		t.Errorf("README should open with the committed run's score, faults and healthy namespaces side by side: %s", Headline(r))
+	}
 	if !strings.Contains(string(readme), Markdown(r)) {
 		t.Errorf("README's fault-suite table is stale; it should read:\n%s", Markdown(r))
 	}

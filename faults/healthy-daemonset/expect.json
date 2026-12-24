@@ -1,0 +1,7 @@
+{
+  "namespace": "kd-healthy-daemonset",
+  "description": "Control: a DaemonSet that runs on every node, tolerates every NoSchedule taint and reads the node's logs from a read-only hostPath.",
+  "rule": "",
+  "object": "",
+  "keywords": []
+}

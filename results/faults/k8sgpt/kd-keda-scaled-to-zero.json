@@ -5,6 +5,19 @@
   "problems": 3,
   "results": [
     {
+      "kind": "Pod",
+      "name": "kd-keda-scaled-to-zero/client-6bc9f9fb7-5mbcd",
+      "error": [
+        {
+          "Text": "the last termination reason is Error container=client pod=client-6bc9f9fb7-5mbcd",
+          "KubernetesDoc": "",
+          "Sensitive": []
+        }
+      ],
+      "details": "",
+      "parentObject": "Deployment/client"
+    },
+    {
       "kind": "Deployment",
       "name": "kd-keda-scaled-to-zero/client",
       "error": [
@@ -14,30 +27,17 @@
           "Sensitive": [
             {
               "Unmasked": "kd-keda-scaled-to-zero",
-              "Masked": "S2hbNkpxXUVRbkFmMzgxNkc8aiVvOA=="
+              "Masked": "J0FiKnl5S0wtd0lNJDMxLkhmJkFtcg=="
             },
             {
               "Unmasked": "client",
-              "Masked": "biMyUCtX"
+              "Masked": "QD44Zig5"
             }
           ]
         }
       ],
       "details": "",
       "parentObject": ""
-    },
-    {
-      "kind": "Pod",
-      "name": "kd-keda-scaled-to-zero/client-6bc9f9fb7-5wnkc",
-      "error": [
-        {
-          "Text": "the last termination reason is Error container=client pod=client-6bc9f9fb7-5wnkc",
-          "KubernetesDoc": "",
-          "Sensitive": []
-        }
-      ],
-      "details": "",
-      "parentObject": "Deployment/client"
     },
     {
       "kind": "Service",
@@ -49,11 +49,11 @@
           "Sensitive": [
             {
               "Unmasked": "app",
-              "Masked": "QjpJ"
+              "Masked": "LiU5"
             },
             {
               "Unmasked": "api",
-              "Masked": "WidL"
+              "Masked": "WHh6"
             }
           ]
         }

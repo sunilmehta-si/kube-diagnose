@@ -17,22 +17,27 @@ func TestTheSuiteLoadsAndEveryScenarioIsWellFormed(t *testing.T) {
 		t.Fatal(err)
 	}
 	healthy := 0
+	kinds := map[string]bool{} // what the healthy controls hold between them
+	kind := regexp.MustCompile(`(?m)^kind: (\S+)`)
 	pinned := regexp.MustCompile(`image: (\S+)`)
 	placeholder := regexp.MustCompile(`\{[A-Z_]+\}`)
 	for _, s := range ss {
-		if s.Healthy() {
-			healthy++
-			continue
-		}
-		if _, ok := diagnose.RuleByID(s.Rule); !ok {
-			t.Errorf("%s: unknown rule %s", s.Name, s.Rule)
-		}
-		if !strings.Contains(s.Object, "/") {
-			t.Errorf("%s: object %q should be Kind/name", s.Name, s.Object)
-		}
 		m, err := os.ReadFile(filepath.Join("../../faults", s.Name, "manifest.yaml"))
 		if err != nil {
 			t.Fatal(err)
+		}
+		if s.Healthy() {
+			healthy++
+			for _, k := range kind.FindAllStringSubmatch(string(m), -1) {
+				kinds[k[1]] = true
+			}
+		} else {
+			if _, ok := diagnose.RuleByID(s.Rule); !ok {
+				t.Errorf("%s: unknown rule %s", s.Name, s.Rule)
+			}
+			if !strings.Contains(s.Object, "/") {
+				t.Errorf("%s: object %q should be Kind/name", s.Name, s.Object)
+			}
 		}
 		if !strings.Contains(string(m), "namespace: "+s.Namespace) || !strings.Contains(string(m), "name: "+s.Namespace) {
 			t.Errorf("%s: manifest does not create and use namespace %s", s.Name, s.Namespace)
@@ -48,8 +53,57 @@ func TestTheSuiteLoadsAndEveryScenarioIsWellFormed(t *testing.T) {
 			}
 		}
 	}
-	if healthy != 1 || len(ss) < 20 {
+	// A false-alarm rate says something only over many kinds of healthy namespace: these are the ones the README names.
+	if healthy < 20 || len(ss)-healthy < 20 {
 		t.Errorf("%d scenarios, %d healthy", len(ss), healthy)
+	}
+	for _, k := range []string{"Deployment", "StatefulSet", "DaemonSet", "Job", "CronJob", "Service", "Ingress", "Gateway", "HTTPRoute", "NetworkPolicy",
+		"ConfigMap", "Secret", "Role", "RoleBinding", "ServiceAccount", "PersistentVolumeClaim", "PodDisruptionBudget", "ResourceQuota", "LimitRange",
+		"ScaledObject", "ServiceMonitor", "PrometheusRule", "LocalQueue"} {
+		if !kinds[k] {
+			t.Errorf("no healthy control has a %s", k)
+		}
+	}
+}
+
+// TestLoadTellsControlsFromFaults holds a control to its name: a fault that lost its rule must not pass for one.
+func TestLoadTellsControlsFromFaults(t *testing.T) {
+	for _, c := range []struct{ name, expect, want string }{
+		{"healthy-job", `{"namespace":"kd-healthy-job","rule":""}`, ""},
+		{"bad-image", `{"namespace":"kd-bad-image","rule":"KD101","object":"Deployment/web","keywords":[["tag"]]}`, ""},
+		{"bad-image", `{"namespace":"kd-bad-image","rule":""}`, "healthy control is named"},
+		{"healthy-job", `{"namespace":"kd-healthy-job","rule":"KD101","keywords":[["tag"]]}`, "healthy control is named"},
+		{"healthy-job", `{"namespace":"kd-healthy-job","rule":"","keywords":[["tag"]]}`, "no object or keywords"},
+		{"bad-image", `{"namespace":"kd-bad-image","rule":"KD101"}`, "needs keywords"},
+	} {
+		dir := t.TempDir()
+		os.MkdirAll(filepath.Join(dir, c.name), 0o755)
+		os.WriteFile(filepath.Join(dir, c.name, "expect.json"), []byte(c.expect), 0o644)
+		_, err := Load(dir)
+		if c.want == "" && err != nil || c.want != "" && (err == nil || !strings.Contains(err.Error(), c.want)) {
+			t.Errorf("%s %s: %v, want %q", c.name, c.expect, err, c.want)
+		}
+	}
+}
+
+func TestPick(t *testing.T) {
+	ss := []Scenario{{Name: "healthy"}, {Name: "healthy-job"}, {Name: "oomkilled"}}
+	names := func(only string) string {
+		got, err := Pick(ss, only)
+		if err != nil {
+			return err.Error()
+		}
+		var out []string
+		for _, s := range got {
+			out = append(out, s.Name)
+		}
+		return strings.Join(out, " ")
+	}
+	for only, want := range map[string]string{"": "healthy healthy-job oomkilled", "healthy*": "healthy healthy-job", "oomkilled, healthy": "healthy oomkilled",
+		"oom": `no scenario is named "oom"`, "[": `"[": syntax error in pattern`} {
+		if got := names(only); got != want {
+			t.Errorf("Pick(%q) = %q, want %q", only, got, want)
+		}
 	}
 }
 
@@ -199,27 +253,44 @@ func TestScore(t *testing.T) {
 	write("kube-diagnose", "kd-healthy.json", `{"findings":[]}`)
 	write("k8sgpt", "kd-healthy.json", k8sgptJSON)
 	write("k8sgpt", "kd-y.err", "k8sgpt exited 1")
+	write("kube-diagnose", "kd-healthy-job.json", strings.ReplaceAll(kdJSON, "kd-x", "kd-healthy-job"))
+	write("k8sgpt", "kd-healthy-job.json", `{"results":null}`)
+	write("kube-diagnose", "kd-healthy-pdb.err", "kubectl: timed out\n")
+	write("k8sgpt", "kd-healthy-pdb.json", `{"results":null}`)
 	ss := []Scenario{
 		{Name: "x", Namespace: "kd-x", Description: "wrong liveness port", Rule: "KD112", Object: "Deployment/web", Keywords: [][]string{{"liveness"}, {"9090"}}},
 		{Name: "y", Namespace: "kd-y", Description: "another", Rule: "KD101", Object: "Deployment/web", Keywords: [][]string{{"tag"}}},
 		{Name: "healthy", Namespace: "kd-healthy", Description: "control"},
+		{Name: "healthy-job", Namespace: "kd-healthy-job", Description: "a finished Job"},
+		{Name: "healthy-pdb", Namespace: "kd-healthy-pdb", Description: "a budget"},
 	}
 	r, err := Score(ss, dir)
 	if err != nil {
 		t.Fatal(err)
 	}
 	kd, gpt, holmes := r.Totals["kube-diagnose"], r.Totals["k8sgpt"], r.Totals["holmesgpt"]
-	if kd.Named != 1 || kd.First != 1 || kd.Exact != 1 || kd.FalseAlarms != 0 || kd.Faults != 2 || kd.Ran != 1 {
+	if kd.Named != 1 || kd.First != 1 || kd.Exact != 1 || kd.Faults != 2 || kd.Ran != 1 {
 		t.Errorf("kube-diagnose %+v", kd)
 	}
 	if gpt.Named != 0 || gpt.FalseAlarms != 1 || gpt.Extra != 1 || gpt.Ran != 2 {
 		t.Errorf("k8sgpt %+v", gpt)
 	}
-	if holmes.Ran != 0 {
+	// A finding on a healthy namespace and a run that failed on one are both not clean, and only the first is a false alarm.
+	if kd.HealthyTotal != 3 || kd.HealthyRan != 3 || kd.HealthyClean != 1 || kd.FalseAlarms != 1 || kd.CleanPercent() != 33 {
+		t.Errorf("kube-diagnose on the healthy controls %+v", kd)
+	}
+	if gpt.HealthyClean != 2 || gpt.CleanPercent() != 66 {
+		t.Errorf("k8sgpt on the healthy controls %+v", gpt)
+	}
+	if holmes.Ran != 0 || holmes.HealthyRan != 0 || holmes.HealthyClean != 0 {
 		t.Errorf("holmesgpt did not run: %+v", holmes)
 	}
 	md := Markdown(r)
-	for _, want := range []string{"| kube-diagnose | 1 of 2 (exact rule and object: 1) | 1 | 0 | 0 |", "| holmesgpt | not run |",
+	for _, want := range []string{"**kube-diagnose: 1/2 faults diagnosed · 1/3 healthy namespaces clean (1 false alarm)**",
+		"| kube-diagnose | 1 of 2 (exact rule and object: 1) | 1 of 3 (33%) | 1 | 1 | 0 |", "| holmesgpt | not run |",
+		"| healthy-job | a finished Job | ⚠️ 1 | ✅ quiet | – |", "| healthy-pdb | a budget | error | ✅ quiet | – |",
+		"- kube-diagnose on kd-healthy-job: KD112 on Deployment/web\n", "- kube-diagnose on kd-healthy-pdb: the run failed: kubectl: timed out\n",
+		"- k8sgpt on kd-healthy: Pod kd-x/web-1: the last termination reason is Error container=web pod=web-1\n",
 		"| x | wrong liveness port | ✅ | ❌ | – |", "| y | another | – | error | – |", "| healthy | control | ✅ quiet | ⚠️ 1 | – |"} {
 		if !strings.Contains(md, want) {
 			t.Errorf("markdown lacks %q:\n%s", want, md)
@@ -247,14 +318,16 @@ func TestReadmeDescribesTheSuite(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	broken := 0
+	broken, healthy := 0, 0
 	for _, s := range ss {
-		if !s.Healthy() {
+		if s.Healthy() {
+			healthy++
+		} else {
 			broken++
 		}
 	}
 	readme, _ := os.ReadFile("../../README.md")
-	for _, want := range []string{fmt.Sprintf("breaks a kind cluster in %d ways", broken), fmt.Sprintf("holds %d broken namespaces and one healthy one", broken),
+	for _, want := range []string{fmt.Sprintf("breaks a kind cluster in %d ways", broken), fmt.Sprintf("holds %d broken namespaces and %d healthy ones", broken, healthy),
 		"lets them run for two and a half\nminutes", "the Prometheus Operator with one Prometheus\nfor those about scraping and alerts"} {
 		if !strings.Contains(string(readme), want) {
 			t.Errorf("README lacks %q", want)

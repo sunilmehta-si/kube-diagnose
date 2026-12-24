@@ -1,0 +1,93 @@
+# Control: a Deployment that takes settings from a ConfigMap and a Secret as variables and files, and names an optional ConfigMap that does not exist. It is ready only when all of them arrived. Every finding here is a false alarm.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: kd-healthy-config
+
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: web
+  namespace: kd-healthy-config
+data:
+  LOG_LEVEL: info
+  app.conf: |
+    workers = 2
+
+---
+# A throwaway value: nothing accepts it.
+apiVersion: v1
+kind: Secret
+metadata:
+  name: web
+  namespace: kd-healthy-config
+stringData:
+  API_TOKEN: not-a-real-token
+
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: web
+  namespace: kd-healthy-config
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: web
+  template:
+    metadata:
+      labels:
+        app: web
+    spec:
+      volumes:
+        - name: config
+          configMap:
+            name: web
+        - name: token
+          secret:
+            secretName: web
+            defaultMode: 0400
+      containers:
+        - name: web
+          image: docker.io/library/busybox:1.37.0@sha256:a7dbc319b1438115a207e11930dc4bb3e643dcb3ec0bdd694bb36cd8fad289ec
+          command: ["sh", "-c", "mkdir -p /www && test -n \"$LOG_LEVEL\" && test -n \"$API_TOKEN\" && cp /etc/web/app.conf /www/app.conf && exec httpd -f -p 8080 -h /www"]
+          env:
+            - name: LOG_LEVEL
+              valueFrom:
+                configMapKeyRef:
+                  name: web
+                  key: LOG_LEVEL
+            - name: API_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: web
+                  key: API_TOKEN
+          envFrom:
+            # Site overrides, for the clusters that have them.
+            - configMapRef:
+                name: web-overrides
+                optional: true
+          ports:
+            - name: http
+              containerPort: 8080
+          readinessProbe:
+            httpGet:
+              path: /app.conf
+              port: http
+            periodSeconds: 3
+          resources:
+            requests:
+              cpu: 5m
+              memory: 16Mi
+            limits:
+              memory: 64Mi
+          volumeMounts:
+            - name: config
+              mountPath: /etc/web/app.conf
+              subPath: app.conf
+              readOnly: true
+            - name: token
+              mountPath: /var/run/web
+              readOnly: true

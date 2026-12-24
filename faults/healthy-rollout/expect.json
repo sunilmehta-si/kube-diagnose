@@ -1,0 +1,7 @@
+{
+  "namespace": "kd-healthy-rollout",
+  "description": "Control: a Deployment that was updated and finished rolling out: both replicas run the new template, and the old ReplicaSet stays at 0 for a rollback.",
+  "rule": "",
+  "object": "",
+  "keywords": []
+}

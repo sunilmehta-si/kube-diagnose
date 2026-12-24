@@ -5,6 +5,19 @@
   "problems": 2,
   "results": [
     {
+      "kind": "Pod",
+      "name": "kd-redis-out-of-memory/api-7c458b87f8-jhfnv",
+      "error": [
+        {
+          "Text": "the termination reason is Error exitCode=1 container=api pod=api-7c458b87f8-jhfnv",
+          "KubernetesDoc": "",
+          "Sensitive": []
+        }
+      ],
+      "details": "",
+      "parentObject": "Deployment/api"
+    },
+    {
       "kind": "Deployment",
       "name": "kd-redis-out-of-memory/api",
       "error": [
@@ -14,30 +27,17 @@
           "Sensitive": [
             {
               "Unmasked": "kd-redis-out-of-memory",
-              "Masked": "S1BZSy09aTZzLSV0MSFqU1V0YjFjXQ=="
+              "Masked": "cXR1UlI+O3duKTVUKG1nczJjfVlxRQ=="
             },
             {
               "Unmasked": "api",
-              "Masked": "NlYs"
+              "Masked": "OXNQ"
             }
           ]
         }
       ],
       "details": "",
       "parentObject": ""
-    },
-    {
-      "kind": "Pod",
-      "name": "kd-redis-out-of-memory/api-7c458b87f8-b8xv2",
-      "error": [
-        {
-          "Text": "the termination reason is Error exitCode=1 container=api pod=api-7c458b87f8-b8xv2",
-          "KubernetesDoc": "",
-          "Sensitive": []
-        }
-      ],
-      "details": "",
-      "parentObject": "Deployment/api"
     }
   ]
 }

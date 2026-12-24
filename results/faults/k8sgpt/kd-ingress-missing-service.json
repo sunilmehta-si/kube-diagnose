@@ -14,11 +14,11 @@
           "Sensitive": [
             {
               "Unmasked": "kd-ingress-missing-service",
-              "Masked": "SWNaJDJCI3U7SDQ+I25fZmw8Pk1vLEYwKHk="
+              "Masked": "REZeZGw3NUMzcndOST4haTZaVUJNSlRhRWo="
             },
             {
               "Unmasked": "web-api",
-              "Masked": "KSkiIXhKJQ=="
+              "Masked": "O1dpc15tYg=="
             }
           ]
         }

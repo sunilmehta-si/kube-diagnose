@@ -1,0 +1,67 @@
+# Control: a Deployment kept at replicas 0 on purpose, with the Service and PodDisruptionBudget it has when it runs. Nothing routes to it. Every finding here is a false alarm.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: kd-healthy-scaled-to-zero
+
+---
+# Off between seasons: replicas 0 is what the manifest asks for.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: batch-api
+  namespace: kd-healthy-scaled-to-zero
+spec:
+  replicas: 0
+  selector:
+    matchLabels:
+      app: batch-api
+  template:
+    metadata:
+      labels:
+        app: batch-api
+    spec:
+      containers:
+        - name: api
+          image: docker.io/library/busybox:1.37.0@sha256:a7dbc319b1438115a207e11930dc4bb3e643dcb3ec0bdd694bb36cd8fad289ec
+          command: ["sh", "-c", "mkdir -p /www && echo ok > /www/index.html && exec httpd -f -p 8080 -h /www"]
+          ports:
+            - name: http
+              containerPort: 8080
+          readinessProbe:
+            httpGet:
+              path: /
+              port: http
+            periodSeconds: 3
+          resources:
+            requests:
+              cpu: 5m
+              memory: 16Mi
+            limits:
+              memory: 64Mi
+
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: batch-api
+  namespace: kd-healthy-scaled-to-zero
+spec:
+  selector:
+    app: batch-api
+  ports:
+    - name: http
+      port: 80
+      targetPort: http
+
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: batch-api
+  namespace: kd-healthy-scaled-to-zero
+spec:
+  maxUnavailable: 1
+  selector:
+    matchLabels:
+      app: batch-api
