@@ -187,8 +187,27 @@ func imageRepository(image string) string {
 	return image
 }
 
+// What a gap's error names beside the objects: kubectl's command line with the --context it was given, and the user
+// the API server refused (an e-mail address, a cloud role, a ServiceAccount). Either may be cut short at the end.
+var (
+	reGapContext = regexp.MustCompile(`--context (\S+)`)
+	reGapUser    = regexp.MustCompile(`User "([^"]+)`)
+)
+
 // collect gathers every identifier the snapshot holds, longest pseudonymised first later.
 func (r *redactor) collect(s *Snapshot) {
+	// The context is dropped from its own field, and is named again in the command of every read that failed.
+	r.addName("context", s.Context)
+	for _, g := range s.Gaps {
+		for _, m := range reGapContext.FindAllStringSubmatch(g.Error, -1) {
+			r.addName("context", strings.TrimRight(m[1], ":…"))
+		}
+		for _, m := range reGapUser.FindAllStringSubmatch(g.Error, -1) {
+			if u := strings.TrimSuffix(m[1], "…"); u != "system:anonymous" {
+				r.addName("user", u)
+			}
+		}
+	}
 	for _, ns := range s.Namespaces {
 		r.addName("ns", ns)
 	}

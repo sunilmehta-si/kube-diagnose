@@ -1003,3 +1003,30 @@ func TestRedactKeepsTheShapeOfARulesTemplates(t *testing.T) {
 		t.Errorf("a pod's annotation: %q", got)
 	}
 }
+
+// TestRedactDropsTheContextAndTheUserFromWhatCouldNotBeRead: a gap holds kubectl's own words, the command with its
+// --context and the API server's refusal, which names the user.
+func TestRedactDropsTheContextAndTheUserFromWhatCouldNotBeRead(t *testing.T) {
+	const context = "arn:aws:eks:eu-west-1:123456789012:cluster/prod-eu"
+	s := &Snapshot{SchemaVersion: SchemaVersion, Context: context, Namespaces: []string{"shop"}, Gaps: []Gap{
+		{Resource: "events", Namespace: "shop", Error: "kubectl get events -o json -n shop --context " + context +
+			`: Error from server (Forbidden): events is forbidden: User "jane.doe@acme.example" cannot list resource "events" in API group "" in the namespace "shop"`},
+		{Resource: "secrets", Namespace: "shop", Error: "kubectl get secrets -n shop --context " + context +
+			`: Error from server (Forbidden): secrets is forbidden: User "system:serviceaccount:ci:deploy-bo…`},
+	}}
+	red, err := redactWithKey(s, []byte("k"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, _ := json.Marshal(red)
+	for _, leak := range []string{"123456789012", "prod-eu", "eu-west-1", "jane", "acme.example", "deploy-bo", `"shop"`} {
+		if strings.Contains(string(b), leak) {
+			t.Errorf("redacted snapshot still contains %q: %s", leak, b)
+		}
+	}
+	// What the gap says is kept: which resource, and that the read was forbidden.
+	if g := red.Gaps[0]; g.Resource != "events" || !strings.Contains(g.Error, "Error from server (Forbidden): events is forbidden: User \"user-") ||
+		!strings.Contains(g.Error, "cannot list resource \"events\"") || !strings.Contains(g.Error, "--context context-") {
+		t.Errorf("gap %+v", g)
+	}
+}
