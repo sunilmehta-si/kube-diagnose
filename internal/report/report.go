@@ -10,6 +10,7 @@ import (
 
 	"github.com/sunilmehta-si/kube-diagnose/internal/diagnose"
 	"github.com/sunilmehta-si/kube-diagnose/internal/kube"
+	"github.com/sunilmehta-si/kube-diagnose/internal/snapshot"
 )
 
 // Style switches ANSI colour on for terminals.
@@ -89,8 +90,71 @@ func count(n int, word string) string {
 	return fmt.Sprintf("%d %ss", n, word)
 }
 
+// control reports whether a character acts on a terminal instead of being shown: the C0 and C1 control characters
+// but the line break and the tab.
+func control(c rune) bool {
+	return c != '\n' && c != '\t' && (c < ' ' || c >= 0x7f && c < 0xa0)
+}
+
+// visible writes the control characters in text as their escapes (\x1b, \r), so they are read and not obeyed.
+func visible(s string) string {
+	s = strings.ReplaceAll(s, "\r\n", "\n")
+	if !strings.ContainsFunc(s, control) {
+		return s
+	}
+	b := &strings.Builder{}
+	for _, c := range s {
+		switch {
+		case !control(c):
+			b.WriteRune(c)
+		case c == '\r':
+			b.WriteString(`\r`)
+		case c < 0x80:
+			fmt.Fprintf(b, `\x%02x`, c)
+		default:
+			fmt.Fprintf(b, `\u%04x`, c)
+		}
+	}
+	return b.String()
+}
+
+// printable is the report with every control character in it made visible. What a report quotes is written by
+// whatever runs in the cluster, or by whoever shared the snapshot: an event message, a log line or a name may hold
+// escape sequences that colour the rest of the output, move the cursor over it, or set the window's title.
+func printable(r diagnose.Report) diagnose.Report {
+	ref := func(x kube.Ref) kube.Ref {
+		return kube.Ref{Kind: visible(x.Kind), Namespace: visible(x.Namespace), Name: visible(x.Name)}
+	}
+	r.Context, r.CollectedAt = visible(r.Context), visible(r.CollectedAt)
+	namespaces := make([]string, len(r.Namespaces))
+	for i, ns := range r.Namespaces {
+		namespaces[i] = visible(ns)
+	}
+	findings := make([]diagnose.Finding, len(r.Findings))
+	for i, f := range r.Findings {
+		f.Rule, f.Title, f.Cause, f.Fix, f.Object = visible(f.Rule), visible(f.Title), visible(f.Cause), visible(f.Fix), ref(f.Object)
+		evidence := make([]diagnose.Evidence, len(f.Evidence))
+		for j, e := range f.Evidence {
+			evidence[j] = diagnose.Evidence{Object: ref(e.Object), What: visible(e.What), Detail: visible(e.Detail), Command: visible(e.Command)}
+		}
+		affects := make([]kube.Ref, len(f.Affects))
+		for j, a := range f.Affects {
+			affects[j] = ref(a)
+		}
+		f.Evidence, f.Affects = evidence, affects
+		findings[i] = f
+	}
+	gaps := make([]snapshot.Gap, len(r.Gaps))
+	for i, g := range r.Gaps {
+		gaps[i] = snapshot.Gap{Resource: visible(g.Resource), Namespace: visible(g.Namespace), Error: visible(g.Error)}
+	}
+	r.Namespaces, r.Findings, r.Gaps = namespaces, findings, gaps
+	return r
+}
+
 // Text writes the report for a terminal.
 func Text(w io.Writer, r diagnose.Report, st Style) error {
+	r = printable(r)
 	b := &strings.Builder{}
 	fmt.Fprintf(b, "%s\n%s\n", st.paint("1", "kube-diagnose · "+scope(r)), summary(r))
 	for i, f := range r.Findings {
@@ -212,6 +276,7 @@ func gaps(b *strings.Builder, r diagnose.Report, lead, title string, esc func(st
 
 // Markdown writes the report for a GitHub issue or pull request.
 func Markdown(w io.Writer, r diagnose.Report) error {
+	r = printable(r)
 	b := &strings.Builder{}
 	fmt.Fprintf(b, "## kube-diagnose: %s\n\n%s\n", scope(r), summary(r))
 	for i, f := range r.Findings {

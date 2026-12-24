@@ -1247,27 +1247,36 @@ func kedaHolds(ix *index, findings []Finding) []Finding {
 
 // heldAtZero is KD499: the ScaledObject's triggers are not active, its minimum is zero, and KEDA has scaled the
 // workload to zero, as it should. The finding is made only when something calls the workload meanwhile (kedaHolds
-// fills in who): KEDA wakes a workload for what its triggers count, never for a call to its Service.
+// fills in who): KEDA wakes a workload for what its triggers count, never for a call to its Service. A ScaledObject
+// with idleReplicaCount: 0 goes to zero the same way under any minimum, which then holds only while a trigger is
+// active.
 func heldAtZero(k *scaled) *Finding {
 	if k.failing() {
 		return nil
 	}
 	active, _ := kube.FindCondition(k.conds, "Active")
-	if c, ok := kube.FindCondition(k.conds, "Paused"); ok && c.Status == "True" || active.Status != "False" || k.so.Min() != 0 {
+	idle := k.so.Min() != 0 && k.so.Spec.IdleReplicaCount != nil && *k.so.Spec.IdleReplicaCount == 0
+	if c, ok := kube.FindCondition(k.conds, "Paused"); ok && c.Status == "True" || active.Status != "False" || k.so.Min() != 0 && !idle {
 		return nil
 	}
 	var types []string
 	for _, t := range k.triggers {
 		types = append(types, triggerName(t))
 	}
-	on := "its triggers, none of which is active"
+	on, inactive := "its triggers, none of which is active", "none of its triggers is active"
 	if len(types) == 1 {
-		on = "its " + types[0] + ", which is not active"
+		on, inactive = "its "+types[0]+", which is not active", "its "+types[0]+" is not active"
 	}
 	cause := fmt.Sprintf("KEDA holds %s at zero replicas: %s scales it between 0 and %d on %s, so {refuses}. KEDA wakes a workload for what its triggers count; a call to its Service does not wake it",
 		k.scales(), k.name(), k.so.Max(), on)
 	fix := fmt.Sprintf("If %s must answer calls at any time, set minReplicaCount to 1 on %s. To scale it from zero on HTTP calls, put KEDA's HTTP add-on in front of it (an HTTPScaledObject), which holds a call while the first pod starts. Otherwise make the callers wait and retry rather than exit.",
 		k.scales(), k.name())
+	if idle {
+		cause = fmt.Sprintf("KEDA holds %s at zero replicas: %s sets idleReplicaCount 0, which takes it to zero while no trigger is active (it scales between %d and %d while one is), and %s, so {refuses}. KEDA wakes a workload for what its triggers count; a call to its Service does not wake it",
+			k.scales(), k.name(), k.so.Min(), k.so.Max(), inactive)
+		fix = fmt.Sprintf("If %s must answer calls at any time, remove idleReplicaCount from %s: its minReplicaCount, %d, then holds whether a trigger is active or not. To scale it from zero on HTTP calls, put KEDA's HTTP add-on in front of it (an HTTPScaledObject), which holds a call while the first pod starts. Otherwise make the callers wait and retry rather than exit.",
+			k.scales(), k.name(), k.so.Min())
+	}
 	f := k.finding("KD499", "KEDA holds the workload at zero while something calls it", Critical, cause, fix,
 		Evidence{Object: k.obj, What: "KEDA's Active condition is False, reason " + active.Reason, Detail: active.Message, Command: cmdGet(resScaledObject, k.ns, k.obj.Name, `{.status.conditions[?(@.type=="Active")]}`)},
 		Evidence{Object: k.target.Ref(), What: fmt.Sprintf("%s has 0 replicas", k.scales()), Command: cmdGet(strings.ToLower(k.target.Kind), k.ns, k.target.Metadata.Name, "{.spec.replicas}")})

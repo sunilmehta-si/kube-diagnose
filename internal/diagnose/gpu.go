@@ -439,17 +439,21 @@ func nodeCUDA(n *kube.Node) (cuda, driver string) {
 	return cuda, driver
 }
 
-// releaseAtLeast says whether release have (CUDA 12.4, Python 3.12) is at least want (12.1, 3.11).
+// releaseAtLeast says whether release have (CUDA 12.4, Python 3.12) is at least want (12.1, 3.11). A patch part
+// (12.4.1) is not compared.
 func releaseAtLeast(have, want string) bool {
-	hm, hn, _ := strings.Cut(have, ".")
-	wm, wn, _ := strings.Cut(want, ".")
-	a, _ := strconv.Atoi(hm)
-	b, _ := strconv.Atoi(wm)
+	parts := func(v string) (int, int) {
+		major, rest, _ := strings.Cut(v, ".")
+		minor, _, _ := strings.Cut(rest, ".")
+		a, _ := strconv.Atoi(major)
+		b, _ := strconv.Atoi(minor)
+		return a, b
+	}
+	a, x := parts(have)
+	b, y := parts(want)
 	if a != b {
 		return a > b
 	}
-	x, _ := strconv.Atoi(hn)
-	y, _ := strconv.Atoi(wn)
 	return x >= y
 }
 

@@ -5,6 +5,58 @@
 ### Added
 - `plugins/diagnose.yaml`, a Krew manifest, so `kubectl krew install --manifest-url` installs the released binaries.
 
+### Changed
+- KD110: a restarted container that now runs is reported as crashing only until it has run for ten minutes and for
+  longer than the run that failed. Three restarts from this morning are no crash loop; a container that fails at
+  longer intervals than that is not reported between its failures.
+- The text and Markdown reports print control characters in what they quote (an event message, a log line, a name)
+  as `\x1b` and `\r`. They went to the terminal as they were, where they recolour or overwrite the report.
+- An unknown `--output` is refused before the cluster is read, not after.
+
+### Fixed
+- **Redaction** (`record --redact`, `mcp --redact`). These were left as they were and are replaced now:
+  - a credential a script or a connection string assigns (`export DB_PASSWORD=...`, `Password=...;`), and a
+    credential flag's quoted value inside a script;
+  - a credential in a URL's query (`?access_token=`, `&sig=`), `Authorization: Basic ...` and `curl -u user:pass`;
+  - the value of a variable whose last word is `pwd` (`MYSQL_PWD`);
+  - the context and the user named in the errors of what could not be read;
+  - annotations people write under `kubernetes.io`: an ingress controller's, a cloud load balancer's and
+    external-dns's settings, and `kubernetes.io/description`. They hold ARNs with account numbers and host names.
+- Evidence commands quote a name a shell would read otherwise. A RoleBinding may be named `x; touch /tmp/y`, and
+  the command to paste ran the second half. The commands a rule writes by hand are not all quoted yet.
+- A snapshot whose custom resources hold quantities as bare numbers (Kueue's `nominalQuota: 9`, `cpu: 1` in a
+  KEDA ScaledJob's template) failed to decode, and the run with it.
+- A read stopped while the logs were read (Ctrl-C, the time limit) is an error. It was a report without the logs,
+  and exit 0.
+- A cpu quantity prints as `9m`, not `9.000000000000002m`.
+- MCP: `notifications/cancelled` sent with an id was answered with neither a result nor an error.
+- The collector cuts a long log line or error between characters, not inside one.
+- KD447 no longer panics on a Liquibase lock line that names no holder; one such line ended the diagnosis. Neither
+  does a variable with an empty name in a snapshot file.
+- KD140 counts what the scheduler counts: a native sidecar's request is added to the pod's, and a request on the
+  pod itself (`spec.resources`) is the one used.
+- KD120: a native sidecar that fails its readiness probe is reported. The pod had no finding.
+- KD112 names the startup probe when it, not the liveness probe, killed the container.
+- KD347 and KD349 know EKS Pod Identity: a pod with an association was told its ServiceAccount names no IAM role.
+- KD499 covers `idleReplicaCount: 0`, which takes a workload to zero under any minimum.
+- KD126 writes a Role name and a `--resource` kubectl takes for a subresource (`deployments.apps/scale`).
+- KD412 says when the limit reached is the role's or the database's own `CONNECTION LIMIT`, not `max_connections`.
+- KD465 reads a Requires-Python range by its floor: for `>=3.11,<4.0` the fix said to pin `python:3.11,<4.0-slim`,
+  and a Python refused for being too new was called too old. A release with a patch part (3.13.1) is compared by
+  its major and minor; it counted as 3.0.
+- KD333: Go's older sentence "has expired or is not yet valid" is not read as "not valid yet, check the clocks".
+- KD384 takes an IPv6 address outside the cluster for an address, not for a bare Service name.
+- Fewer false findings:
+  - KD166 on an ExternalName Service without ports, and KD271 on a Service that lists a port once per protocol;
+  - KD123 in kube-system, where a podSelector does pick the DNS pods;
+  - KD122 against an init container that had ended, and KD210 for a memory limit of 0, which is no limit;
+  - KD102 for a missing image whose tag reads like a status code (`web:1.403.0`), which is KD101;
+  - KD404 with a log line's level taken for a variable ("ERROR is not set");
+  - KD460 for `US/Pacific` and the other old zone names, which are in the database (KD459);
+  - KD188 from a skip before the running Job started, KD170 for a Job that has since run, and KD133 from an old
+    FailedMount event on a pod whose init container fails;
+  - KD437 answering Ollama's refusal with the model a vLLM pod beside it serves.
+
 ## [0.28.0] - 2026-12-22
 
 ### Added

@@ -12,6 +12,7 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"unicode/utf8"
 
 	"github.com/sunilmehta-si/kube-diagnose/internal/kube"
 	"github.com/sunilmehta-si/kube-diagnose/internal/snapshot"
@@ -221,6 +222,11 @@ func Collect(ctx context.Context, r Runner, o Options) (*snapshot.Snapshot, erro
 		return nil, err
 	}
 	logs(ctx, r, s, o.LogLines, o.MaxLogs)
+	// A read stopped while the logs were read (Ctrl-C, or the time limit) lacks them without a gap that says so:
+	// it is no snapshot, as one stopped during the lists above is none.
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
 	return s, nil
 }
 
@@ -669,9 +675,7 @@ func logs(ctx context.Context, r Runner, s *snapshot.Snapshot, lines, max int) {
 			l := &snapshot.Log{Pod: w.pod.Ref(), Container: w.container, Previous: previous, Lines: []string{}}
 			for _, line := range strings.Split(strings.TrimRight(string(b), "\n"), "\n") {
 				line = ansi.ReplaceAllString(strings.TrimRight(line, "\r"), "")
-				if len(line) > 400 {
-					line = line[:400] + "…"
-				}
+				line = cut(line, 400)
 				if line != "" {
 					l.Lines = append(l.Lines, line)
 				}
@@ -706,8 +710,16 @@ func firstLine(s string) string {
 	if i := strings.IndexByte(s, '\n'); i >= 0 {
 		s = s[:i]
 	}
-	if len(s) > 300 {
-		s = s[:300] + "…"
+	return cut(s, 300)
+}
+
+// cut keeps the first n bytes of s, less the start of a character that would be left in half, and marks the cut.
+func cut(s string, n int) string {
+	if len(s) <= n {
+		return s
 	}
-	return s
+	for n > 0 && !utf8.RuneStart(s[n]) {
+		n--
+	}
+	return s[:n] + "…"
 }

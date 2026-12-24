@@ -23,13 +23,8 @@ var (
 // create its sandbox: the network namespace and pause container every pod starts in. The container statuses say
 // only ContainerCreating; the reason is in FailedCreatePodSandBox events.
 func sandboxProblem(ix *index, p kube.Pod) *problem {
-	if p.Status.Phase != "Pending" || p.Spec.NodeName == "" {
-		return nil
-	}
-	for _, cs := range append(append([]kube.ContainerStatus{}, p.Status.InitContainerStatuses...), p.Status.ContainerStatuses...) {
-		if cs.State.Running != nil || cs.State.Terminated != nil || cs.RestartCount > 0 {
-			return nil // a container has started, so the sandbox exists
-		}
+	if p.Status.Phase != "Pending" || p.Spec.NodeName == "" || anyContainerStarted(p) {
+		return nil // a container has started, so the sandbox exists
 	}
 	evs := ix.eventsFor(p.Ref(), "FailedCreatePodSandBox")
 	if len(evs) == 0 {

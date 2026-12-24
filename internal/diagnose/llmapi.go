@@ -121,7 +121,8 @@ func modelNotServed(ix *index, p kube.Pod, cs kube.ContainerStatus, lines []stri
 		fix = fmt.Sprintf("Pull %s into the Ollama server before the app asks for it (ollama pull %s, from a postStart hook, an init step, or a volume that keeps its models), or ask for a model it has (ollama list).", asked, asked)
 	}
 	for _, q := range ix.s.Pods {
-		if q.Metadata.Namespace != p.Metadata.Namespace || q.Metadata.UID == p.Metadata.UID && q.Metadata.Name == p.Metadata.Name {
+		// Ollama's own words came from Ollama: what a vLLM pod beside it serves is not what the app was refused.
+		if m[2] != "" || q.Metadata.Namespace != p.Metadata.Namespace || q.Metadata.UID == p.Metadata.UID && q.Metadata.Name == p.Metadata.Name {
 			continue
 		}
 		for _, c := range q.Spec.Containers {

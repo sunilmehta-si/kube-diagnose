@@ -1,9 +1,11 @@
 package snapshot
 
 import (
+	"bytes"
 	"crypto/hmac"
 	"crypto/rand"
 	"crypto/sha256"
+	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
@@ -12,6 +14,7 @@ import (
 	"slices"
 	"sort"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/sunilmehta-si/kube-diagnose/internal/kube"
 )
@@ -187,8 +190,27 @@ func imageRepository(image string) string {
 	return image
 }
 
+// What a gap's error names beside the objects: kubectl's command line with the --context it was given, and the user
+// the API server refused (an e-mail address, a cloud role, a ServiceAccount). Either may be cut short at the end.
+var (
+	reGapContext = regexp.MustCompile(`--context (\S+)`)
+	reGapUser    = regexp.MustCompile(`User "([^"]+)`)
+)
+
 // collect gathers every identifier the snapshot holds, longest pseudonymised first later.
 func (r *redactor) collect(s *Snapshot) {
+	// The context is dropped from its own field, and is named again in the command of every read that failed.
+	r.addName("context", s.Context)
+	for _, g := range s.Gaps {
+		for _, m := range reGapContext.FindAllStringSubmatch(g.Error, -1) {
+			r.addName("context", strings.TrimRight(m[1], ":…"))
+		}
+		for _, m := range reGapUser.FindAllStringSubmatch(g.Error, -1) {
+			if u := strings.TrimSuffix(m[1], "…"); u != "system:anonymous" {
+				r.addName("user", u)
+			}
+		}
+	}
 	for _, ns := range s.Namespaces {
 		r.addName("ns", ns)
 	}
@@ -930,17 +952,28 @@ var (
 	reSecretName = regexp.MustCompile(`(?i)pass(?:word|wd)?|secret|token|api[_-]?key|access[_-]?key|private[_-]?key|credential`)
 	reSecretFlag = regexp.MustCompile(`(?i)^(--?[a-z0-9._-]*(?:pass(?:word|wd)?|secret|token|api[_-]?key|access[_-]?key|private[_-]?key|credential)[a-z0-9._-]*=)(.+)$`)
 	reURLSecret  = regexp.MustCompile(`(://[^/\s:@]*:)([^/\s@]+)(@)`)
+	// A credential in a URL's query, ?token=... or &password=..., named as a variable would be, or by one of the
+	// short names a signed URL uses (key, sig). The kubelet quotes a probe's URL in its events, so this is read in
+	// any text.
+	reURLQuery    = regexp.MustCompile(`([?&])([A-Za-z0-9_.-]+)=([^&\s"'#<>]+)`)
+	reQueryKey    = regexp.MustCompile(`(?i)^(?:key|sig|signature)$`)
+	reCredentialP = regexp.MustCompile(`^credential-[0-9a-f]{8}$`)
 	// The same flag inside a longer line, a script under sh -c or an exec probe's command, with its value after = or
-	// a space; and a flag written alone, whose value is the next word of a command or args list.
-	reSecretFlagInLine = regexp.MustCompile(`(?i)(^|[\s"'])(--?[a-z0-9._-]*(?:pass(?:word|wd)?|secret|token|api[_-]?key|access[_-]?key|private[_-]?key|credential)[a-z0-9._-]*)(=|[ \t]+)([^\s"'$-][^\s"']*)`)
+	// a space, bare or in quotes; and a flag written alone, whose value is the next word of a command or args list.
+	reSecretFlagInLine = regexp.MustCompile(`(?i)(^|[\s"'])(--?[a-z0-9._-]*(?:pass(?:word|wd)?|secret|token|api[_-]?key|access[_-]?key|private[_-]?key|credential)[a-z0-9._-]*)(=|[ \t]+)("[^"]*"|'[^']*'|[^\s"'$-][^\s"']*)`)
 	reSecretFlagAlone  = regexp.MustCompile(`(?i)^--?[a-z0-9._-]*(?:pass(?:word|wd)?|secret|token|api[_-]?key|access[_-]?key|private[_-]?key|credential)[a-z0-9._-]*$`)
 	// A flag that names where a credential is (a file, a variable, a Secret), not the credential: its value stays.
 	reSecretFlagNamesPlace = regexp.MustCompile(`(?i)[._-](?:file|path|dir|name|ref|env|from)$`)
 	// A bearer token written into a command: curl -H "Authorization: Bearer eyJhbGciOi...".
 	reBearer = regexp.MustCompile(`(?i)\b(bearer\s+)([A-Za-z0-9._~+/-]+=*)`)
+	// Basic authentication written into a command: the header, whose word after Basic is user:password in base64
+	// (basicPair makes sure, so "Basic authentication required" stays), and curl's -u user:password.
+	reBasic    = regexp.MustCompile(`(?i)\b(basic\s+)([A-Za-z0-9+/]{4,}={0,2})`)
+	reCurlUser = regexp.MustCompile(`(\bcurl\b[^|;&\n]*?\s(?:-u|--user)(?:=|\s+)["']?[^\s:"'$]+:)([^\s"'$][^\s"']*)`)
 	// A variable or flag whose last word is key holds one: SIGNING_KEY, JWT_KEY, --encryption-key. A bare --key is
-	// usually a file (curl --key), and a value that is a path names where the key is, not the key.
-	reKeyName      = regexp.MustCompile(`(?i)[a-z0-9][._-]key$`)
+	// usually a file (curl --key), and a value that is a path names where the key is, not the key. A variable whose
+	// last word is pwd holds a password, as MYSQL_PWD does for MySQL's clients; PWD alone is the working directory.
+	reKeyName      = regexp.MustCompile(`(?i)[a-z0-9][._-](?:key|pwd)$`)
 	reKeyFlag      = regexp.MustCompile(`(?i)^(--?[a-z0-9][a-z0-9._-]*[._-]key=)(.+)$`)
 	reKeyFlagAlone = regexp.MustCompile(`(?i)^--?[a-z0-9][a-z0-9._-]*[._-]key$`)
 )
@@ -950,6 +983,18 @@ var (
 func namesKey(name, val string) bool {
 	return reKeyName.MatchString(name) && !strings.HasPrefix(val, "$") && !strings.HasPrefix(val, "/") &&
 		!strings.HasPrefix(val, "./") && !strings.HasPrefix(val, "~/")
+}
+
+// basicPair reports whether a word is base64 of user:password, as a basic-auth header carries it.
+func basicPair(word string) bool {
+	b, err := base64.StdEncoding.DecodeString(word)
+	if err != nil {
+		b, err = base64.RawStdEncoding.DecodeString(strings.TrimRight(word, "="))
+	}
+	if err != nil || !utf8.Valid(b) || !bytes.Contains(b, []byte(":")) {
+		return false
+	}
+	return !bytes.ContainsFunc(b, func(c rune) bool { return c < ' ' || c == 0x7f })
 }
 
 // credential replaces a literal credential with a pseudonym. A final newline is kept: a value that ends with one,
@@ -982,6 +1027,9 @@ func (r *redactor) env(v any) any {
 			out["value"] = r.credential(val)
 			list[i] = out
 			continue
+		}
+		if ok && isText {
+			m["value"] = r.assignments(val) // a connection string, or options, with a credential inside
 		}
 		list[i] = r.walk(e)
 	}
@@ -1023,15 +1071,52 @@ func (r *redactor) triggers(v any) any {
 	return list
 }
 
+// reAssignment is a variable given its value where a pod's spec holds scripts and settings: in a shell script
+// (export DB_PASSWORD=..., API_TOKEN=... ./run), as a word of a command (env PGPASSWORD=... psql), or in a
+// connection string (Server=db;Password=...;). The value is quoted, or runs to the next space or separator.
+var reAssignment = regexp.MustCompile("(^|[\\s;&|(\"'`])([A-Za-z_][A-Za-z0-9_]*)=(\"[^\"]*\"|'[^']*'|[^\\s\"'`;&|)]+)")
+
+// assignments redacts the values such variables are given in a command, an args item or a variable's value, when
+// the variable is named for a credential. As in env, a value that refers to a variable or a command's output
+// ($DB_PASSWORD, $(cat /run/token)) is none, and neither is the path a variable named ..._FILE holds.
+func (r *redactor) assignments(s string) string {
+	return reAssignment.ReplaceAllStringFunc(s, func(m string) string {
+		sub := reAssignment.FindStringSubmatch(m)
+		name, val, quote := sub[2], sub[3], ""
+		if val[0] == '"' || val[0] == '\'' {
+			quote, val = val[:1], val[1:len(val)-1]
+		}
+		if val == "" || strings.HasPrefix(val, "$") || reSecretFlagNamesPlace.MatchString(name) ||
+			!reSecretName.MatchString(name) && !namesKey(name, val) {
+			return m
+		}
+		return sub[1] + name + "=" + quote + r.pseudonym("credential", val) + quote
+	})
+}
+
 // words redacts a command or args list: a credential flag written alone (--password) has its value in the next word.
 func (r *redactor) words(v any) any {
 	list, ok := v.([]any)
 	if !ok {
 		return r.walk(v)
 	}
+	curl := false
 	for i := 0; i < len(list); i++ {
-		w, _ := list[i].(string)
+		w, isText := list[i].(string)
+		if isText {
+			list[i] = r.assignments(w)
+		}
 		list[i] = r.walk(list[i])
+		// curl's -u user:password as two words of the list; a password that refers to a variable is none.
+		curl = curl || w == "curl" || strings.HasSuffix(w, "/curl")
+		if curl && (w == "-u" || w == "--user") && i+1 < len(list) {
+			next, _ := list[i+1].(string)
+			if user, pass, ok := strings.Cut(next, ":"); ok && pass != "" && !strings.HasPrefix(pass, "$") {
+				list[i+1] = r.text(user) + ":" + r.credential(pass)
+				i++
+				continue
+			}
+		}
 		if i+1 < len(list) && reSecretFlagAlone.MatchString(w) && !reSecretFlagNamesPlace.MatchString(w) {
 			if next, ok := list[i+1].(string); ok && next != "" && !strings.HasPrefix(next, "-") && !strings.HasPrefix(next, "$") {
 				list[i+1] = r.credential(next)
@@ -1052,6 +1137,13 @@ func (r *redactor) text(s string) string {
 		sub := reURLSecret.FindStringSubmatch(m)
 		return sub[1] + r.pseudonym("credential", sub[2]) + sub[3]
 	})
+	s = reURLQuery.ReplaceAllStringFunc(s, func(m string) string {
+		sub := reURLQuery.FindStringSubmatch(m)
+		if !reSecretName.MatchString(sub[2]) && !reQueryKey.MatchString(sub[2]) || strings.HasPrefix(sub[3], "$") || reCredentialP.MatchString(sub[3]) {
+			return m
+		}
+		return sub[1] + sub[2] + "=" + r.pseudonym("credential", sub[3])
+	})
 	// A value that refers to a variable, $(DB_PASSWORD) or the shell's $DB_PASSWORD, is no credential, and the rules
 	// read such references (KD205, KD213), as they do in env.
 	if m := reSecretFlag.FindStringSubmatch(s); m != nil && !strings.HasPrefix(m[2], "$") {
@@ -1062,10 +1154,15 @@ func (r *redactor) text(s string) string {
 	}
 	s = reSecretFlagInLine.ReplaceAllStringFunc(s, func(m string) string {
 		sub := reSecretFlagInLine.FindStringSubmatch(m)
-		if reSecretFlagNamesPlace.MatchString(sub[2]) {
+		val, quote := sub[4], ""
+		if val[0] == '"' || val[0] == '\'' {
+			quote, val = val[:1], val[1:len(val)-1]
+		}
+		// In quotes as without them, an empty value and a reference to a variable are no credential.
+		if reSecretFlagNamesPlace.MatchString(sub[2]) || val == "" || strings.HasPrefix(val, "$") {
 			return m
 		}
-		return sub[1] + sub[2] + sub[3] + r.pseudonym("credential", sub[4])
+		return sub[1] + sub[2] + sub[3] + quote + r.pseudonym("credential", val) + quote
 	})
 	s = reBearer.ReplaceAllStringFunc(s, func(m string) string {
 		sub := reBearer.FindStringSubmatch(m)
@@ -1073,6 +1170,17 @@ func (r *redactor) text(s string) string {
 		if len(sub[2]) < 16 || !strings.ContainsAny(sub[2], "0123456789") {
 			return m
 		}
+		return sub[1] + r.pseudonym("credential", sub[2])
+	})
+	s = reBasic.ReplaceAllStringFunc(s, func(m string) string {
+		sub := reBasic.FindStringSubmatch(m)
+		if !basicPair(sub[2]) {
+			return m
+		}
+		return sub[1] + r.pseudonym("credential", sub[2])
+	})
+	s = reCurlUser.ReplaceAllStringFunc(s, func(m string) string {
+		sub := reCurlUser.FindStringSubmatch(m)
 		return sub[1] + r.pseudonym("credential", sub[2])
 	})
 	repos := make([]string, 0, len(r.images))
@@ -1211,10 +1319,15 @@ func (r *redactor) walk(v any) any {
 // rePlainValue is an annotation value that says nothing about anyone: a number, a boolean, a duration.
 var rePlainValue = regexp.MustCompile(`^(?:true|false|[0-9]+(?:\.[0-9]+)?[a-zA-Z%]{0,2})$`)
 
+// reSettingsDomain is a domain under kubernetes.io whose annotations Kubernetes does not write: they are the settings
+// people give an ingress controller, a cloud's load balancer or external-dns, and hold a certificate's ARN with the
+// account number, the host name to publish, the address of a sign-in service. No rule reads them.
+var reSettingsDomain = regexp.MustCompile(`(?:^|\.)(?:ingress|service\.beta|external-dns\.alpha)\.kubernetes\.io$`)
+
 // annotations redacts an object's annotations. People put anything in them: an owner's e-mail address, a ticket
 // link, a cloud role's ARN with the account number. Kubernetes' own (kubernetes.io, k8s.io) hold what its controllers
 // wrote, which the rules read, so their names are replaced like any text; the change-cause one is a command line
-// someone typed. Every other value becomes a pseudonym unless it is a bare number or boolean: a rule that reads
+// someone typed, the description is prose, and a controller's settings (reSettingsDomain) are people's too. Every other value becomes a pseudonym unless it is a bare number or boolean: a rule that reads
 // such an annotation needs to know that it is set, not what it says.
 func (r *redactor) annotations(v any) any {
 	m, ok := v.(map[string]any)
@@ -1225,7 +1338,8 @@ func (r *redactor) annotations(v any) any {
 	for k, val := range m {
 		s, isText := val.(string)
 		domain, _, _ := strings.Cut(k, "/")
-		own := (strings.HasSuffix(domain, "kubernetes.io") || strings.HasSuffix(domain, "k8s.io")) && k != "kubernetes.io/change-cause"
+		own := (strings.HasSuffix(domain, "kubernetes.io") || strings.HasSuffix(domain, "k8s.io")) && !reSettingsDomain.MatchString(domain) &&
+			k != "kubernetes.io/change-cause" && k != "kubernetes.io/description"
 		switch {
 		case k == kube.LastApplied:
 			// a copy of the manifest: snapshots recorded before 0.20.0 still hold it

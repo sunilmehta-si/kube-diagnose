@@ -764,6 +764,19 @@ func TestKEDAHoldsAWorkloadAtZeroWhileSomethingCallsIt(t *testing.T) {
 	}
 }
 
+// idleReplicaCount: 0 takes the workload to zero while no trigger is active, whatever minReplicaCount says: KEDA
+// holds it there all the same, and the way out is another field.
+func TestKEDAHoldsAWorkloadAtItsIdleReplicaCount(t *testing.T) {
+	s := kedaAtZero()
+	zero, two := int32(0), int32(2)
+	s.ScaledObjects[0].Spec.MinReplicaCount, s.ScaledObjects[0].Spec.IdleReplicaCount = &two, &zero
+	f := only(t, Diagnose(s))
+	expect(t, f, "KD499", "ScaledObject shop/api", "KEDA holds Deployment api at zero replicas: ScaledObject api sets idleReplicaCount 0, which takes it to zero while no trigger is active (it scales between 2 and 5 while one is), and its metrics-api trigger is not active, so Service api has no pods and refuses the calls of Deployment client.")
+	if !strings.Contains(f.Fix, "remove idleReplicaCount from ScaledObject api") || strings.Contains(f.Fix, "set minReplicaCount to 1") {
+		t.Errorf("fix %q", f.Fix)
+	}
+}
+
 func TestScaledObjectPausedWithItsWorkloadAtZero(t *testing.T) {
 	s := kedaAtZero()
 	so := &s.ScaledObjects[0]

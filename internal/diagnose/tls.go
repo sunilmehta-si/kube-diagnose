@@ -2,6 +2,7 @@ package diagnose
 
 import (
 	"fmt"
+	"net"
 	"regexp"
 	"strconv"
 	"strings"
@@ -331,12 +332,17 @@ func certForAnotherName(ix *index, p kube.Pod, cs kube.ContainerStatus, f tlsFai
 }
 
 // certExpired is KD333: the server's certificate is past its last day, or not yet at its first. Go prints both
-// times; the others say only which.
+// times; the others say only which. Go before 1.16 says neither: its one sentence, "has expired or is not yet
+// valid", stands for both, and is not taken for the rarer of the two.
 func certExpired(p kube.Pod, cs kube.ContainerStatus, f tlsFailure, peer string, svc *kube.Service, said string, ev []Evidence) *problem {
 	m := f.match
-	early := m[2] == "before" || strings.Contains(f.line, "not yet valid") && m[2] != "after" || strings.Contains(f.line, "NOT_YET_VALID") || strings.Contains(f.line, "NotYetValid")
+	either := m[2] == "" && strings.HasPrefix(m[0], "x509: certificate has expired or is not yet valid")
+	early := !either && (m[2] == "before" || strings.Contains(f.line, "not yet valid") && m[2] != "after" || strings.Contains(f.line, "NOT_YET_VALID") || strings.Contains(f.line, "NotYetValid"))
 	what := "has expired"
-	if early {
+	switch {
+	case either:
+		what = "has expired or is not valid yet (the client does not say which)"
+	case early:
 		what = "is not valid yet"
 	}
 	cause := fmt.Sprintf("container %s exits because the TLS certificate of %s %s", cs.Name, peer, what)
@@ -347,7 +353,14 @@ func certExpired(p kube.Pod, cs kube.ContainerStatus, f tlsFailure, peer string,
 		cause += fmt.Sprintf(": its first day is %s, and the container's clock read %s", m[3], m[1])
 	}
 	fix := "Renew the server's certificate and restart the server so that it serves the new one; if cert-manager or another issuer renews it, see why the renewal did not happen (kubectl describe certificate) and whether the server reloads the Secret."
-	if early {
+	switch {
+	case either:
+		server := "<host>:<port>"
+		if f.host != "" && f.port != 0 {
+			server = net.JoinHostPort(f.host, strconv.Itoa(int(f.port)))
+		}
+		fix += fmt.Sprintf(" Its dates say which it is (openssl s_client -connect %s </dev/null | openssl x509 -noout -dates, from a pod): when the first day is ahead of the clock, check the clocks instead.", server)
+	case early:
 		fix = "Check the clocks: a certificate issued a moment ago is not valid yet on a node whose clock runs behind the issuer's. If the first day is far ahead, the certificate was issued with the wrong dates."
 	}
 	if svc != nil {

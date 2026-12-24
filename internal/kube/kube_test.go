@@ -2,6 +2,7 @@ package kube
 
 import (
 	"encoding/json"
+	"strconv"
 	"testing"
 	"time"
 )
@@ -36,6 +37,39 @@ func TestFormatQuantity(t *testing.T) {
 	for _, c := range cases {
 		if got := FormatQuantity(c.res, c.v); got != c.want {
 			t.Errorf("FormatQuantity(%s, %v) = %s; want %s", c.res, c.v, got, c.want)
+		}
+	}
+}
+
+// TestFormatQuantityOfAParsedOrSummedCPU: 9m is read as 9 thousandths, which no float holds exactly, and a pod's
+// request is the sum of its containers'; neither may print the noise of the arithmetic.
+func TestFormatQuantityOfAParsedOrSummedCPU(t *testing.T) {
+	sum := func(qs ...string) (v float64) {
+		for _, q := range qs {
+			f, err := ParseQuantity(q)
+			if err != nil {
+				t.Fatal(err)
+			}
+			v += f
+		}
+		return v
+	}
+	cases := []struct {
+		v    float64
+		want string
+	}{
+		{sum("9m"), "9m"}, {sum("13m"), "13m"}, {sum("100m", "200m"), "300m"}, {sum("1100m", "2200m"), "3.3"},
+		{sum("250u"), "0.25m"}, {sum("700m", "300m"), "1"}, {sum("1500m"), "1.5"},
+	}
+	for _, c := range cases {
+		if got := FormatQuantity("cpu", c.v); got != c.want {
+			t.Errorf("FormatQuantity(cpu, %v) = %s; want %s", c.v, got, c.want)
+		}
+	}
+	for m := 1; m < 4000; m++ {
+		q := strconv.Itoa(m) + "m"
+		if got := FormatQuantity("cpu", sum(q)); len(got) > 5 {
+			t.Fatalf("FormatQuantity(cpu, %s) = %s", q, got)
 		}
 	}
 }
@@ -197,5 +231,46 @@ func TestMetadataLeavesOutLastAppliedConfiguration(t *testing.T) {
 	var q Pod
 	if err := json.Unmarshal([]byte(`{"metadata":{"name":"web","annotations":{"kubectl.kubernetes.io/last-applied-configuration":"{}"}}}`), &q); err != nil || q.Metadata.Annotations != nil {
 		t.Errorf("%v %+v", err, q.Metadata.Annotations)
+	}
+}
+
+// TestQuantitiesACustomResourceHoldsAsNumbers: the API server rewrites a built-in object's quantities as strings,
+// but keeps a custom resource as it was written, and Kueue's and KEDA's own examples write cpu: 9 and cpu: 1.
+func TestQuantitiesACustomResourceHoldsAsNumbers(t *testing.T) {
+	var cq ClusterQueue
+	err := json.Unmarshal([]byte(`{"metadata":{"name":"team"},"spec":{"resourceGroups":[{"coveredResources":["cpu","memory"],
+		"flavors":[{"name":"default","resources":[{"name":"cpu","nominalQuota":9,"borrowingLimit":2},
+		{"name":"memory","nominalQuota":"36Gi"},{"name":"pods"}]}]}]}}`), &cq)
+	if err != nil {
+		t.Fatalf("a ClusterQueue with nominalQuota: 9 was refused: %v", err)
+	}
+	rs := cq.Spec.ResourceGroups[0].Flavors[0].Resources
+	if cq.Spec.ResourceGroups[0].Flavors[0].Name != "default" || len(rs) != 3 || rs[0].Name != "cpu" || rs[0].NominalQuota != "9" ||
+		rs[0].BorrowingLimit == nil || *rs[0].BorrowingLimit != "2" || rs[1].NominalQuota != "36Gi" || rs[1].BorrowingLimit != nil || rs[2].NominalQuota != "" {
+		t.Errorf("quotas %+v", rs)
+	}
+	var sj ScaledJob
+	err = json.Unmarshal([]byte(`{"spec":{"jobTargetRef":{"template":{"spec":{"containers":[{"name":"worker",
+		"resources":{"requests":{"cpu":0.5,"memory":"1Gi"},"limits":{"cpu":1}}}]}}}}}`), &sj)
+	if err != nil {
+		t.Fatalf("a ScaledJob whose container asks for cpu: 1 was refused: %v", err)
+	}
+	res := sj.Spec.JobTargetRef.Template.Spec.Containers[0].Resources
+	if res.Requests["cpu"] != "0.5" || res.Requests["memory"] != "1Gi" || res.Limits["cpu"] != "1" || len(res.Limits) != 1 {
+		t.Errorf("resources %+v", res)
+	}
+	// What is read is written to a snapshot as strings, and read from it again.
+	b, _ := json.Marshal(cq)
+	var again ClusterQueue
+	if err := json.Unmarshal(b, &again); err != nil || again.Spec.ResourceGroups[0].Flavors[0].Resources[0].NominalQuota != "9" {
+		t.Errorf("snapshot round trip: %v %s", err, b)
+	}
+	// Anything else in a quantity's place is still refused.
+	if err := json.Unmarshal([]byte(`{"requests":{"cpu":true}}`), &res); err == nil {
+		t.Error("cpu: true was read as a quantity")
+	}
+	var none Resources
+	if err := json.Unmarshal([]byte(`{}`), &none); err != nil || none.Requests != nil || none.Limits != nil {
+		t.Errorf("empty resources: %v %+v", err, none)
 	}
 }

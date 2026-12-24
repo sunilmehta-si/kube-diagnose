@@ -244,6 +244,26 @@ func TestAppNeedsAVariableTheContainerDoesNotSet(t *testing.T) {
 	}
 }
 
+func TestLogLevelIsNotAVariableTheAppNeeds(t *testing.T) {
+	// A line's level, in capitals before a message that starts "missing" or "required", is not a variable's name.
+	for _, line := range []string{
+		"ERROR missing configuration file /etc/app/config.yaml",
+		"2026-11-13T10:00:00Z ERROR required flag --listen was not given",
+		"FATAL undefined method `connect' for nil:NilClass",
+		"WARN empty reply from upstream",
+	} {
+		s := limitApp(line)
+		if f := only(t, Diagnose(s)); f.Rule == "KD404" {
+			t.Errorf("%q: %s", line, f.Cause)
+		}
+	}
+	// The variable a line names after its level is still read.
+	s := limitApp("ERROR missing settings; DATABASE_URL is not set")
+	expect(t, only(t, Diagnose(s)), "KD404", "Deployment shop/web", "DATABASE_URL is not set, and nothing sets it")
+	s = limitApp("FATAL required environment variable API_TOKEN is missing")
+	expect(t, only(t, Diagnose(s)), "KD404", "Deployment shop/web", "API_TOKEN is not set, and nothing sets it")
+}
+
 func TestNonRootServerCannotBindALowPort(t *testing.T) {
 	for _, tc := range []struct{ line string }{
 		{"2026/12/04 10:00:00 listen tcp :80: bind: permission denied"},
