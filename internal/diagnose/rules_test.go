@@ -7953,3 +7953,13 @@ func TestProbeRefusedForItsHostHeaderNamesTheFramework(t *testing.T) {
 	s.Logs = nil
 	expect(t, only(t, Diagnose(s)), "KD120", "ReplicaSet shop/web-rs", "needs credentials")
 }
+
+// wordIn with no name to look for finds nothing. It read one byte past the end of a line that is one character
+// long: the API server refuses a variable without a name, but a snapshot file may hold one.
+func TestWordInWithNoNameFindsNothing(t *testing.T) {
+	for _, line := range []string{"", "x", "a b"} {
+		if wordIn(line, "") {
+			t.Errorf("wordIn(%q, \"\") = true", line)
+		}
+	}
+}
