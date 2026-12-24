@@ -324,6 +324,37 @@ func TestReadinessProbeFailing(t *testing.T) {
 	}
 }
 
+func TestSidecarFailsItsReadinessProbe(t *testing.T) {
+	// A sidecar (an init container with restartPolicy Always) that is not ready keeps the pod not ready, as a
+	// container would: its readiness probe is read the same way.
+	s := snap()
+	deployment(s, "web", 1, 0)
+	p := pod("web-rs-a", "web")
+	p.Spec.InitContainers = []kube.Container{{Name: "proxy", Image: "registry.example.com/mesh/proxy:2", RestartPolicy: "Always",
+		ReadinessProbe: &kube.Probe{HTTPGet: &kube.HTTPGetAction{Path: "/ready", Port: port(15021)}}}}
+	started := true
+	p.Status.InitContainerStatuses = []kube.ContainerStatus{{Name: "proxy", Started: &started, State: kube.ContainerState{Running: &kube.ContainerStateRunning{StartedAt: t0.Add(-time.Hour)}}}}
+	p.Status.Conditions[1].Status = "False" // the app's own container is ready; the pod is not
+	s.Pods = []kube.Pod{p}
+	e := event("Pod", "web-rs-a", "Unhealthy", "Readiness probe failed: HTTP probe failed with statuscode: 503", 0)
+	e.InvolvedObject.FieldPath = "spec.initContainers{proxy}"
+	s.Events = []kube.Event{e}
+	f := only(t, Diagnose(s))
+	expect(t, f, "KD120", "Deployment shop/web", "container proxy runs but fails its readiness probe (GET /ready on port 15021)", "the app answers 503")
+	if !strings.Contains(f.Evidence[1].Command, "initContainerStatuses") {
+		t.Errorf("a sidecar's state is among the init containers': %s", f.Evidence[1].Command)
+	}
+
+	// An init container that runs to its end has no readiness to fail.
+	s.Pods[0].Spec.InitContainers[0].RestartPolicy = ""
+	s.Pods[0].Status.Phase = "Pending"
+	for _, f := range Diagnose(s).Findings {
+		if f.Rule == "KD120" {
+			t.Errorf("an init container: %s", f.Cause)
+		}
+	}
+}
+
 func TestMissingConfigMapForEnv(t *testing.T) {
 	s := snap()
 	p := pod("web", "")

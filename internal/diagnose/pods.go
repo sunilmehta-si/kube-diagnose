@@ -99,6 +99,15 @@ func podProblem(ix *index, p kube.Pod) *problem {
 			return pr
 		}
 	}
+	// A sidecar (an init container with restartPolicy Always) has a readiness of its own, and the pod is not ready
+	// until it is.
+	for _, cs := range p.Status.InitContainerStatuses {
+		if p.IsSidecar(cs.Name) {
+			if pr := probeProblem(ix, p, cs); pr != nil {
+				return pr
+			}
+		}
+	}
 	for _, cs := range p.Status.ContainerStatuses {
 		if pr := probeProblem(ix, p, cs); pr != nil {
 			return pr
