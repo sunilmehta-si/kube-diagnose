@@ -44,6 +44,19 @@ func TestNetworkPolicyBlocksTheConnectionToAnAddressOutsideTheCluster(t *testing
 	s.Logs[0].Lines = []string{`Post "https://hooks.example.com/notify": dial tcp 203.0.113.7:443: i/o timeout`}
 	expect(t, only(t, Diagnose(s)), "KD384", "Deployment shop/web", "203.0.113.7 port 443")
 
+	// An IPv6 address has no dot in it, and is an address all the same, not a bare name of the cluster's.
+	s.Logs[0].Lines = []string{`Post "https://hooks.example.com/notify": dial tcp [2001:db8::7]:443: i/o timeout`}
+	f = only(t, Diagnose(s))
+	expect(t, f, "KD384", "Deployment shop/web", "2001:db8::7 port 443")
+	if !strings.Contains(f.Fix, "ipBlock for 2001:db8::7/128 on port 443") {
+		t.Errorf("fix %q", f.Fix)
+	}
+	s.NetworkPolicies[0].Spec.Egress = append(s.NetworkPolicies[0].Spec.Egress, kube.NetworkPolicyRule{To: []kube.NetworkPolicyPeer{{IPBlock: &kube.IPBlock{CIDR: "2001:db8::/32"}}}})
+	if f := only(t, Diagnose(s)); f.Rule == "KD384" {
+		t.Errorf("blamed a policy whose ipBlock holds the IPv6 address: %s", f.Cause)
+	}
+	s.NetworkPolicies[0].Spec.Egress = s.NetworkPolicies[0].Spec.Egress[:1]
+
 	// A name the log does not resolve, with an ipBlock rule present, might be allowed: nothing is claimed.
 	s.NetworkPolicies[0].Spec.Egress = append(s.NetworkPolicies[0].Spec.Egress, kube.NetworkPolicyRule{To: []kube.NetworkPolicyPeer{{IPBlock: &kube.IPBlock{CIDR: "52.0.0.0/8"}}}})
 	s.Logs[0].Lines = []string{"curl: (28) Failed to connect to api.stripe.com port 443 after 10001 ms: Timeout was reached"}
