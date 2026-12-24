@@ -10,6 +10,9 @@
 #   HOLMES_MODEL=<litellm model> hack/faults.sh   # also HolmesGPT; needs that provider's API key in the environment
 #   KEEP_CLUSTER=1 hack/faults.sh           # leave the cluster up afterwards (kind delete cluster --name kd-faults)
 #   FAULTS_ONLY=crashloop,oom hack/faults.sh  # only these scenarios (a partial run: not one to commit as results)
+#   FAULTS_ONLY='healthy*' hack/faults.sh      # only the healthy controls
+#
+# It fails when kube-diagnose reports anything on a healthy control, or when a control was not healthy itself.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 while IFS='=' read -r key value; do
@@ -159,8 +162,11 @@ gpt_args=()
 only_args=()
 [ -n "${FAULTS_ONLY:-}" ] && only_args=(--only "$FAULTS_ONLY")
 go run ./cmd/faultsuite run --kubeconfig "$work/kubeconfig" --out "$work" ${only_args[@]+"${only_args[@]}"} ${gpt_args[@]+"${gpt_args[@]}"} ${holmes_args[@]+"${holmes_args[@]}"}
-go run ./cmd/faultsuite score --results "$work/results" --markdown "$work/results.md" --json "$work/results.json"
+scored=0
+go run ./cmd/faultsuite score --results "$work/results" --markdown "$work/results.md" --json "$work/results.json" \
+  --snapshots "$work/snapshots" --require-clean ${only_args[@]+"${only_args[@]}"} || scored=$?
 
 if [ -z "${KEEP_CLUSTER:-}" ]; then
   "$kind" delete cluster --name kd-faults
 fi
+exit "$scored"
