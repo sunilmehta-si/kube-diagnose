@@ -112,6 +112,32 @@ func TestCrashLoopCaughtWhileRunning(t *testing.T) {
 	}
 }
 
+func TestCrashesLongPastAreNotACrashLoop(t *testing.T) {
+	// It failed three times while its database came up, and has run since: Running 1/1, 3 restarts (6h ago). The
+	// kubelet itself forgets a container's back-off once it has run for ten minutes.
+	s := snap()
+	p := pod("web", "")
+	p.Status.ContainerStatuses[0].RestartCount = 3
+	p.Status.ContainerStatuses[0].State.Running.StartedAt = t0.Add(-6 * time.Hour)
+	p.Status.ContainerStatuses[0].LastTerminationState = kube.ContainerState{Terminated: &kube.ContainerStateTerminated{ExitCode: 1, Reason: "Error",
+		StartedAt: t0.Add(-6*time.Hour - 3*time.Minute), FinishedAt: t0.Add(-6*time.Hour - 2*time.Minute)}}
+	s.Pods = []kube.Pod{p}
+	s.Logs = []snapshot.Log{{Pod: p.Ref(), Container: "web", Previous: true, Lines: []string{"error: connect to db:5432: connection refused"}}}
+	if r := Diagnose(s); len(r.Findings) != 0 {
+		t.Errorf("a container that has run for six hours: %+v", r.Findings)
+	}
+
+	// Restarted again a minute ago: it is caught between two crashes.
+	s.Pods[0].Status.ContainerStatuses[0].State.Running.StartedAt = t0.Add(-time.Minute)
+	expect(t, only(t, Diagnose(s)), "KD110", "Pod shop/web", "connection refused")
+
+	// One that fails every half hour has run for twelve minutes: it has not outlived its last run yet.
+	s.Pods[0].Status.ContainerStatuses[0].State.Running.StartedAt = t0.Add(-12 * time.Minute)
+	s.Pods[0].Status.ContainerStatuses[0].LastTerminationState.Terminated.StartedAt = t0.Add(-43 * time.Minute)
+	s.Pods[0].Status.ContainerStatuses[0].LastTerminationState.Terminated.FinishedAt = t0.Add(-13 * time.Minute)
+	expect(t, only(t, Diagnose(s)), "KD110", "Pod shop/web", "connection refused")
+}
+
 func TestNodeProblemsInANamespaceScanOnlyWhenTheyRunItsPods(t *testing.T) {
 	s := snap()
 	s.Nodes = append(s.Nodes, node("node-2", "8", "32Gi"))

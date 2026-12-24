@@ -483,11 +483,30 @@ func containerProblem(ix *index, p kube.Pod, cs kube.ContainerStatus) *problem {
 		}
 		// Caught in the moment between two crashes: the container runs, but it has exited non-zero and been
 		// restarted again and again.
-		if cs.RestartCount >= 2 && (lt.ExitCode != 0 || lt.Reason == "Completed") {
+		if cs.RestartCount >= 2 && (lt.ExitCode != 0 || lt.Reason == "Completed") && !ranPastItsCrash(ix, cs) {
 			return crash(ix, p, cs)
 		}
 	}
 	return nil
+}
+
+// backOffForgotten is how long a container runs before the kubelet resets its crash back-off, and so stops treating
+// it as one that keeps crashing.
+const backOffForgotten = 10 * time.Minute
+
+// ranPastItsCrash reports whether a running container that was restarted has since got past whatever stopped it (a
+// dependency that was not up yet, a node that restarted): it has run for longer than backOffForgotten, and for longer
+// than the run that failed, so its restarts are history. One that fails every half hour is still on its way there.
+func ranPastItsCrash(ix *index, cs kube.ContainerStatus) bool {
+	started := cs.State.Running.StartedAt
+	if started.IsZero() {
+		return false
+	}
+	ran := ix.s.CollectedAt.Sub(started)
+	if lt := cs.LastTerminationState.Terminated; lt != nil && !lt.StartedAt.IsZero() && ran <= lt.FinishedAt.Sub(lt.StartedAt) {
+		return false
+	}
+	return ran >= backOffForgotten
 }
 
 func newProblem(p kube.Pod, container, rule, title string, sev Severity, cause, key, fix string, ev ...Evidence) *problem {
