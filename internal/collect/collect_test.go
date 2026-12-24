@@ -883,3 +883,31 @@ func TestCollectReadsTheMonitorsThatLookInFromOutside(t *testing.T) {
 		t.Error("README should say that monitors of other namespaces are read, when, and what is kept")
 	}
 }
+
+// cutOff is a read that is stopped, by Ctrl-C or the collector's own time limit, once it has reached the logs:
+// kubectl is killed, as exec.CommandContext does.
+type cutOff struct {
+	*fake
+	stop context.CancelFunc
+}
+
+func (c *cutOff) Run(ctx context.Context, args ...string) ([]byte, error) {
+	if args[0] == "logs" {
+		c.stop()
+		return nil, errors.New("signal: killed")
+	}
+	return c.fake.Run(ctx, args...)
+}
+
+// TestCollectCutOffWhileReadingLogsIsNoSnapshot: a read stopped during the lists is an error, and so is one stopped
+// during the logs. It used to come back as a snapshot without the logs and without a gap that says so, and the
+// crash it was asked about was diagnosed from the exit code alone.
+func TestCollectCutOffWhileReadingLogsIsNoSnapshot(t *testing.T) {
+	ctx, stop := context.WithCancel(context.Background())
+	defer stop()
+	f := &cutOff{fake: &fake{answers: map[string]string{"get pods": pods}}, stop: stop}
+	s, err := Collect(ctx, f, Options{Namespace: "shop"})
+	if !errors.Is(err, context.Canceled) || s != nil {
+		t.Fatalf("Collect = %v, snapshot %v; want the read's cancellation as its error and no snapshot", err, s != nil)
+	}
+}

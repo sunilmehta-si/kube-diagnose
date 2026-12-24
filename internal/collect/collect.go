@@ -221,6 +221,11 @@ func Collect(ctx context.Context, r Runner, o Options) (*snapshot.Snapshot, erro
 		return nil, err
 	}
 	logs(ctx, r, s, o.LogLines, o.MaxLogs)
+	// A read stopped while the logs were read (Ctrl-C, or the time limit) lacks them without a gap that says so:
+	// it is no snapshot, as one stopped during the lists above is none.
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
 	return s, nil
 }
 
