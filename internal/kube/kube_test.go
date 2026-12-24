@@ -233,3 +233,44 @@ func TestMetadataLeavesOutLastAppliedConfiguration(t *testing.T) {
 		t.Errorf("%v %+v", err, q.Metadata.Annotations)
 	}
 }
+
+// TestQuantitiesACustomResourceHoldsAsNumbers: the API server rewrites a built-in object's quantities as strings,
+// but keeps a custom resource as it was written, and Kueue's and KEDA's own examples write cpu: 9 and cpu: 1.
+func TestQuantitiesACustomResourceHoldsAsNumbers(t *testing.T) {
+	var cq ClusterQueue
+	err := json.Unmarshal([]byte(`{"metadata":{"name":"team"},"spec":{"resourceGroups":[{"coveredResources":["cpu","memory"],
+		"flavors":[{"name":"default","resources":[{"name":"cpu","nominalQuota":9,"borrowingLimit":2},
+		{"name":"memory","nominalQuota":"36Gi"},{"name":"pods"}]}]}]}}`), &cq)
+	if err != nil {
+		t.Fatalf("a ClusterQueue with nominalQuota: 9 was refused: %v", err)
+	}
+	rs := cq.Spec.ResourceGroups[0].Flavors[0].Resources
+	if cq.Spec.ResourceGroups[0].Flavors[0].Name != "default" || len(rs) != 3 || rs[0].Name != "cpu" || rs[0].NominalQuota != "9" ||
+		rs[0].BorrowingLimit == nil || *rs[0].BorrowingLimit != "2" || rs[1].NominalQuota != "36Gi" || rs[1].BorrowingLimit != nil || rs[2].NominalQuota != "" {
+		t.Errorf("quotas %+v", rs)
+	}
+	var sj ScaledJob
+	err = json.Unmarshal([]byte(`{"spec":{"jobTargetRef":{"template":{"spec":{"containers":[{"name":"worker",
+		"resources":{"requests":{"cpu":0.5,"memory":"1Gi"},"limits":{"cpu":1}}}]}}}}}`), &sj)
+	if err != nil {
+		t.Fatalf("a ScaledJob whose container asks for cpu: 1 was refused: %v", err)
+	}
+	res := sj.Spec.JobTargetRef.Template.Spec.Containers[0].Resources
+	if res.Requests["cpu"] != "0.5" || res.Requests["memory"] != "1Gi" || res.Limits["cpu"] != "1" || len(res.Limits) != 1 {
+		t.Errorf("resources %+v", res)
+	}
+	// What is read is written to a snapshot as strings, and read from it again.
+	b, _ := json.Marshal(cq)
+	var again ClusterQueue
+	if err := json.Unmarshal(b, &again); err != nil || again.Spec.ResourceGroups[0].Flavors[0].Resources[0].NominalQuota != "9" {
+		t.Errorf("snapshot round trip: %v %s", err, b)
+	}
+	// Anything else in a quantity's place is still refused.
+	if err := json.Unmarshal([]byte(`{"requests":{"cpu":true}}`), &res); err == nil {
+		t.Error("cpu: true was read as a quantity")
+	}
+	var none Resources
+	if err := json.Unmarshal([]byte(`{}`), &none); err != nil || none.Requests != nil || none.Limits != nil {
+		t.Errorf("empty resources: %v %+v", err, none)
+	}
+}
