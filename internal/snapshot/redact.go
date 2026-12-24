@@ -1319,10 +1319,15 @@ func (r *redactor) walk(v any) any {
 // rePlainValue is an annotation value that says nothing about anyone: a number, a boolean, a duration.
 var rePlainValue = regexp.MustCompile(`^(?:true|false|[0-9]+(?:\.[0-9]+)?[a-zA-Z%]{0,2})$`)
 
+// reSettingsDomain is a domain under kubernetes.io whose annotations Kubernetes does not write: they are the settings
+// people give an ingress controller, a cloud's load balancer or external-dns, and hold a certificate's ARN with the
+// account number, the host name to publish, the address of a sign-in service. No rule reads them.
+var reSettingsDomain = regexp.MustCompile(`(?:^|\.)(?:ingress|service\.beta|external-dns\.alpha)\.kubernetes\.io$`)
+
 // annotations redacts an object's annotations. People put anything in them: an owner's e-mail address, a ticket
 // link, a cloud role's ARN with the account number. Kubernetes' own (kubernetes.io, k8s.io) hold what its controllers
 // wrote, which the rules read, so their names are replaced like any text; the change-cause one is a command line
-// someone typed. Every other value becomes a pseudonym unless it is a bare number or boolean: a rule that reads
+// someone typed, the description is prose, and a controller's settings (reSettingsDomain) are people's too. Every other value becomes a pseudonym unless it is a bare number or boolean: a rule that reads
 // such an annotation needs to know that it is set, not what it says.
 func (r *redactor) annotations(v any) any {
 	m, ok := v.(map[string]any)
@@ -1333,7 +1338,8 @@ func (r *redactor) annotations(v any) any {
 	for k, val := range m {
 		s, isText := val.(string)
 		domain, _, _ := strings.Cut(k, "/")
-		own := (strings.HasSuffix(domain, "kubernetes.io") || strings.HasSuffix(domain, "k8s.io")) && k != "kubernetes.io/change-cause"
+		own := (strings.HasSuffix(domain, "kubernetes.io") || strings.HasSuffix(domain, "k8s.io")) && !reSettingsDomain.MatchString(domain) &&
+			k != "kubernetes.io/change-cause" && k != "kubernetes.io/description"
 		switch {
 		case k == kube.LastApplied:
 			// a copy of the manifest: snapshots recorded before 0.20.0 still hold it

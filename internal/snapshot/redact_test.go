@@ -1200,3 +1200,42 @@ func TestRedactReplacesAVariableNamedPwd(t *testing.T) {
 		t.Errorf("env %+v", c.Env)
 	}
 }
+
+// TestRedactReplacesWhatPeopleWriteUnderKubernetesDomains: the load balancer, ingress and DNS controllers read their
+// settings from annotations under kubernetes.io, and those are written by people: a certificate's ARN with the
+// account number, the host name to publish, the address of a sign-in service.
+func TestRedactReplacesWhatPeopleWriteUnderKubernetesDomains(t *testing.T) {
+	var svc kube.Service
+	svc.Metadata = kube.ObjectMeta{Name: "web", Namespace: "shop", Annotations: map[string]string{
+		"external-dns.alpha.kubernetes.io/hostname":               "shop.acme.example",
+		"service.beta.kubernetes.io/aws-load-balancer-ssl-cert":   "arn:aws:acm:eu-west-1:123456789012:certificate/0f3b",
+		"service.beta.kubernetes.io/aws-load-balancer-internal":   "true",
+		"service.beta.kubernetes.io/azure-load-balancer-internal": "true",
+	}}
+	var ing kube.Ingress
+	ing.Metadata = kube.ObjectMeta{Name: "web", Namespace: "shop", Annotations: map[string]string{
+		"alb.ingress.kubernetes.io/certificate-arn": "arn:aws:acm:eu-west-1:123456789012:certificate/77aa",
+		"nginx.ingress.kubernetes.io/auth-url":      "https://sso.corp.example/oauth2/auth",
+		"kubernetes.io/description":                 "Shop front end, owned by jane.doe@acme.example",
+		"kubernetes.io/ingress.class":               "edge",
+	}}
+	s := &Snapshot{SchemaVersion: SchemaVersion, Namespaces: []string{"shop"}, Services: []kube.Service{svc}, Ingresses: []kube.Ingress{ing},
+		IngressClasses: []kube.IngressClass{{Metadata: kube.ObjectMeta{Name: "edge"}}}}
+	red, err := redactWithKey(s, []byte("k"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, _ := json.Marshal(red)
+	for _, leak := range []string{"acme.example", "123456789012", "0f3b", "77aa", "corp.example", "jane.doe", "Shop front end"} {
+		if strings.Contains(string(b), leak) {
+			t.Errorf("redacted snapshot still contains %q: %s", leak, b)
+		}
+	}
+	sa, ia := red.Services[0].Metadata.Annotations, red.Ingresses[0].Metadata.Annotations
+	// The keys stay, and so do a plain value and what the rules read: the class an Ingress asks for by annotation
+	// is still the IngressClass's name.
+	if len(sa) != 4 || len(ia) != 4 || sa["service.beta.kubernetes.io/aws-load-balancer-internal"] != "true" ||
+		ia["kubernetes.io/ingress.class"] != red.IngressClasses[0].Metadata.Name {
+		t.Errorf("annotations %v %v in %s", sa, ia, b)
+	}
+}
