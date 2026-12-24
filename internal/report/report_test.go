@@ -166,3 +166,50 @@ func TestMarkdownQuotesLogTextAsWritten(t *testing.T) {
 		}
 	}
 }
+
+// TestReportsShowControlCharactersInsteadOfSendingThem: an event message, a log line or a name read from a shared
+// snapshot can hold terminal escape sequences: colour that bleeds into the rest of the report, a sequence that sets
+// the window title or the clipboard, a carriage return that writes over the start of the line.
+func TestReportsShowControlCharactersInsteadOfSendingThem(t *testing.T) {
+	r := sample()
+	f := &r.Findings[0]
+	f.Cause = "probe says \x1b[31mFAILED\x1b[0m and clears \x1b[2J"
+	f.Evidence[1].Detail = "starting\n\x1b]0;owned\x07tab\there\nreal error\rall is well\x7f\u009b31m"
+	f.Evidence[1].Object.Name = "web\x1b[1m"
+	f.Fix = "Fix\x00 it."
+	r.Gaps[0].Error = "forbidden\x1b[5m"
+	ours := strings.NewReplacer("\x1b[1m", "", "\x1b[2m", "", "\x1b[0m", "", "\x1b[31;1m", "", "\x1b[33;1m", "", "\x1b[36m", "")
+	for name, write := range map[string]func(*bytes.Buffer) error{
+		"text":     func(b *bytes.Buffer) error { return Text(b, r, Style{}) },
+		"colour":   func(b *bytes.Buffer) error { return Text(b, r, Style{Color: true}) },
+		"markdown": func(b *bytes.Buffer) error { return Markdown(b, r) },
+	} {
+		var b bytes.Buffer
+		if err := write(&b); err != nil {
+			t.Fatal(err)
+		}
+		out := b.String()
+		if name == "colour" {
+			out = ours.Replace(out) // the report's own colours
+		}
+		for _, c := range out {
+			if c != '\n' && c != '\t' && (c < ' ' || c >= 0x7f && c < 0xa0) {
+				t.Errorf("%s report sends control character %q: %q", name, c, out)
+				break
+			}
+		}
+		// They are shown as written, and the text around them stays, a tab too. (Markdown escapes the backslash and
+		// the brackets where the text is prose.)
+		plain := strings.NewReplacer(`\\`, `\`, `\[`, "[", `\]`, "]").Replace(out)
+		for _, want := range []string{`\x1b[31mFAILED\x1b[0m`, `\x1b]0;owned\x07tab` + "\there", `real error\rall is well\x7f\u009b31m`, `forbidden\x1b[5m`, `web\x1b[1m`} {
+			if !strings.Contains(out, want) && !strings.Contains(plain, want) {
+				t.Errorf("%s report lacks %q: %q", name, want, out)
+			}
+		}
+	}
+	// JSON escapes them itself, and holds the text as it was.
+	var b bytes.Buffer
+	if err := JSON(&b, r); err != nil || strings.ContainsAny(b.String(), "\x1b\x07\r") || !strings.Contains(b.String(), `\u001b[31mFAILED`) {
+		t.Errorf("json: %v %q", err, b.String())
+	}
+}
