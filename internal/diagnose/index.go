@@ -2,6 +2,7 @@ package diagnose
 
 import (
 	"fmt"
+	"regexp"
 	"slices"
 	"sort"
 	"strings"
@@ -162,15 +163,28 @@ func isInit(p kube.Pod, name string) bool {
 
 func shq(s string) string { return "'" + strings.ReplaceAll(s, "'", `'\''`) + "'" }
 
+// shellPlain is a word a shell reads as written: what the API server lets most objects be named, and a field selector.
+var shellPlain = regexp.MustCompile(`^[A-Za-z0-9_.:/@%+=,-]+$`)
+
+// word is s as one word of a command: itself, or in quotes when a shell would read it otherwise. The API server
+// checks the name of a Role, a RoleBinding or their cluster-wide kinds as a path segment only, so one may hold spaces,
+// a semicolon or a $(...), and a snapshot file may hold any name at all.
+func word(s string) string {
+	if s == "" || shellPlain.MatchString(s) {
+		return s
+	}
+	return shq(s)
+}
+
 func nsFlag(ns string) string {
 	if ns == "" {
 		return ""
 	}
-	return " -n " + ns
+	return " -n " + word(ns)
 }
 
 func cmdEvents(r kube.Ref) string {
-	return fmt.Sprintf("kubectl get events%s --field-selector involvedObject.kind=%s,involvedObject.name=%s", nsFlag(r.Namespace), r.Kind, r.Name)
+	return fmt.Sprintf("kubectl get events%s --field-selector %s", nsFlag(r.Namespace), word("involvedObject.kind="+r.Kind+",involvedObject.name="+r.Name))
 }
 
 func cmdContainerState(p kube.Pod, container, field string) string {
@@ -178,12 +192,12 @@ func cmdContainerState(p kube.Pod, container, field string) string {
 	if isInit(p, container) {
 		list = "initContainerStatuses"
 	}
-	return fmt.Sprintf("kubectl get pod %s -n %s -o jsonpath=%s", p.Metadata.Name, p.Metadata.Namespace,
+	return fmt.Sprintf("kubectl get pod %s%s -o jsonpath=%s", word(p.Metadata.Name), nsFlag(p.Metadata.Namespace),
 		shq(fmt.Sprintf(`{.status.%s[?(@.name=="%s")].%s}`, list, container, field)))
 }
 
 func cmdLogs(p kube.Pod, container string, previous bool) string {
-	c := fmt.Sprintf("kubectl logs %s -n %s -c %s --tail=20", p.Metadata.Name, p.Metadata.Namespace, container)
+	c := fmt.Sprintf("kubectl logs %s%s -c %s --tail=20", word(p.Metadata.Name), nsFlag(p.Metadata.Namespace), word(container))
 	if previous {
 		c += " --previous"
 	}
@@ -191,7 +205,7 @@ func cmdLogs(p kube.Pod, container string, previous bool) string {
 }
 
 func cmdGet(kind, ns, name, jsonpath string) string {
-	c := fmt.Sprintf("kubectl get %s %s%s", strings.ToLower(kind), name, nsFlag(ns))
+	c := fmt.Sprintf("kubectl get %s %s%s", strings.ToLower(kind), word(name), nsFlag(ns))
 	if jsonpath != "" {
 		c += " -o jsonpath=" + shq(jsonpath)
 	}
