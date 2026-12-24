@@ -73,6 +73,29 @@ func TestRegistryAnswers403(t *testing.T) {
 	expect(t, only(t, Diagnose(s)), "KD102", "Pod shop/web", "refused to serve image ghcr.io/acme/missing:1.0.0 (it answered 403 forbidden)")
 }
 
+func TestImageTagThatLooksLikeAStatusCodeIsNotARefusal(t *testing.T) {
+	// A tag with 403 or 401 in it (a version, a build number) is not the registry's answer.
+	for _, image := range []string{"registry.example.com/shop/web:1.403.0", "registry.example.com/shop/web:401", "registry.example.com/forbidden-planet/web:2"} {
+		s := snap()
+		p := pod("web", "")
+		p.Spec.Containers[0].Image = image
+		waiting(&p, "ImagePullBackOff", `Back-off pulling image "`+image+`"`)
+		s.Pods = []kube.Pod{p}
+		s.Events = []kube.Event{event("Pod", "web", "Failed", `Failed to pull image "`+image+`": rpc error: code = NotFound desc = failed to pull and unpack image "`+image+`": failed to resolve reference "`+image+`": `+image+`: not found`, time.Minute)}
+		expect(t, only(t, Diagnose(s)), "KD101", "Pod shop/web", image+" does not exist")
+
+		// The same answer read from the manifest's URL, which ends in the tag.
+		if tag := image[strings.LastIndex(image, ":")+1:]; tag != "2" {
+			s.Events[0].Message = `Failed to pull image "` + image + `": failed to resolve reference "` + image + `": unexpected status from HEAD request to https://registry.example.com/v2/shop/web/manifests/` + tag + `: 404 Not Found`
+			expect(t, only(t, Diagnose(s)), "KD101", "Pod shop/web", image+" does not exist")
+		}
+
+		// The registry does refuse it: its own words say so.
+		s.Events = []kube.Event{event("Pod", "web", "Failed", `Failed to pull image "`+image+`": failed to resolve reference "`+image+`": pull access denied, repository does not exist or may require authorization: server message: insufficient_scope: authorization failed`, time.Minute)}
+		expect(t, only(t, Diagnose(s)), "KD102", "Pod shop/web", "it answered pull access denied")
+	}
+}
+
 func TestCrashLoopCaughtWhileRunning(t *testing.T) {
 	s := snap()
 	p := pod("web", "")

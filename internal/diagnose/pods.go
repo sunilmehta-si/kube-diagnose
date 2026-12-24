@@ -601,13 +601,14 @@ func imagePull(ix *index, p kube.Pod, cs kube.ContainerStatus) *problem {
 			}
 		}
 		return newProblem(p, cs.Name, "KD103", "Registry cannot be reached", Critical, cause, "net|"+registry(image), fix, ev...)
-	case reDenied.MatchString(msg):
+	case reDenied.MatchString(pullSaid(msg, image)):
 		if pr := pullSecretProblem(ix, p, cs, image, ev); pr != nil {
 			return pr
 		}
-		cause := fmt.Sprintf("the registry refused to serve image %s (%s)", image, deniedReason(msg))
-		if strings.Contains(strings.ToLower(msg), "does not exist") {
-			cause = fmt.Sprintf("image %s does not exist, or it is private and the pod has no credentials for it (%s)", image, deniedReason(msg))
+		said := pullSaid(msg, image)
+		cause := fmt.Sprintf("the registry refused to serve image %s (%s)", image, deniedReason(said))
+		if strings.Contains(strings.ToLower(said), "does not exist") {
+			cause = fmt.Sprintf("image %s does not exist, or it is private and the pod has no credentials for it (%s)", image, deniedReason(said))
 		}
 		fix := "Check the repository name; if it is private, create a docker-registry Secret and list it in imagePullSecrets."
 		if len(p.Spec.ImagePullSecrets) > 0 {
@@ -622,6 +623,16 @@ func imagePull(ix *index, p kube.Pod, cs kube.ContainerStatus) *problem {
 	return newProblem(p, cs.Name, "KD100", "Image cannot be pulled", Critical,
 		fmt.Sprintf("image %s cannot be pulled", image), "pull|"+image,
 		"Read the pull error in the evidence; the node's container runtime reported it.", ev...)
+}
+
+// pullSaid is a pull error without the image's own name in it, so that a tag or repository that reads like a
+// registry's answer (web:1.403.0, a build numbered 401) is not taken for one. The tag goes from the manifest's URL too.
+func pullSaid(msg, image string) string {
+	msg = strings.ReplaceAll(msg, image, "")
+	if i := strings.LastIndex(image, ":"); i > strings.LastIndex(image, "/") {
+		msg = strings.ReplaceAll(msg, "/manifests/"+image[i+1:], "/manifests/")
+	}
+	return msg
 }
 
 // pullSecretProblem finds an imagePullSecrets entry that names a Secret that does not exist, the usual reason a
