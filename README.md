@@ -3,7 +3,8 @@
 [![ci](https://github.com/sunilmehta-si/kube-diagnose/actions/workflows/ci.yml/badge.svg)](https://github.com/sunilmehta-si/kube-diagnose/actions/workflows/ci.yml) [![faults](https://github.com/sunilmehta-si/kube-diagnose/actions/workflows/faults.yml/badge.svg)](https://github.com/sunilmehta-si/kube-diagnose/actions/workflows/faults.yml)
 
 **381/381 faults diagnosed · 25/25 healthy namespaces clean (0 false alarms)** in the last recorded run of the [fault suite](#the-fault-suite), on a
-real cluster.
+real cluster. Three full runs that day named 379 to 381 of the faults, and every one left all 25 healthy namespaces
+clean; [what differed](#the-fault-suite) is written down there.
 
 **Why is this Kubernetes workload broken?** kube-diagnose reads a namespace and answers with the root cause, the
 object to change, the evidence the answer rests on, and for each piece of evidence the read-only `kubectl` command
@@ -804,6 +805,14 @@ In this run two CronJob scenarios were named second, behind a vaguer finding (KD
 after the schedule started a new run, and Kubernetes deleted an older failed pod after it was listed and before its log
 was read. Such a run now joins the finding that explains it, and the recordings of both, replayed through the current
 code, are named first.
+
+The score moves a little from run to run, because a cluster does not fail the same way twice. The three full runs of 24
+December named 380, 381 (the one committed) and 379. The 380 is the KEDA scenario above. The two misses of the
+[third](https://github.com/sunilmehta-si/kube-diagnose/actions/runs/51554817920) were kube-diagnose's. In
+redis-snapshot-fails the kubelet was replacing the crashed container and answered that its log file does not exist, and
+that sentence was quoted as the app's; it is now recognised, and the log read again a moment later. In
+mongo-replica-set-unreachable-members the driver said MongoNetworkError where it had said MongoServerSelectionError, and
+the answer was a missing Service (KD121), not the replica set's member list (KD438).
 
 k8sgpt reports what each of its analyzers sees: the symptom where kube-diagnose names the cause behind it. For the crash
 it said only that the last termination reason is Error (earlier runs added exit code 1), not that the log says

@@ -57,6 +57,11 @@
 - A CronJob's failed run whose pod was deleted before its log was read joins the finding of the runs that left one, or
   KD297 when failedJobsHistoryLimit is 0. It had a vaguer finding of its own (KD110), listed ahead of the exact one,
   when a diagnosis was made as the schedule turned over.
+- The kubelet's "failed to try resolving symlinks in path ... no such file or directory", which kubectl prints in place
+  of a log while a container is being replaced, is no longer read as the app's own. The log is read once more a moment
+  later. KD110 had quoted that sentence as the cause.
+- KD438 reads Node's `MongoNetworkError: getaddrinfo ENOTFOUND <member>` as it does MongoServerSelectionError. It was
+  answered with KD121, a missing Service named for the member's pod.
 - KD443 reads what MongoDB's drivers log in place of the server's "Transaction numbers are only allowed on a replica
   set member or mongos": "This MongoDB deployment does not support retryable writes". The fault suite's scenario for it
   had never run until its MongoDB started on the runner's kernel, and the rule knew the server's sentence only.
