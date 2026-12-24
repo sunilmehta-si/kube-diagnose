@@ -298,3 +298,19 @@ func TestModelServersReleaseDoesNotKnowTheArchitecture(t *testing.T) {
 	s.Logs[0].Lines = []string{"ValueError: The checkpoint you are trying to load has model type `gemma4` but Transformers does not recognize this architecture. This could be because of an issue with the checkpoint, or because your version of Transformers is out of date."}
 	expect(t, only(t, Diagnose(s)), "KD464", "Deployment shop/llm", "the Transformers library in the image does not know the model's architecture, gemma4")
 }
+
+// A release with a patch part is compared by its major and minor: 3.13.1 read its minor as "13.1", which is no
+// number, so it counted as 3.0 and was older than 3.9.
+func TestReleaseAtLeastReadsAReleaseWithAPatch(t *testing.T) {
+	for _, c := range []struct {
+		have, want string
+		ok         bool
+	}{
+		{"3.13.1", "3.9", true}, {"12.4.1", "12.4", true}, {"12.4.1", "12.6", false}, {"3.9", "3.13.1", false},
+		{"12.4", "12.1", true}, {"11.8", "12.1", false}, {"13", "12.9", true},
+	} {
+		if got := releaseAtLeast(c.have, c.want); got != c.ok {
+			t.Errorf("releaseAtLeast(%q, %q) = %v, want %v", c.have, c.want, got, c.ok)
+		}
+	}
+}
