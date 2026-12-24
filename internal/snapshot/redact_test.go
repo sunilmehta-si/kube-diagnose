@@ -913,6 +913,30 @@ func TestRedactKeepsTheNamesEveryClusterHas(t *testing.T) {
 	}
 }
 
+// TestRedactKeepsTheKeysOfKubernetesSecretTypes has a volume called tls, as pods that mount a certificate do. With it,
+// tls.crt became another key, and KD169 said of the redacted snapshot that the Secret has no certificate: the fault
+// suite's control healthy-ingress-tls found it.
+func TestRedactKeepsTheKeysOfKubernetesSecretTypes(t *testing.T) {
+	r := &redactor{key: []byte("k"), names: map[string]string{}, images: map[string]string{}, ips: map[string]string{}}
+	for _, n := range []string{"tls", "ca", "crt", "acme-tls", "acme", "ssh-privatekey"} {
+		r.addName("vol", n)
+	}
+	r.build()
+	for _, key := range []string{"tls.crt", "tls.key", "ca.crt", ".dockerconfigjson", ".dockercfg", "ssh-privatekey"} {
+		if got := r.text(key); got != key {
+			t.Errorf("key %s became %q", key, got)
+		}
+	}
+	if got := r.text("cp tls.crt tls.key /certs/ca.crt"); got != "cp tls.crt tls.key /certs/ca.crt" {
+		t.Errorf("keys side by side: %q", got)
+	}
+	for _, own := range []string{"acme-tls.crt", "/etc/acme/tls.crt", "tls"} {
+		if got := r.text(own); strings.Contains(got, "acme") || got == own {
+			t.Errorf("%s became %q", own, got)
+		}
+	}
+}
+
 func TestRedactKeepsExtendedResourceNamesWhole(t *testing.T) {
 	// A pod labelled vendor: nvidia makes "nvidia" a name to replace. The resource it asks for is nvidia.com/gpu, a
 	// key of its requests and of the node's allocatable, which are kept; the scheduler's message must go on naming
