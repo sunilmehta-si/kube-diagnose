@@ -950,8 +950,8 @@ var (
 	reSecretFlag = regexp.MustCompile(`(?i)^(--?[a-z0-9._-]*(?:pass(?:word|wd)?|secret|token|api[_-]?key|access[_-]?key|private[_-]?key|credential)[a-z0-9._-]*=)(.+)$`)
 	reURLSecret  = regexp.MustCompile(`(://[^/\s:@]*:)([^/\s@]+)(@)`)
 	// The same flag inside a longer line, a script under sh -c or an exec probe's command, with its value after = or
-	// a space; and a flag written alone, whose value is the next word of a command or args list.
-	reSecretFlagInLine = regexp.MustCompile(`(?i)(^|[\s"'])(--?[a-z0-9._-]*(?:pass(?:word|wd)?|secret|token|api[_-]?key|access[_-]?key|private[_-]?key|credential)[a-z0-9._-]*)(=|[ \t]+)([^\s"'$-][^\s"']*)`)
+	// a space, bare or in quotes; and a flag written alone, whose value is the next word of a command or args list.
+	reSecretFlagInLine = regexp.MustCompile(`(?i)(^|[\s"'])(--?[a-z0-9._-]*(?:pass(?:word|wd)?|secret|token|api[_-]?key|access[_-]?key|private[_-]?key|credential)[a-z0-9._-]*)(=|[ \t]+)("[^"]*"|'[^']*'|[^\s"'$-][^\s"']*)`)
 	reSecretFlagAlone  = regexp.MustCompile(`(?i)^--?[a-z0-9._-]*(?:pass(?:word|wd)?|secret|token|api[_-]?key|access[_-]?key|private[_-]?key|credential)[a-z0-9._-]*$`)
 	// A flag that names where a credential is (a file, a variable, a Secret), not the credential: its value stays.
 	reSecretFlagNamesPlace = regexp.MustCompile(`(?i)[._-](?:file|path|dir|name|ref|env|from)$`)
@@ -1110,10 +1110,15 @@ func (r *redactor) text(s string) string {
 	}
 	s = reSecretFlagInLine.ReplaceAllStringFunc(s, func(m string) string {
 		sub := reSecretFlagInLine.FindStringSubmatch(m)
-		if reSecretFlagNamesPlace.MatchString(sub[2]) {
+		val, quote := sub[4], ""
+		if val[0] == '"' || val[0] == '\'' {
+			quote, val = val[:1], val[1:len(val)-1]
+		}
+		// In quotes as without them, an empty value and a reference to a variable are no credential.
+		if reSecretFlagNamesPlace.MatchString(sub[2]) || val == "" || strings.HasPrefix(val, "$") {
 			return m
 		}
-		return sub[1] + sub[2] + sub[3] + r.pseudonym("credential", sub[4])
+		return sub[1] + sub[2] + sub[3] + quote + r.pseudonym("credential", val) + quote
 	})
 	s = reBearer.ReplaceAllStringFunc(s, func(m string) string {
 		sub := reBearer.FindStringSubmatch(m)

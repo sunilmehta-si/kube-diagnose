@@ -1075,3 +1075,21 @@ func TestRedactReplacesCredentialsAScriptAssigns(t *testing.T) {
 		t.Errorf("JAVA_OPTS %q", c.Env[2].Value)
 	}
 }
+
+// TestRedactReplacesAQuotedFlagValueInAScript: inside a script a flag's value is often quoted, after = or a space.
+func TestRedactReplacesAQuotedFlagValueInAScript(t *testing.T) {
+	var p kube.Pod
+	p.Metadata = kube.ObjectMeta{Name: "web-1", Namespace: "shop"}
+	p.Spec.Containers = []kube.Container{{Name: "web", Image: "nginx", Command: []string{"sh", "-c",
+		`mysql --password="pw-dq-1" --user "app" && sync --token 'tok sq 2' --api-key "$API_KEY" --secret '' --password-file "/run/pw" --port "8080"`}}}
+	s := &Snapshot{SchemaVersion: SchemaVersion, Namespaces: []string{"shop"}, Pods: []kube.Pod{p}}
+	red, err := redactWithKey(s, []byte("k"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := regexp.MustCompile(`credential-[0-9a-f]{8}`).ReplaceAllString(red.Pods[0].Spec.Containers[0].Command[2], "X")
+	// The quotes stay, and so does what is no credential: a reference to a variable, an empty value, a path.
+	if want := `mysql --password="X" --user "app" && sync --token 'X' --api-key "$API_KEY" --secret '' --password-file "/run/pw" --port "8080"`; got != want {
+		t.Errorf("script\n got %s\nwant %s", got, want)
+	}
+}
