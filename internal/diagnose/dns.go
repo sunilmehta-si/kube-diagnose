@@ -131,7 +131,10 @@ func dnsBlockedBy(ix *index, p kube.Pod) (np *kube.NetworkPolicy, local *kube.Ne
 				if peer.NamespaceSelector != nil || peer.IPBlock != nil {
 					return nil, nil, false
 				}
-				if local == nil && p.Metadata.Namespace != "kube-system" {
+				if p.Metadata.Namespace == "kube-system" {
+					return nil, nil, false // there the pods beside it are the DNS pods, which the selector may pick
+				}
+				if local == nil {
 					local = &ix.s.NetworkPolicies[i].Spec.Egress[r].To[j]
 					first = &ix.s.NetworkPolicies[i]
 				}

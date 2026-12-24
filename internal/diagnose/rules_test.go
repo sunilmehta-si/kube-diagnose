@@ -1669,6 +1669,37 @@ func TestNetworkPolicyBlocksDNS(t *testing.T) {
 	}
 }
 
+// In kube-system a podSelector alone does pick the DNS pods: a policy there that lets port 53 out to them allows
+// the lookups, and is not the one to blame for a name that does not resolve.
+func TestNetworkPolicyInKubeSystemAllowsDNSByPodSelector(t *testing.T) {
+	s := snap()
+	s.Namespaces = []string{"kube-system"}
+	deployment(s, "web", 1, 0)
+	for i := range s.Workloads {
+		s.Workloads[i].Metadata.Namespace = "kube-system"
+	}
+	p := pod("web-rs-a", "web")
+	p.Metadata.Namespace = "kube-system"
+	crashed(&p, 1, "Error", 3)
+	s.Pods = []kube.Pod{p}
+	s.Logs = []snapshot.Log{{Pod: p.Ref(), Container: "web", Previous: true, Lines: []string{"wget: bad address 'api.partner.example'"}}}
+	var np kube.NetworkPolicy
+	np.Metadata = kube.ObjectMeta{Name: "dns-only", Namespace: "kube-system"}
+	np.Spec.PodSelector = kube.LabelSelector{MatchLabels: map[string]string{"app": "web"}}
+	np.Spec.PolicyTypes = []string{"Egress"}
+	dns := kube.IntOrString{Int: 53}
+	np.Spec.Egress = []kube.NetworkPolicyRule{{To: []kube.NetworkPolicyPeer{{PodSelector: &kube.LabelSelector{MatchLabels: map[string]string{"k8s-app": "kube-dns"}}}},
+		Ports: []kube.NetworkPolicyPort{{Protocol: "UDP", Port: &dns}}}}
+	s.NetworkPolicies = []kube.NetworkPolicy{np}
+	if f := Diagnose(s).Findings[0]; f.Rule == "KD123" {
+		t.Errorf("the policy lets port 53 out to the DNS pods beside it: %s", f.Cause)
+	}
+
+	// Without that rule the policy does block the lookups, in kube-system as anywhere.
+	s.NetworkPolicies[0].Spec.Egress = nil
+	expect(t, Diagnose(s).Findings[0], "KD123", "Deployment kube-system/web", "allows nothing to port 53")
+}
+
 func TestCrashOnARefusedServiceWithNoPods(t *testing.T) {
 	s := snap()
 	deployment(s, "web", 1, 0)
