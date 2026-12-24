@@ -10,6 +10,7 @@ import (
 	"os"
 	"os/signal"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 
@@ -180,6 +181,10 @@ func scan(args []string, env Env) int {
 		fmt.Fprintf(env.Stderr, "kube-diagnose: --color must be auto, always or never, not %q\n", *color)
 		return 2
 	}
+	if !slices.Contains([]string{"text", "markdown", "md", "json"}, *output) {
+		fmt.Fprintf(env.Stderr, "kube-diagnose: --output must be text, markdown or json, not %q\n", *output)
+		return 2
+	}
 	ignored, err := ruleSet(strings.Split(*ignore, ","))
 	if err != nil {
 		fmt.Fprintf(env.Stderr, "kube-diagnose: --ignore: %v (kube-diagnose rules lists them)\n", err)
@@ -218,9 +223,6 @@ func scan(args []string, env Env) int {
 		err = report.Markdown(env.Stdout, r)
 	case "json":
 		err = report.JSON(env.Stdout, r)
-	default:
-		fmt.Fprintf(env.Stderr, "kube-diagnose: --output must be text, markdown or json, not %q\n", *output)
-		return 2
 	}
 	if err != nil {
 		fmt.Fprintf(env.Stderr, "kube-diagnose: %v\n", err)
