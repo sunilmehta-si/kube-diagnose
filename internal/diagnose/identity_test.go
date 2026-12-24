@@ -125,3 +125,23 @@ func TestAppActsAsTheNodesCloudIdentity(t *testing.T) {
 	f = only(t, Diagnose(s))
 	expect(t, f, "KD349", "Deployment shop/web", "Workload Identity is not in effect for this pod")
 }
+
+// EKS Pod Identity links a pod to a role by an association, with no annotation on the ServiceAccount: the pod then
+// carries AWS_CONTAINER_CREDENTIALS_FULL_URI, and is not a pod that "names no IAM role".
+func TestPodWithAnEKSPodIdentityAssociationIsLinked(t *testing.T) {
+	env := []kube.EnvVar{{Name: "AWS_CONTAINER_CREDENTIALS_FULL_URI", Value: "http://169.254.170.23/v1/credentials"},
+		{Name: "AWS_CONTAINER_AUTHORIZATION_TOKEN_FILE", Value: "/var/run/secrets/pods.eks.amazonaws.com/serviceaccount/eks-pod-identity-token"}}
+	s := cloudApp("botocore.exceptions.ClientError: An error occurred (AccessDenied) when calling the GetObject operation: User: arn:aws:sts::111122223333:assumed-role/eks-node-group-role/i-0abc123def4567890 is not authorized to perform: s3:GetObject on resource: arn:aws:s3:::shop-assets/logo.png")
+	s.Pods[0].Spec.Containers[0].Env = env
+	f := only(t, Diagnose(s))
+	expect(t, f, "KD349", "Deployment shop/web", "the caller AWS names is the node", "the pod has an EKS Pod Identity association (AWS_CONTAINER_CREDENTIALS_FULL_URI is set), so the app's SDK is not using it")
+	if strings.Contains(f.Cause, "names no IAM role") || strings.Contains(f.Fix, "annotate ServiceAccount") || !strings.Contains(f.Fix, "Do not add the permission to the node's role") {
+		t.Errorf("cause %q fix %q", f.Cause, f.Fix)
+	}
+	// No credentials at all: the pod is linked, so this is not the rule for a pod that is not.
+	s = cloudApp("botocore.exceptions.NoCredentialsError: Unable to locate credentials")
+	s.Pods[0].Spec.Containers[0].Env = env
+	if f := only(t, Diagnose(s)); f.Rule == "KD347" {
+		t.Errorf("a pod with a Pod Identity association: %s", f.Cause)
+	}
+}
