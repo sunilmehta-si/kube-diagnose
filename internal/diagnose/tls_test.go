@@ -152,6 +152,17 @@ func TestServersCertificateHasExpired(t *testing.T) {
 	}
 }
 
+// Go before 1.16, and what is built with it, prints the sentence without the two times: it then says "not yet
+// valid" of a certificate that has, nearly always, expired.
+func TestGoDoesNotSayWhetherTheCertificateExpired(t *testing.T) {
+	s := tlsSnapshot(`Get "https://db:8443/": x509: certificate has expired or is not yet valid`)
+	f := only(t, Diagnose(s))
+	expect(t, f, "KD333", "Deployment shop/web", "the TLS certificate of Service db (db:8443) has expired or is not valid yet (the client does not say which)")
+	if !strings.HasPrefix(f.Fix, "Renew the server's certificate") || !strings.Contains(f.Fix, "openssl s_client") || !strings.Contains(f.Fix, "the pods behind Service db") {
+		t.Errorf("fix %q", f.Fix)
+	}
+}
+
 func TestContainerSpeaksTLSToAPlainTextPort(t *testing.T) {
 	s := tlsSnapshot("calling https://db:8080/health",
 		"urllib.error.URLError: <urlopen error [SSL: WRONG_VERSION_NUMBER] wrong version number (_ssl.c:1082)>")
