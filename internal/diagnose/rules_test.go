@@ -3254,6 +3254,30 @@ func TestServicePortProtocolDiffersFromThePods(t *testing.T) {
 	}
 }
 
+// A Service that lists the port once per protocol already forwards the protocol the pods declare: the finding
+// would say that UDP never reaches them and to add the UDP port the Service has.
+func TestServiceListsThePortOncePerProtocol(t *testing.T) {
+	s := snap()
+	p := pod("dns-1", "dns")
+	p.Spec.Containers[0].Ports = []kube.ContainerPort{{Name: "dns", ContainerPort: 53, Protocol: "UDP"}}
+	s.Pods = []kube.Pod{p}
+	svc := service("dns", map[string]string{"app": "web"}, port(53))
+	svc.Spec.Ports[0].Port, svc.Spec.Ports[0].Name = 53, "dns-tcp"
+	udp := svc.Spec.Ports[0]
+	udp.Name, udp.Protocol = "dns", "UDP"
+	svc.Spec.Ports = append(svc.Spec.Ports, udp)
+	s.Services = []kube.Service{svc}
+	s.EndpointSlices = []kube.EndpointSlice{slice("dns", 1)}
+	if r := Diagnose(s); len(r.Findings) != 0 {
+		t.Errorf("53/TCP and 53/UDP on the Service, 53/UDP on the pods: %v", r.Findings)
+	}
+
+	// The same two Service ports in front of pods that declare the port as SCTP: neither port forwards that.
+	p.Spec.Containers[0].Ports[0].Protocol = "SCTP"
+	s.Pods = []kube.Pod{p}
+	expect(t, only(t, Diagnose(s)), "KD271", "Service shop/dns", "as SCTP only")
+}
+
 func TestIngressServesAHostItsTLSDoesNotCover(t *testing.T) {
 	s := snap()
 	defaultIngressClass(s)

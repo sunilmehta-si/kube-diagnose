@@ -570,6 +570,21 @@ func protocolMismatch(svc kube.Service, matching []kube.Pod) *Finding {
 		if len(have) == 0 || have[want] {
 			continue
 		}
+		// A Service that lists the port once per protocol (53/UDP and 53/TCP) forwards what the pods declare through
+		// the other entry: nothing of theirs goes unreached.
+		forwarded := map[string]bool{}
+		for _, o := range svc.Spec.Ports {
+			to := o.TargetPort.Int
+			if !o.TargetPort.IsName && to == 0 {
+				to = o.Port
+			}
+			if o.Port == sp.Port && o.TargetPort.IsName == sp.TargetPort.IsName && o.TargetPort.Str == sp.TargetPort.Str && to == target && have[proto(o.Protocol)] {
+				forwarded[proto(o.Protocol)] = true
+			}
+		}
+		if len(forwarded) == len(have) {
+			continue
+		}
 		other := sortedKeys(have)
 		ns, name := svc.Metadata.Namespace, svc.Metadata.Name
 		return &Finding{Rule: "KD271", Title: "Service port's protocol differs from the pods' port", Severity: Warning, Object: svc.Ref(),
