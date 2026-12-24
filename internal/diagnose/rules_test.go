@@ -1453,6 +1453,29 @@ func TestPortAlreadyInUse(t *testing.T) {
 	expect(t, f, "KD122", "Deployment shop/web", "port 8080 is already in use", "container web of the same pod also listens on 8080")
 }
 
+func TestPortInUseIsNotHeldByAnInitContainerThatHasEnded(t *testing.T) {
+	// The init container declares the app's port (it is the same image, run to migrate) and is long done: only a
+	// sidecar, which keeps running, can hold a port against the app.
+	s := snap()
+	deployment(s, "web", 1, 0)
+	p := pod("web-rs-a", "web")
+	p.Spec.InitContainers = []kube.Container{{Name: "migrate", Image: p.Spec.Containers[0].Image, Ports: []kube.ContainerPort{{ContainerPort: 8080}}}}
+	p.Status.InitContainerStatuses = []kube.ContainerStatus{{Name: "migrate", Ready: true, State: kube.ContainerState{Terminated: &kube.ContainerStateTerminated{ExitCode: 0, Reason: "Completed"}}}}
+	crashed(&p, 1, "Error", 3)
+	s.Pods = []kube.Pod{p}
+	s.Logs = []snapshot.Log{{Pod: p.Ref(), Container: "web", Previous: true, Lines: []string{"listen tcp :8080: bind: address already in use"}}}
+	f := only(t, Diagnose(s))
+	expect(t, f, "KD122", "Deployment shop/web", "the port it listens on is already in use")
+	if strings.Contains(f.Cause, "migrate") {
+		t.Errorf("an init container that has ended holds no port: %s", f.Cause)
+	}
+
+	// As a sidecar it runs beside the app, and does hold it.
+	s.Pods[0].Spec.InitContainers[0].RestartPolicy = "Always"
+	s.Pods[0].Status.InitContainerStatuses[0].State = kube.ContainerState{Running: &kube.ContainerStateRunning{StartedAt: t0}}
+	expect(t, only(t, Diagnose(s)), "KD122", "Deployment shop/web", "container migrate of the same pod also listens on 8080")
+}
+
 func TestServiceOfAWorkloadScaledToZero(t *testing.T) {
 	s := snap()
 	deployment(s, "web", 0, 0)

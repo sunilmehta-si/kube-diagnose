@@ -2062,7 +2062,10 @@ func portInUse(p kube.Pod, cs kube.ContainerStatus, lines []string, ev []Evidenc
 	fix := "Make the container listen on a free port; containers in one pod share its network, so each needs its own port."
 	key := "addrinuse"
 	for _, other := range append(append([]kube.Container{}, p.Spec.InitContainers...), p.Spec.Containers...) {
-		if other.Name == cs.Name {
+		// Only a container that runs at the same time holds a port: an init container has ended before the next
+		// one starts, unless it is a sidecar, and the app's containers start after every init container.
+		ordinaryInit := func(name string) bool { return isInit(p, name) && !p.IsSidecar(name) }
+		if other.Name == cs.Name || ordinaryInit(other.Name) || ordinaryInit(cs.Name) && !p.IsSidecar(other.Name) {
 			continue
 		}
 		for _, op := range other.Ports {
