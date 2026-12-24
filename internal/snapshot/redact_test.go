@@ -1177,3 +1177,26 @@ func TestRedactReplacesBasicAuthInACommand(t *testing.T) {
 		t.Errorf("event %q", red.Events[0].Message)
 	}
 }
+
+// TestRedactReplacesAVariableNamedPwd: MYSQL_PWD is the variable MySQL's clients read the password from.
+func TestRedactReplacesAVariableNamedPwd(t *testing.T) {
+	var p kube.Pod
+	p.Metadata = kube.ObjectMeta{Name: "db-1", Namespace: "shop"}
+	p.Spec.Containers = []kube.Container{{Name: "dump", Image: "mysql",
+		Command: []string{"sh", "-c", "DB_PWD=pw-script-2 mysqldump shop"},
+		Env: []kube.EnvVar{{Name: "MYSQL_PWD", Value: "pw-env-1"}, {Name: "PWD", Value: "/srv/app"}, {Name: "OLDPWD", Value: "/srv"},
+			{Name: "REDIS_PWD", Value: "$(REDIS_PASSWORD)"}}}}
+	s := &Snapshot{SchemaVersion: SchemaVersion, Namespaces: []string{"shop"}, Pods: []kube.Pod{p}}
+	red, err := redactWithKey(s, []byte("k"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	c := red.Pods[0].Spec.Containers[0]
+	if !strings.HasPrefix(c.Env[0].Value, "credential-") || !strings.HasPrefix(c.Command[2], "DB_PWD=credential-") {
+		t.Errorf("a password kept: env %q, script %q", c.Env[0].Value, c.Command[2])
+	}
+	// PWD is the working directory, and a reference to another variable is no password.
+	if c.Env[1].Value != "/srv/app" || c.Env[2].Value != "/srv" || c.Env[3].Value != "$(REDIS_PASSWORD)" {
+		t.Errorf("env %+v", c.Env)
+	}
+}

@@ -971,8 +971,9 @@ var (
 	reBasic    = regexp.MustCompile(`(?i)\b(basic\s+)([A-Za-z0-9+/]{4,}={0,2})`)
 	reCurlUser = regexp.MustCompile(`(\bcurl\b[^|;&\n]*?\s(?:-u|--user)(?:=|\s+)["']?[^\s:"'$]+:)([^\s"'$][^\s"']*)`)
 	// A variable or flag whose last word is key holds one: SIGNING_KEY, JWT_KEY, --encryption-key. A bare --key is
-	// usually a file (curl --key), and a value that is a path names where the key is, not the key.
-	reKeyName      = regexp.MustCompile(`(?i)[a-z0-9][._-]key$`)
+	// usually a file (curl --key), and a value that is a path names where the key is, not the key. A variable whose
+	// last word is pwd holds a password, as MYSQL_PWD does for MySQL's clients; PWD alone is the working directory.
+	reKeyName      = regexp.MustCompile(`(?i)[a-z0-9][._-](?:key|pwd)$`)
 	reKeyFlag      = regexp.MustCompile(`(?i)^(--?[a-z0-9][a-z0-9._-]*[._-]key=)(.+)$`)
 	reKeyFlagAlone = regexp.MustCompile(`(?i)^--?[a-z0-9][a-z0-9._-]*[._-]key$`)
 )
