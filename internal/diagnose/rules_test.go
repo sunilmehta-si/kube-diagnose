@@ -386,6 +386,33 @@ func TestUnschedulableCountsASidecarsRequestWithTheApps(t *testing.T) {
 	expect(t, only(t, Diagnose(s)), "KD140", "Pod shop/web", "requests 9 cpu, more than any node can offer")
 }
 
+func TestUnschedulableByThePodLevelRequest(t *testing.T) {
+	// A request on the pod itself (spec.resources) is what the scheduler counts, whatever its containers ask for.
+	s := snap()
+	p := pod("web", "")
+	p.Spec.NodeName = ""
+	p.Spec.Containers[0].Resources.Requests = map[string]string{"cpu": "1"}
+	p.Spec.Resources = &kube.Resources{Requests: map[string]string{"cpu": "12"}}
+	p.Status.Phase = "Pending"
+	p.Status.Conditions = []kube.Condition{{Type: "PodScheduled", Status: "False", Reason: "Unschedulable",
+		Message: "0/1 nodes are available: 1 Insufficient cpu. preemption: 0/1 nodes are available: 1 No preemption victims found for incoming pod."}}
+	p.Status.ContainerStatuses = nil
+	s.Pods = []kube.Pod{p}
+	f := only(t, Diagnose(s))
+	expect(t, f, "KD140", "Pod shop/web", "requests 12 cpu, more than any node can offer", "node-1, has 8 allocatable")
+	shown := false
+	for _, e := range f.Evidence {
+		shown = shown || e.What == "pod requests 12 cpu (spec.resources)" && strings.Contains(e.Command, "{.spec.resources.requests}")
+	}
+	if !shown {
+		t.Errorf("the evidence should show the pod's own request: %+v", f.Evidence)
+	}
+
+	// A pod-level request for another resource leaves cpu to the containers.
+	s.Pods[0].Spec.Resources = &kube.Resources{Requests: map[string]string{"memory": "1Gi"}}
+	expect(t, only(t, Diagnose(s)), "KD140", "Pod shop/web", "requests 1 cpu and no node has that much free")
+}
+
 func TestUnschedulableNodeSelector(t *testing.T) {
 	s := snap()
 	p := pod("web", "")

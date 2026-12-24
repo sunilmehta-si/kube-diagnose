@@ -318,10 +318,23 @@ func plural(n int, word string) string {
 	return fmt.Sprintf("%d %ss", n, word)
 }
 
+// podLevelRequest is the request the pod itself makes for a resource (spec.resources), which the scheduler counts in
+// place of what the containers ask for.
+func podLevelRequest(p kube.Pod, res string) (float64, bool) {
+	if p.Spec.Resources == nil {
+		return 0, false
+	}
+	q, err := kube.ParseQuantity(p.Spec.Resources.Requests[res])
+	return q, err == nil
+}
+
 // podRequest is what the scheduler counts: the sum over containers and sidecars (init containers with restartPolicy
 // Always, which run for the pod's life), or the largest init container with the sidecars started before it, if that
 // is more.
 func podRequest(p kube.Pod, res string) float64 {
+	if q, ok := podLevelRequest(p, res); ok {
+		return q
+	}
 	request := func(c kube.Container) float64 {
 		if q, err := kube.ParseQuantity(c.Resources.Requests[res]); err == nil {
 			return q
@@ -388,8 +401,11 @@ func insufficient(ix *index, p kube.Pod, res string, nodes int) (*problem, strin
 	cause := fmt.Sprintf("no node has enough free %s for the pod", res)
 	var ev []Evidence
 	if req > 0 {
-		ev = append(ev, Evidence{Object: p.Ref(), What: fmt.Sprintf("pod requests %s %s", kube.FormatQuantity(res, req), res),
-			Command: cmdGet("pod", p.Metadata.Namespace, p.Metadata.Name, "{.spec.containers[*].resources.requests}")})
+		what, path := fmt.Sprintf("pod requests %s %s", kube.FormatQuantity(res, req), res), "{.spec.containers[*].resources.requests}"
+		if _, ok := podLevelRequest(p, res); ok {
+			what, path = what+" (spec.resources)", "{.spec.resources.requests}"
+		}
+		ev = append(ev, Evidence{Object: p.Ref(), What: what, Command: cmdGet("pod", p.Metadata.Namespace, p.Metadata.Name, path)})
 	}
 	fix := fmt.Sprintf("Lower the pod's %s request to what it needs, free %s on a node, or add a node with more.", res, res)
 	if bestNode == "" && strings.Contains(res, "/") && ix.read("nodes") && len(ix.s.Nodes) > 0 {
