@@ -242,6 +242,11 @@ func (s *Server) initialize(params json.RawMessage) (any, error) {
 func (s *Server) reply(id json.RawMessage, result any, err *rpcError) {
 	resp := response{JSONRPC: "2.0", ID: id, Error: err}
 	if err == nil {
+		// A response has a result or an error: a method that returns nothing (notifications/cancelled, sent with an
+		// id) is answered with the empty result, not with neither.
+		if result == nil {
+			result = struct{}{}
+		}
 		resp.Result = result
 	}
 	s.write(resp)

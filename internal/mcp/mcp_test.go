@@ -94,3 +94,22 @@ func TestErrors(t *testing.T) {
 		t.Errorf("an unparseable message is answered with id null: %v", msgs[0])
 	}
 }
+
+// TestARequestIsAnsweredWithAResultOrAnError: a client that sends a notification's method with an id has made a
+// request of it, and a response without result and without error is not one a JSON-RPC client can read.
+func TestARequestIsAnsweredWithAResultOrAnError(t *testing.T) {
+	msgs := session(t, &Server{},
+		`{"jsonrpc":"2.0","id":5,"method":"notifications/cancelled","params":{"requestId":99}}`,
+		`{"jsonrpc":"2.0","id":6,"method":"notifications/initialized"}`,
+		`{"jsonrpc":"2.0","id":7,"method":"ping"}`)
+	if len(msgs) != 3 {
+		t.Fatalf("want 3 answers, got %v", msgs)
+	}
+	for i, m := range msgs {
+		_, result := m["result"]
+		_, failed := m["error"]
+		if m["id"] != float64(5+i) || result == failed {
+			t.Errorf("answer %d must have its id and exactly one of result and error: %v", i, m)
+		}
+	}
+}
