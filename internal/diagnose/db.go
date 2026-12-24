@@ -935,8 +935,10 @@ func migrationBlocked(ix *index, p kube.Pod, cs kube.ContainerStatus, lines []st
 	case m[1] != "" || m[3] != "":
 		key = "liquibaselock"
 		cause = fmt.Sprintf("container %s cannot migrate because Liquibase's changelog lock (table DATABASECHANGELOGLOCK) is held", cs.Name)
-		if m[1] != "" {
-			holder := strings.TrimSpace(m[1])
+		// A lock row whose LOCKEDBY is empty prints no holder between the words: there is no name to look for.
+		if holder := strings.TrimSpace(m[1]); m[1] != "" && holder == "" {
+			cause += fmt.Sprintf(" since %s, by a holder it does not name; a run killed while it held the lock (a deleted pod, a timeout) never releases it", strings.TrimSpace(m[2]))
+		} else if m[1] != "" {
 			cause += fmt.Sprintf(" by %s since %s", holder, strings.TrimSpace(m[2]))
 			name := strings.Fields(holder)[0]
 			alive := false

@@ -532,6 +532,14 @@ func TestMigrationIsBlockedByWhatAnEarlierRunLeft(t *testing.T) {
 	s.Logs[0].Lines = []string{"liquibase.exception.LockException: Could not acquire change log lock.  Currently locked by web-rs-old (10.244.0.12) since 12/6/26, 4:01 AM"}
 	expect(t, only(t, Diagnose(s)), "KD447", "Deployment shop/web", "by web-rs-old (10.244.0.12) since 12/6/26, 4:01 AM", "no running pod in namespace shop is web-rs-old")
 
+	// A lock row that names no holder (LOCKEDBY left empty by whoever set it by hand) is still a held lock.
+	s.Logs[0].Lines = []string{"liquibase.exception.LockException: Could not acquire change log lock.  Currently locked by   since 12/6/26, 4:01 AM"}
+	f = only(t, Diagnose(s))
+	expect(t, f, "KD447", "Deployment shop/web", "Liquibase's changelog lock (table DATABASECHANGELOGLOCK) is held since 12/6/26, 4:01 AM")
+	if strings.Contains(f.Cause, "no running pod") {
+		t.Errorf("a lock with no holder named: %s", f.Cause)
+	}
+
 	// The tools that mark a failed run and stop, in a crashing container.
 	c := limitApp("error: Dirty database version 3. Fix and force version.")
 	for _, tc := range []struct{ line, has, fix string }{
