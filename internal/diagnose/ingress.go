@@ -113,8 +113,12 @@ func ingressFindings(ix *index) []Finding {
 }
 
 // servicePortMatches reports whether an Ingress backend's port is one the Service exposes, and what it asks for and
-// what the Service has when it is not.
+// what the Service has when it is not. An ExternalName Service has no pods to forward to and needs no ports: a
+// controller that follows one connects to the name on the backend's port number, listed on the Service or not.
 func servicePortMatches(svc kube.Service, b *kube.IngressServiceBackend) (string, string, bool) {
+	if svc.Spec.Type == "ExternalName" && b.Port.Name == "" {
+		return "", "", true
+	}
 	var have []string
 	for _, sp := range svc.Spec.Ports {
 		if (b.Port.Name != "" && sp.Name == b.Port.Name) || (b.Port.Name == "" && sp.Port == b.Port.Number) {
@@ -129,6 +133,9 @@ func servicePortMatches(svc kube.Service, b *kube.IngressServiceBackend) (string
 	want := strconv.Itoa(int(b.Port.Number))
 	if b.Port.Name != "" {
 		want = strconv.Quote(b.Port.Name)
+	}
+	if len(have) == 0 {
+		return want, "no ports", false
 	}
 	return want, "ports " + strings.Join(have, ", "), false
 }

@@ -1325,6 +1325,20 @@ func TestIngressBackendPortMissing(t *testing.T) {
 	if r := Diagnose(s); len(r.Findings) != 0 {
 		t.Errorf("%+v", r.Findings)
 	}
+
+	// An ExternalName Service needs no ports, and usually has none: a controller that follows it connects to the
+	// name on the backend's port number. That is the Service KD165's own fix has the reader add.
+	var ext kube.Service
+	ext.Metadata = kube.ObjectMeta{Name: "billing", Namespace: "shop"}
+	ext.Spec.Type, ext.Spec.ExternalName = "ExternalName", "billing.payments.svc.cluster.local"
+	s.Services = append(s.Services, ext)
+	s.Ingresses = []kube.Ingress{ingress("shop", "billing", 8080, "")}
+	if r := Diagnose(s); len(r.Findings) != 0 {
+		t.Errorf("an ExternalName Service without ports: %+v", r.Findings)
+	}
+	// A port name has nothing to stand for there.
+	s.Ingresses = []kube.Ingress{ingress("shop", "billing", 0, "http")}
+	expect(t, only(t, Diagnose(s)), "KD166", "Ingress shop/shop", `port "http" of Service billing`, "which has no ports")
 }
 
 func TestIngressClassMissing(t *testing.T) {
