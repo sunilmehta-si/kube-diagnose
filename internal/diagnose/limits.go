@@ -113,7 +113,7 @@ func kernelRefused(ix *index, p kube.Pod, cs kube.ContainerStatus, lines []strin
 		cause += fmt.Sprintf("; nodes with a kernel past those: %s", strings.Join(newer, ", "))
 	}
 	cause += fmt.Sprintf("; the image is %s", c.Image)
-	fix := fmt.Sprintf("Run MongoDB 8.0.38, 8.3.16 or newer, which start on Linux 7.0.14 and newer and read the version an Ubuntu kernel is built from (uname calls every Ubuntu 7.0 kernel 7.0.0). On a kernel from %s to 7.0.13 no MongoDB 8 starts: upgrade the node's kernel, or keep the pod on nodes with a kernel before %s (a node label and nodeSelector).", first, first)
+	fix := fmt.Sprintf("Run MongoDB 8.0.38, 8.3.16 or newer, which start on Linux 7.0.14 and newer and read the version an Ubuntu kernel is built from (uname calls every Ubuntu 7.0 kernel 7.0.0). On a kernel from %s to 7.0.13 MongoDB 8 does not run: upgrade the node's kernel, or keep the pod on nodes with a kernel before %s (a node label and nodeSelector).", first, first)
 	if last != "" {
 		fix = fmt.Sprintf("Upgrade the node's kernel past %s, or keep the pod on nodes with a kernel before %s or after %s (a node label and nodeSelector). This MongoDB release already accepts every kernel it can run on.", last, first, last)
 	}
