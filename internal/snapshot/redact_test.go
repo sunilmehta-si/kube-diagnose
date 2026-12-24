@@ -1093,3 +1093,45 @@ func TestRedactReplacesAQuotedFlagValueInAScript(t *testing.T) {
 		t.Errorf("script\n got %s\nwant %s", got, want)
 	}
 }
+
+// TestRedactReplacesCredentialsInAURLsQuery: a token rides in a URL's query in a probe's path, in the kubelet's
+// event that quotes the probe's URL, and in the URLs a container is given.
+func TestRedactReplacesCredentialsInAURLsQuery(t *testing.T) {
+	var p kube.Pod
+	p.Metadata = kube.ObjectMeta{Name: "web-1", Namespace: "shop"}
+	p.Spec.Containers = []kube.Container{{Name: "web", Image: "nginx",
+		Args: []string{"--blob=https://acct.blob.example.net/c/f?sv=2024-11-04&sig=c2lnLTM%3D&sp=r", "--jdbc=jdbc:postgresql://db/shop?user=app&password=pw-jdbc-4"},
+		Env: []kube.EnvVar{{Name: "WEBHOOK_URL", Value: "https://hooks.example.com/in?channel=ops&access_token=tok-url-2"},
+			{Name: "MAPS_URL", Value: "https://maps.example.com/api?key=AIza-key-5&size=$(SIZE)&token=$(MAP_TOKEN)"}},
+		ReadinessProbe: &kube.Probe{HTTPGet: &kube.HTTPGetAction{Path: "/healthz?token=tok-probe-1&verbose=1", Port: kube.IntOrString{Int: 8080}}},
+	}}
+	var e kube.Event
+	e.InvolvedObject.Kind, e.InvolvedObject.Namespace, e.InvolvedObject.Name = "Pod", "shop", "web-1"
+	e.Reason, e.Message = "Unhealthy", `Readiness probe failed: Get "http://10.244.1.7:8080/healthz?token=tok-probe-1&verbose=1": context deadline exceeded`
+	s := &Snapshot{SchemaVersion: SchemaVersion, Namespaces: []string{"shop"}, Pods: []kube.Pod{p}, Events: []kube.Event{e}}
+	red, err := redactWithKey(s, []byte("k"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, _ := json.Marshal(red)
+	for _, leak := range []string{"tok-probe-1", "tok-url-2", "c2lnLTM", "pw-jdbc-4", "AIza-key-5"} {
+		if strings.Contains(string(b), leak) {
+			t.Errorf("redacted snapshot still contains %q: %s", leak, b)
+		}
+	}
+	c := red.Pods[0].Spec.Containers[0]
+	x := func(s string) string { return regexp.MustCompile(`credential-[0-9a-f]{8}`).ReplaceAllString(s, "X") }
+	// The rest of each URL stays, and so does a reference to a variable.
+	if got := c.ReadinessProbe.HTTPGet.Path; x(got) != "/healthz?token=X&verbose=1" || !strings.Contains(red.Events[0].Message, got+`": context deadline exceeded`) {
+		t.Errorf("probe path %q, event %q", got, red.Events[0].Message)
+	}
+	if got := x(c.Env[0].Value); got != "https://hooks.example.com/in?channel=ops&access_token=X" {
+		t.Errorf("webhook %q", got)
+	}
+	if got := x(c.Env[1].Value); got != "https://maps.example.com/api?key=X&size=$(SIZE)&token=$(MAP_TOKEN)" {
+		t.Errorf("maps %q", got)
+	}
+	if got := x(c.Args[0]); got != "--blob=https://acct.blob.example.net/c/f?sv=2024-11-04&sig=X&sp=r" {
+		t.Errorf("blob %q", got)
+	}
+}

@@ -949,6 +949,12 @@ var (
 	reSecretName = regexp.MustCompile(`(?i)pass(?:word|wd)?|secret|token|api[_-]?key|access[_-]?key|private[_-]?key|credential`)
 	reSecretFlag = regexp.MustCompile(`(?i)^(--?[a-z0-9._-]*(?:pass(?:word|wd)?|secret|token|api[_-]?key|access[_-]?key|private[_-]?key|credential)[a-z0-9._-]*=)(.+)$`)
 	reURLSecret  = regexp.MustCompile(`(://[^/\s:@]*:)([^/\s@]+)(@)`)
+	// A credential in a URL's query, ?token=... or &password=..., named as a variable would be, or by one of the
+	// short names a signed URL uses (key, sig). The kubelet quotes a probe's URL in its events, so this is read in
+	// any text.
+	reURLQuery    = regexp.MustCompile(`([?&])([A-Za-z0-9_.-]+)=([^&\s"'#<>]+)`)
+	reQueryKey    = regexp.MustCompile(`(?i)^(?:key|sig|signature)$`)
+	reCredentialP = regexp.MustCompile(`^credential-[0-9a-f]{8}$`)
 	// The same flag inside a longer line, a script under sh -c or an exec probe's command, with its value after = or
 	// a space, bare or in quotes; and a flag written alone, whose value is the next word of a command or args list.
 	reSecretFlagInLine = regexp.MustCompile(`(?i)(^|[\s"'])(--?[a-z0-9._-]*(?:pass(?:word|wd)?|secret|token|api[_-]?key|access[_-]?key|private[_-]?key|credential)[a-z0-9._-]*)(=|[ \t]+)("[^"]*"|'[^']*'|[^\s"'$-][^\s"']*)`)
@@ -1099,6 +1105,13 @@ func (r *redactor) text(s string) string {
 	s = reURLSecret.ReplaceAllStringFunc(s, func(m string) string {
 		sub := reURLSecret.FindStringSubmatch(m)
 		return sub[1] + r.pseudonym("credential", sub[2]) + sub[3]
+	})
+	s = reURLQuery.ReplaceAllStringFunc(s, func(m string) string {
+		sub := reURLQuery.FindStringSubmatch(m)
+		if !reSecretName.MatchString(sub[2]) && !reQueryKey.MatchString(sub[2]) || strings.HasPrefix(sub[3], "$") || reCredentialP.MatchString(sub[3]) {
+			return m
+		}
+		return sub[1] + sub[2] + "=" + r.pseudonym("credential", sub[3])
 	})
 	// A value that refers to a variable, $(DB_PASSWORD) or the shell's $DB_PASSWORD, is no credential, and the rules
 	// read such references (KD205, KD213), as they do in env.
