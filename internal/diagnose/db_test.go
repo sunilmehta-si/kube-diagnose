@@ -123,6 +123,23 @@ func TestDatabaseHasNoConnectionsLeft(t *testing.T) {
 	}
 }
 
+// "too many connections for role" is the role's own CONNECTION LIMIT, reached while the server has slots to spare:
+// max_connections is not the limit to look at, and raising it changes nothing.
+func TestRoleHasNoConnectionsLeft(t *testing.T) {
+	s := limitApp(`FATAL:  too many connections for role "shop_app"`)
+	f := only(t, Diagnose(s))
+	expect(t, f, "KD412", "Deployment shop/web", `PostgreSQL allows role shop_app no more connections (the role's CONNECTION LIMIT)`, "by the clients that log in as it")
+	if strings.Contains(f.Cause, "max_connections") || !strings.Contains(f.Fix, "ALTER ROLE shop_app CONNECTION LIMIT") || !strings.Contains(f.Fix, "PgBouncer") {
+		t.Errorf("cause %q fix %q", f.Cause, f.Fix)
+	}
+	s.Logs[0].Lines = []string{`psycopg2.OperationalError: FATAL:  too many connections for database "orders"`}
+	f = only(t, Diagnose(s))
+	expect(t, f, "KD412", "Deployment shop/web", `PostgreSQL allows database orders no more connections (the database's CONNECTION LIMIT)`)
+	if strings.Contains(f.Cause, "max_connections") || !strings.Contains(f.Fix, "ALTER DATABASE orders CONNECTION LIMIT") {
+		t.Errorf("cause %q fix %q", f.Cause, f.Fix)
+	}
+}
+
 func TestDatabaseRefusalInAnInitContainer(t *testing.T) {
 	s := snap()
 	p := pod("web", "")
