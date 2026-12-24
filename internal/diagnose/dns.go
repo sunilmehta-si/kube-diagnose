@@ -300,17 +300,16 @@ func rbacDenied(p kube.Pod, cs kube.ContainerStatus, lines []string, ev []Eviden
 		return nil
 	}
 	saNS, sa, verb, resource, group, ns := m[1], m[2], m[3], m[4], m[5], m[6]
-	res := resource
-	if group != "" {
-		res = resource + "." + group
-	}
+	res := resourceInGroup(resource, group)
+	// The Role is named after the account and the resource; a subresource's slash cannot be in a name.
+	role := sa + "-" + strings.ReplaceAll(resource, "/", "-")
 	scope := "in namespace " + ns
-	fix := fmt.Sprintf("Grant it: kubectl create role %s-%s -n %s --verb=%s --resource=%s, then kubectl create rolebinding %s-%s -n %s --role=%s-%s --serviceaccount=%s:%s (or add the rule to a Role it already has).",
-		sa, resource, ns, verb, res, sa, resource, ns, sa, resource, saNS, sa)
+	fix := fmt.Sprintf("Grant it: kubectl create role %s -n %s --verb=%s --resource=%s, then kubectl create rolebinding %s -n %s --role=%s --serviceaccount=%s:%s (or add the rule to a Role it already has).",
+		role, ns, verb, res, role, ns, role, saNS, sa)
 	if ns == "" {
 		scope = "across the cluster"
-		fix = fmt.Sprintf("Grant it: kubectl create clusterrole %s-%s --verb=%s --resource=%s, then kubectl create clusterrolebinding %s-%s --clusterrole=%s-%s --serviceaccount=%s:%s; or, if namespaced access is enough, make the app read only its namespace and use a Role.",
-			sa, resource, verb, res, sa, resource, sa, resource, saNS, sa)
+		fix = fmt.Sprintf("Grant it: kubectl create clusterrole %s --verb=%s --resource=%s, then kubectl create clusterrolebinding %s --clusterrole=%s --serviceaccount=%s:%s; or, if namespaced access is enough, make the app read only its namespace and use a Role.",
+			role, verb, res, role, role, saNS, sa)
 	}
 	ev = append(ev, Evidence{Object: kube.Ref{Kind: "RoleBinding", Namespace: saNS, Name: "*"}, What: "the RoleBindings and ClusterRoleBindings and the subjects they name",
 		Command: "kubectl get rolebindings,clusterrolebindings -A -o wide"})

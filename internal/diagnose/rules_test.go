@@ -1926,6 +1926,20 @@ func TestServiceAccountLacksRBACPermission(t *testing.T) {
 	if !strings.Contains(f.Fix, "kubectl create clusterrole operator-nodes --verb=list --resource=nodes.metrics.k8s.io") {
 		t.Errorf("fix: %s", f.Fix)
 	}
+
+	// A subresource: its slash cannot go into the Role's name, and the API group goes before it, as kubectl writes it.
+	s.Logs[0].Lines = []string{`pods "web-1" is forbidden: User "system:serviceaccount:shop:operator" cannot get resource "pods/log" in API group "" in the namespace "shop"`}
+	f = only(t, Diagnose(s))
+	expect(t, f, "KD126", "Deployment shop/web", "it may not get pods/log in namespace shop")
+	if !strings.Contains(f.Fix, "kubectl create role operator-pods-log -n shop --verb=get --resource=pods/log, then kubectl create rolebinding operator-pods-log -n shop --role=operator-pods-log ") {
+		t.Errorf("fix: %s", f.Fix)
+	}
+	s.Logs[0].Lines = []string{`deployments.apps "web" is forbidden: User "system:serviceaccount:shop:operator" cannot update resource "deployments/scale" in API group "apps" in the namespace "shop"`}
+	f = only(t, Diagnose(s))
+	expect(t, f, "KD126", "Deployment shop/web", "it may not update deployments.apps/scale in namespace shop")
+	if !strings.Contains(f.Fix, "kubectl create role operator-deployments-scale -n shop --verb=update --resource=deployments.apps/scale") {
+		t.Errorf("fix: %s", f.Fix)
+	}
 }
 
 func TestPausedDeployment(t *testing.T) {
