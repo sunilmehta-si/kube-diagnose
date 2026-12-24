@@ -293,6 +293,16 @@ func TestImageHasNoTimeZoneDatabase(t *testing.T) {
 	expect(t, only(t, Diagnose(s)), "KD460", "Deployment shop/web", "time zone India/Kolkata, which is no zone of the time zone database")
 }
 
+func TestOldTimeZoneNamesAreZonesToo(t *testing.T) {
+	// US/Pacific, Canada/Eastern and their like are names the database still carries for the zones they once were:
+	// an image without the database does not know them either, and that, not the name, is what is wrong.
+	for _, zone := range []string{"US/Pacific", "US/Eastern", "Canada/Eastern", "Brazil/East", "Mexico/General", "Chile/Continental"} {
+		s := limitApp("load schedule: unknown time zone " + zone)
+		s.Pods[0].Spec.Containers[0].Image = "gcr.io/distroless/static-debian13:nonroot"
+		expect(t, only(t, Diagnose(s)), "KD459", "Deployment shop/web", "loads time zone "+zone+" and Go finds no time zone database in the image")
+	}
+}
+
 func TestImagesPythonIsOlderThanTheAppsCode(t *testing.T) {
 	s := limitApp("Traceback (most recent call last):",
 		`  File "/app/settings.py", line 2, in <module>`,
