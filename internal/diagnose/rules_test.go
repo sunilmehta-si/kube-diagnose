@@ -360,6 +360,32 @@ func TestUnschedulableInsufficientCPU(t *testing.T) {
 	}
 }
 
+func TestUnschedulableCountsASidecarsRequestWithTheApps(t *testing.T) {
+	// A sidecar (an init container with restartPolicy Always) runs beside the app for the pod's life, so the
+	// scheduler adds its request to the containers'; an ordinary init container only has to fit before them.
+	s := snap()
+	p := pod("web", "")
+	p.Spec.NodeName = ""
+	p.Spec.Containers[0].Resources.Requests = map[string]string{"cpu": "5"}
+	p.Spec.InitContainers = []kube.Container{{Name: "proxy", RestartPolicy: "Always", Resources: kube.Resources{Requests: map[string]string{"cpu": "4"}}}}
+	p.Status.Phase = "Pending"
+	p.Status.Conditions = []kube.Condition{{Type: "PodScheduled", Status: "False", Reason: "Unschedulable",
+		Message: "0/1 nodes are available: 1 Insufficient cpu. preemption: 0/1 nodes are available: 1 No preemption victims found for incoming pod."}}
+	p.Status.ContainerStatuses = nil
+	s.Pods = []kube.Pod{p}
+	expect(t, only(t, Diagnose(s)), "KD140", "Pod shop/web", "requests 9 cpu, more than any node can offer", "node-1, has 8 allocatable")
+
+	// The same init container without restartPolicy Always is done before the app starts: the pod needs 5.
+	s.Pods[0].Spec.InitContainers[0].RestartPolicy = ""
+	expect(t, only(t, Diagnose(s)), "KD140", "Pod shop/web", "requests 5 cpu and no node has that much free")
+
+	// An init container that runs after a sidecar has started runs beside it.
+	s.Pods[0].Spec.InitContainers = []kube.Container{
+		{Name: "proxy", RestartPolicy: "Always", Resources: kube.Resources{Requests: map[string]string{"cpu": "2"}}},
+		{Name: "migrate", Resources: kube.Resources{Requests: map[string]string{"cpu": "7"}}}}
+	expect(t, only(t, Diagnose(s)), "KD140", "Pod shop/web", "requests 9 cpu, more than any node can offer")
+}
+
 func TestUnschedulableNodeSelector(t *testing.T) {
 	s := snap()
 	p := pod("web", "")

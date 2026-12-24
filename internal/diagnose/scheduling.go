@@ -318,25 +318,31 @@ func plural(n int, word string) string {
 	return fmt.Sprintf("%d %ss", n, word)
 }
 
-// podRequest is what the scheduler counts: the sum over containers, or the largest init container if that is more.
+// podRequest is what the scheduler counts: the sum over containers and sidecars (init containers with restartPolicy
+// Always, which run for the pod's life), or the largest init container with the sidecars started before it, if that
+// is more.
 func podRequest(p kube.Pod, res string) float64 {
-	var sum, initMax float64
-	for _, c := range p.Spec.Containers {
+	request := func(c kube.Container) float64 {
 		if q, err := kube.ParseQuantity(c.Resources.Requests[res]); err == nil {
-			sum += q
-		} else if q, err := kube.ParseQuantity(c.Resources.Limits[res]); err == nil {
-			sum += q // a limit without a request defaults the request to the limit
+			return q
 		}
+		if q, err := kube.ParseQuantity(c.Resources.Limits[res]); err == nil {
+			return q // a limit without a request defaults the request to the limit
+		}
+		return 0
+	}
+	var sum, sidecars, initMax float64
+	for _, c := range p.Spec.Containers {
+		sum += request(c)
 	}
 	for _, c := range p.Spec.InitContainers {
-		if q, err := kube.ParseQuantity(c.Resources.Requests[res]); err == nil && q > initMax {
+		if c.RestartPolicy == "Always" {
+			sidecars += request(c)
+		} else if q := request(c) + sidecars; q > initMax {
 			initMax = q
 		}
 	}
-	if initMax > sum {
-		return initMax
-	}
-	return sum
+	return max(sum+sidecars, initMax)
 }
 
 // cpuUnitSlip finds a container whose cpu request is a bare whole number of 100 or more (cpu: 500): Kubernetes reads it
