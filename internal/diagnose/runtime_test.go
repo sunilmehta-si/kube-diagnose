@@ -328,6 +328,31 @@ func TestImagesPythonIsOlderThanTheAppsCode(t *testing.T) {
 	}
 }
 
+func TestPipRefusesAPackageByARequiresPythonRange(t *testing.T) {
+	// Requires-Python is often a range: the release to move to is its floor, not the whole range.
+	s := limitApp("ERROR: Package 'shop' requires a different Python: 3.9.21 not in '>=3.11,<4.0'")
+	f := only(t, Diagnose(s))
+	expect(t, f, "KD465", "Deployment shop/web", "pip refuses a package whose Requires-Python is >=3.11,<4.0, and the image runs Python 3.9.21")
+	if !strings.Contains(f.Fix, "Run the app on Python 3.11 or newer") || !strings.Contains(f.Fix, "python:3.11-slim") {
+		t.Errorf("fix %q", f.Fix)
+	}
+	s.Logs[0].Lines = []string{"ERROR: Package 'shop' requires a different Python: 3.8.10 not in '<3.13,>=3.9'"}
+	if f := only(t, Diagnose(s)); !strings.Contains(f.Fix, "python:3.9-slim") {
+		t.Errorf("%s: fix %q", f.Rule, f.Fix)
+	}
+
+	// Refused for being too new: the image's Python is not older than the code, so this rule has nothing to say.
+	for _, l := range []string{
+		"ERROR: Package 'shop' requires a different Python: 3.13.1 not in '<3.13,>=3.9'",
+		"ERROR: Package 'shop' requires a different Python: 3.12.4 not in '<3.12'",
+	} {
+		s.Logs[0].Lines = []string{l}
+		if f := only(t, Diagnose(s)); f.Rule == "KD465" {
+			t.Errorf("%q: %s %s", l, f.Title, f.Cause)
+		}
+	}
+}
+
 func TestImagesRubyIsNotTheGemfiles(t *testing.T) {
 	s := limitApp("Your Ruby version is 3.2.6, but your Gemfile specified 3.4.1")
 	s.Pods[0].Spec.Containers[0].Image = "ruby:3.2-slim"

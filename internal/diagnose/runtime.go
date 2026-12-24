@@ -610,6 +610,22 @@ var rePyTooOld = regexp.MustCompile(`No module named '(tomllib)'` +
 // rePyLib is the interpreter's own library directory in a traceback, which says its release.
 var rePyLib = regexp.MustCompile(`/lib/python(3\.\d+)/`)
 
+// rePyRelease is the release at the head of a version: 3.9 of 3.9.21.
+var rePyRelease = regexp.MustCompile(`^\d+(?:\.\d+)?`)
+
+// pyFloor is the oldest release a Requires-Python specifier allows (3.9 of ">=3.9,<4.0"), "" when it names none.
+func pyFloor(spec string) string {
+	for _, clause := range strings.Split(spec, ",") {
+		clause = strings.TrimSpace(clause)
+		for _, op := range []string{">=", "~=", "==", ">"} {
+			if v, ok := strings.CutPrefix(clause, op); ok {
+				return rePyRelease.FindString(strings.TrimSpace(v))
+			}
+		}
+	}
+	return ""
+}
+
 // pyTooOld is KD465: the image's Python is older than the release the app's code, or a package it installs, needs.
 func pyTooOld(p kube.Pod, cs kube.ContainerStatus, lines []string, ev []Evidence) *problem {
 	line, m := lastMatch(lines, rePyTooOld)
@@ -641,8 +657,13 @@ func pyTooOld(p kube.Pod, cs kube.ContainerStatus, lines []string, ev []Evidence
 	case m[5] != "":
 		what, needs = "the X | None union in an annotation", "3.10"
 	default:
+		// Requires-Python is often a range (>=3.9,<4.0), and pip refuses a Python above it as well as one below: only
+		// one below its floor is an image whose Python is too old.
 		runs = m[6]
-		what, needs = "a package whose Requires-Python is "+m[7], strings.TrimLeft(m[7], ">=~ ")
+		if needs = pyFloor(m[7]); needs == "" || releaseAtLeast(rePyRelease.FindString(runs), needs) {
+			return nil
+		}
+		what = "a package whose Requires-Python is " + m[7]
 	}
 	if runs != "" && needs != "" && m[6] == "" && releaseAtLeast(runs, needs) {
 		return nil // the image's Python has it, so the cause is elsewhere
