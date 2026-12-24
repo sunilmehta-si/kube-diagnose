@@ -1110,9 +1110,10 @@ var (
 var reSeccompProfile = regexp.MustCompile(`cannot load seccomp profile \\?"([^"\\]+)\\?": (.*)`)
 
 // bareSmallMemory reports whether a memory quantity is a bare number of bytes under 4 MiB, too little for any process.
+// A limit of 0 is none at all: the kubelet sets no limit for it.
 func bareSmallMemory(v string) bool {
 	n, err := strconv.ParseInt(v, 10, 64)
-	return err == nil && n < 4<<20
+	return err == nil && n > 0 && n < 4<<20
 }
 
 // memoryInBytesMount finds a pod that never starts because a container's memory limit is a bare number of bytes: the
@@ -2170,6 +2171,9 @@ func oomKilled(ix *index, p kube.Pod, cs kube.ContainerStatus) *problem {
 	t := lastExit(cs)
 	c, _ := containerSpec(p, cs.Name)
 	limit := c.Resources.Limits["memory"]
+	if q, err := kube.ParseQuantity(limit); err == nil && q == 0 {
+		limit = "" // a limit of 0 is no limit
+	}
 	cause := fmt.Sprintf("container %s uses more memory than its limit and is killed (OOMKilled)", cs.Name)
 	ev := []Evidence{terminatedEvidence(p, cs, t)}
 	if limit != "" {

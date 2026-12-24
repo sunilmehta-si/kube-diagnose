@@ -3046,6 +3046,25 @@ func TestMemoryLimitWithoutAUnit(t *testing.T) {
 	}
 }
 
+func TestMemoryLimitOfZeroIsNoLimit(t *testing.T) {
+	// memory: 0 is how a pod opts out of a LimitRange's default limit: the kubelet sets no limit for it.
+	s := snap()
+	p := pod("api", "")
+	p.Spec.Containers[0].Resources.Limits = map[string]string{"memory": "0", "cpu": "0"}
+	crashed(&p, 1, "Error", 4)
+	s.Pods = []kube.Pod{p}
+	s.Logs = []snapshot.Log{{Pod: p.Ref(), Container: "web", Previous: true, Lines: []string{"error: schema version 12 is newer than this build supports (11)"}}}
+	expect(t, only(t, Diagnose(s)), "KD110", "Pod shop/api", "schema version 12")
+
+	// Killed for memory with no limit of its own: the node ran out, and there is no 0 limit to raise.
+	s.Pods[0].Status.ContainerStatuses[0].LastTerminationState.Terminated = &kube.ContainerStateTerminated{ExitCode: 137, Reason: "OOMKilled"}
+	f := only(t, Diagnose(s))
+	expect(t, f, "KD111", "Pod shop/api", "OOMKilled")
+	if strings.Contains(f.Cause, "its 0 memory limit") {
+		t.Errorf("a limit of 0 is no limit: %s", f.Cause)
+	}
+}
+
 func TestReadinessProbeHasNotRunYet(t *testing.T) {
 	s := snap()
 	p := pod("api-7d9f-k2x8q", "api")
