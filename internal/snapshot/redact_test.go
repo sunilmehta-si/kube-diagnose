@@ -1135,3 +1135,45 @@ func TestRedactReplacesCredentialsInAURLsQuery(t *testing.T) {
 		t.Errorf("blob %q", got)
 	}
 }
+
+// TestRedactReplacesBasicAuthInACommand: a probe that signs in with a user and password holds them as curl's -u
+// user:password or as the header that says the same in base64.
+func TestRedactReplacesBasicAuthInACommand(t *testing.T) {
+	var p kube.Pod
+	p.Metadata = kube.ObjectMeta{Name: "web-1", Namespace: "shop"}
+	p.Spec.Containers = []kube.Container{{Name: "web", Image: "nginx",
+		// YWRtaW46cHctaGVhZGVyLTE= is admin:pw-header-1
+		Command:        []string{"sh", "-c", `curl -fs -u admin:pw-inline-2 http://localhost:9200/_health || curl -H "Authorization: Basic YWRtaW46cHctaGVhZGVyLTE=" http://localhost:9200/ && sort -u names:all`},
+		LivenessProbe:  &kube.Probe{Exec: &kube.ExecAction{Command: []string{"curl", "-s", "--user", "probe:pw-word-3", "http://localhost:15672/api/health"}}},
+		ReadinessProbe: &kube.Probe{Exec: &kube.ExecAction{Command: []string{"curl", "-u", "elastic:$ELASTIC_PASSWORD", "http://localhost:9200"}}},
+	}}
+	var e kube.Event
+	e.InvolvedObject.Kind, e.InvolvedObject.Namespace, e.InvolvedObject.Name = "Pod", "shop", "web-1"
+	e.Message = "Readiness probe failed: HTTP probe failed with statuscode: 401: Basic authentication is required"
+	s := &Snapshot{SchemaVersion: SchemaVersion, Namespaces: []string{"shop"}, Pods: []kube.Pod{p}, Events: []kube.Event{e}}
+	red, err := redactWithKey(s, []byte("k"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, _ := json.Marshal(red)
+	for _, leak := range []string{"pw-inline-2", "YWRtaW46cHctaGVhZGVyLTE", "pw-word-3"} {
+		if strings.Contains(string(b), leak) {
+			t.Errorf("redacted snapshot still contains %q: %s", leak, b)
+		}
+	}
+	c := red.Pods[0].Spec.Containers[0]
+	x := func(s string) string { return regexp.MustCompile(`credential-[0-9a-f]{8}`).ReplaceAllString(s, "X") }
+	if got, want := x(c.Command[2]), `curl -fs -u admin:X http://localhost:9200/_health || curl -H "Authorization: Basic X" http://localhost:9200/ && sort -u names:all`; got != want {
+		t.Errorf("script\n got %s\nwant %s", got, want)
+	}
+	if got := x(c.LivenessProbe.Exec.Command[3]); got != "probe:X" {
+		t.Errorf("--user word %q", got)
+	}
+	// A password that is a reference to a variable is none, and "Basic authentication" is no header.
+	if got := c.ReadinessProbe.Exec.Command[2]; got != "elastic:$ELASTIC_PASSWORD" {
+		t.Errorf("reference %q", got)
+	}
+	if red.Events[0].Message != e.Message {
+		t.Errorf("event %q", red.Events[0].Message)
+	}
+}

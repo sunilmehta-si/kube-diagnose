@@ -1,9 +1,11 @@
 package snapshot
 
 import (
+	"bytes"
 	"crypto/hmac"
 	"crypto/rand"
 	"crypto/sha256"
+	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
@@ -12,6 +14,7 @@ import (
 	"slices"
 	"sort"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/sunilmehta-si/kube-diagnose/internal/kube"
 )
@@ -963,6 +966,10 @@ var (
 	reSecretFlagNamesPlace = regexp.MustCompile(`(?i)[._-](?:file|path|dir|name|ref|env|from)$`)
 	// A bearer token written into a command: curl -H "Authorization: Bearer eyJhbGciOi...".
 	reBearer = regexp.MustCompile(`(?i)\b(bearer\s+)([A-Za-z0-9._~+/-]+=*)`)
+	// Basic authentication written into a command: the header, whose word after Basic is user:password in base64
+	// (basicPair makes sure, so "Basic authentication required" stays), and curl's -u user:password.
+	reBasic    = regexp.MustCompile(`(?i)\b(basic\s+)([A-Za-z0-9+/]{4,}={0,2})`)
+	reCurlUser = regexp.MustCompile(`(\bcurl\b[^|;&\n]*?\s(?:-u|--user)(?:=|\s+)["']?[^\s:"'$]+:)([^\s"'$][^\s"']*)`)
 	// A variable or flag whose last word is key holds one: SIGNING_KEY, JWT_KEY, --encryption-key. A bare --key is
 	// usually a file (curl --key), and a value that is a path names where the key is, not the key.
 	reKeyName      = regexp.MustCompile(`(?i)[a-z0-9][._-]key$`)
@@ -975,6 +982,18 @@ var (
 func namesKey(name, val string) bool {
 	return reKeyName.MatchString(name) && !strings.HasPrefix(val, "$") && !strings.HasPrefix(val, "/") &&
 		!strings.HasPrefix(val, "./") && !strings.HasPrefix(val, "~/")
+}
+
+// basicPair reports whether a word is base64 of user:password, as a basic-auth header carries it.
+func basicPair(word string) bool {
+	b, err := base64.StdEncoding.DecodeString(word)
+	if err != nil {
+		b, err = base64.RawStdEncoding.DecodeString(strings.TrimRight(word, "="))
+	}
+	if err != nil || !utf8.Valid(b) || !bytes.Contains(b, []byte(":")) {
+		return false
+	}
+	return !bytes.ContainsFunc(b, func(c rune) bool { return c < ' ' || c == 0x7f })
 }
 
 // credential replaces a literal credential with a pseudonym. A final newline is kept: a value that ends with one,
@@ -1080,12 +1099,23 @@ func (r *redactor) words(v any) any {
 	if !ok {
 		return r.walk(v)
 	}
+	curl := false
 	for i := 0; i < len(list); i++ {
 		w, isText := list[i].(string)
 		if isText {
 			list[i] = r.assignments(w)
 		}
 		list[i] = r.walk(list[i])
+		// curl's -u user:password as two words of the list; a password that refers to a variable is none.
+		curl = curl || w == "curl" || strings.HasSuffix(w, "/curl")
+		if curl && (w == "-u" || w == "--user") && i+1 < len(list) {
+			next, _ := list[i+1].(string)
+			if user, pass, ok := strings.Cut(next, ":"); ok && pass != "" && !strings.HasPrefix(pass, "$") {
+				list[i+1] = r.text(user) + ":" + r.credential(pass)
+				i++
+				continue
+			}
+		}
 		if i+1 < len(list) && reSecretFlagAlone.MatchString(w) && !reSecretFlagNamesPlace.MatchString(w) {
 			if next, ok := list[i+1].(string); ok && next != "" && !strings.HasPrefix(next, "-") && !strings.HasPrefix(next, "$") {
 				list[i+1] = r.credential(next)
@@ -1139,6 +1169,17 @@ func (r *redactor) text(s string) string {
 		if len(sub[2]) < 16 || !strings.ContainsAny(sub[2], "0123456789") {
 			return m
 		}
+		return sub[1] + r.pseudonym("credential", sub[2])
+	})
+	s = reBasic.ReplaceAllStringFunc(s, func(m string) string {
+		sub := reBasic.FindStringSubmatch(m)
+		if !basicPair(sub[2]) {
+			return m
+		}
+		return sub[1] + r.pseudonym("credential", sub[2])
+	})
+	s = reCurlUser.ReplaceAllStringFunc(s, func(m string) string {
+		sub := reCurlUser.FindStringSubmatch(m)
 		return sub[1] + r.pseudonym("credential", sub[2])
 	})
 	repos := make([]string, 0, len(r.images))
