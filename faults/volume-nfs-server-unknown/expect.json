@@ -1,0 +1,19 @@
+{
+  "namespace": "kd-volume-nfs-server-unknown",
+  "description": "The reports volume is an NFS share on nfs.corp.example.invalid, a server name that does not resolve on the node, so the mount fails and the pod stays in ContainerCreating.",
+  "rule": "KD133",
+  "object": "Deployment/reports",
+  "keywords": [
+    [
+      "nfs"
+    ],
+    [
+      "nfs.corp.example.invalid"
+    ],
+    [
+      "resolve",
+      "not known",
+      "mount"
+    ]
+  ]
+}
