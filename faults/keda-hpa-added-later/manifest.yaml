@@ -1,0 +1,112 @@
+# ScaledObject worker scales Deployment worker on a Redis list, and someone added HPA worker-cpu for the same Deployment afterwards, so two HPAs set its replicas against each other.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: kd-keda-hpa-added-later
+
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: redis
+  namespace: kd-keda-hpa-added-later
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: redis
+  template:
+    metadata:
+      labels:
+        app: redis
+    spec:
+      containers:
+        - name: redis
+          image: docker.io/library/redis:8.10.3-alpine@sha256:7958cfbb9d152f87dadfbc89f1b0b15938f0b81ff8982feb327476f4911935c3
+          command: ["redis-server", "--protected-mode", "no", "--save", ""]
+          ports:
+            - containerPort: 6379
+          readinessProbe:
+            tcpSocket: {port: 6379}
+            periodSeconds: 3
+          resources:
+            requests: {cpu: 5m, memory: 16Mi}
+            limits: {memory: 64Mi}
+
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: redis
+  namespace: kd-keda-hpa-added-later
+spec:
+  selector:
+    app: redis
+  ports:
+    - port: 6379
+      targetPort: 6379
+
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: worker
+  namespace: kd-keda-hpa-added-later
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: worker
+  template:
+    metadata:
+      labels:
+        app: worker
+    spec:
+      containers:
+        - name: worker
+          image: docker.io/library/busybox:1.37.0@sha256:a7dbc319b1438115a207e11930dc4bb3e643dcb3ec0bdd694bb36cd8fad289ec
+          command: ["sh", "-c", "echo worker waits for jobs; exec sleep 3600"]
+          resources:
+            requests: {cpu: 5m, memory: 16Mi}
+            limits: {memory: 64Mi}
+
+---
+apiVersion: keda.sh/v1alpha1
+kind: ScaledObject
+metadata:
+  name: worker
+  namespace: kd-keda-hpa-added-later
+spec:
+  scaleTargetRef:
+    name: worker
+  minReplicaCount: 1
+  maxReplicaCount: 5
+  pollingInterval: 10
+  triggers:
+    - type: redis
+      metadata:
+        address: redis.kd-keda-hpa-added-later.svc.cluster.local:6379
+        listName: jobs
+        listLength: "5"
+
+---
+# Added after the ScaledObject: KEDA's webhook checks a ScaledObject when it is written, and no HPA.
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: worker-cpu
+  namespace: kd-keda-hpa-added-later
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: worker
+  minReplicas: 1
+  maxReplicas: 5
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target:
+          type: Utilization
+          averageUtilization: 80
