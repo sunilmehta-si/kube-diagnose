@@ -1,0 +1,4 @@
+{
+  "namespace": "kd-healthy-webhook-ignored",
+  "description": "Control: an admission webhook whose Service is gone, with failurePolicy Ignore: the API server cannot ask it and admits the pods."
+}
