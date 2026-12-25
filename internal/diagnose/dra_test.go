@@ -287,6 +287,9 @@ func TestPodsResourceClaimIsBeingDeleted(t *testing.T) {
 	}{"pods", "trainer-0"})
 	f := only(t, Diagnose(s))
 	expect(t, f, "KD328", "Deployment shop/trainer", "ResourceClaim train-gpu, which was deleted 5m0s ago", "until trainer-0, which it is reserved for, stops")
+	// Nobody else holds it: what keeps it is a finalizer, and the one to look for is whoever should remove it.
+	c.Metadata.Finalizers, c.Status.ReservedFor = []string{"example.com/usage-report"}, nil
+	expect(t, only(t, Diagnose(s)), "KD328", "Deployment shop/trainer", "no other pod holds the claim, and it stays until its finalizers are removed: example.com/usage-report")
 }
 
 func TestSharedClaimsDevicesAreOnANodeThePodCannotUse(t *testing.T) {
