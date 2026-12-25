@@ -1,0 +1,127 @@
+# Kueue has reserved the quota of Job retrain, and ClusterQueue kd-approved has an admission check, kd-budget-approval, that has not answered, so the Job stays suspended.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: kd-kueue-admission-check-pending
+
+---
+apiVersion: kueue.x-k8s.io/v1beta2
+kind: AdmissionCheck
+metadata:
+  name: kd-budget-approval
+spec:
+  controllerName: example.com/budget-approval
+
+---
+apiVersion: kueue.x-k8s.io/v1beta2
+kind: ResourceFlavor
+metadata:
+  name: kd-approved-nodes
+---
+apiVersion: kueue.x-k8s.io/v1beta2
+kind: ClusterQueue
+metadata:
+  name: kd-approved
+spec:
+  namespaceSelector: {}
+  admissionChecksStrategy:
+    admissionChecks:
+      - name: kd-budget-approval
+  resourceGroups:
+    - coveredResources: ["cpu", "memory"]
+      flavors:
+        - name: kd-approved-nodes
+          resources:
+            - name: "cpu"
+              nominalQuota: "4"
+            - name: "memory"
+              nominalQuota: "8Gi"
+
+---
+apiVersion: kueue.x-k8s.io/v1beta2
+kind: LocalQueue
+metadata:
+  name: approved
+  namespace: kd-kueue-admission-check-pending
+spec:
+  clusterQueue: kd-approved
+
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: retrain
+  namespace: kd-kueue-admission-check-pending
+  labels:
+    kueue.x-k8s.io/queue-name: approved
+spec:
+  suspend: true
+  backoffLimit: 1
+  template:
+    spec:
+      restartPolicy: Never
+      containers:
+        - name: retrain
+          image: docker.io/library/busybox:1.37.0@sha256:a7dbc319b1438115a207e11930dc4bb3e643dcb3ec0bdd694bb36cd8fad289ec
+          command: ["sh", "-c", "echo retrain runs; sleep 3600"]
+          resources:
+            requests: {cpu: 100m, memory: 64Mi}
+
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: approver
+  namespace: kd-kueue-admission-check-pending
+
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: kd-budget-approval
+rules:
+  - apiGroups: ["kueue.x-k8s.io"]
+    resources: ["admissionchecks", "admissionchecks/status"]
+    resourceNames: ["kd-budget-approval"]
+    verbs: ["get", "patch"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: kd-budget-approval
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: kd-budget-approval
+subjects:
+  - kind: ServiceAccount
+    name: approver
+    namespace: kd-kueue-admission-check-pending
+
+---
+# The check's controller, as far as it goes: it says it is there, and approves nothing.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: approver
+  namespace: kd-kueue-admission-check-pending
+spec:
+  backoffLimit: 1
+  template:
+    spec:
+      restartPolicy: Never
+      serviceAccountName: approver
+      containers:
+        - name: approver
+          image: registry.k8s.io/kubectl:v1.37.2@sha256:fe049faa65ae483ac200009a949a68fa4c9985daea12c9cb1195c9c7965301fc
+          args:
+            - patch
+            - admissionchecks.kueue.x-k8s.io
+            - kd-budget-approval
+            - --subresource=status
+            - --type=merge
+            - -p
+            - '{"status":{"conditions":[{"type":"Active","status":"True","reason":"Running","message":"budget approval is running","lastTransitionTime":"2026-12-25T00:00:00Z"}]}}'
+          resources:
+            requests: {cpu: 5m, memory: 16Mi}
+            limits: {memory: 64Mi}
