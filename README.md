@@ -54,8 +54,8 @@ wrong port, on kind ([`testdata/faults`](testdata/faults)). A test keeps this bl
   tool prints as evidence to the same allowlist. Secrets are read as key names only, through a kubectl template, so
   their values never reach the process.
 - **Measured against real broken clusters, and healthy ones.** The [fault suite](#the-fault-suite)
-  breaks a kind cluster in 381 ways on every push and scores kube-diagnose, k8sgpt and HolmesGPT by the same test.
-  Beside the broken namespaces it runs 25 healthy ones that look like trouble (a finished Job, a Deployment kept at 0
+  breaks a kind cluster in 406 ways on every push and scores kube-diagnose, k8sgpt and HolmesGPT by the same test.
+  Beside the broken namespaces it runs 30 healthy ones that look like trouble (a finished Job, a Deployment kept at 0
   replicas, a default-deny NetworkPolicy), where the right answer is no finding, and one false alarm there fails the
   build.
 
@@ -321,7 +321,7 @@ shows are lost with the logs).
 
 ## The fault suite
 
-[`faults/`](faults) holds 381 broken namespaces and 25 healthy ones. Each broken one is a manifest that breaks it in a
+[`faults/`](faults) holds 406 broken namespaces and 30 healthy ones. 314 of the 395 rules are the answer to at least one of them. Each broken one is a manifest that breaks it in a
 known way (an image tag that does not exist, a liveness probe on the wrong port, a Service selector that matches no
 pod, a claim for a StorageClass that does not exist, a quota that is used up, an image built for another CPU
 architecture, and more) and an `expect.json` with the words that name its root cause. On every push,
@@ -347,9 +347,11 @@ exited, one of them after a failed first try; a CronJob's history; a Deployment 
 budget; a rollout that left an empty ReplicaSet behind; a startup probe that failed while the app warmed up; a sidecar
 that is an init container; an optional ConfigMap that does not exist; scheduling preferences one node cannot meet; a
 default-deny NetworkPolicy with the rules that open it again; an HPA, a KEDA ScaledObject, a ServiceMonitor and a
-Kueue queue that do their work. Whatever a tool reports there is a false alarm, a namespace counts as clean only when
+Kueue queue that do their work; an admission webhook that is gone and may be ignored; a Redis replica that is only read
+from; and a server on port 80 that is not root and may be. Whatever a tool reports there is a false alarm, a namespace counts as clean only when
 it reports nothing at all, and a run that failed on one is not clean either. The suite checks from the objects' own
-status that each of them was healthy when it was read, and the workflow fails if kube-diagnose reports anything on any.
+status that each of them was healthy when it was read, and the workflow fails if kube-diagnose reports anything on any. It also fails if kube-diagnose misses more than four
+of the faults; a run that misses fewer lists each one, with what was reported instead.
 The cluster has no metrics server, which one of the faults needs, so the healthy HPA scales on a metric KEDA serves;
 and no controller serves its Ingress and Gateway, so those two are healthy in what they name.
 
@@ -837,7 +839,7 @@ a Pod and a Job instead. The 9 added for 0.7.0 were named first, with the exact 
 their recordings caught a gap in redaction: an EndpointSlice named for its Service got a pseudonym of its own, which hid
 that it was the Service's. The 7 added for 0.8.0 were named first, with the exact rule and object, on their first run;
 an eighth, an egress policy that allows only DNS, never broke anything on kind: its single node, which runs the API
-server too, let the pod's connection through, so KD267 has unit tests and no scenario. The first run of the 10 added for
+server too, let the pod's connection through, so KD267 had unit tests and no scenario until a later cluster did stop it. The first run of the 10 added for
 0.9.0 named 122 of 125: at 125 namespaces at once the kind node ran out of its 110 pod slots, so two scenarios showed
 only a pod waiting for one (the suite's node now takes 250), and a memory limit of 512 bytes failed sooner than the unit
 tests had it, when the kubelet could not write the service account token into a volume sized by that limit. The second
@@ -984,6 +986,17 @@ granted it anything. The suite's Prometheus selects monitors by release: kd, whi
 kd.example.com/slot, the resource of the preemption scenario, another resource in the scheduler's message than in the
 pod's request. And an alerting rule's annotations were replaced whole, template and all, so the rule Prometheus
 refuses for its template could no longer be found at fault. All four are fixed in the redaction.
+The next 25 were written for rules that had only unit tests, and they are the reason to write such scenarios: on their
+first run 16 of 24 were named. The unit tests held each rule to the message its author expected, and the cluster said
+another. The scheduler words a volume pinned to another node differently now (KD154). Node.js reports the node's inotify
+limit as EMFILE, which was taken for the container's own limit of open files (KD351), and prints the refusal of a low
+port so far above the end of its output that the last 20 lines do not hold it (KD405). A claim's reminder that it waits
+for a provisioner hid the provisioner's own error (KD152), and an image with a digest pushed a webhook's reason out of
+the answer (KD173). Python says "No time zone found" for a name that is no zone as well as for an image without the
+database, so Asia/Bangalore was answered with "install tzdata" (KD460 looks the name up now). Three scenarios were wrong
+themselves. A claim cloned from a missing claim stayed Pending for its class's binding mode, a slim Python image has the
+time zone database, and kubectl with a flag set ignored its pod's own configuration, so none failed for the reason it
+gave. The first two were replaced and the third calls the API server from Node.js.
 The TLS scenarios issue their certificates when they start (an init container runs openssl), so the repository holds
 no private key; the one certificate it does hold, a throwaway encoded twice for KD337, is public. The seven model-server
 rules (KD340 to KD346) have no scenario: a kind cluster has no GPU, and their tests are the servers' own messages.

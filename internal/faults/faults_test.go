@@ -60,7 +60,7 @@ func TestTheSuiteLoadsAndEveryScenarioIsWellFormed(t *testing.T) {
 	}
 	for _, k := range []string{"Deployment", "StatefulSet", "DaemonSet", "Job", "CronJob", "Service", "Ingress", "Gateway", "HTTPRoute", "NetworkPolicy",
 		"ConfigMap", "Secret", "Role", "RoleBinding", "ServiceAccount", "PersistentVolumeClaim", "PodDisruptionBudget", "ResourceQuota", "LimitRange",
-		"ScaledObject", "ServiceMonitor", "PrometheusRule", "LocalQueue"} {
+		"ScaledObject", "ServiceMonitor", "PrometheusRule", "LocalQueue", "ValidatingWebhookConfiguration"} {
 		if !kinds[k] {
 			t.Errorf("no healthy control has a %s", k)
 		}
@@ -348,15 +348,18 @@ func TestReadmeDescribesTheSuite(t *testing.T) {
 		t.Fatal(err)
 	}
 	broken, healthy := 0, 0
+	covered := map[string]bool{}
 	for _, s := range ss {
 		if s.Healthy() {
 			healthy++
 		} else {
 			broken++
+			covered[s.Rule] = true
 		}
 	}
 	readme, _ := os.ReadFile("../../README.md")
 	for _, want := range []string{fmt.Sprintf("breaks a kind cluster in %d ways", broken), fmt.Sprintf("holds %d broken namespaces and %d healthy ones", broken, healthy),
+		fmt.Sprintf("%d of the %d rules are the answer to at least one of them", len(covered), len(diagnose.Rules)),
 		"lets them run for two and a half\nminutes", "the Prometheus Operator with one Prometheus\nfor those about scraping and alerts"} {
 		if !strings.Contains(string(readme), want) {
 			t.Errorf("README lacks %q", want)
