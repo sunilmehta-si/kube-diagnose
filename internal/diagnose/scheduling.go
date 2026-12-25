@@ -137,7 +137,7 @@ func classifySched(ix *index, p kube.Pod, r schedReason) (*problem, string) {
 			if ix.read("nodes") {
 				ev = append(ev, Evidence{Object: kube.Ref{Kind: "Node", Name: "*"},
 					What:    fmt.Sprintf("none of the %d nodes has %s", len(ix.s.Nodes), sel),
-					Command: "kubectl get nodes -l " + sel})
+					Command: kubectl("get", "nodes", "-l", sel)})
 				if want, have := nodeLabelNearMiss(ix, p.Spec.NodeSelector); want != "" {
 					cause += fmt.Sprintf(": it asks for %s, and nodes are labelled %s, which differs by a letter or its spelling", want, have)
 					phrase = fmt.Sprintf("it asks for %s and nodes have %s", want, have)
@@ -413,7 +413,7 @@ func insufficient(ix *index, p kube.Pod, res string, nodes int) (*problem, strin
 		phrase = "no node advertises " + res
 		fix = fmt.Sprintf("Install or fix the device plugin that provides %s (for nvidia.com/gpu, the NVIDIA device plugin or GPU Operator) and check its DaemonSet runs on the nodes that have the hardware; or remove the request.", res)
 		ev = append(ev, Evidence{Object: kube.Ref{Kind: "Node", Name: "*"}, What: fmt.Sprintf("no node lists %s in its allocatable resources", res),
-			Command: fmt.Sprintf("kubectl get nodes -o custom-columns=NAME:.metadata.name,%s:.status.allocatable.%s", strings.ToUpper(strings.NewReplacer(".", "_", "/", "_").Replace(res)), strings.ReplaceAll(res, ".", `\.`))})
+			Command: kubectl("get", "nodes", "-o", "custom-columns=NAME:.metadata.name,"+strings.ToUpper(strings.NewReplacer(".", "_", "/", "_").Replace(res))+":.status.allocatable."+strings.ReplaceAll(res, ".", `\.`))})
 		if have := advertisedNear(ix, res); have != "" {
 			cause = fmt.Sprintf("the pod requests %s, and no node advertises any (%s checked); the nodes advertise %s, which differs by a letter or its spelling: the request names a resource no device plugin provides", res, plural(len(ix.s.Nodes), "node"), have)
 			phrase = fmt.Sprintf("no node advertises %s (they have %s)", res, have)
@@ -438,12 +438,12 @@ func insufficient(ix *index, p kube.Pod, res string, nodes int) (*problem, strin
 			Detail:  p.Metadata.Annotations[limitRangerAnnotation],
 			Command: cmdGet("pod", p.Metadata.Namespace, p.Metadata.Name, `{.metadata.annotations.kubernetes\.io/limit-ranger}`)},
 			Evidence{Object: kube.Ref{Kind: "LimitRange", Namespace: p.Metadata.Namespace, Name: "*"}, What: "the namespace's LimitRanges",
-				Command: "kubectl get limitranges -n " + p.Metadata.Namespace + " -o yaml"})
+				Command: kubectl("get", "limitranges", "-n", p.Metadata.Namespace, "-o", "yaml")})
 	}
 	if bestNode != "" {
 		ev = append(ev, Evidence{Object: kube.Ref{Kind: "Node", Name: bestNode},
 			What:    fmt.Sprintf("the largest node, %s, has %s %s allocatable", bestNode, kube.FormatQuantity(res, best), res),
-			Command: fmt.Sprintf("kubectl get nodes -o custom-columns=NAME:.metadata.name,%s:.status.allocatable.%s", strings.ToUpper(strings.NewReplacer(".", "_", "/", "_").Replace(res)), strings.ReplaceAll(res, ".", `\.`))})
+			Command: kubectl("get", "nodes", "-o", "custom-columns=NAME:.metadata.name,"+strings.ToUpper(strings.NewReplacer(".", "_", "/", "_").Replace(res))+":.status.allocatable."+strings.ReplaceAll(res, ".", `\.`))})
 	}
 	return newProblem(p, "", "KD140", "No node has enough "+res, Critical, cause, "insufficient|"+res, fix, ev...), phrase
 }
@@ -574,7 +574,7 @@ func gated(ix *index, p kube.Pod) *problem {
 			}
 		}
 		ev = append(ev, Evidence{Object: kube.Ref{Kind: "Workload", Namespace: ns, Name: "*"}, What: "Kueue's Workloads in the namespace, with their admission status",
-			Command: "kubectl get workloads.kueue.x-k8s.io -n " + ns})
+			Command: kubectl("get", "workloads.kueue.x-k8s.io", "-n", ns)})
 	}
 	return newProblem(p, "", "KD146", "Pod is held by a scheduling gate", Critical, cause, "gate|"+gates, fix, ev...)
 }
