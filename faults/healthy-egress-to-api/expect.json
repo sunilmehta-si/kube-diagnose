@@ -1,0 +1,4 @@
+{
+  "namespace": "kd-healthy-egress-to-api",
+  "description": "Control: a default-deny egress NetworkPolicy with a rule for the API server's port, and an app that calls the API server through it."
+}
