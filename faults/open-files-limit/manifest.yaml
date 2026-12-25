@@ -1,0 +1,34 @@
+# The merge app's start script sets ulimit -n 64, and the app opens 200 part files at once, so it is at its limit of open files and exits.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: kd-open-files-limit
+
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: merge
+  namespace: kd-open-files-limit
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: merge
+  template:
+    metadata:
+      labels:
+        app: merge
+    spec:
+      containers:
+        - name: merge
+          image: docker.io/library/python:3.14.9-slim@sha256:35caba83af2fe6da9a5d922f9b0156f21d1246a48278c58a08bd253303ba42e8
+          command: ["sh", "-c"]
+          args:
+            - |
+              ulimit -n 64
+              mkdir -p /tmp/parts && for n in $(seq 200); do echo $n > /tmp/parts/$n; done
+              exec python -c 'parts = [open("/tmp/parts/%d" % n) for n in range(1, 201)]; print("merging", len(parts))'
+          resources:
+            requests: {cpu: 5m, memory: 16Mi}
+            limits: {memory: 128Mi}
