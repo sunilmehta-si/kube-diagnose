@@ -998,6 +998,25 @@ func TestScaledObjectThatKEDAHasNotPickedUp(t *testing.T) {
 	}
 }
 
+func TestScaledObjectWithoutAStatusThatKEDAHasSeen(t *testing.T) {
+	// The fault suite's cluster: an HPA was added a moment after the ScaledObject, and KEDA's webhook refused every
+	// update the operator tried, the status's among them.
+	s := kedaUntended()
+	var h kube.HorizontalPodAutoscaler
+	h.Metadata = kube.ObjectMeta{Name: "worker-cpu", Namespace: "shop"}
+	h.Spec.ScaleTargetRef.Kind, h.Spec.ScaleTargetRef.Name, h.Spec.MaxReplicas = "Deployment", "worker", 5
+	s.HPAs = []kube.HorizontalPodAutoscaler{h}
+	expect(t, only(t, Diagnose(s)), "KD501", "ScaledObject shop/worker", "ScaledObject worker and HPA worker-cpu both scale Deployment worker")
+	// An event of the operator's on the object: whatever keeps the status away, the operator has seen it.
+	s = kedaUntended()
+	s.Events = append(s.Events, event("ScaledObject", "worker", "KEDAScalerInfo", "PollingInterval is configured but is not relevant for scaling.", time.Minute))
+	for _, f := range Diagnose(s).Findings {
+		if f.Rule == "KD506" {
+			t.Errorf("the operator wrote an event on it: %s", f.Cause)
+		}
+	}
+}
+
 func TestScaledObjectNotPickedUpSaysWhatTheOperatorDoes(t *testing.T) {
 	for _, tc := range []struct {
 		name, phase string

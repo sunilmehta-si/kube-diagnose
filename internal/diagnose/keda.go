@@ -39,10 +39,12 @@ type scaled struct {
 
 // kedaRules are tried in order on each ScaledObject and ScaledJob; the first that applies is its finding.
 var kedaRules = []func(*scaled) *Finding{
+	// An HPA on the same workload comes first: KEDA's webhook then refuses the operator's own writes to the ScaledObject,
+	// its status with them, which looks as if the operator had not seen it.
+	scaleTargetHasHPA,
 	untended,
 	scaleTargetMissing,
 	scaleTargetNotScalable,
-	scaleTargetHasHPA,
 	triggerAuthMissing,
 	triggerAuthSourceMissing,
 	triggerEnvMissing,
@@ -175,10 +177,11 @@ const kedaPickedUpAfter = 2 * time.Minute
 
 // untended is KD506: KEDA has written no condition on the object, minutes after it was created. The operator sets
 // all of them (Ready, Active, Fallback, Paused) on its first pass, whatever it finds, so it has not seen the object:
-// it is not running, or it watches other namespaces. Nothing else on the object means anything until it has.
+// it is not running, or it watches other namespaces. Nothing else on the object means anything until it has. An event
+// on the object is the operator's, so with one it has seen the object, status or not.
 func untended(k *scaled) *Finding {
 	created := k.created()
-	if len(k.conds) > 0 || created.IsZero() || k.ix.s.CollectedAt.Sub(created) < kedaPickedUpAfter {
+	if len(k.conds) > 0 || created.IsZero() || k.ix.s.CollectedAt.Sub(created) < kedaPickedUpAfter || len(k.ix.eventsFor(k.obj)) > 0 {
 		return nil
 	}
 	age := k.ix.s.CollectedAt.Sub(created).Round(time.Minute)

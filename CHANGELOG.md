@@ -57,7 +57,8 @@
   the claim waits is newer, and hid it), and says when a class that makes volumes on a node's disk binds too early.
 - KD173 gives the webhook's reason in full. An image with a digest pushed it out of the cause.
 - KD328 names the finalizers that keep a deleted ResourceClaim when no other pod holds it.
-- KD501 no longer says the other HPA goes on scaling the workload when that HPA cannot read its metrics.
+- KD501 no longer says the other HPA goes on scaling the workload when that HPA cannot read its metrics, and is found when
+  KEDA has written no status: its webhook refuses that write too, and KD506 said the operator had not seen the object.
 - A snapshot whose custom resources hold quantities as bare numbers (Kueue's `nominalQuota: 9`, `cpu: 1` in a
   KEDA ScaledJob's template) failed to decode, and the run with it.
 - A read stopped while the logs were read (Ctrl-C, the time limit) is an error. It was a report without the logs,
