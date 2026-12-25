@@ -1,0 +1,58 @@
+# Job simulate has 30 seconds to run (kueue.x-k8s.io/max-exec-time-seconds) and needs an hour, so Kueue stopped it and deactivated its Workload, and it stays suspended.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: kd-kueue-ran-past-its-time
+
+---
+apiVersion: kueue.x-k8s.io/v1beta2
+kind: ResourceFlavor
+metadata:
+  name: kd-short-runs-nodes
+---
+apiVersion: kueue.x-k8s.io/v1beta2
+kind: ClusterQueue
+metadata:
+  name: kd-short-runs
+spec:
+  namespaceSelector: {}
+  resourceGroups:
+    - coveredResources: ["cpu", "memory"]
+      flavors:
+        - name: kd-short-runs-nodes
+          resources:
+            - name: "cpu"
+              nominalQuota: "4"
+            - name: "memory"
+              nominalQuota: "8Gi"
+
+---
+apiVersion: kueue.x-k8s.io/v1beta2
+kind: LocalQueue
+metadata:
+  name: short
+  namespace: kd-kueue-ran-past-its-time
+spec:
+  clusterQueue: kd-short-runs
+
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: simulate
+  namespace: kd-kueue-ran-past-its-time
+  labels:
+    kueue.x-k8s.io/queue-name: short
+    kueue.x-k8s.io/max-exec-time-seconds: "30"
+spec:
+  suspend: true
+  backoffLimit: 1
+  template:
+    spec:
+      restartPolicy: Never
+      containers:
+        - name: simulate
+          image: docker.io/library/busybox:1.37.0@sha256:a7dbc319b1438115a207e11930dc4bb3e643dcb3ec0bdd694bb36cd8fad289ec
+          command: ["sh", "-c", "echo simulate runs; sleep 3600"]
+          resources:
+            requests: {cpu: 100m, memory: 64Mi}

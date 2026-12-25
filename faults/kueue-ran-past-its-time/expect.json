@@ -1,0 +1,18 @@
+{
+  "namespace": "kd-kueue-ran-past-its-time",
+  "description": "Job simulate has 30 seconds to run (kueue.x-k8s.io/max-exec-time-seconds) and needs an hour, so Kueue stopped it and deactivated its Workload, and it stays suspended.",
+  "rule": "KD479",
+  "object": "Job/simulate",
+  "keywords": [
+    [
+      "simulate"
+    ],
+    [
+      "deactivated"
+    ],
+    [
+      "maximum execution time",
+      "max-exec-time"
+    ]
+  ]
+}
