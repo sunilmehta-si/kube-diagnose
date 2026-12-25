@@ -238,7 +238,7 @@ func refusedByEmptyService(ix *index, p kube.Pod, cs kube.ContainerStatus, lines
 		why = "no pod has its selector's labels " + kube.FormatMap(svc.Spec.Selector)
 	}
 	ev = append(ev, Evidence{Object: svc.Ref(), What: fmt.Sprintf("Service %s has no ready pods: %s", svc.Metadata.Name, why),
-		Command: "kubectl get endpointslices -n " + ns + " -l kubernetes.io/service-name=" + svc.Metadata.Name})
+		Command: kubectl("get", "endpointslices", "-n", ns, "-l", "kubernetes.io/service-name="+svc.Metadata.Name)})
 	return newProblem(p, cs.Name, "KD124", "Container connects to a Service with no ready pods", Critical,
 		fmt.Sprintf("container %s exits because Service %s refuses its connection: the Service has no ready pods (%s); its log says: %q", cs.Name, svc.Metadata.Name, why, clip(line, 200)),
 		"refused|"+svc.Metadata.Name, fmt.Sprintf("Fix Service %s's pods (the findings for them say why they are not ready, or scale them up), or make %s wait and retry rather than exit.", svc.Metadata.Name, cs.Name), ev...)
@@ -305,11 +305,11 @@ func rbacDenied(p kube.Pod, cs kube.ContainerStatus, lines []string, ev []Eviden
 	role := sa + "-" + strings.ReplaceAll(resource, "/", "-")
 	scope := "in namespace " + ns
 	fix := fmt.Sprintf("Grant it: kubectl create role %s -n %s --verb=%s --resource=%s, then kubectl create rolebinding %s -n %s --role=%s --serviceaccount=%s:%s (or add the rule to a Role it already has).",
-		role, ns, verb, res, role, ns, role, saNS, sa)
+		word(role), word(ns), word(verb), word(res), word(role), word(ns), word(role), word(saNS), word(sa))
 	if ns == "" {
 		scope = "across the cluster"
 		fix = fmt.Sprintf("Grant it: kubectl create clusterrole %s --verb=%s --resource=%s, then kubectl create clusterrolebinding %s --clusterrole=%s --serviceaccount=%s:%s; or, if namespaced access is enough, make the app read only its namespace and use a Role.",
-			role, verb, res, role, role, saNS, sa)
+			word(role), word(verb), word(res), word(role), word(role), word(saNS), word(sa))
 	}
 	ev = append(ev, Evidence{Object: kube.Ref{Kind: "RoleBinding", Namespace: saNS, Name: "*"}, What: "the RoleBindings and ClusterRoleBindings and the subjects they name",
 		Command: "kubectl get rolebindings,clusterrolebindings -A -o wide"})

@@ -118,5 +118,5 @@ func egressBlocksOutside(ix *index, p kube.Pod, cs kube.ContainerStatus, lines [
 	fix := fmt.Sprintf("Add an egress rule to %s with an ipBlock for %s on port %d. A NetworkPolicy cannot name a host: for a name whose addresses change, use the CNI's own policy with domain names (Cilium's toFQDNs, Calico's domains) or an egress gateway.", policies[0], cidr, port)
 	return newProblem(p, cs.Name, "KD384", "NetworkPolicy blocks the pod's connection to an address outside the cluster", Critical, cause, "npout|"+host, fix,
 		append(ev, Evidence{Object: kube.Ref{Kind: "NetworkPolicy", Namespace: ns, Name: policies[0]},
-			What: fmt.Sprintf("the egress rules of %s, which select the pod", strings.Join(policies, ", ")), Command: "kubectl get networkpolicies -n " + ns + " -o yaml"})...)
+			What: fmt.Sprintf("the egress rules of %s, which select the pod", strings.Join(policies, ", ")), Command: kubectl("get", "networkpolicies", "-n", ns, "-o", "yaml")})...)
 }

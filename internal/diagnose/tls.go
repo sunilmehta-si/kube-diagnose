@@ -611,7 +611,7 @@ func serverCertUnusable(ix *index, p kube.Pod, cs kube.ContainerStatus, lines []
 		fix = "Check what the app reads (kubectl exec into a pod of it, or decode the Secret's value once: it should start with -----BEGIN)."
 	}
 	if mounted {
-		fix += " Recreate the Secret from the files themselves, which encodes them correctly: " + fmt.Sprintf(secretCreateCmd, secret, p.Metadata.Namespace) + "; then restart the pods."
+		fix += " Recreate the Secret from the files themselves, which encodes them correctly: " + fmt.Sprintf(secretCreateCmd, word(secret), word(p.Metadata.Namespace)) + "; then restart the pods."
 	}
 	key := "certload|notpem"
 	if mismatch {
