@@ -1,0 +1,21 @@
+{
+  "namespace": "kd-pvc-clone-source-missing",
+  "description": "Claim orders-copy is to be a clone of claim orders (its dataSource), and the namespace has no claim orders, so its volume is never provisioned and the pod that mounts it stays Pending.",
+  "rule": "KD255",
+  "object": "PersistentVolumeClaim/orders-copy",
+  "keywords": [
+    [
+      "orders-copy"
+    ],
+    [
+      "copy",
+      "clone",
+      "dataSource"
+    ],
+    [
+      "no claim",
+      "does not exist",
+      "not found"
+    ]
+  ]
+}
