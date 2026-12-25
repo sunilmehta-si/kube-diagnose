@@ -2,7 +2,7 @@
 // and scores whether each tool named the root cause. It refuses to touch any cluster but a kind one.
 //
 //	faultsuite run   --kubeconfig .faults/kubeconfig [--k8sgpt bin/k8sgpt] [--holmes holmes]
-//	faultsuite score --results .faults/results [--snapshots .faults/snapshots --require-clean]
+//	faultsuite score --results .faults/results [--snapshots .faults/snapshots --require-clean] [--max-missed 4]
 package main
 
 import (
@@ -236,6 +236,7 @@ func score(args []string) error {
 	only := fs.String("only", "", "score only these scenarios, as run --only takes them (default: all)")
 	snapshots := fs.String("snapshots", "", "directory of recordings from faultsuite run; checks that each healthy control was healthy")
 	requireClean := fs.Bool("require-clean", false, "fail when kube-diagnose reports anything on a healthy control, or did not run on one")
+	maxMissed := fs.Int("max-missed", -1, "fail when kube-diagnose does not name the cause of more faults than this (default: no limit)")
 	fs.Parse(args)
 	scenarios, err := faults.Load(*dir)
 	if err != nil {
@@ -268,6 +269,9 @@ func score(args []string) error {
 	}
 	if t := r.Totals["kube-diagnose"]; *requireClean && t.HealthyClean != t.HealthyTotal {
 		return fmt.Errorf("kube-diagnose was clean on %d of %d healthy namespaces; every one must be", t.HealthyClean, t.HealthyTotal)
+	}
+	if missed := faults.Missed(r); *maxMissed >= 0 && len(missed) > *maxMissed {
+		return fmt.Errorf("kube-diagnose did not name the cause of %d faults, and %d are allowed:\n  %s", len(missed), *maxMissed, strings.Join(missed, "\n  "))
 	}
 	return nil
 }
