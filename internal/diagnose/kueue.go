@@ -217,7 +217,7 @@ func missingClusterQueue(k *kueueWait) *Finding {
 	} else if k.cqUnread {
 		what = "the ClusterQueues could not be read here; Kueue itself says the queue does not exist"
 	}
-	listEv := Evidence{Object: kube.Ref{Kind: "ClusterQueue", Name: "*"}, What: what, Command: "kubectl get " + resClusterQueue}
+	listEv := Evidence{Object: kube.Ref{Kind: "ClusterQueue", Name: "*"}, What: what, Command: kubectl("get", resClusterQueue)}
 	if near := nearestName(name, have); near != "" {
 		cause += fmt.Sprintf("; there is a ClusterQueue %s, which is probably the one meant", near)
 		fix = fmt.Sprintf("Delete LocalQueue %s and create it again with spec.clusterQueue: %s (the field cannot be changed in place; what waits in the queue is queued again), or create ClusterQueue %s.", k.lq.Metadata.Name, near, name)
@@ -252,7 +252,7 @@ func stoppedQueue(k *kueueWait) *Finding {
 	if kind == "ClusterQueue" && k.cq.Status.PendingWorkloads > 1 {
 		cause += fmt.Sprintf("; %d workloads wait in the ClusterQueue", k.cq.Status.PendingWorkloads)
 	}
-	fix := fmt.Sprintf("When the queue should admit again, set the policy back: kubectl patch %s %s%s --type=merge -p '{\"spec\":{\"stopPolicy\":\"None\"}}'. A stopPolicy is set by hand (for maintenance, or to drain a queue), so ask who set it before changing it.", res, name, nsFlag(ns))
+	fix := fmt.Sprintf("When the queue should admit again, set the policy back: kubectl patch %s %s%s --type=merge -p '{\"spec\":{\"stopPolicy\":\"None\"}}'. A stopPolicy is set by hand (for maintenance, or to drain a queue), so ask who set it before changing it.", word(res), word(name), nsFlag(ns))
 	return k.finding("KD472", "Kueue queue is stopped", Warning, cause, fix,
 		Evidence{Object: kube.Ref{Kind: kind, Namespace: ns, Name: name}, What: kind + " " + name + " has spec.stopPolicy: " + policy, Command: cmdGet(res, ns, name, `{.spec.stopPolicy}`)})
 }
@@ -327,7 +327,7 @@ func missingFlavor(k *kueueWait) *Finding {
 	if len(have) > 0 {
 		what = "the cluster's ResourceFlavors: " + strings.Join(have, ", ")
 	}
-	ev = append(ev, Evidence{Object: kube.Ref{Kind: "ResourceFlavor", Name: "*"}, What: what, Command: "kubectl get " + resFlavor})
+	ev = append(ev, Evidence{Object: kube.Ref{Kind: "ResourceFlavor", Name: "*"}, What: what, Command: kubectl("get", resFlavor)})
 	return k.finding("KD471", "ClusterQueue names a ResourceFlavor that does not exist", Critical, cause, fix, ev...)
 }
 
@@ -355,7 +355,7 @@ func inactiveClusterQueue(k *kueueWait) *Finding {
 			} else if len(have) > 0 {
 				why += "; the cluster's AdmissionChecks are " + strings.Join(have, ", ")
 			}
-			more = append(more, Evidence{Object: kube.Ref{Kind: "AdmissionCheck", Name: "*"}, What: "the cluster's AdmissionChecks: " + orNone(strings.Join(have, ", ")), Command: "kubectl get " + resCheck})
+			more = append(more, Evidence{Object: kube.Ref{Kind: "AdmissionCheck", Name: "*"}, What: "the cluster's AdmissionChecks: " + orNone(strings.Join(have, ", ")), Command: kubectl("get", resCheck)})
 		}
 	case "AdmissionCheckInactive":
 		why = "an AdmissionCheck it names is not active (" + detail + "): the check's controller is not running, or the check's parameters object is missing"
@@ -461,7 +461,7 @@ func namespaceNotAdmitted(k *kueueWait) *Finding {
 				}
 			}
 			sort.Strings(set)
-			fix = fmt.Sprintf("If namespace %s should use this queue, label it: kubectl label namespace %s %s. Otherwise point LocalQueue %s at a ClusterQueue that admits from it.", ns, ns, strings.Join(set, " "), k.lq.Metadata.Name)
+			fix = fmt.Sprintf("If namespace %s should use this queue, label it: kubectl label namespace %s %s. Otherwise point LocalQueue %s at a ClusterQueue that admits from it.", ns, word(ns), words(set), k.lq.Metadata.Name)
 		}
 	default:
 		return nil
@@ -639,7 +639,7 @@ func quotaInUse(k *kueueWait) *Finding {
 		Evidence{Object: kube.Ref{Kind: "ClusterQueue", Name: cq}, What: k.unreadOr(fmt.Sprintf("ClusterQueue %s: %d admitted, %d pending", cq, k.cq.Status.AdmittedWorkloads, k.cq.Status.PendingWorkloads)),
 			Command: cmdGet(resClusterQueue, "", cq, `{.status.admittedWorkloads}{" admitted, "}{.status.pendingWorkloads}{" pending; usage: "}{.status.flavorsUsage}`)},
 		Evidence{Object: kube.Ref{Kind: "Workload", Namespace: k.obj.Namespace, Name: "*"}, What: "the namespace's Workloads, with the ClusterQueue that admitted each",
-			Command: "kubectl get " + resWorkload + nsFlag(k.obj.Namespace)})
+			Command: kubectl("get", resWorkload, "-n", k.obj.Namespace)})
 }
 
 // reFlavorTaint and reFlavorAffinity are Kueue passing over a flavor for the pods themselves, whatever quota it
@@ -766,7 +766,7 @@ func deactivatedWorkload(k *kueueWait) *Finding {
 	if c.Message != "" && c.Reason != "" {
 		cause += fmt.Sprintf(". Kueue says: %s", strings.TrimSuffix(c.Message, "."))
 	}
-	fix += fmt.Sprintf(": kubectl patch %s %s%s --type=merge -p '{\"spec\":{\"active\":true}}'.", resWorkload, name, nsFlag(ns))
+	fix += fmt.Sprintf(": kubectl patch %s %s%s --type=merge -p '{\"spec\":{\"active\":true}}'.", resWorkload, word(name), nsFlag(ns))
 	ev := append([]Evidence{}, k.ev...)
 	ev = append(ev, Evidence{Object: k.w.Ref(), What: "Workload " + name + " has spec.active: false", Detail: c.Message,
 		Command: cmdGet(resWorkload, ns, name, `{.spec.active}{" "}{.status.conditions[?(@.type=="Evicted")]}`)})
@@ -808,7 +808,7 @@ func podsReadyTimeout(k *kueueWait) *Finding {
 	ev := append([]Evidence{}, k.ev...)
 	ev = append(ev, Evidence{Object: k.w.Ref(), What: "Workload " + name + " was evicted: " + c.Reason, Detail: c.Message,
 		Command: cmdGet(resWorkload, ns, name, `{.status.requeueState}{" "}{.status.conditions[?(@.type=="Evicted")]}`)},
-		Evidence{Object: kube.Ref{Kind: "Event", Namespace: ns, Name: "*"}, What: "the events of the Job's pods from its last try", Command: "kubectl get events" + nsFlag(ns) + " --sort-by=.lastTimestamp"})
+		Evidence{Object: kube.Ref{Kind: "Event", Namespace: ns, Name: "*"}, What: "the events of the Job's pods from its last try", Command: kubectl("get", "events", "-n", ns, "--sort-by=.lastTimestamp")})
 	return &Finding{Rule: "KD480", Title: "Kueue evicts the Job before its pods are ready", Severity: Warning, Object: k.obj, Cause: cause, Evidence: ev, Fix: fix}
 }
 
@@ -960,7 +960,7 @@ func noWorkload(k *kueueWait) *Finding {
 	fix := "Check that Kueue's controller runs: kubectl get pods -n " + kueueNamespace + ". If it does, read its log for this " + k.obj.Kind + ", and its configuration (ConfigMap kueue-manager-config in " + kueueNamespace + "): the kind must be listed under integrations.frameworks (batch/job for a Job)."
 	ev := append([]Evidence{}, k.ev...)
 	ev = append(ev, Evidence{Object: kube.Ref{Kind: "Workload", Namespace: k.obj.Namespace, Name: "*"}, What: "no Workload in the namespace is owned by " + k.obj.Kind + " " + k.obj.Name,
-		Command: "kubectl get " + resWorkload + nsFlag(k.obj.Namespace)})
+		Command: kubectl("get", resWorkload, "-n", k.obj.Namespace)})
 	if k.ix.nsRead(kueueNamespace) {
 		var ready, not []string
 		for _, p := range k.ix.s.Pods {
@@ -974,7 +974,7 @@ func noWorkload(k *kueueWait) *Finding {
 			}
 		}
 		sort.Strings(not)
-		podsEv := Evidence{Object: kube.Ref{Kind: "Pod", Namespace: kueueNamespace, Name: "*"}, Command: "kubectl get pods -n " + kueueNamespace + " -l control-plane=controller-manager"}
+		podsEv := Evidence{Object: kube.Ref{Kind: "Pod", Namespace: kueueNamespace, Name: "*"}, Command: kubectl("get", "pods", "-n", kueueNamespace, "-l", "control-plane=controller-manager")}
 		switch {
 		case len(ready) > 0:
 			cause += "; Kueue's controller is running, so it does not manage this kind: its integrations.frameworks does not list it, or its log says why it skips the " + k.obj.Kind
@@ -1031,7 +1031,7 @@ func waitingWorkload(ix *index, w kube.QueuedWorkload) *Finding {
 	ev[0].Detail = c.Message
 	return &Finding{Rule: "KD484", Title: "Kueue has not admitted the workload", Severity: Warning, Object: obj, Evidence: ev,
 		Cause: fmt.Sprintf("%s %s has waited %s for Kueue to admit it from LocalQueue %s, and stays suspended until then. Kueue says, on Workload %s: %s", owner.Kind, owner.Name, held, w.Spec.QueueName, name, strings.TrimSuffix(c.Message, ".")),
-		Fix:   fmt.Sprintf("Correct what Kueue's message names. kubectl describe %s %s%s shows the Workload's events, and the LocalQueue and its ClusterQueue (kubectl get %s%s, kubectl get %s) show whether the queue is active and has quota.", resWorkload, name, nsFlag(ns), resLocalQueue, nsFlag(ns), resClusterQueue)}
+		Fix:   fmt.Sprintf("Correct what Kueue's message names. kubectl describe %s %s%s shows the Workload's events, and the LocalQueue and its ClusterQueue (kubectl get %s%s, kubectl get %s) show whether the queue is active and has quota.", resWorkload, word(name), nsFlag(ns), resLocalQueue, nsFlag(ns), resClusterQueue)}
 }
 
 // unreadClusterQueue covers the two states of a ClusterQueue that only the ClusterQueue explains, for a run that
@@ -1043,7 +1043,7 @@ func unreadClusterQueue(k *kueueWait) *Finding {
 	}
 	cq, lq := k.cq.Metadata.Name, k.lq.Metadata.Name
 	lqActive, _ := kube.FindCondition(k.lq.Status.Conditions, "Active")
-	ask := fmt.Sprintf("This run could not read ClusterQueues, which are cluster-wide. Someone who can should run: kubectl get %s %s -o yaml.", resClusterQueue, cq)
+	ask := fmt.Sprintf("This run could not read ClusterQueues, which are cluster-wide. Someone who can should run: kubectl get %s %s -o yaml.", resClusterQueue, word(cq))
 	switch {
 	case strings.Contains(k.said, "namespace doesn't match"):
 		cause := fmt.Sprintf("%s, and its ClusterQueue %s does not admit from namespace %s: the queue's namespaceSelector does not match the namespace's labels", k.waits(), cq, k.obj.Namespace)

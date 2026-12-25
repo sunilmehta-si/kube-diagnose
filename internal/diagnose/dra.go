@@ -426,7 +426,7 @@ func driverNotRegistered(ix *index, p kube.Pod, refs []podClaimRef) *problem {
 		}
 		ev = append([]Evidence{eventEvidence(p.Ref(), e)}, ev...)
 		ev = append(ev, Evidence{Object: kube.Ref{Kind: "ResourceSlice", Name: "*"}, What: fmt.Sprintf("driver %s's slices, which offered the devices", driver),
-			Command: "kubectl get resourceslices --field-selector spec.driver=" + driver})
+			Command: kubectl("get", "resourceslices", "--field-selector", "spec.driver="+driver)})
 		fix := fmt.Sprintf("Run driver %s's kubelet plugin on node %s (it is usually a DaemonSet: check that it has a pod there, and its logs for why it did not register). A ResourceSlice that offers devices on nodes without the plugin (allNodes, or a node selector) lets the scheduler place pods where nothing can prepare them.", driver, node)
 		return newProblem(p, "", "KD326", "Node's kubelet has no plugin for the claim's driver", Critical, cause, "notregistered|"+driver, fix, ev...)
 	}
