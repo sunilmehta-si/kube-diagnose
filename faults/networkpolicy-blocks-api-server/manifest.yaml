@@ -25,38 +25,6 @@ spec:
         - podSelector: {}
 
 ---
-apiVersion: v1
-kind: ServiceAccount
-metadata:
-  name: leader
-  namespace: kd-networkpolicy-blocks-api-server
-
----
-apiVersion: rbac.authorization.k8s.io/v1
-kind: Role
-metadata:
-  name: leader
-  namespace: kd-networkpolicy-blocks-api-server
-rules:
-  - apiGroups: ["coordination.k8s.io"]
-    resources: ["leases"]
-    verbs: ["get", "list"]
----
-apiVersion: rbac.authorization.k8s.io/v1
-kind: RoleBinding
-metadata:
-  name: leader
-  namespace: kd-networkpolicy-blocks-api-server
-roleRef:
-  apiGroup: rbac.authorization.k8s.io
-  kind: Role
-  name: leader
-subjects:
-  - kind: ServiceAccount
-    name: leader
-    namespace: kd-networkpolicy-blocks-api-server
-
----
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -72,11 +40,19 @@ spec:
       labels:
         app: leader
     spec:
-      serviceAccountName: leader
       containers:
         - name: app
-          image: registry.k8s.io/kubectl:v1.37.2@sha256:fe049faa65ae483ac200009a949a68fa4c9985daea12c9cb1195c9c7965301fc
-          args: ["get", "leases.coordination.k8s.io", "--request-timeout=20s"]
+          image: docker.io/library/node:24.22.3-alpine@sha256:116b800c3754b440ee0aa3ed2f20f5bf3d99a554bfd9adeea09ea8017f6e85f5
+          command: ["node", "-e"]
+          args:
+            - |
+              // Asks the API server who holds the lease, as a leader election does first.
+              const url = "https://kubernetes.default.svc/apis/coordination.k8s.io/v1/namespaces/kd-networkpolicy-blocks-api-server/leases/leader";
+              const token = require("fs").readFileSync("/var/run/secrets/kubernetes.io/serviceaccount/token", "utf8");
+              fetch(url, { headers: { authorization: "Bearer " + token } }).then((r) => console.log("lease:", r.status));
+          env:
+            - name: NODE_EXTRA_CA_CERTS
+              value: /var/run/secrets/kubernetes.io/serviceaccount/ca.crt
           resources:
             requests: {cpu: 5m, memory: 16Mi}
-            limits: {memory: 64Mi}
+            limits: {memory: 128Mi}
