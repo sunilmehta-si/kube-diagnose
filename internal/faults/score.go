@@ -117,6 +117,11 @@ func scoreOne(s Scenario, dir, tool, ext string) (Outcome, error) {
 		}
 		o := Judge(s, items)
 		o.Exact = Exact(s, r)
+		if !s.Healthy() && !o.Named {
+			for _, it := range items {
+				o.Instead = append(o.Instead, it.Label)
+			}
+		}
 		return o, nil
 	case "k8sgpt":
 		items, err := K8sGPTItems(b)
@@ -169,6 +174,12 @@ func Markdown(r Result) string {
 			b.WriteString("- " + a + "\n")
 		}
 	}
+	if missed := Missed(r); len(missed) > 0 {
+		b.WriteString("\nFaults kube-diagnose did not name:\n\n")
+		for _, m := range missed {
+			b.WriteString("- " + m + "\n")
+		}
+	}
 	return b.String()
 }
 
@@ -203,6 +214,29 @@ func Alarms(r Result) []string {
 				out = append(out, fmt.Sprintf("%s on %s: %s", tool.Name, row.Scenario.Namespace, a))
 			}
 		}
+	}
+	return out
+}
+
+// Missed lists the faults whose cause kube-diagnose did not name: the scenario, the finding expected, and what it
+// reported instead, or that it did not run.
+func Missed(r Result) []string {
+	var out []string
+	for _, row := range r.Rows {
+		s, o := row.Scenario, row.Outcomes["kube-diagnose"]
+		if s.Healthy() || o.Named {
+			continue
+		}
+		said := "it reported nothing"
+		switch {
+		case !o.Ran:
+			said = "it did not run"
+		case o.Error != "":
+			said = "the run failed: " + strings.Join(strings.Fields(o.Error), " ")
+		case len(o.Instead) > 0:
+			said = "it reported " + strings.Join(o.Instead, ", ")
+		}
+		out = append(out, fmt.Sprintf("%s: %s on %s expected, %s", s.Name, s.Rule, s.Object, said))
 	}
 	return out
 }

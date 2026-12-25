@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 
@@ -309,6 +310,34 @@ func TestEvidenceDoesNotCountForKubeDiagnose(t *testing.T) {
 	s := Scenario{Keywords: [][]string{{"9090"}}}
 	if Judge(s, items).Named {
 		t.Error("a cause that does not name the port must not pass because the evidence quotes it")
+	}
+}
+
+func TestMissedSaysWhatWasReportedInstead(t *testing.T) {
+	dir := t.TempDir()
+	os.MkdirAll(filepath.Join(dir, "kube-diagnose"), 0o755)
+	for name, body := range map[string]string{"kd-named.json": kdJSON, "kd-wrong.json": kdJSON, "kd-quiet.json": `{"findings":[]}`,
+		"kd-failed.err": "kubectl:\n timed out\n", "kd-healthy.json": kdJSON} {
+		os.WriteFile(filepath.Join(dir, "kube-diagnose", name), []byte(body), 0o644)
+	}
+	fault := func(name, keyword string) Scenario {
+		return Scenario{Name: name, Namespace: "kd-" + name, Rule: "KD101", Object: "Deployment/web", Keywords: [][]string{{keyword}}}
+	}
+	r, err := Score([]Scenario{fault("named", "9090"), fault("wrong", "tag"), fault("quiet", "tag"), fault("failed", "tag"), fault("absent", "tag"),
+		{Name: "healthy", Namespace: "kd-healthy"}}, dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []string{"wrong: KD101 on Deployment/web expected, it reported KD112 on Deployment/web", "quiet: KD101 on Deployment/web expected, it reported nothing",
+		"failed: KD101 on Deployment/web expected, the run failed: kubectl: timed out", "absent: KD101 on Deployment/web expected, it did not run"}
+	if got := Missed(r); !slices.Equal(got, want) {
+		t.Errorf("got  %q\nwant %q", got, want)
+	}
+	if md := Markdown(r); !strings.Contains(md, "\nFaults kube-diagnose did not name:\n\n- "+want[0]+"\n") {
+		t.Errorf("markdown does not list what was missed:\n%s", md)
+	}
+	if md := Markdown(Result{Totals: map[string]Totals{}}); strings.Contains(md, "did not name:") {
+		t.Errorf("nothing was missed:\n%s", md)
 	}
 }
 

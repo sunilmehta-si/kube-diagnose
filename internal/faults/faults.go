@@ -139,6 +139,8 @@ type Outcome struct {
 	Error string `json:"error,omitempty"`
 	// Alarms are the labels of what the tool reported on a healthy control: each is a false alarm.
 	Alarms []string `json:"alarms,omitempty"`
+	// Instead is, for kube-diagnose, the labels of what it reported on a fault whose cause it did not name.
+	Instead []string `json:"instead,omitempty"`
 }
 
 // Judge scores a tool's items for a scenario.
