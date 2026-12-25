@@ -1,0 +1,58 @@
+# StorageClass kd-local-now makes volumes on a node's own disk and has volumeBindingMode Immediate, so claim media is to be provisioned before a pod says which node, and the provisioner refuses: no node was specified.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: kd-pvc-local-path-bound-at-once
+
+---
+apiVersion: storage.k8s.io/v1
+kind: StorageClass
+metadata:
+  name: kd-local-now
+provisioner: rancher.io/local-path
+# Copied from a class of a network disk, for which it is right.
+volumeBindingMode: Immediate
+
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: media
+  namespace: kd-pvc-local-path-bound-at-once
+spec:
+  accessModes: ["ReadWriteOnce"]
+  storageClassName: kd-local-now
+  resources:
+    requests:
+      storage: 64Mi
+
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: gallery
+  namespace: kd-pvc-local-path-bound-at-once
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: gallery
+  template:
+    metadata:
+      labels:
+        app: gallery
+    spec:
+      containers:
+        - name: gallery
+          image: docker.io/library/busybox:1.37.0@sha256:a7dbc319b1438115a207e11930dc4bb3e643dcb3ec0bdd694bb36cd8fad289ec
+          command: ["sh", "-c", "echo started; exec sleep 3600"]
+          volumeMounts:
+            - name: data
+              mountPath: /data
+          resources:
+            requests: {cpu: 5m, memory: 16Mi}
+            limits: {memory: 64Mi}
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: media
