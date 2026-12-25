@@ -1,0 +1,18 @@
+{
+  "namespace": "kd-webhook-service-missing",
+  "description": "The image policy's webhook was uninstalled and its ValidatingWebhookConfiguration left behind: it calls Service image-policy, which does not exist, with failurePolicy Fail, so the API server refuses every new pod of the namespace.",
+  "rule": "KD277",
+  "object": "Deployment/web",
+  "keywords": [
+    [
+      "webhook"
+    ],
+    [
+      "image-policy"
+    ],
+    [
+      "does not exist",
+      "not found"
+    ]
+  ]
+}
