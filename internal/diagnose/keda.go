@@ -203,7 +203,7 @@ func untended(k *scaled) *Finding {
 			}
 		}
 		sort.Strings(not)
-		podsEv := Evidence{Object: kube.Ref{Kind: "Pod", Namespace: ns, Name: "*"}, Command: "kubectl get pods -n " + ns + " -l app=keda-operator"}
+		podsEv := Evidence{Object: kube.Ref{Kind: "Pod", Namespace: ns, Name: "*"}, Command: kubectl("get", "pods", "-n", ns, "-l", "app=keda-operator")}
 		switch {
 		case len(ready) > 0:
 			cause += "; KEDA's operator is running, so it does not watch namespace " + k.ns
@@ -281,7 +281,7 @@ func scaleTargetMissing(k *scaled) *Finding {
 	} else if len(have) == 1 {
 		cause += fmt.Sprintf("; the namespace's only %s is %s", kind, have[0])
 	}
-	list := Evidence{Object: kube.Ref{Kind: kind, Namespace: k.ns, Name: "*"}, What: what, Command: "kubectl get " + strings.ToLower(kind) + "s" + nsFlag(k.ns)}
+	list := Evidence{Object: kube.Ref{Kind: kind, Namespace: k.ns, Name: "*"}, What: what, Command: kubectl("get", strings.ToLower(kind)+"s", "-n", k.ns)}
 	if !held {
 		return k.finding("KD490", "ScaledObject scales a workload that does not exist", Warning, cause, fix)
 	}
@@ -382,9 +382,10 @@ func triggerAuthMissing(k *scaled) *Finding {
 		}
 		where := "namespace " + k.ns
 		list, other, otherList := k.ix.s.TriggerAuthentications, "ClusterTriggerAuthentication", k.ix.s.ClusterTriggerAuthentications
-		res := resTriggerAuth + nsFlag(k.ns)
+		res, resNS := resTriggerAuth, k.ns
 		if kind == "ClusterTriggerAuthentication" {
-			where, list, other, otherList, res = "the cluster", k.ix.s.ClusterTriggerAuthentications, "TriggerAuthentication", k.ix.s.TriggerAuthentications, resClusterTriggerAuth
+			where, list, other, otherList = "the cluster", k.ix.s.ClusterTriggerAuthentications, "TriggerAuthentication", k.ix.s.TriggerAuthentications
+			res, resNS = resClusterTriggerAuth, ""
 		}
 		var have []string
 		for _, a := range list {
@@ -414,7 +415,7 @@ func triggerAuthMissing(k *scaled) *Finding {
 			cause += fmt.Sprintf("; the only %s of %s is %s", kind, where, have[0])
 		}
 		return k.finding("KD492", "Trigger names a TriggerAuthentication that does not exist", Warning, k.andSaid(cause), fix,
-			Evidence{Object: kube.Ref{Kind: kind, Namespace: map[bool]string{true: k.ns}[kind == "TriggerAuthentication"], Name: name}, What: what, Command: "kubectl get " + res})
+			Evidence{Object: kube.Ref{Kind: kind, Namespace: map[bool]string{true: k.ns}[kind == "TriggerAuthentication"], Name: name}, What: what, Command: kubectl("get", res, "-n", resNS)})
 	}
 	return nil
 }
@@ -457,7 +458,7 @@ func triggerAuthSourceMissing(k *scaled) *Finding {
 						cause += fmt.Sprintf("; the namespace's %ss are %s", kind, strings.Join(have, ", "))
 					}
 					return k.finding("KD493", "TriggerAuthentication reads a Secret, ConfigMap or key that does not exist", Warning, k.andSaid(cause), fix, authEv,
-						Evidence{Object: kube.Ref{Kind: kind, Namespace: k.ns, Name: ref.Name}, What: fmt.Sprintf("namespace %s has no %s %s", k.ns, kind, ref.Name), Command: "kubectl get " + src.kind + " " + ref.Name + nsFlag(k.ns)})
+						Evidence{Object: kube.Ref{Kind: kind, Namespace: k.ns, Name: ref.Name}, What: fmt.Sprintf("namespace %s has no %s %s", k.ns, kind, ref.Name), Command: kubectl("get", src.kind, ref.Name, "-n", k.ns)})
 				}
 				cause := fmt.Sprintf("%s, which has no such key, so KEDA runs the trigger without a %s", lead, ref.Parameter)
 				fix := fmt.Sprintf("Add key %s to %s %s, or set the key of that reference in TriggerAuthentication %s to the one that holds the %s.", ref.Key, kind, ref.Name, auth.Metadata.Name, ref.Parameter)
@@ -471,7 +472,7 @@ func triggerAuthSourceMissing(k *scaled) *Finding {
 				}
 				return k.finding("KD493", "TriggerAuthentication reads a Secret, ConfigMap or key that does not exist", Warning, k.andSaid(cause), fix, authEv,
 					Evidence{Object: kube.Ref{Kind: kind, Namespace: k.ns, Name: ref.Name}, What: fmt.Sprintf("%s %s has no key %s", kind, ref.Name, ref.Key),
-						Command: fmt.Sprintf("kubectl get %s %s%s -o go-template='{{range $k, $v := .data}}{{$k}}{{\"\\n\"}}{{end}}'", src.kind, ref.Name, nsFlag(k.ns))})
+						Command: kubectl("get", src.kind, ref.Name, "-n", k.ns, "-o", dataKeysTemplate)})
 			}
 		}
 	}
@@ -803,7 +804,7 @@ func triggerSourceMissing(k *scaled) *Finding {
 				fix = fmt.Sprintf("Set %s to %s.", h.setting, strings.Replace(h.value, "."+ns+".", "."+near+".", 1))
 			}
 			return k.finding("KD495", title, Warning, k.andSaid(cause), fix,
-				Evidence{Object: kube.Ref{Kind: "Namespace", Name: ns}, What: "the cluster has no namespace " + ns, Command: "kubectl get namespace " + ns})
+				Evidence{Object: kube.Ref{Kind: "Namespace", Name: ns}, What: "the cluster has no namespace " + ns, Command: kubectl("get", "namespace", ns)})
 		}
 		exists, known := k.ix.serviceExists(ns, svc)
 		if !known || exists {
@@ -824,7 +825,7 @@ func triggerSourceMissing(k *scaled) *Finding {
 			cause += fmt.Sprintf("; the namespace's Services are %s", strings.Join(have, ", "))
 		}
 		return k.finding("KD495", title, Warning, k.andSaid(cause), fix,
-			Evidence{Object: kube.Ref{Kind: "Service", Namespace: ns, Name: svc}, What: what, Command: "kubectl get services" + nsFlag(ns)})
+			Evidence{Object: kube.Ref{Kind: "Service", Namespace: ns, Name: svc}, What: what, Command: kubectl("get", "services", "-n", ns)})
 	}
 	return nil
 }
@@ -850,7 +851,7 @@ func triggerSourceShortName(k *scaled) *Finding {
 			k.name(), triggerName(h.trigger), h.value, h.setting, h.host, k.ns)
 		fix := fmt.Sprintf("Write the Service's full name in %s: %s.", h.setting, strings.Replace(h.value, h.host, full, 1))
 		return k.finding("KD503", "Trigger names a Service by its short name, which KEDA resolves in its own namespace", Warning, k.andSaid(cause), fix,
-			Evidence{Object: kube.Ref{Kind: "Service", Namespace: k.ns, Name: h.host}, What: fmt.Sprintf("Service %s is in namespace %s: its full name is %s", h.host, k.ns, full), Command: "kubectl get service " + h.host + nsFlag(k.ns)})
+			Evidence{Object: kube.Ref{Kind: "Service", Namespace: k.ns, Name: h.host}, What: fmt.Sprintf("Service %s is in namespace %s: its full name is %s", h.host, k.ns, full), Command: kubectl("get", "service", h.host, "-n", k.ns)})
 	}
 	return nil
 }
@@ -1308,7 +1309,7 @@ func pausedAtZero(k *scaled) *Finding {
 	cause := fmt.Sprintf("%s is paused: %s, whatever its triggers count, so {refuses}", k.name(), how)
 	fix := fmt.Sprintf("Remove the pause from %s and KEDA scales %s again.", k.name(), k.scales())
 	if ann != "" {
-		fix = fmt.Sprintf("Remove the annotation and KEDA scales %s again: kubectl annotate scaledobject %s%s %s-", k.scales(), k.obj.Name, nsFlag(k.ns), ann)
+		fix = fmt.Sprintf("Remove the annotation and KEDA scales %s again: kubectl annotate scaledobject %s%s %s-", k.scales(), word(k.obj.Name), nsFlag(k.ns), word(ann))
 	}
 	return k.finding("KD500", "ScaledObject is paused with its workload at zero", Critical, cause, fix,
 		Evidence{Object: k.obj, What: "the ScaledObject's pause annotations and KEDA's Paused condition", Detail: c.Message, Command: cmdGet(resScaledObject, k.ns, k.obj.Name, "{.metadata.annotations}")},
@@ -1413,7 +1414,7 @@ func triggerFails(k *scaled) *Finding {
 			cause := fmt.Sprintf("%s's %s reads %s (%s), and Service %s has no ready pods (%s), so KEDA reaches no server and %s", k.name(), triggerName(src.trigger), src.value, src.setting, svc.Metadata.Name, why, does)
 			fix := fmt.Sprintf("Bring up the pods of Service %s (their own findings, if any, say why they are not ready); KEDA reads the trigger again at its next poll.", svc.Metadata.Name)
 			return k.finding("KD502", title, Warning, k.andSaid(cause), fix,
-				Evidence{Object: svc.Ref(), What: fmt.Sprintf("Service %s has no ready pods: %s", svc.Metadata.Name, why), Command: "kubectl get endpointslices" + nsFlag(svc.Metadata.Namespace) + " -l kubernetes.io/service-name=" + svc.Metadata.Name})
+				Evidence{Object: svc.Ref(), What: fmt.Sprintf("Service %s has no ready pods: %s", svc.Metadata.Name, why), Command: kubectl("get", "endpointslices", "-n", svc.Metadata.Namespace, "-l", "kubernetes.io/service-name="+svc.Metadata.Name)})
 		}
 		cause := fmt.Sprintf("KEDA cannot reach the server %s reads, so it %s", k.itsTrigger(), does)
 		fix := "Check the trigger's address from a pod of KEDA's namespace, where the operator connects from: the name must resolve there, the port must be the server's, and nothing between the two (a NetworkPolicy, a firewall, a mesh) may drop the connection."

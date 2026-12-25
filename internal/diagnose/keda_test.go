@@ -231,7 +231,7 @@ func TestTriggerAuthenticationReadsASecretThatDoesNotExist(t *testing.T) {
 	s.Secrets[0] = kube.KeySet{Namespace: "shop", Name: "redis-secret", Keys: []string{"redis-password"}}
 	f = only(t, Diagnose(s))
 	expect(t, f, "KD493", "ScaledObject shop/worker", "reads parameter password from key password of Secret redis-secret, which has no such key, so KEDA runs the trigger without a password", "its keys are redis-password")
-	if !strings.Contains(f.Fix, "Add key password to Secret redis-secret") || !strings.Contains(f.Evidence[2].Command, "kubectl get secret redis-secret -n shop -o go-template=") {
+	if !strings.Contains(f.Fix, "Add key password to Secret redis-secret") || !strings.Contains(f.Evidence[2].Command, "kubectl get secret redis-secret -n shop -o 'go-template={{range ") {
 		t.Errorf("fix %q evidence %+v", f.Fix, f.Evidence[2])
 	}
 	// A key that differs only in case.
