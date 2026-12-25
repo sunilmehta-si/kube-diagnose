@@ -3,7 +3,11 @@
 ## [Unreleased]
 
 ### Added
-- The fault suite runs 25 healthy namespaces beside the 381 broken ones, where it had one: Jobs, a CronJob, a
+- The fault suite breaks its cluster in 25 more ways, for rules that had only unit tests: an admission webhook that denies
+  or is gone, a node at its limits of processes and of inotify instances, a heap that is full, a port below 1024, a write
+  to a Redis replica, an API server behind an egress policy, Kueue preemption, admission checks and time limits, and more.
+  What those runs corrected in the rules is under Fixed.
+- The fault suite runs 30 healthy namespaces beside the 406 broken ones, where it had one: Jobs, a CronJob, a
   StatefulSet, a DaemonSet, a Deployment at 0 replicas, sidecars, probes, a finished rollout, an Ingress with TLS, a
   Gateway, NetworkPolicies, RBAC, quotas, budgets, an HPA, KEDA, Prometheus and Kueue, each working. The score gives the
   share that came back clean beside the faults named, lists each false alarm by namespace and rule, and the workflow
