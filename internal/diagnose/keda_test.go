@@ -821,6 +821,15 @@ func TestScaledObjectsWorkloadIsAlreadyScaledByAnHPA(t *testing.T) {
 	if !strings.Contains(f.Fix, "delete HPA worker-cpu") || !strings.Contains(f.Fix, "transfer-hpa-ownership") || len(f.Evidence) != 2 || !strings.Contains(f.Evidence[1].Command, "kubectl get hpa worker-cpu -n shop") {
 		t.Errorf("fix %q evidence %+v", f.Fix, f.Evidence)
 	}
+	// The other HPA reads no metrics: then nothing scales the workload, and saying the HPA goes on would be wrong.
+	s.HPAs[0].Status.Conditions = []kube.Condition{{Type: "ScalingActive", Status: "False", Reason: "FailedGetResourceMetric", Message: "the server could not find the requested resource (get pods.metrics.k8s.io)"}}
+	said := false
+	for _, f := range Diagnose(s).Findings {
+		said = said || f.Rule == "KD501" && strings.Contains(f.Cause, "HPA worker-cpu cannot read its own metrics, so nothing scales the Deployment")
+	}
+	if !said {
+		t.Errorf("findings %+v", Diagnose(s).Findings)
+	}
 	// Before KEDA has said so, the two objects are enough.
 	s = kedaWorker("", "")
 	s.HPAs = []kube.HorizontalPodAutoscaler{h}

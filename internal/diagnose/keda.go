@@ -1352,6 +1352,7 @@ func scaleTargetHasHPA(k *scaled) *Finding {
 		hpa = m[1]
 	}
 	var ev []Evidence
+	blind := false // the other HPA cannot read its own metrics, so nothing scales the workload
 	for _, h := range k.ix.s.HPAs {
 		if h.Metadata.Namespace != k.ns || h.Spec.ScaleTargetRef.Kind != kind || h.Spec.ScaleTargetRef.Name != name {
 			continue
@@ -1361,14 +1362,20 @@ func scaleTargetHasHPA(k *scaled) *Finding {
 		}
 		if hpa == "" || hpa == h.Metadata.Name {
 			hpa = h.Metadata.Name
+			c, ok := kube.FindCondition(h.Status.Conditions, "ScalingActive")
+			blind = ok && c.Status == "False" && strings.HasPrefix(c.Reason, "FailedGet")
 			ev = append(ev, Evidence{Object: h.Ref(), What: fmt.Sprintf("HPA %s scales %s %s too", hpa, kind, name), Command: cmdGet("hpa", k.ns, hpa, "{.spec.scaleTargetRef}")})
 		}
 	}
 	if hpa == "" {
 		return nil
 	}
-	cause := fmt.Sprintf("%s and HPA %s both scale %s %s. KEDA scales through an HPA of its own, and two HPAs on one workload work against each other, so KEDA refuses the ScaledObject and scales nothing on its triggers; HPA %s goes on scaling the %s",
-		k.name(), hpa, kind, name, hpa, kind)
+	rest := fmt.Sprintf("HPA %s goes on scaling the %s", hpa, kind)
+	if blind {
+		rest = fmt.Sprintf("HPA %s cannot read its own metrics, so nothing scales the %s", hpa, kind)
+	}
+	cause := fmt.Sprintf("%s and HPA %s both scale %s %s. KEDA scales through an HPA of its own, and two HPAs on one workload work against each other, so KEDA refuses the ScaledObject and scales nothing on its triggers; %s",
+		k.name(), hpa, kind, name, rest)
 	fix := fmt.Sprintf("Keep one of them. To scale with KEDA, delete HPA %s (a cpu or memory trigger in the ScaledObject does what it did), or have KEDA take it over: name it in spec.advanced.horizontalPodAutoscalerConfig.name of %s and annotate the ScaledObject scaledobject.keda.sh/transfer-hpa-ownership: \"true\". Otherwise delete the ScaledObject.",
 		hpa, k.name())
 	return k.finding("KD501", "ScaledObject's workload is already scaled by an HPA", Warning, k.andSaid(cause), fix, ev...)
