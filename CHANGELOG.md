@@ -11,6 +11,9 @@
 - `plugins/diagnose.yaml`, a Krew manifest, so `kubectl krew install --manifest-url` installs the released binaries.
 
 ### Changed
+- The fault suite's results list each fault kube-diagnose did not name, with what it reported instead, and its workflow
+  fails when a full run misses more than four. Only a false alarm failed it before, so a rule that had stopped working
+  would have passed.
 - KD110: a restarted container that now runs is reported as crashing only until it has run for ten minutes and for
   longer than the run that failed. Three restarts from this morning are no crash loop; a container that fails at
   longer intervals than that is not reported between its failures.
@@ -35,6 +38,7 @@
   the rules' source and fails on one that does not.
 - The command that shows what the nodes have of an extended resource (`nvidia.com/gpu`) printed `<none>` for every
   node when pasted: the shell took the backslash out of `nvidia\.com`. It is in quotes now.
+- KD460 reads Node.js's `Invalid time zone specified`. It knew Go's and Python's wording only.
 - A snapshot whose custom resources hold quantities as bare numbers (Kueue's `nominalQuota: 9`, `cpu: 1` in a
   KEDA ScaledJob's template) failed to decode, and the run with it.
 - A read stopped while the logs were read (Ctrl-C, the time limit) is an error. It was a report without the logs,
