@@ -1,0 +1,18 @@
+{
+  "namespace": "kd-kueue-job-preempted",
+  "description": "Job backfill held the 200m of cpu of ClusterQueue kd-preempting when Job hotfix, of higher priority, was queued, so Kueue preempted backfill and it waits, suspended, for quota.",
+  "rule": "KD481",
+  "object": "Job/backfill",
+  "keywords": [
+    [
+      "backfill"
+    ],
+    [
+      "preempted"
+    ],
+    [
+      "hotfix",
+      "priority"
+    ]
+  ]
+}
