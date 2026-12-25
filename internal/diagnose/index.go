@@ -190,6 +190,41 @@ func word(s string) string {
 	return shq(s)
 }
 
+// dataKeysTemplate prints the keys of a Secret or a ConfigMap, one a line, and none of the values.
+const dataKeysTemplate = `go-template={{range $k, $v := .data}}{{$k}}{{"\n"}}{{end}}`
+
+// words is ss as words of a command, each quoted where a shell needs it.
+func words(ss []string) string {
+	out := make([]string, len(ss))
+	for i, s := range ss {
+		out[i] = word(s)
+	}
+	return strings.Join(out, " ")
+}
+
+// labelWords is labels as kubectl label takes them, one word each: app=web tier=front.
+func labelWords(m map[string]string) string {
+	if len(m) == 0 {
+		return ""
+	}
+	return words(strings.Split(kube.FormatMap(m), ","))
+}
+
+// kubectl is a kubectl command, each argument one word of it, quoted where a shell needs it. An empty namespace,
+// a cluster-wide object's, takes its -n with it. A rule's command is written with this or with one of the helpers
+// below, so that no name goes into a command as it is.
+func kubectl(args ...string) string {
+	kept := make([]string, 0, len(args))
+	for i := 0; i < len(args); i++ {
+		if args[i] == "-n" && i+1 < len(args) && args[i+1] == "" {
+			i++
+			continue
+		}
+		kept = append(kept, args[i])
+	}
+	return "kubectl " + words(kept)
+}
+
 func nsFlag(ns string) string {
 	if ns == "" {
 		return ""
