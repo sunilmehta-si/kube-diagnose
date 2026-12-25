@@ -4994,6 +4994,9 @@ func TestAdmissionWebhookCannotBeReached(t *testing.T) {
 	// A webhook that answers and says no is a policy, not an outage: KD173.
 	s.Events[0].Message = `Error creating: admission webhook "pods.policy.example.com" denied the request: images must come from registry.example.com`
 	expect(t, only(t, Diagnose(s)), "KD173", "Deployment shop/web")
+	// The webhook's own words are what says what to change. An image with a digest pushed them out of the cause.
+	s.Events[0].Message = `Error creating: admission webhook "pods.policy.example.com" denied the request: image docker.io/library/busybox:1.37.0@sha256:` + strings.Repeat("a7", 32) + ` is not from registry.corp.example`
+	expect(t, only(t, Diagnose(s)), "KD173", "Deployment shop/web", "admission webhook pods.policy.example.com denies them: image docker.io/library/busybox:1.37.0@sha256:", "is not from registry.corp.example")
 }
 
 func TestValidatingAdmissionPolicyRejectsThePods(t *testing.T) {

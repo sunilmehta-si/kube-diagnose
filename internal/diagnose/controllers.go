@@ -222,7 +222,7 @@ func failedCreate(ix *index, src, owner kube.Ref, e kube.Event) Finding {
 	case reWebhk.MatchString(msg):
 		wh := reWebhk.FindStringSubmatch(msg)[1]
 		f.Rule, f.Title = "KD173", "Admission webhook rejects the pods"
-		f.Cause = fmt.Sprintf("%s cannot create pods: admission webhook %s denies them (%s)", owner, wh, clip(msg, 220))
+		f.Cause = fmt.Sprintf("%s cannot create pods: admission webhook %s denies them: %s", owner, wh, clip(webhookSaid(msg), 300))
 		f.Evidence = append(f.Evidence, Evidence{Object: kube.Ref{Kind: "ValidatingWebhookConfiguration", Name: "*"},
 			What: "admission webhooks", Command: "kubectl get validatingwebhookconfigurations,mutatingwebhookconfigurations"})
 		f.Fix = "Change the pod spec to satisfy the webhook's policy, or have its owner exempt this workload."
@@ -631,6 +631,15 @@ func defaultBelowRequest(ix *index, f *Finding, src, owner kube.Ref, m []string)
 		Command: cmdGet(strings.ToLower(owner.Kind), ns, owner.Name, `{range .spec.template.spec.containers[*]}{.name}{" "}{.resources}{"\n"}{end}`)},
 		Evidence{Object: kube.Ref{Kind: "LimitRange", Namespace: ns, Name: "*"}, What: "the namespace's LimitRanges and their defaults", Command: kubectl("get", "limitranges", "-n", ns, "-o", "yaml")})
 	f.Fix = fmt.Sprintf("Set the %s limit of %s in the pod template, at or above its request of %s, so that the LimitRange's default is not used; or lower the request to %s or less; or raise the default in the LimitRange.", res, container, request, limit)
+}
+
+// webhookSaid is the reason a webhook gave for denying a request, without what the API server and the controller put
+// before it, or the whole message when it gave none.
+func webhookSaid(msg string) string {
+	if _, why, ok := strings.Cut(msg, "denied the request: "); ok && strings.TrimSpace(why) != "" {
+		return strings.TrimSpace(why)
+	}
+	return msg
 }
 
 // webhookUnreachable explains pods refused because the API server could not call an admission webhook: its Service
