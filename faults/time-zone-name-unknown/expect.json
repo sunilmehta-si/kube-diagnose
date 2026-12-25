@@ -1,0 +1,16 @@
+{
+  "namespace": "kd-time-zone-name-unknown",
+  "description": "The scheduler reads its time zone from APP_TIMEZONE, which is Asia/Bangalore, and the time zone database has no zone of that name: India's is Asia/Kolkata.",
+  "rule": "KD460",
+  "object": "Deployment/scheduler",
+  "keywords": [
+    [
+      "Asia/Bangalore"
+    ],
+    [
+      "no zone",
+      "does not exist",
+      "not a zone"
+    ]
+  ]
+}

@@ -1,0 +1,36 @@
+# The scheduler reads its time zone from APP_TIMEZONE, which is Asia/Bangalore, and the time zone database has no zone of that name: India's is Asia/Kolkata.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: kd-time-zone-name-unknown
+
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: scheduler
+  namespace: kd-time-zone-name-unknown
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: scheduler
+  template:
+    metadata:
+      labels:
+        app: scheduler
+    spec:
+      containers:
+        - name: scheduler
+          image: docker.io/library/python:3.14.9-slim@sha256:35caba83af2fe6da9a5d922f9b0156f21d1246a48278c58a08bd253303ba42e8
+          command: ["python", "-c"]
+          args:
+            - |
+              import datetime, os, zoneinfo
+              print(datetime.datetime.now(zoneinfo.ZoneInfo(os.environ["APP_TIMEZONE"])))
+          env:
+            - name: APP_TIMEZONE
+              value: Asia/Bangalore
+          resources:
+            requests: {cpu: 5m, memory: 16Mi}
+            limits: {memory: 64Mi}
