@@ -357,7 +357,7 @@ func clusterScope(ix *index, p kube.Pod, cs kube.ContainerStatus, d denial, gs [
 		cause := fmt.Sprintf("%s. RoleBinding %s grants it, through Role %s, in namespace %s only, and the request is %s; its log says: %q",
 			prefix, g.binding.Metadata.Name, g.role.Metadata.Name, g.ns(), scope, clip(d.line, 200))
 		fix := fmt.Sprintf("If the app needs only namespace %s, have it read that namespace (kubectl -n %s instead of -A, or an informer for one namespace); if it needs every namespace, create a ClusterRole with the rule and bind it with a ClusterRoleBinding to ServiceAccount %s/%s.",
-			g.ns(), g.ns(), d.saNS, d.sa)
+			g.ns(), word(g.ns()), d.saNS, d.sa)
 		return newProblem(p, cs.Name, "KD305", "A RoleBinding cannot grant a cluster-wide request", Critical, cause,
 			"rbacscope|"+g.binding.Metadata.Name, fix, append(ev, roleEvidence(g), bindingEvidence(g.binding))...)
 	}
@@ -368,7 +368,7 @@ func clusterScope(ix *index, p kube.Pod, cs kube.ContainerStatus, d denial, gs [
 		cause := fmt.Sprintf("%s. RoleBinding %s binds ClusterRole %s to it, and a RoleBinding grants a ClusterRole's rules in its own namespace, %s, only; the request is %s; its log says: %q",
 			prefix, b.Metadata.Name, b.RoleRef.Name, b.Metadata.Namespace, scope, clip(d.line, 200))
 		fix := fmt.Sprintf("Bind ClusterRole %s with a ClusterRoleBinding instead: kubectl create clusterrolebinding %s-%s --clusterrole=%s --serviceaccount=%s:%s.",
-			b.RoleRef.Name, d.sa, b.RoleRef.Name, b.RoleRef.Name, d.saNS, d.sa)
+			b.RoleRef.Name, word(d.sa), word(b.RoleRef.Name), word(b.RoleRef.Name), word(d.saNS), word(d.sa))
 		return newProblem(p, cs.Name, "KD305", "A RoleBinding cannot grant a cluster-wide request", Critical, cause,
 			"rbacscope|"+b.Metadata.Name, fix, append(ev, bindingEvidence(b))...)
 	}
