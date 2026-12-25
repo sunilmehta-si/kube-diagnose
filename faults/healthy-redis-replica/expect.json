@@ -1,0 +1,4 @@
+{
+  "namespace": "kd-healthy-redis-replica",
+  "description": "Control: a Redis primary and a replica, and an app that writes to the primary's Service and reads from the replica's."
+}
