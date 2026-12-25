@@ -39,6 +39,19 @@
 - The command that shows what the nodes have of an extended resource (`nvidia.com/gpu`) printed `<none>` for every
   node when pasted: the shell took the backslash out of `nvidia\.com`. It is in quotes now.
 - KD460 reads Node.js's `Invalid time zone specified`. It knew Go's and Python's wording only.
+- Rules that did not know what a real cluster says, found by breaking one for each:
+  - KD154 reads the scheduler's newer wording for a volume pinned to another node (`didn't match PersistentVolume's node
+    affinity`);
+  - KD351 reads Node.js's `EMFILE: too many open files, watch '...'`, which was taken for the container's own limit of
+    open files, and names the user whose limit it is;
+  - KD405 reads the port from the error object Node.js prints last, since the sentence that says it is no longer in the
+    log's last 20 lines, and reads an IPv6 address (`:::80`);
+  - KD267 and the other rules about connections that time out read Node.js's `fetch`.
+- KD152 names the provisioner a claim waits for, gives the provisioner's own error where there is one (the reminder that
+  the claim waits is newer, and hid it), and says when a class that makes volumes on a node's disk binds too early.
+- KD173 gives the webhook's reason in full. An image with a digest pushed it out of the cause.
+- KD328 names the finalizers that keep a deleted ResourceClaim when no other pod holds it.
+- KD501 no longer says the other HPA goes on scaling the workload when that HPA cannot read its metrics.
 - A snapshot whose custom resources hold quantities as bare numbers (Kueue's `nominalQuota: 9`, `cpu: 1` in a
   KEDA ScaledJob's template) failed to decode, and the run with it.
 - A read stopped while the logs were read (Ctrl-C, the time limit) is an error. It was a report without the logs,
