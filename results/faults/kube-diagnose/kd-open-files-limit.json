@@ -1,0 +1,56 @@
+{
+  "context": "kind-kd-faults",
+  "serverVersion": "v1.37.0",
+  "namespaces": [
+    "kd-open-files-limit"
+  ],
+  "collectedAt": "2026-12-25 15:28 UTC",
+  "findings": [
+    {
+      "rule": "KD352",
+      "title": "Container is at its limit of open files",
+      "severity": "critical",
+      "object": {
+        "kind": "Deployment",
+        "namespace": "kd-open-files-limit",
+        "name": "merge"
+      },
+      "cause": "container merge exits because it is at its limit of open files and sockets (EMFILE). No field of a pod sets that limit: the container has the one its node's container runtime runs with, whose soft value is often 1024; its log says: \"OSError: [Errno 24] Too many open files: '/tmp/parts/62'\"; Deployment merge has 0 of 1 replicas ready",
+      "evidence": [
+        {
+          "object": {
+            "kind": "Pod",
+            "namespace": "kd-open-files-limit",
+            "name": "merge-5ddc666f64-c6c4d"
+          },
+          "what": "container merge exited with code 1 (Error), restarted 9 times",
+          "command": "kubectl get pod merge-5ddc666f64-c6c4d -n kd-open-files-limit -o jsonpath='{.status.containerStatuses[?(@.name==\"merge\")].lastState.terminated}'"
+        },
+        {
+          "object": {
+            "kind": "Pod",
+            "namespace": "kd-open-files-limit",
+            "name": "merge-5ddc666f64-c6c4d"
+          },
+          "what": "last lines of container merge's log (run that exited)",
+          "detail": "Traceback (most recent call last):\n  File \"\u003cstring\u003e\", line 1, in \u003cmodule\u003e\n    parts = [open(\"/tmp/parts/%d\" % n) for n in range(1, 201)]; print(\"merging\", len(parts))\n             ~~~~^^^^^^^^^^^^^^^^^^^^^\nOSError: [Errno 24] Too many open files: '/tmp/parts/62'",
+          "command": "kubectl logs merge-5ddc666f64-c6c4d -n kd-open-files-limit -c merge --tail=20 --previous"
+        }
+      ],
+      "fix": "Have the app raise its own soft limit to the hard one when it starts (most servers have a setting: worker_rlimit_nofile for nginx; ulimit -n in an entrypoint script works too), and look for a leak if the count only ever grows (connections or files never closed). A higher hard limit is the container runtime's configuration on the node (LimitNOFILE of containerd).",
+      "affects": [
+        {
+          "kind": "Pod",
+          "namespace": "kd-open-files-limit",
+          "name": "merge-5ddc666f64-c6c4d"
+        }
+      ]
+    }
+  ],
+  "checked": {
+    "pods": 1,
+    "services": 0,
+    "persistentVolumeClaims": 0,
+    "nodes": 1
+  }
+}

@@ -4,7 +4,7 @@
   "namespaces": [
     "kd-npm-missing-script"
   ],
-  "collectedAt": "2026-12-24 09:12 UTC",
+  "collectedAt": "2026-12-25 15:27 UTC",
   "findings": [
     {
       "rule": "KD466",
@@ -21,29 +21,29 @@
           "object": {
             "kind": "Pod",
             "namespace": "kd-npm-missing-script",
-            "name": "web-b877c76db-kswqc"
+            "name": "web-b877c76db-x89kv"
           },
-          "what": "container web exited with code 1 (Error), restarted 7 times",
-          "command": "kubectl get pod web-b877c76db-kswqc -n kd-npm-missing-script -o jsonpath='{.status.containerStatuses[?(@.name==\"web\")].lastState.terminated}'"
+          "what": "container web exited with code 1 (Error), restarted 9 times",
+          "command": "kubectl get pod web-b877c76db-x89kv -n kd-npm-missing-script -o jsonpath='{.status.containerStatuses[?(@.name==\"web\")].state.terminated}'"
         },
         {
           "object": {
             "kind": "Pod",
             "namespace": "kd-npm-missing-script",
-            "name": "web-b877c76db-kswqc"
+            "name": "web-b877c76db-x89kv"
           },
-          "what": "last lines of container web's log (run that exited)",
-          "detail": "npm error   npm star # Mark your favorite packages\nnpm error   npm stars # View packages marked as favorites\nnpm error\nnpm error To see a list of scripts, run:\nnpm error   npm run\nnpm error A complete log of this run can be found in: /root/.npm/_logs/2026-12-24T09_10_50_291Z-debug-0.log",
-          "command": "kubectl logs web-b877c76db-kswqc -n kd-npm-missing-script -c web --tail=20 --previous"
+          "what": "last lines of container web's log (current run)",
+          "detail": "npm notice\nnpm notice New major version of npm available! 11.19.1 -\u003e 12.2.3\nnpm notice Changelog: https://github.com/npm/cli/releases/tag/v12.2.3\nnpm notice To update run: npm install -g npm@12.2.3\nnpm notice\nnpm error A complete log of this run can be found in: /root/.npm/_logs/2026-12-25T15_27_15_534Z-debug-0.log",
+          "command": "kubectl logs web-b877c76db-x89kv -n kd-npm-missing-script -c web --tail=20"
         },
         {
           "object": {
             "kind": "Pod",
             "namespace": "kd-npm-missing-script",
-            "name": "web-b877c76db-kswqc"
+            "name": "web-b877c76db-x89kv"
           },
           "what": "container web's variables and where they come from",
-          "command": "kubectl get pod web-b877c76db-kswqc -n kd-npm-missing-script -o jsonpath='{.spec.containers[?(@.name==\"web\")].env}'"
+          "command": "kubectl get pod web-b877c76db-x89kv -n kd-npm-missing-script -o jsonpath='{.spec.containers[?(@.name==\"web\")].env}'"
         }
       ],
       "fix": "Run a script the package.json defines, or add \"start\" to its scripts; or run node on the app's entry file (node server.js), which also keeps npm out of the way of the container's signals.",
@@ -51,7 +51,7 @@
         {
           "kind": "Pod",
           "namespace": "kd-npm-missing-script",
-          "name": "web-b877c76db-kswqc"
+          "name": "web-b877c76db-x89kv"
         }
       ]
     }

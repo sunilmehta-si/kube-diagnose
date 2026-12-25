@@ -4,7 +4,7 @@
   "namespaces": [
     "kd-limitrange-default-below-request"
   ],
-  "collectedAt": "2026-12-24 09:10 UTC",
+  "collectedAt": "2026-12-25 15:22 UTC",
   "findings": [
     {
       "rule": "KD276",
@@ -23,8 +23,8 @@
             "namespace": "kd-limitrange-default-below-request",
             "name": "web-6c8ddf67c6"
           },
-          "what": "event FailedCreate (9 times)",
-          "detail": "(combined from similar events): Error creating: Pod \"web-6c8ddf67c6-jpws9\" is invalid: spec.containers[0].resources.requests: Invalid value: \"256Mi\": must be less than or equal to memory limit of 128Mi",
+          "what": "event FailedCreate",
+          "detail": "Error creating: Pod \"web-6c8ddf67c6-xgkm4\" is invalid: spec.containers[0].resources.requests: Invalid value: \"256Mi\": must be less than or equal to memory limit of 128Mi",
           "command": "kubectl get events -n kd-limitrange-default-below-request --field-selector involvedObject.kind=ReplicaSet,involvedObject.name=web-6c8ddf67c6"
         },
         {

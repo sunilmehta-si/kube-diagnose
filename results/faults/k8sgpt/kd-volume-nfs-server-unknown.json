@@ -1,0 +1,57 @@
+{
+  "provider": "",
+  "errors": null,
+  "status": "ProblemDetected",
+  "problems": 3,
+  "results": [
+    {
+      "kind": "Deployment",
+      "name": "kd-volume-nfs-server-unknown/reports",
+      "error": [
+        {
+          "Text": "Deployment kd-volume-nfs-server-unknown/reports has 1 replicas but 0 are available with status running",
+          "KubernetesDoc": "",
+          "Sensitive": [
+            {
+              "Unmasked": "kd-volume-nfs-server-unknown",
+              "Masked": "Q3lVKW5XWiduLXxdanJILC1DYUFpRUwmYmM/Lw=="
+            },
+            {
+              "Unmasked": "reports",
+              "Masked": "JTZNclVYOg=="
+            }
+          ]
+        },
+        {
+          "Text": "Deployment kd-volume-nfs-server-unknown/reports has condition Progressing=False, reason ProgressDeadlineExceeded: ReplicaSet \"reports-84b79b56cb\" has timed out progressing.",
+          "KubernetesDoc": "",
+          "Sensitive": [
+            {
+              "Unmasked": "kd-volume-nfs-server-unknown",
+              "Masked": "ZW85Uy1sSm9LTk0hV0l1Z2w4M3pUcTVoInVzbw=="
+            },
+            {
+              "Unmasked": "reports",
+              "Masked": "OSUyYWUkLQ=="
+            }
+          ]
+        }
+      ],
+      "details": "",
+      "parentObject": ""
+    },
+    {
+      "kind": "Pod",
+      "name": "kd-volume-nfs-server-unknown/reports-84b79b56cb-hpj8d",
+      "error": [
+        {
+          "Text": "MountVolume.SetUp failed for volume \"reports\" : mount failed: exit status 32\nMounting command: mount\nMounting arguments:  -t nfs nfs.corp.example.invalid:/exports/reports /var/lib/kubelet/pods/a83d847a-825e-4b0a-8476-7950e526a6ac/volumes/kubernetes.io~nfs/reports\nOutput: mount.nfs: Failed to resolve server nfs.corp.example.invalid: Name or service not known\n",
+          "KubernetesDoc": "",
+          "Sensitive": []
+        }
+      ],
+      "details": "",
+      "parentObject": "Deployment/reports"
+    }
+  ]
+}

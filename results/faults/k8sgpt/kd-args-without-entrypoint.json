@@ -2,7 +2,7 @@
   "provider": "",
   "errors": null,
   "status": "ProblemDetected",
-  "problems": 2,
+  "problems": 3,
   "results": [
     {
       "kind": "Deployment",
@@ -14,11 +14,11 @@
           "Sensitive": [
             {
               "Unmasked": "kd-args-without-entrypoint",
-              "Masked": "I0huOmpAcnI4IktGQ1g4ZEhJJClrMVpFe2U="
+              "Masked": "WGNidnM0OX1RX0B2dWl4emJUPkFhaHRnTSs="
             },
             {
               "Unmasked": "web",
-              "Masked": "Liht"
+              "Masked": "T0Nk"
             }
           ]
         }
@@ -28,16 +28,42 @@
     },
     {
       "kind": "Pod",
-      "name": "kd-args-without-entrypoint/web-66b468996-5m2zm",
+      "name": "kd-args-without-entrypoint/web-66b468996-b482l",
       "error": [
         {
-          "Text": "the last termination reason is StartError container=web pod=web-66b468996-5m2zm",
+          "Text": "failed to create containerd task: failed to create shim task: OCI runtime create failed: runc create failed: unable to start container process: error during container init: exec: \"-m\": executable file not found in $PATH",
           "KubernetesDoc": "",
           "Sensitive": []
         }
       ],
       "details": "",
       "parentObject": "Deployment/web"
+    },
+    {
+      "kind": "ValidatingWebhookConfiguration",
+      "name": "kd-webhook-denies-pods/images.policy.example.com",
+      "error": [
+        {
+          "Text": "Validating Webhook (images.policy.example.com) is pointing to an inactive receiver pod (image-policy-7565c5c79d-tkn6c)",
+          "KubernetesDoc": "",
+          "Sensitive": [
+            {
+              "Unmasked": "",
+              "Masked": ""
+            },
+            {
+              "Unmasked": "images.policy.example.com",
+              "Masked": "TT46dXFMXjZvY2gzQ1QxcV5eZnhfWTh4eQ=="
+            },
+            {
+              "Unmasked": "image-policy-7565c5c79d-tkn6c",
+              "Masked": "MUpvW2tsWCt0azE4eTFnJW1KU081OkQ5JD96V3E="
+            }
+          ]
+        }
+      ],
+      "details": "",
+      "parentObject": ""
     }
   ]
 }

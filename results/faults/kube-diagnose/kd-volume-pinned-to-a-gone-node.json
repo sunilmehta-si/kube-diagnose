@@ -1,0 +1,55 @@
+{
+  "context": "kind-kd-faults",
+  "serverVersion": "v1.37.0",
+  "namespaces": [
+    "kd-volume-pinned-to-a-gone-node"
+  ],
+  "collectedAt": "2026-12-25 15:46 UTC",
+  "findings": [
+    {
+      "rule": "KD154",
+      "title": "Volume is pinned to a node or zone the pod cannot use",
+      "severity": "critical",
+      "object": {
+        "kind": "Deployment",
+        "namespace": "kd-volume-pinned-to-a-gone-node",
+        "name": "ledger"
+      },
+      "cause": "no node can run the pod: 1 node is outside the node or zone that volume kd-ledger-on-worker-3 (claim ledger) is pinned to; Deployment ledger has 0 of 1 replicas ready",
+      "evidence": [
+        {
+          "object": {
+            "kind": "Pod",
+            "namespace": "kd-volume-pinned-to-a-gone-node",
+            "name": "ledger-6b65f9fb7-6xqnl"
+          },
+          "what": "pod is not scheduled: Unschedulable",
+          "detail": "0/1 nodes are available: 1 node(s) didn't match PersistentVolume's node affinity. preemption: 0/1 nodes are available: 1 Preemption is not helpful for scheduling.",
+          "command": "kubectl get pod ledger-6b65f9fb7-6xqnl -n kd-volume-pinned-to-a-gone-node -o jsonpath='{.status.conditions[?(@.type==\"PodScheduled\")].message}'"
+        },
+        {
+          "object": {
+            "kind": "PersistentVolume",
+            "name": "kd-ledger-on-worker-3"
+          },
+          "what": "claim ledger is bound to PersistentVolume kd-ledger-on-worker-3",
+          "command": "kubectl get pv kd-ledger-on-worker-3 -o jsonpath='{.spec.nodeAffinity}'"
+        }
+      ],
+      "fix": "Make a node in the volume's zone available to the pod (capacity, taints, nodeSelector), or use a StorageClass with volumeBindingMode: WaitForFirstConsumer so new volumes are created where the pod can run.",
+      "affects": [
+        {
+          "kind": "Pod",
+          "namespace": "kd-volume-pinned-to-a-gone-node",
+          "name": "ledger-6b65f9fb7-6xqnl"
+        }
+      ]
+    }
+  ],
+  "checked": {
+    "pods": 1,
+    "services": 0,
+    "persistentVolumeClaims": 1,
+    "nodes": 1
+  }
+}

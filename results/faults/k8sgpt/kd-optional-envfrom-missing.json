@@ -5,33 +5,11 @@
   "problems": 3,
   "results": [
     {
-      "kind": "Deployment",
-      "name": "kd-optional-envfrom-missing/api",
-      "error": [
-        {
-          "Text": "Deployment kd-optional-envfrom-missing/api has 1 replicas but 0 are available with status running",
-          "KubernetesDoc": "",
-          "Sensitive": [
-            {
-              "Unmasked": "kd-optional-envfrom-missing",
-              "Masked": "KHo7IXosaiUwe0UmUGpxdTBzUjd2ZiNjVXpl"
-            },
-            {
-              "Unmasked": "api",
-              "Masked": "RWks"
-            }
-          ]
-        }
-      ],
-      "details": "",
-      "parentObject": ""
-    },
-    {
       "kind": "Pod",
-      "name": "kd-optional-envfrom-missing/api-7dc995dd89-xbz6n",
+      "name": "kd-optional-envfrom-missing/api-7dc995dd89-7xr48",
       "error": [
         {
-          "Text": "the last termination reason is Error container=api pod=api-7dc995dd89-xbz6n",
+          "Text": "the termination reason is Error exitCode=1 container=api pod=api-7dc995dd89-7xr48",
           "KubernetesDoc": "",
           "Sensitive": []
         }
@@ -47,6 +25,28 @@
           "Text": "ConfigMap app-env is not used by any pods in the namespace",
           "KubernetesDoc": "",
           "Sensitive": []
+        }
+      ],
+      "details": "",
+      "parentObject": ""
+    },
+    {
+      "kind": "Deployment",
+      "name": "kd-optional-envfrom-missing/api",
+      "error": [
+        {
+          "Text": "Deployment kd-optional-envfrom-missing/api has 1 replicas but 0 are available with status running",
+          "KubernetesDoc": "",
+          "Sensitive": [
+            {
+              "Unmasked": "kd-optional-envfrom-missing",
+              "Masked": "N3MiUDdDZ1F2VWUyKDxFUlJSQVZGOllNJVZl"
+            },
+            {
+              "Unmasked": "api",
+              "Masked": "aGp2"
+            }
+          ]
         }
       ],
       "details": "",

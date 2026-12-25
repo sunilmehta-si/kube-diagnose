@@ -1,0 +1,43 @@
+{
+  "provider": "",
+  "errors": null,
+  "status": "ProblemDetected",
+  "problems": 2,
+  "results": [
+    {
+      "kind": "Deployment",
+      "name": "kd-inotify-instances-used-up/site",
+      "error": [
+        {
+          "Text": "Deployment kd-inotify-instances-used-up/site has 1 replicas but 0 are available with status running",
+          "KubernetesDoc": "",
+          "Sensitive": [
+            {
+              "Unmasked": "kd-inotify-instances-used-up",
+              "Masked": "SjFfemVMcCZzckUlOjVzKyQmRXl1bHZ8WTUlMw=="
+            },
+            {
+              "Unmasked": "site",
+              "Masked": "dkA6Pg=="
+            }
+          ]
+        }
+      ],
+      "details": "",
+      "parentObject": ""
+    },
+    {
+      "kind": "Pod",
+      "name": "kd-inotify-instances-used-up/site-78c7877dbd-c9c47",
+      "error": [
+        {
+          "Text": "the last termination reason is Error container=site pod=site-78c7877dbd-c9c47",
+          "KubernetesDoc": "",
+          "Sensitive": []
+        }
+      ],
+      "details": "",
+      "parentObject": "Deployment/site"
+    }
+  ]
+}

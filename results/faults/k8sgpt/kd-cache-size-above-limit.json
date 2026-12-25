@@ -2,7 +2,7 @@
   "provider": "",
   "errors": null,
   "status": "ProblemDetected",
-  "problems": 2,
+  "problems": 3,
   "results": [
     {
       "kind": "Deployment",
@@ -14,11 +14,11 @@
           "Sensitive": [
             {
               "Unmasked": "kd-cache-size-above-limit",
-              "Masked": "SktjQmwnM05mSGJ6UVE0PyozJW9JLyk8KQ=="
+              "Masked": "QUBWfSd0QklGTl1ONkFvJD4wTjBia3tMLQ=="
             },
             {
               "Unmasked": "cache",
-              "Masked": "VUBTTUU="
+              "Masked": "e2lLdTM="
             }
           ]
         }
@@ -28,16 +28,42 @@
     },
     {
       "kind": "Pod",
-      "name": "kd-cache-size-above-limit/cache-7cfcf9d74d-mp7xm",
+      "name": "kd-cache-size-above-limit/cache-7cfcf9d74d-8dhhk",
       "error": [
         {
-          "Text": "the last termination reason is OOMKilled container=cache pod=cache-7cfcf9d74d-mp7xm",
+          "Text": "the last termination reason is OOMKilled container=cache pod=cache-7cfcf9d74d-8dhhk",
           "KubernetesDoc": "",
           "Sensitive": []
         }
       ],
       "details": "",
       "parentObject": "Deployment/cache"
+    },
+    {
+      "kind": "ValidatingWebhookConfiguration",
+      "name": "kd-webhook-denies-pods/images.policy.example.com",
+      "error": [
+        {
+          "Text": "Validating Webhook (images.policy.example.com) is pointing to an inactive receiver pod (image-policy-7565c5c79d-tkn6c)",
+          "KubernetesDoc": "",
+          "Sensitive": [
+            {
+              "Unmasked": "",
+              "Masked": ""
+            },
+            {
+              "Unmasked": "images.policy.example.com",
+              "Masked": "IiplaUxSQSMmNEAlbFNASkBoPGpmIUgwPg=="
+            },
+            {
+              "Unmasked": "image-policy-7565c5c79d-tkn6c",
+              "Masked": "UF84VSFUI2RzOSldRiQydjdOMVMtcWVLNElwaDM="
+            }
+          ]
+        }
+      ],
+      "details": "",
+      "parentObject": ""
     }
   ]
 }

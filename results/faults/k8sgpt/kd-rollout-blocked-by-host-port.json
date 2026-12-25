@@ -5,30 +5,8 @@
   "problems": 2,
   "results": [
     {
-      "kind": "Deployment",
-      "name": "kd-rollout-blocked-by-host-port/web",
-      "error": [
-        {
-          "Text": "Deployment kd-rollout-blocked-by-host-port/web has condition Progressing=False, reason ProgressDeadlineExceeded: ReplicaSet \"web-7b8b8f676\" has timed out progressing.",
-          "KubernetesDoc": "",
-          "Sensitive": [
-            {
-              "Unmasked": "kd-rollout-blocked-by-host-port",
-              "Masked": "X3NIXmR4KSVOcV5RNVo0aWJBNUdiPnUiWHl2SCEmTQ=="
-            },
-            {
-              "Unmasked": "web",
-              "Masked": "RiEx"
-            }
-          ]
-        }
-      ],
-      "details": "",
-      "parentObject": ""
-    },
-    {
       "kind": "Pod",
-      "name": "kd-rollout-blocked-by-host-port/web-7b8b8f676-4vrx5",
+      "name": "kd-rollout-blocked-by-host-port/web-7b8b8f676-kcfxl",
       "error": [
         {
           "Text": "0/1 nodes are available: 1 node(s) didn't have free ports for the requested pod ports. preemption: 0/1 nodes are available: 1 No preemption victims found for incoming pod.",
@@ -38,6 +16,28 @@
       ],
       "details": "",
       "parentObject": "Deployment/web"
+    },
+    {
+      "kind": "Deployment",
+      "name": "kd-rollout-blocked-by-host-port/web",
+      "error": [
+        {
+          "Text": "Deployment kd-rollout-blocked-by-host-port/web has condition Progressing=False, reason ProgressDeadlineExceeded: ReplicaSet \"web-7b8b8f676\" has timed out progressing.",
+          "KubernetesDoc": "",
+          "Sensitive": [
+            {
+              "Unmasked": "kd-rollout-blocked-by-host-port",
+              "Masked": "I2MpI2U5S21oRVZ0Ym9uRipaS2UuKHpAVnpXRFEjQg=="
+            },
+            {
+              "Unmasked": "web",
+              "Masked": "Yl4u"
+            }
+          ]
+        }
+      ],
+      "details": "",
+      "parentObject": ""
     }
   ]
 }

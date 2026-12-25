@@ -1,0 +1,46 @@
+{
+  "context": "kind-kd-faults",
+  "serverVersion": "v1.37.0",
+  "namespaces": [
+    "kd-pod-finalizer-nobody-removes"
+  ],
+  "collectedAt": "2026-12-25 15:29 UTC",
+  "findings": [
+    {
+      "rule": "KD194",
+      "title": "Pod is stuck terminating",
+      "severity": "warning",
+      "object": {
+        "kind": "Pod",
+        "namespace": "kd-pod-finalizer-nobody-removes",
+        "name": "gateway-0"
+      },
+      "cause": "the pod was deleted and is still terminating 27m0s after its grace period ended: finalizer example.com/drain-connections has not been removed, and a pod with a finalizer is not deleted until it is",
+      "evidence": [
+        {
+          "object": {
+            "kind": "Pod",
+            "namespace": "kd-pod-finalizer-nobody-removes",
+            "name": "gateway-0"
+          },
+          "what": "pod was due to be gone at 2026-12-25T15:01:57Z and is still terminating",
+          "command": "kubectl get pod gateway-0 -n kd-pod-finalizer-nobody-removes -o jsonpath='{.metadata.deletionTimestamp}{\" \"}{.metadata.finalizers}{\" \"}{.spec.nodeName}'"
+        }
+      ],
+      "fix": "Find the controller that owns finalizer example.com/drain-connections and why it has not finished (it may not be running). Only when it is gone for good, remove the finalizer by hand (kubectl patch pod gateway-0 -n kd-pod-finalizer-nobody-removes --type=json -p '[{\"op\":\"remove\",\"path\":\"/metadata/finalizers\"}]')."
+    }
+  ],
+  "gaps": [
+    {
+      "resource": "logs",
+      "namespace": "kd-pod-finalizer-nobody-removes",
+      "error": "kubectl logs gateway-0 -n kd-pod-finalizer-nobody-removes -c gateway --tail=20 --previous: Error from server (BadRequest): previous terminated container \"gateway\" in pod \"gateway-0\" not found"
+    }
+  ],
+  "checked": {
+    "pods": 2,
+    "services": 0,
+    "persistentVolumeClaims": 0,
+    "nodes": 1
+  }
+}

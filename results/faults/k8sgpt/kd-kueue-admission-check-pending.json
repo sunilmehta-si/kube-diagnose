@@ -1,0 +1,30 @@
+{
+  "provider": "",
+  "errors": null,
+  "status": "ProblemDetected",
+  "problems": 1,
+  "results": [
+    {
+      "kind": "Job",
+      "name": "kd-kueue-admission-check-pending/retrain",
+      "error": [
+        {
+          "Text": "Job retrain is suspended",
+          "KubernetesDoc": "",
+          "Sensitive": [
+            {
+              "Unmasked": "kd-kueue-admission-check-pending",
+              "Masked": "XVpSX2V8LGoqcFs9KjpDSyduLnl5QHFJJmc2enNQYUQ="
+            },
+            {
+              "Unmasked": "retrain",
+              "Masked": "dXlCdDEpKA=="
+            }
+          ]
+        }
+      ],
+      "details": "",
+      "parentObject": ""
+    }
+  ]
+}

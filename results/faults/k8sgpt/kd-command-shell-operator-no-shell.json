@@ -2,7 +2,7 @@
   "provider": "",
   "errors": null,
   "status": "ProblemDetected",
-  "problems": 2,
+  "problems": 3,
   "results": [
     {
       "kind": "Deployment",
@@ -14,11 +14,11 @@
           "Sensitive": [
             {
               "Unmasked": "kd-command-shell-operator-no-shell",
-              "Masked": "bGZuNmZtLzpUbCgjUjZSO3VebEE1OUpjc2VPRndGe0xSfQ=="
+              "Masked": "bjBpISg/ZS9qVks0Vml7TktAKH1ed1RvIS4mKUxwcUY3JA=="
             },
             {
               "Unmasked": "worker",
-              "Masked": "TUZ1RDAl"
+              "Masked": "SG9PQTRn"
             }
           ]
         }
@@ -28,16 +28,42 @@
     },
     {
       "kind": "Pod",
-      "name": "kd-command-shell-operator-no-shell/worker-f5859c76d-qsl9g",
+      "name": "kd-command-shell-operator-no-shell/worker-f5859c76d-nlb5g",
       "error": [
         {
-          "Text": "the last termination reason is Completed container=worker pod=worker-f5859c76d-qsl9g",
+          "Text": "the last termination reason is Completed container=worker pod=worker-f5859c76d-nlb5g",
           "KubernetesDoc": "",
           "Sensitive": []
         }
       ],
       "details": "",
       "parentObject": "Deployment/worker"
+    },
+    {
+      "kind": "ValidatingWebhookConfiguration",
+      "name": "kd-webhook-denies-pods/images.policy.example.com",
+      "error": [
+        {
+          "Text": "Validating Webhook (images.policy.example.com) is pointing to an inactive receiver pod (image-policy-7565c5c79d-tkn6c)",
+          "KubernetesDoc": "",
+          "Sensitive": [
+            {
+              "Unmasked": "",
+              "Masked": ""
+            },
+            {
+              "Unmasked": "images.policy.example.com",
+              "Masked": "VzdaIiN4VVdaITB1Wk0mL0YmRC9HcjhvOA=="
+            },
+            {
+              "Unmasked": "image-policy-7565c5c79d-tkn6c",
+              "Masked": "OkFNUGI5NCJ5LlBlSEZUZX1VaygwLUUlOideJmk="
+            }
+          ]
+        }
+      ],
+      "details": "",
+      "parentObject": ""
     }
   ]
 }

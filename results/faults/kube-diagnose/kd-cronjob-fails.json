@@ -4,38 +4,8 @@
   "namespaces": [
     "kd-cronjob-fails"
   ],
-  "collectedAt": "2026-12-24 09:03 UTC",
+  "collectedAt": "2026-12-25 15:05 UTC",
   "findings": [
-    {
-      "rule": "KD110",
-      "title": "Container fails",
-      "severity": "critical",
-      "object": {
-        "kind": "CronJob",
-        "namespace": "kd-cronjob-fails",
-        "name": "backup"
-      },
-      "cause": "container backup exited with code 2 (misused shell builtin or bad arguments)",
-      "evidence": [
-        {
-          "object": {
-            "kind": "Pod",
-            "namespace": "kd-cronjob-fails",
-            "name": "backup-29968380-gsxmp"
-          },
-          "what": "container backup exited with code 2 (Error)",
-          "command": "kubectl get pod backup-29968380-gsxmp -n kd-cronjob-fails -o jsonpath='{.status.containerStatuses[?(@.name==\"backup\")].state.terminated}'"
-        }
-      ],
-      "fix": "Fix what the log reports; the process exits on its own, so the cause is in the app or its configuration.",
-      "affects": [
-        {
-          "kind": "Pod",
-          "namespace": "kd-cronjob-fails",
-          "name": "backup-29968380-gsxmp"
-        }
-      ]
-    },
     {
       "rule": "KD404",
       "title": "App needs a variable the container does not set",
@@ -51,29 +21,29 @@
           "object": {
             "kind": "Pod",
             "namespace": "kd-cronjob-fails",
-            "name": "backup-29968381-f96d4"
+            "name": "backup-29970182-h5tqp"
           },
           "what": "container backup exited with code 2 (Error)",
-          "command": "kubectl get pod backup-29968381-f96d4 -n kd-cronjob-fails -o jsonpath='{.status.containerStatuses[?(@.name==\"backup\")].state.terminated}'"
+          "command": "kubectl get pod backup-29970182-h5tqp -n kd-cronjob-fails -o jsonpath='{.status.containerStatuses[?(@.name==\"backup\")].state.terminated}'"
         },
         {
           "object": {
             "kind": "Pod",
             "namespace": "kd-cronjob-fails",
-            "name": "backup-29968381-f96d4"
+            "name": "backup-29970182-h5tqp"
           },
           "what": "last lines of container backup's log (current run)",
           "detail": "starting backup\nERROR: BACKUP_TARGET is not set",
-          "command": "kubectl logs backup-29968381-f96d4 -n kd-cronjob-fails -c backup --tail=20"
+          "command": "kubectl logs backup-29970182-h5tqp -n kd-cronjob-fails -c backup --tail=20"
         },
         {
           "object": {
             "kind": "Pod",
             "namespace": "kd-cronjob-fails",
-            "name": "backup-29968381-f96d4"
+            "name": "backup-29970182-h5tqp"
           },
           "what": "container backup's env and envFrom",
-          "command": "kubectl get pod backup-29968381-f96d4 -n kd-cronjob-fails -o jsonpath='{.spec.containers[?(@.name==\"backup\")].env[*].name}{\" \"}{.spec.containers[?(@.name==\"backup\")].envFrom}'"
+          "command": "kubectl get pod backup-29970182-h5tqp -n kd-cronjob-fails -o jsonpath='{.spec.containers[?(@.name==\"backup\")].env[*].name}{\" \"}{.spec.containers[?(@.name==\"backup\")].envFrom}'"
         }
       ],
       "fix": "Set BACKUP_TARGET in the container's env (a value, or valueFrom a ConfigMap or Secret key), or load a ConfigMap or Secret that has it with envFrom.",
@@ -81,21 +51,19 @@
         {
           "kind": "Pod",
           "namespace": "kd-cronjob-fails",
-          "name": "backup-29968381-f96d4"
+          "name": "backup-29970182-h5tqp"
         },
         {
           "kind": "Pod",
           "namespace": "kd-cronjob-fails",
-          "name": "backup-29968382-b7h8v"
+          "name": "backup-29970183-hpc4x"
+        },
+        {
+          "kind": "Pod",
+          "namespace": "kd-cronjob-fails",
+          "name": "backup-29970184-z5zzt"
         }
       ]
-    }
-  ],
-  "gaps": [
-    {
-      "resource": "logs",
-      "namespace": "kd-cronjob-fails",
-      "error": "kubectl logs backup-29968380-gsxmp -n kd-cronjob-fails -c backup --tail=20: error: error from server (NotFound): pods \"backup-29968380-gsxmp\" not found in namespace \"kd-cronjob-fails\""
     }
   ],
   "checked": {

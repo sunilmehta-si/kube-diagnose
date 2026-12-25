@@ -1,0 +1,15 @@
+{
+  "context": "kind-kd-faults",
+  "serverVersion": "v1.37.0",
+  "namespaces": [
+    "kd-healthy-low-port"
+  ],
+  "collectedAt": "2026-12-25 15:13 UTC",
+  "findings": [],
+  "checked": {
+    "pods": 1,
+    "services": 1,
+    "persistentVolumeClaims": 0,
+    "nodes": 1
+  }
+}

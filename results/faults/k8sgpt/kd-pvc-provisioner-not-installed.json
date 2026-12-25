@@ -1,0 +1,57 @@
+{
+  "provider": "",
+  "errors": null,
+  "status": "ProblemDetected",
+  "problems": 3,
+  "results": [
+    {
+      "kind": "Deployment",
+      "name": "kd-pvc-provisioner-not-installed/uploader",
+      "error": [
+        {
+          "Text": "Deployment kd-pvc-provisioner-not-installed/uploader has 1 replicas but 0 are available with status running",
+          "KubernetesDoc": "",
+          "Sensitive": [
+            {
+              "Unmasked": "kd-pvc-provisioner-not-installed",
+              "Masked": "Wi13dkluOEJXNzF6MlZzdjA0cC5KJU1RfDBuPXlqZ1E="
+            },
+            {
+              "Unmasked": "uploader",
+              "Masked": "JyFFcU5heys="
+            }
+          ]
+        },
+        {
+          "Text": "Deployment kd-pvc-provisioner-not-installed/uploader has condition Progressing=False, reason ProgressDeadlineExceeded: ReplicaSet \"uploader-7fc67cc568\" has timed out progressing.",
+          "KubernetesDoc": "",
+          "Sensitive": [
+            {
+              "Unmasked": "kd-pvc-provisioner-not-installed",
+              "Masked": "QD1APDFKJVRLKEpUVGghUWRtTEtObTBmM3wxViNUQC0="
+            },
+            {
+              "Unmasked": "uploader",
+              "Masked": "LElGJzh7QDA="
+            }
+          ]
+        }
+      ],
+      "details": "",
+      "parentObject": ""
+    },
+    {
+      "kind": "Pod",
+      "name": "kd-pvc-provisioner-not-installed/uploader-7fc67cc568-fzzjr",
+      "error": [
+        {
+          "Text": "0/1 nodes are available: pod has unbound immediate PersistentVolumeClaims. not found",
+          "KubernetesDoc": "",
+          "Sensitive": []
+        }
+      ],
+      "details": "",
+      "parentObject": "Deployment/uploader"
+    }
+  ]
+}

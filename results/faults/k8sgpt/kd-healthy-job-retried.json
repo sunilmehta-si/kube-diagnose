@@ -6,10 +6,10 @@
   "results": [
     {
       "kind": "Pod",
-      "name": "kd-healthy-job-retried/import-d8l9t",
+      "name": "kd-healthy-job-retried/import-ldxbv",
       "error": [
         {
-          "Text": "the termination reason is Error exitCode=1 container=import pod=import-d8l9t",
+          "Text": "the termination reason is Error exitCode=1 container=import pod=import-ldxbv",
           "KubernetesDoc": "",
           "Sensitive": []
         }

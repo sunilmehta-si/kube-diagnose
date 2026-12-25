@@ -1,0 +1,74 @@
+{
+  "context": "kind-kd-faults",
+  "serverVersion": "v1.37.0",
+  "namespaces": [
+    "kd-networkpolicy-blocks-api-server"
+  ],
+  "collectedAt": "2026-12-25 15:25 UTC",
+  "findings": [
+    {
+      "rule": "KD267",
+      "title": "NetworkPolicy blocks the pod's connection to the API server",
+      "severity": "critical",
+      "object": {
+        "kind": "Deployment",
+        "namespace": "kd-networkpolicy-blocks-api-server",
+        "name": "leader"
+      },
+      "cause": "container app exits because its connection to the Kubernetes API server (kubernetes.default.svc) times out: NetworkPolicy egress-inside restricts its egress and allows nothing that reaches the API server, which egress rules see at its own endpoint addresses, usually on port 6443, not at the Service's; its log says: \"[cause]: ConnectTimeoutError: Connect Timeout Error (attempted address: kubernetes.default.svc:443, timeout: 10000ms)\"; Deployment leader has 0 of 1 replicas ready",
+      "evidence": [
+        {
+          "object": {
+            "kind": "Pod",
+            "namespace": "kd-networkpolicy-blocks-api-server",
+            "name": "leader-789ff49445-stqnj"
+          },
+          "what": "container app exited with code 1 (Error), restarted 9 times",
+          "command": "kubectl get pod leader-789ff49445-stqnj -n kd-networkpolicy-blocks-api-server -o jsonpath='{.status.containerStatuses[?(@.name==\"app\")].lastState.terminated}'"
+        },
+        {
+          "object": {
+            "kind": "Pod",
+            "namespace": "kd-networkpolicy-blocks-api-server",
+            "name": "leader-789ff49445-stqnj"
+          },
+          "what": "last lines of container app's log (run that exited)",
+          "detail": "      at Immediate._onImmediate (node:internal/deps/undici/undici:1987:11)\n      at process.processImmediate (node:internal/timers:574:21) {\n    code: 'UND_ERR_CONNECT_TIMEOUT'\n  }\n}\nNode.js v24.22.3",
+          "command": "kubectl logs leader-789ff49445-stqnj -n kd-networkpolicy-blocks-api-server -c app --tail=20 --previous"
+        },
+        {
+          "object": {
+            "kind": "NetworkPolicy",
+            "namespace": "kd-networkpolicy-blocks-api-server",
+            "name": "egress-inside"
+          },
+          "what": "NetworkPolicy egress-inside restricts the pod's egress, and no egress rule in the namespace has an ipBlock (or no peers) on the API server's port",
+          "command": "kubectl get networkpolicies -n kd-networkpolicy-blocks-api-server -o yaml"
+        },
+        {
+          "object": {
+            "kind": "Endpoints",
+            "namespace": "default",
+            "name": "kubernetes"
+          },
+          "what": "the API server's own addresses and port, which egress rules see",
+          "command": "kubectl get endpointslices -n default -l kubernetes.io/service-name=kubernetes"
+        }
+      ],
+      "fix": "Add an egress rule to egress-inside that allows the API server's endpoint addresses (kubectl get endpointslices -n default -l kubernetes.io/service-name=kubernetes) as an ipBlock, on their port (6443 on kubeadm and kind) and on 443.",
+      "affects": [
+        {
+          "kind": "Pod",
+          "namespace": "kd-networkpolicy-blocks-api-server",
+          "name": "leader-789ff49445-stqnj"
+        }
+      ]
+    }
+  ],
+  "checked": {
+    "pods": 1,
+    "services": 0,
+    "persistentVolumeClaims": 0,
+    "nodes": 1
+  }
+}

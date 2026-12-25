@@ -1,0 +1,56 @@
+{
+  "context": "kind-kd-faults",
+  "serverVersion": "v1.37.0",
+  "namespaces": [
+    "kd-pod-pids-limit"
+  ],
+  "collectedAt": "2026-12-25 15:29 UTC",
+  "findings": [
+    {
+      "rule": "KD350",
+      "title": "Container cannot start more processes or threads",
+      "severity": "critical",
+      "object": {
+        "kind": "Deployment",
+        "namespace": "kd-pod-pids-limit",
+        "name": "crawler"
+      },
+      "cause": "container crawler exits because it cannot start another process or thread (EAGAIN): the limit on their number is reached. For a pod that is the kubelet's podPidsLimit, which counts every process and thread of all the pod's containers; memory and files are not what is short; its log says: \"RuntimeError: can't start new thread\"; Deployment crawler has 0 of 1 replicas ready",
+      "evidence": [
+        {
+          "object": {
+            "kind": "Pod",
+            "namespace": "kd-pod-pids-limit",
+            "name": "crawler-867b6976b6-tw6sj"
+          },
+          "what": "container crawler exited with code 1 (Error), restarted 10 times",
+          "command": "kubectl get pod crawler-867b6976b6-tw6sj -n kd-pod-pids-limit -o jsonpath='{.status.containerStatuses[?(@.name==\"crawler\")].state.terminated}'"
+        },
+        {
+          "object": {
+            "kind": "Pod",
+            "namespace": "kd-pod-pids-limit",
+            "name": "crawler-867b6976b6-tw6sj"
+          },
+          "what": "last lines of container crawler's log (current run)",
+          "detail": "  File \"/usr/local/lib/python3.14/threading.py\", line 1005, in start\n    _start_joinable_thread(self._bootstrap, handle=self._os_thread_handle,\n    ~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n                           daemon=self.daemon)\n                           ^^^^^^^^^^^^^^^^^^^\nRuntimeError: can't start new thread",
+          "command": "kubectl logs crawler-867b6976b6-tw6sj -n kd-pod-pids-limit -c crawler --tail=20"
+        }
+      ],
+      "fix": "Compare what the pod runs (threads count too: a JVM or a worker pool has hundreds) with the kubelet's podPidsLimit on its node (kubectl get --raw /api/v1/nodes/kd-faults-control-plane/proxy/configz). Lower the app's thread and worker counts, or fix a leak of child processes it never reaps; or have the limit raised in the kubelet's configuration, since no field of the pod sets it.",
+      "affects": [
+        {
+          "kind": "Pod",
+          "namespace": "kd-pod-pids-limit",
+          "name": "crawler-867b6976b6-tw6sj"
+        }
+      ]
+    }
+  ],
+  "checked": {
+    "pods": 1,
+    "services": 0,
+    "persistentVolumeClaims": 0,
+    "nodes": 1
+  }
+}

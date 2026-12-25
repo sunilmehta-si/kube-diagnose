@@ -1,0 +1,43 @@
+{
+  "provider": "",
+  "errors": null,
+  "status": "ProblemDetected",
+  "problems": 2,
+  "results": [
+    {
+      "kind": "Deployment",
+      "name": "kd-pod-pids-limit/crawler",
+      "error": [
+        {
+          "Text": "Deployment kd-pod-pids-limit/crawler has 1 replicas but 0 are available with status running",
+          "KubernetesDoc": "",
+          "Sensitive": [
+            {
+              "Unmasked": "kd-pod-pids-limit",
+              "Masked": "XyJtbnFCaiM5LE1JJzVRPjk="
+            },
+            {
+              "Unmasked": "crawler",
+              "Masked": "e3ZZMTd3NQ=="
+            }
+          ]
+        }
+      ],
+      "details": "",
+      "parentObject": ""
+    },
+    {
+      "kind": "Pod",
+      "name": "kd-pod-pids-limit/crawler-867b6976b6-tw6sj",
+      "error": [
+        {
+          "Text": "the termination reason is Error exitCode=1 container=crawler pod=crawler-867b6976b6-tw6sj",
+          "KubernetesDoc": "",
+          "Sensitive": []
+        }
+      ],
+      "details": "",
+      "parentObject": "Deployment/crawler"
+    }
+  ]
+}

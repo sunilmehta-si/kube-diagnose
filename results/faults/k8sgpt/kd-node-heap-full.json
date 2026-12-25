@@ -1,0 +1,43 @@
+{
+  "provider": "",
+  "errors": null,
+  "status": "ProblemDetected",
+  "problems": 2,
+  "results": [
+    {
+      "kind": "Deployment",
+      "name": "kd-node-heap-full/export",
+      "error": [
+        {
+          "Text": "Deployment kd-node-heap-full/export has 1 replicas but 0 are available with status running",
+          "KubernetesDoc": "",
+          "Sensitive": [
+            {
+              "Unmasked": "kd-node-heap-full",
+              "Masked": "NV98b1ElU2dvJnlDPzg2QW8="
+            },
+            {
+              "Unmasked": "export",
+              "Masked": "RiVtY1lH"
+            }
+          ]
+        }
+      ],
+      "details": "",
+      "parentObject": ""
+    },
+    {
+      "kind": "Pod",
+      "name": "kd-node-heap-full/export-f5bb75c44-4jvbt",
+      "error": [
+        {
+          "Text": "the last termination reason is Error container=export pod=export-f5bb75c44-4jvbt",
+          "KubernetesDoc": "",
+          "Sensitive": []
+        }
+      ],
+      "details": "",
+      "parentObject": "Deployment/export"
+    }
+  ]
+}

@@ -14,11 +14,11 @@
           "Sensitive": [
             {
               "Unmasked": "kd-configmap-read-only",
-              "Masked": "KTZMLkF8dmI+WiRUNUpeb0l1NVRaTw=="
+              "Masked": "WXl9bGhwb2VkKnctak9dcEB9NFUxdw=="
             },
             {
               "Unmasked": "web",
-              "Masked": "b3hS"
+              "Masked": "QVlp"
             }
           ]
         }
@@ -28,10 +28,10 @@
     },
     {
       "kind": "Pod",
-      "name": "kd-configmap-read-only/web-64487c79c4-zkdk2",
+      "name": "kd-configmap-read-only/web-64487c79c4-h6z5t",
       "error": [
         {
-          "Text": "the termination reason is Error exitCode=1 container=web pod=web-64487c79c4-zkdk2",
+          "Text": "the termination reason is Error exitCode=1 container=web pod=web-64487c79c4-h6z5t",
           "KubernetesDoc": "",
           "Sensitive": []
         }

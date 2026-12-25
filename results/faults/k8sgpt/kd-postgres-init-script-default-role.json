@@ -14,11 +14,11 @@
           "Sensitive": [
             {
               "Unmasked": "kd-postgres-init-script-default-role",
-              "Masked": "PC5zWzpMZT0pR2soKl9DQURfbUd5ST16e05JSnN3WnVvTG9L"
+              "Masked": "WjNEaHRCK0lFMmdVV0RCaDBpR29EUSZLeC1jelNVXzl0Omwo"
             },
             {
               "Unmasked": "db",
-              "Masked": "USM="
+              "Masked": "ajU="
             }
           ]
         }
@@ -28,10 +28,10 @@
     },
     {
       "kind": "Pod",
-      "name": "kd-postgres-init-script-default-role/db-7b987fb895-t6p8l",
+      "name": "kd-postgres-init-script-default-role/db-7b987fb895-2w7ql",
       "error": [
         {
-          "Text": "the last termination reason is Error container=postgres pod=db-7b987fb895-t6p8l",
+          "Text": "the last termination reason is Error container=postgres pod=db-7b987fb895-2w7ql",
           "KubernetesDoc": "",
           "Sensitive": []
         }

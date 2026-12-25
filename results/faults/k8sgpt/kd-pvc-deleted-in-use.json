@@ -9,16 +9,16 @@
       "name": "kd-pvc-deleted-in-use/db",
       "error": [
         {
-          "Text": "Deployment kd-pvc-deleted-in-use/db has condition Progressing=False, reason ProgressDeadlineExceeded: ReplicaSet \"db-7c9cd644c8\" has timed out progressing.",
+          "Text": "Deployment kd-pvc-deleted-in-use/db has condition Progressing=False, reason ProgressDeadlineExceeded: ReplicaSet \"db-b7bdbd6f9\" has timed out progressing.",
           "KubernetesDoc": "",
           "Sensitive": [
             {
               "Unmasked": "kd-pvc-deleted-in-use",
-              "Masked": "c0MpaE0qJmJkXnpXMD05bFRiMXtp"
+              "Masked": "JiIrKm5aJjlHcEhjalIvTkE7OEhZ"
             },
             {
               "Unmasked": "db",
-              "Masked": "cnk="
+              "Masked": "Jlo="
             }
           ]
         }
@@ -28,7 +28,7 @@
     },
     {
       "kind": "Pod",
-      "name": "kd-pvc-deleted-in-use/db-7c9cd644c8-dgdv4",
+      "name": "kd-pvc-deleted-in-use/db-b7bdbd6f9-gqjcs",
       "error": [
         {
           "Text": "0/1 nodes are available: persistentvolumeclaim \"data\" is being deleted. not found",

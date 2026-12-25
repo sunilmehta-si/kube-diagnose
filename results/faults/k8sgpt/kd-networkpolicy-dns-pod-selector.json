@@ -1,7 +1,43 @@
 {
   "provider": "",
   "errors": null,
-  "status": "OK",
-  "problems": 0,
-  "results": null
+  "status": "ProblemDetected",
+  "problems": 2,
+  "results": [
+    {
+      "kind": "Deployment",
+      "name": "kd-networkpolicy-dns-pod-selector/web",
+      "error": [
+        {
+          "Text": "Deployment kd-networkpolicy-dns-pod-selector/web has 1 replicas but 0 are available with status running",
+          "KubernetesDoc": "",
+          "Sensitive": [
+            {
+              "Unmasked": "kd-networkpolicy-dns-pod-selector",
+              "Masked": "djlVTUlEUTRLIyUhWHRsNy53KXdXeVJsNkZVcXwqSy1s"
+            },
+            {
+              "Unmasked": "web",
+              "Masked": "eVZP"
+            }
+          ]
+        }
+      ],
+      "details": "",
+      "parentObject": ""
+    },
+    {
+      "kind": "Pod",
+      "name": "kd-networkpolicy-dns-pod-selector/web-67d57f7c4d-pz6p7",
+      "error": [
+        {
+          "Text": "the last termination reason is Error container=web pod=web-67d57f7c4d-pz6p7",
+          "KubernetesDoc": "",
+          "Sensitive": []
+        }
+      ],
+      "details": "",
+      "parentObject": "Deployment/web"
+    }
+  ]
 }

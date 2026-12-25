@@ -2,7 +2,7 @@
   "provider": "",
   "errors": null,
   "status": "ProblemDetected",
-  "problems": 2,
+  "problems": 3,
   "results": [
     {
       "kind": "Deployment",
@@ -14,11 +14,25 @@
           "Sensitive": [
             {
               "Unmasked": "kd-csi-driver-missing",
-              "Masked": "V3NFYUoxV2IpL1BuV1F8Jyw4Y2x7"
+              "Masked": "dmNAWDBDcltzejRQZV87bzEySHhx"
             },
             {
               "Unmasked": "db",
-              "Masked": "OUQ="
+              "Masked": "eyw="
+            }
+          ]
+        },
+        {
+          "Text": "Deployment kd-csi-driver-missing/db has condition Progressing=False, reason ProgressDeadlineExceeded: ReplicaSet \"db-56f8666648\" has timed out progressing.",
+          "KubernetesDoc": "",
+          "Sensitive": [
+            {
+              "Unmasked": "kd-csi-driver-missing",
+              "Masked": "RUduam15IXsqJjFCLF9WS1UnXkBx"
+            },
+            {
+              "Unmasked": "db",
+              "Masked": "X0k="
             }
           ]
         }
@@ -28,7 +42,7 @@
     },
     {
       "kind": "Pod",
-      "name": "kd-csi-driver-missing/db-56f8666648-jbszw",
+      "name": "kd-csi-driver-missing/db-56f8666648-t45qx",
       "error": [
         {
           "Text": "MountVolume.MountDevice failed for volume \"kd-csi-driver-missing\" : kubernetes.io/csi: attacher.MountDevice failed to create newCsiDriverClient: driver name csi.kd-faults.example.com not found in the list of registered CSI drivers",

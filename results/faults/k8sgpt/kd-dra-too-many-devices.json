@@ -2,7 +2,7 @@
   "provider": "",
   "errors": null,
   "status": "ProblemDetected",
-  "problems": 2,
+  "problems": 3,
   "results": [
     {
       "kind": "Deployment",
@@ -14,11 +14,25 @@
           "Sensitive": [
             {
               "Unmasked": "kd-dra-too-many-devices",
-              "Masked": "RC53cVglTSZzPSxwWV5pJD1GeUJPU3k="
+              "Masked": "ZWZBKTB6MGxyLENGSWdnV1Eod18zPl0="
             },
             {
               "Unmasked": "trainer",
-              "Masked": "NSFxW0UsfA=="
+              "Masked": "cCc5UjNZPQ=="
+            }
+          ]
+        },
+        {
+          "Text": "Deployment kd-dra-too-many-devices/trainer has condition Progressing=False, reason ProgressDeadlineExceeded: ReplicaSet \"trainer-7845ff4f5b\" has timed out progressing.",
+          "KubernetesDoc": "",
+          "Sensitive": [
+            {
+              "Unmasked": "kd-dra-too-many-devices",
+              "Masked": "PndIeXZjU3BJUilsKSJ2bkJRcEN9OjM="
+            },
+            {
+              "Unmasked": "trainer",
+              "Masked": "WUgoLWtqMA=="
             }
           ]
         }
@@ -28,7 +42,7 @@
     },
     {
       "kind": "Pod",
-      "name": "kd-dra-too-many-devices/trainer-7845ff4f5b-kkgp6",
+      "name": "kd-dra-too-many-devices/trainer-7845ff4f5b-5n9dm",
       "error": [
         {
           "Text": "0/1 nodes are available: 1 cannot allocate all claims. preemption: 0/1 nodes are available: 1 Preemption is not helpful for scheduling.",

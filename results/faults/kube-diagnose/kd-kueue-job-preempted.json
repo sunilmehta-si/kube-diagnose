@@ -1,0 +1,58 @@
+{
+  "context": "kind-kd-faults",
+  "serverVersion": "v1.37.0",
+  "namespaces": [
+    "kd-kueue-job-preempted"
+  ],
+  "collectedAt": "2026-12-25 15:22 UTC",
+  "findings": [
+    {
+      "rule": "KD481",
+      "title": "Kueue preempted the Job",
+      "severity": "warning",
+      "object": {
+        "kind": "Job",
+        "namespace": "kd-kueue-job-preempted",
+        "name": "backfill"
+      },
+      "cause": "Job backfill had been admitted and Kueue preempted it: a workload of higher priority in the same ClusterQueue needed the quota. Kueue suspended it, which deleted its pods, and it waits in LocalQueue jobs to be admitted again; the quota went to Job hotfix in namespace kd-kueue-job-preempted. Kueue now says: couldn't assign flavors to pod set main: insufficient unused quota for cpu in flavor kd-preempting-nodes, 200m more needed",
+      "evidence": [
+        {
+          "object": {
+            "kind": "Job",
+            "namespace": "kd-kueue-job-preempted",
+            "name": "backfill"
+          },
+          "what": "Job has spec.suspend: true",
+          "command": "kubectl get job backfill -n kd-kueue-job-preempted -o jsonpath='{.spec.suspend}{\" \"}{.status.conditions}'"
+        },
+        {
+          "object": {
+            "kind": "Workload",
+            "namespace": "kd-kueue-job-preempted",
+            "name": "job-backfill-110a5"
+          },
+          "what": "Workload job-backfill-110a5 was preempted",
+          "detail": "Preempted to accommodate a workload (UID: 90e6ae58-bd0f-4e05-93a1-ff03c3424d9d, JobUID: 61e4405c-7e99-4e13-85c7-b6f04045f902) due to prioritization in the ClusterQueue; preemptor path: /kd-preempting; preemptee path: /kd-preempting",
+          "command": "kubectl get workloads.kueue.x-k8s.io job-backfill-110a5 -n kd-kueue-job-preempted -o jsonpath='{.status.conditions[?(@.type==\"Preempted\")]}{\" \"}{.status.conditions[?(@.type==\"Evicted\")].message}'"
+        },
+        {
+          "object": {
+            "kind": "LocalQueue",
+            "namespace": "kd-kueue-job-preempted",
+            "name": "jobs"
+          },
+          "what": "LocalQueue jobs feeds ClusterQueue kd-preempting",
+          "command": "kubectl get localqueues.kueue.x-k8s.io jobs -n kd-kueue-job-preempted -o jsonpath='{.spec.clusterQueue}'"
+        }
+      ],
+      "fix": "Nothing is broken: the Job starts again, from the beginning unless it checkpoints, when quota is free. If it should not have been preempted, give it a WorkloadPriorityClass at least as high as the workloads that displace it (label kueue.x-k8s.io/priority-class), keep its requests within its own ClusterQueue's nominalQuota so that it does not run on borrowed quota, or change the ClusterQueue's spec.preemption policy."
+    }
+  ],
+  "checked": {
+    "pods": 2,
+    "services": 0,
+    "persistentVolumeClaims": 0,
+    "nodes": 1
+  }
+}

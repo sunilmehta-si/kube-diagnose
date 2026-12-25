@@ -14,11 +14,11 @@
           "Sensitive": [
             {
               "Unmasked": "kd-database-out-of-connections",
-              "Masked": "Ukg0XnhudlNPOC1iU19FS0FVbTx2aGEqMmNra1h9"
+              "Masked": "P0I2emt6O3VNOURNVHhbcEQ4c18nKzNeI2c0OWIw"
             },
             {
               "Unmasked": "worker",
-              "Masked": "Mj1Qb3wo"
+              "Masked": "Pm1YeT9t"
             }
           ]
         }
@@ -28,10 +28,10 @@
     },
     {
       "kind": "Pod",
-      "name": "kd-database-out-of-connections/worker-7c99b78498-ntpxr",
+      "name": "kd-database-out-of-connections/worker-7c99b78498-trsn9",
       "error": [
         {
-          "Text": "the last termination reason is Error container=worker pod=worker-7c99b78498-ntpxr",
+          "Text": "the last termination reason is Error container=worker pod=worker-7c99b78498-trsn9",
           "KubernetesDoc": "",
           "Sensitive": []
         }

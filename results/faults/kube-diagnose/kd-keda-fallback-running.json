@@ -4,7 +4,7 @@
   "namespaces": [
     "kd-keda-fallback-running"
   ],
-  "collectedAt": "2026-12-24 09:08 UTC",
+  "collectedAt": "2026-12-25 15:19 UTC",
   "findings": [
     {
       "rule": "KD498",

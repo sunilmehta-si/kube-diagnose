@@ -1,0 +1,47 @@
+{
+  "context": "kind-kd-faults",
+  "serverVersion": "v1.37.0",
+  "namespaces": [
+    "kd-image-reference-invalid"
+  ],
+  "collectedAt": "2026-12-25 15:16 UTC",
+  "findings": [
+    {
+      "rule": "KD104",
+      "title": "Image reference is invalid",
+      "severity": "critical",
+      "object": {
+        "kind": "Deployment",
+        "namespace": "kd-image-reference-invalid",
+        "name": "web"
+      },
+      "cause": "container web has image \"docker.io/kube-diagnose-missing/busybox:1.37.0:stable\", which is not a valid image reference; Deployment web has 0 of 1 replicas ready",
+      "evidence": [
+        {
+          "object": {
+            "kind": "Pod",
+            "namespace": "kd-image-reference-invalid",
+            "name": "web-77456fd757-nwc6r"
+          },
+          "what": "container web is waiting: InvalidImageName",
+          "detail": "Failed to apply default image tag \"docker.io/kube-diagnose-missing/busybox:1.37.0:stable\": couldn't parse image name \"docker.io/kube-diagnose-missing/busybox:1.37.0:stable\": invalid reference format",
+          "command": "kubectl get pod web-77456fd757-nwc6r -n kd-image-reference-invalid -o jsonpath='{.status.containerStatuses[?(@.name==\"web\")].state.waiting}'"
+        }
+      ],
+      "fix": "Fix the image field: registry/repository:tag or @sha256:digest.",
+      "affects": [
+        {
+          "kind": "Pod",
+          "namespace": "kd-image-reference-invalid",
+          "name": "web-77456fd757-nwc6r"
+        }
+      ]
+    }
+  ],
+  "checked": {
+    "pods": 1,
+    "services": 0,
+    "persistentVolumeClaims": 0,
+    "nodes": 1
+  }
+}

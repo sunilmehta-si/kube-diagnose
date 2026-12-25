@@ -4,7 +4,7 @@
   "namespaces": [
     "kd-keda-scaled-to-zero"
   ],
-  "collectedAt": "2026-12-24 09:09 UTC",
+  "collectedAt": "2026-12-25 15:20 UTC",
   "findings": [
     {
       "rule": "KD499",
@@ -40,20 +40,20 @@
           "object": {
             "kind": "Pod",
             "namespace": "kd-keda-scaled-to-zero",
-            "name": "client-6bc9f9fb7-5mbcd"
+            "name": "client-6bc9f9fb7-wb97j"
           },
-          "what": "container client exited with code 1 (Error), restarted 6 times",
-          "command": "kubectl get pod client-6bc9f9fb7-5mbcd -n kd-keda-scaled-to-zero -o jsonpath='{.status.containerStatuses[?(@.name==\"client\")].lastState.terminated}'"
+          "what": "container client exited with code 1 (Error), restarted 8 times",
+          "command": "kubectl get pod client-6bc9f9fb7-wb97j -n kd-keda-scaled-to-zero -o jsonpath='{.status.containerStatuses[?(@.name==\"client\")].lastState.terminated}'"
         },
         {
           "object": {
             "kind": "Pod",
             "namespace": "kd-keda-scaled-to-zero",
-            "name": "client-6bc9f9fb7-5mbcd"
+            "name": "client-6bc9f9fb7-wb97j"
           },
           "what": "last lines of container client's log (run that exited)",
-          "detail": "wget: can't connect to remote host (10.96.189.136): Connection refused\ncannot reach api",
-          "command": "kubectl logs client-6bc9f9fb7-5mbcd -n kd-keda-scaled-to-zero -c client --tail=20 --previous"
+          "detail": "wget: can't connect to remote host (10.96.21.97): Connection refused\ncannot reach api",
+          "command": "kubectl logs client-6bc9f9fb7-wb97j -n kd-keda-scaled-to-zero -c client --tail=20 --previous"
         }
       ],
       "fix": "If Deployment api must answer calls at any time, set minReplicaCount to 1 on ScaledObject api. To scale it from zero on HTTP calls, put KEDA's HTTP add-on in front of it (an HTTPScaledObject), which holds a call while the first pod starts. Otherwise make the callers wait and retry rather than exit.",
@@ -71,7 +71,7 @@
         {
           "kind": "Pod",
           "namespace": "kd-keda-scaled-to-zero",
-          "name": "client-6bc9f9fb7-5mbcd"
+          "name": "client-6bc9f9fb7-wb97j"
         }
       ]
     }

@@ -1,0 +1,43 @@
+{
+  "provider": "",
+  "errors": null,
+  "status": "ProblemDetected",
+  "problems": 2,
+  "results": [
+    {
+      "kind": "Deployment",
+      "name": "kd-time-zone-name-unknown/scheduler",
+      "error": [
+        {
+          "Text": "Deployment kd-time-zone-name-unknown/scheduler has 1 replicas but 0 are available with status running",
+          "KubernetesDoc": "",
+          "Sensitive": [
+            {
+              "Unmasked": "kd-time-zone-name-unknown",
+              "Masked": "RXZoOidheXx3RStSfDZkZ0xyelEraEtuQA=="
+            },
+            {
+              "Unmasked": "scheduler",
+              "Masked": "J3VwVjQ+aVRQ"
+            }
+          ]
+        }
+      ],
+      "details": "",
+      "parentObject": ""
+    },
+    {
+      "kind": "Pod",
+      "name": "kd-time-zone-name-unknown/scheduler-65f94df894-ddsxw",
+      "error": [
+        {
+          "Text": "the last termination reason is Error container=scheduler pod=scheduler-65f94df894-ddsxw",
+          "KubernetesDoc": "",
+          "Sensitive": []
+        }
+      ],
+      "details": "",
+      "parentObject": "Deployment/scheduler"
+    }
+  ]
+}

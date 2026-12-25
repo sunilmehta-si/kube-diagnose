@@ -5,44 +5,8 @@
   "problems": 3,
   "results": [
     {
-      "kind": "Deployment",
-      "name": "kd-missing-repository/web",
-      "error": [
-        {
-          "Text": "Deployment kd-missing-repository/web has 1 replicas but 0 are available with status running",
-          "KubernetesDoc": "",
-          "Sensitive": [
-            {
-              "Unmasked": "kd-missing-repository",
-              "Masked": "IyRpKiR0Olh5UjshUHhJUWdpazo3"
-            },
-            {
-              "Unmasked": "web",
-              "Masked": "ZVYy"
-            }
-          ]
-        },
-        {
-          "Text": "Deployment kd-missing-repository/web has condition Progressing=False, reason ProgressDeadlineExceeded: ReplicaSet \"web-ffc979654\" has timed out progressing.",
-          "KubernetesDoc": "",
-          "Sensitive": [
-            {
-              "Unmasked": "kd-missing-repository",
-              "Masked": "c3lua05AIV1MO0cxPHN2PmR6XjUz"
-            },
-            {
-              "Unmasked": "web",
-              "Masked": "blVf"
-            }
-          ]
-        }
-      ],
-      "details": "",
-      "parentObject": ""
-    },
-    {
       "kind": "Pod",
-      "name": "kd-missing-repository/web-ffc979654-tfrxf",
+      "name": "kd-missing-repository/web-ffc979654-9qx7z",
       "error": [
         {
           "Text": "Back-off pulling image \"ghcr.io/sunilmehta-si/kube-diagnose-missing:1.0.0\": ErrImagePull: failed to pull and unpack image \"ghcr.io/sunilmehta-si/kube-diagnose-missing:1.0.0\": failed to resolve reference \"ghcr.io/sunilmehta-si/kube-diagnose-missing:1.0.0\": failed to authorize: failed to fetch anonymous token: unexpected status from GET request to https://ghcr.io/token?scope=repository%3Asunilmehta-si%2Fkube-diagnose-missing%3Apull\u0026service=ghcr.io: 403 Forbidden",
@@ -52,6 +16,42 @@
       ],
       "details": "",
       "parentObject": "Deployment/web"
+    },
+    {
+      "kind": "Deployment",
+      "name": "kd-missing-repository/web",
+      "error": [
+        {
+          "Text": "Deployment kd-missing-repository/web has 1 replicas but 0 are available with status running",
+          "KubernetesDoc": "",
+          "Sensitive": [
+            {
+              "Unmasked": "kd-missing-repository",
+              "Masked": "bz5idjgwdl4lRmllMHdAeGpMNVsl"
+            },
+            {
+              "Unmasked": "web",
+              "Masked": "Kkw+"
+            }
+          ]
+        },
+        {
+          "Text": "Deployment kd-missing-repository/web has condition Progressing=False, reason ProgressDeadlineExceeded: ReplicaSet \"web-ffc979654\" has timed out progressing.",
+          "KubernetesDoc": "",
+          "Sensitive": [
+            {
+              "Unmasked": "kd-missing-repository",
+              "Masked": "MEs9LzAqUUwyQClOUyVTSEk9O29k"
+            },
+            {
+              "Unmasked": "web",
+              "Masked": "aiZd"
+            }
+          ]
+        }
+      ],
+      "details": "",
+      "parentObject": ""
     }
   ]
 }

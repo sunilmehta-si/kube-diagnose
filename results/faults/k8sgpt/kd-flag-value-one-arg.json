@@ -2,7 +2,7 @@
   "provider": "",
   "errors": null,
   "status": "ProblemDetected",
-  "problems": 2,
+  "problems": 3,
   "results": [
     {
       "kind": "Deployment",
@@ -14,11 +14,25 @@
           "Sensitive": [
             {
               "Unmasked": "kd-flag-value-one-arg",
-              "Masked": "NWowJHNoMFF5NS1UWCVTVE0rVkl8"
+              "Masked": "KDAuSWY3YT8jOT55czJKSntDUkYz"
             },
             {
               "Unmasked": "web",
-              "Masked": "ZVB5"
+              "Masked": "Iih6"
+            }
+          ]
+        },
+        {
+          "Text": "Deployment kd-flag-value-one-arg/web has condition Progressing=False, reason ProgressDeadlineExceeded: ReplicaSet \"web-5769d4bf87\" has timed out progressing.",
+          "KubernetesDoc": "",
+          "Sensitive": [
+            {
+              "Unmasked": "kd-flag-value-one-arg",
+              "Masked": "cExOMmxOLk87IVhlUTNXcVc4az81"
+            },
+            {
+              "Unmasked": "web",
+              "Masked": "d3Fx"
             }
           ]
         }
@@ -28,10 +42,10 @@
     },
     {
       "kind": "Pod",
-      "name": "kd-flag-value-one-arg/web-5769d4bf87-lqhxw",
+      "name": "kd-flag-value-one-arg/web-5769d4bf87-rmxnm",
       "error": [
         {
-          "Text": "the last termination reason is Error container=web pod=web-5769d4bf87-lqhxw",
+          "Text": "the last termination reason is Error container=web pod=web-5769d4bf87-rmxnm",
           "KubernetesDoc": "",
           "Sensitive": []
         }

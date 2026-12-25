@@ -4,7 +4,7 @@
   "namespaces": [
     "kd-redis-out-of-memory"
   ],
-  "collectedAt": "2026-12-24 09:15 UTC",
+  "collectedAt": "2026-12-25 15:38 UTC",
   "findings": [
     {
       "rule": "KD418",
@@ -15,35 +15,35 @@
         "namespace": "kd-redis-out-of-memory",
         "name": "api"
       },
-      "cause": "container api exits because Redis refuses its write: it holds maxmemory of data and its policy lets it evict nothing (noeviction, the default), so every write that needs memory fails; the Redis pod cache-78c6988fcf-xtl6p runs with --maxmemory 2mb and no eviction policy, so noeviction, in a memory limit of 64Mi; its log says: \"OOM command not allowed when used memory \u003e 'maxmemory'.\"; Deployment api has 0 of 1 replicas ready",
+      "cause": "container api exits because Redis refuses its write: it holds maxmemory of data and its policy lets it evict nothing (noeviction, the default), so every write that needs memory fails; the Redis pod cache-78c6988fcf-ntx96 runs with --maxmemory 2mb and no eviction policy, so noeviction, in a memory limit of 64Mi; its log says: \"OOM command not allowed when used memory \u003e 'maxmemory'.\"; Deployment api has 0 of 1 replicas ready",
       "evidence": [
         {
           "object": {
             "kind": "Pod",
             "namespace": "kd-redis-out-of-memory",
-            "name": "api-7c458b87f8-jhfnv"
+            "name": "api-7c458b87f8-sgcjs"
           },
-          "what": "container api exited with code 1 (Error), restarted 8 times",
-          "command": "kubectl get pod api-7c458b87f8-jhfnv -n kd-redis-out-of-memory -o jsonpath='{.status.containerStatuses[?(@.name==\"api\")].state.terminated}'"
+          "what": "container api exited with code 1 (Error), restarted 11 times",
+          "command": "kubectl get pod api-7c458b87f8-sgcjs -n kd-redis-out-of-memory -o jsonpath='{.status.containerStatuses[?(@.name==\"api\")].lastState.terminated}'"
         },
         {
           "object": {
             "kind": "Pod",
             "namespace": "kd-redis-out-of-memory",
-            "name": "api-7c458b87f8-jhfnv"
+            "name": "api-7c458b87f8-sgcjs"
           },
-          "what": "last lines of container api's log (current run)",
+          "what": "last lines of container api's log (run that exited)",
           "detail": "OOM command not allowed when used memory \u003e 'maxmemory'.",
-          "command": "kubectl logs api-7c458b87f8-jhfnv -n kd-redis-out-of-memory -c api --tail=20"
+          "command": "kubectl logs api-7c458b87f8-sgcjs -n kd-redis-out-of-memory -c api --tail=20 --previous"
         },
         {
           "object": {
             "kind": "Pod",
             "namespace": "kd-redis-out-of-memory",
-            "name": "cache-78c6988fcf-xtl6p"
+            "name": "cache-78c6988fcf-ntx96"
           },
-          "what": "the Redis pod cache-78c6988fcf-xtl6p's command, limits and mounts",
-          "command": "kubectl get pod cache-78c6988fcf-xtl6p -n kd-redis-out-of-memory -o jsonpath='{.spec.containers[?(@.name==\"redis\")]}'"
+          "what": "the Redis pod cache-78c6988fcf-ntx96's command, limits and mounts",
+          "command": "kubectl get pod cache-78c6988fcf-ntx96 -n kd-redis-out-of-memory -o jsonpath='{.spec.containers[?(@.name==\"redis\")]}'"
         }
       ],
       "fix": "If Redis is a cache, let it evict (maxmemory-policy allkeys-lru, or volatile-lru for keys with a TTL); if it must keep everything, raise maxmemory and the container's memory limit together (maxmemory below the limit, which also holds Redis's own overhead); and give keys a TTL.",
@@ -51,7 +51,7 @@
         {
           "kind": "Pod",
           "namespace": "kd-redis-out-of-memory",
-          "name": "api-7c458b87f8-jhfnv"
+          "name": "api-7c458b87f8-sgcjs"
         }
       ]
     }

@@ -1,0 +1,57 @@
+{
+  "provider": "",
+  "errors": null,
+  "status": "ProblemDetected",
+  "problems": 3,
+  "results": [
+    {
+      "kind": "Deployment",
+      "name": "kd-volume-pinned-to-a-gone-node/ledger",
+      "error": [
+        {
+          "Text": "Deployment kd-volume-pinned-to-a-gone-node/ledger has 1 replicas but 0 are available with status running",
+          "KubernetesDoc": "",
+          "Sensitive": [
+            {
+              "Unmasked": "kd-volume-pinned-to-a-gone-node",
+              "Masked": "P0dRbEpsXjNaV18zS0pMOHhxIyNPNjlSTFRpbEYqXw=="
+            },
+            {
+              "Unmasked": "ledger",
+              "Masked": "SXZHMycy"
+            }
+          ]
+        },
+        {
+          "Text": "Deployment kd-volume-pinned-to-a-gone-node/ledger has condition Progressing=False, reason ProgressDeadlineExceeded: ReplicaSet \"ledger-6b65f9fb7\" has timed out progressing.",
+          "KubernetesDoc": "",
+          "Sensitive": [
+            {
+              "Unmasked": "kd-volume-pinned-to-a-gone-node",
+              "Masked": "VnooSjYpbEE/b1djOCUzdTdSISpxRFAkU09zcCVrUQ=="
+            },
+            {
+              "Unmasked": "ledger",
+              "Masked": "OiZvcS9z"
+            }
+          ]
+        }
+      ],
+      "details": "",
+      "parentObject": ""
+    },
+    {
+      "kind": "Pod",
+      "name": "kd-volume-pinned-to-a-gone-node/ledger-6b65f9fb7-6xqnl",
+      "error": [
+        {
+          "Text": "0/1 nodes are available: 1 node(s) didn't match PersistentVolume's node affinity. preemption: 0/1 nodes are available: 1 Preemption is not helpful for scheduling.",
+          "KubernetesDoc": "",
+          "Sensitive": []
+        }
+      ],
+      "details": "",
+      "parentObject": "Deployment/ledger"
+    }
+  ]
+}

@@ -14,11 +14,11 @@
           "Sensitive": [
             {
               "Unmasked": "kd-postgres-data-from-older-major",
-              "Masked": "KlNCQXFkUCpuJ1Q0MkZbeW0yOV5RRXY2STRsSFZPdEU6"
+              "Masked": "VTdfNHooM3V3UUpbU2ZVQCptR15HcmM5N1B4NUhoOFp2"
             },
             {
               "Unmasked": "db",
-              "Masked": "JWY="
+              "Masked": "LyY="
             }
           ]
         }
@@ -28,10 +28,10 @@
     },
     {
       "kind": "Pod",
-      "name": "kd-postgres-data-from-older-major/db-7dfb489d95-5x4hv",
+      "name": "kd-postgres-data-from-older-major/db-7dfb489d95-rf69b",
       "error": [
         {
-          "Text": "the last termination reason is Error container=postgres pod=db-7dfb489d95-5x4hv",
+          "Text": "the termination reason is Error exitCode=1 container=postgres pod=db-7dfb489d95-rf69b",
           "KubernetesDoc": "",
           "Sensitive": []
         }

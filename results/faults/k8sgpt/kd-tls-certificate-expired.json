@@ -5,19 +5,6 @@
   "problems": 2,
   "results": [
     {
-      "kind": "Pod",
-      "name": "kd-tls-certificate-expired/web-5bf4b7445c-2594f",
-      "error": [
-        {
-          "Text": "the last termination reason is Error container=web pod=web-5bf4b7445c-2594f",
-          "KubernetesDoc": "",
-          "Sensitive": []
-        }
-      ],
-      "details": "",
-      "parentObject": "Deployment/web"
-    },
-    {
       "kind": "Deployment",
       "name": "kd-tls-certificate-expired/web",
       "error": [
@@ -27,17 +14,30 @@
           "Sensitive": [
             {
               "Unmasked": "kd-tls-certificate-expired",
-              "Masked": "aXVBdzRZeXVjQ09sOGFEMj9aREoxNmplW1g="
+              "Masked": "V0NWRSdJN0FCVHleNUgzZ1hvbW1fVGtkQXs="
             },
             {
               "Unmasked": "web",
-              "Masked": "T0Zk"
+              "Masked": "bTI1"
             }
           ]
         }
       ],
       "details": "",
       "parentObject": ""
+    },
+    {
+      "kind": "Pod",
+      "name": "kd-tls-certificate-expired/web-5bf4b7445c-zlrn7",
+      "error": [
+        {
+          "Text": "the last termination reason is Error container=web pod=web-5bf4b7445c-zlrn7",
+          "KubernetesDoc": "",
+          "Sensitive": []
+        }
+      ],
+      "details": "",
+      "parentObject": "Deployment/web"
     }
   ]
 }

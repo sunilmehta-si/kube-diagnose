@@ -2,7 +2,7 @@
   "provider": "",
   "errors": null,
   "status": "ProblemDetected",
-  "problems": 2,
+  "problems": 3,
   "results": [
     {
       "kind": "Deployment",
@@ -14,11 +14,25 @@
           "Sensitive": [
             {
               "Unmasked": "kd-device-plugin-missing",
-              "Masked": "bl1ATFdtcVQ4Z0whe24tWHlkU0IiaTlC"
+              "Masked": "LUNedSdMSX0mUTVWOHNxLlpIbSQ6fGFf"
             },
             {
               "Unmasked": "train",
-              "Masked": "PiMyTmw="
+              "Masked": "XlAkJiE="
+            }
+          ]
+        },
+        {
+          "Text": "Deployment kd-device-plugin-missing/train has condition Progressing=False, reason ProgressDeadlineExceeded: ReplicaSet \"train-f5cfdd7f\" has timed out progressing.",
+          "KubernetesDoc": "",
+          "Sensitive": [
+            {
+              "Unmasked": "kd-device-plugin-missing",
+              "Masked": "JV4kZ0RrP3t8bHdnWWNveitWPms5WVpH"
+            },
+            {
+              "Unmasked": "train",
+              "Masked": "ey1hOno="
             }
           ]
         }
@@ -28,7 +42,7 @@
     },
     {
       "kind": "Pod",
-      "name": "kd-device-plugin-missing/train-f5cfdd7f-sfdbf",
+      "name": "kd-device-plugin-missing/train-f5cfdd7f-6r4mz",
       "error": [
         {
           "Text": "0/1 nodes are available: 1 Insufficient example.com/accelerator. preemption: 0/1 nodes are available: 1 Preemption is not helpful for scheduling.",

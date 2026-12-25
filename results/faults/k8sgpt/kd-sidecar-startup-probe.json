@@ -14,11 +14,11 @@
           "Sensitive": [
             {
               "Unmasked": "kd-sidecar-startup-probe",
-              "Masked": "MG0xRWkrU2gkKlMmLUhyVlU2SlBqLSlL"
+              "Masked": "eSNAS0dCcnhpTlIpbCV1dE5WSSZmZzNJ"
             },
             {
               "Unmasked": "web",
-              "Masked": "Mmgp"
+              "Masked": "Uik2"
             }
           ]
         },
@@ -28,11 +28,11 @@
           "Sensitive": [
             {
               "Unmasked": "kd-sidecar-startup-probe",
-              "Masked": "NyFJbE1sY3A2KVM2ZnlWR2NId1NdbjF3"
+              "Masked": "ZC1Ib1c9enxMekF3Kz1qOl53W3U+Um48"
             },
             {
               "Unmasked": "web",
-              "Masked": "Yj5l"
+              "Masked": "Vmgk"
             }
           ]
         }
@@ -42,10 +42,10 @@
     },
     {
       "kind": "Pod",
-      "name": "kd-sidecar-startup-probe/web-6cf79ccb5b-hfqq4",
+      "name": "kd-sidecar-startup-probe/web-6cf79ccb5b-lz2qk",
       "error": [
         {
-          "Text": "the last termination reason is Error container=proxy pod=web-6cf79ccb5b-hfqq4",
+          "Text": "the last termination reason is Error container=proxy pod=web-6cf79ccb5b-lz2qk",
           "KubernetesDoc": "",
           "Sensitive": []
         }

@@ -14,11 +14,11 @@
           "Sensitive": [
             {
               "Unmasked": "kd-kueue-request-exceeds-quota",
-              "Masked": "NmZDNytyXjN7NihxWkpuOT4+cz9la2poMy5POXhL"
+              "Masked": "WmZvTCx3LVFCMHo4S1llXjQ1XS0ldHs1KHYzciNV"
             },
             {
               "Unmasked": "sweep",
-              "Masked": "XmtBSFk="
+              "Masked": "WDl1ZSE="
             }
           ]
         }

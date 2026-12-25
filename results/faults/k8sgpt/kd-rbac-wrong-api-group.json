@@ -14,11 +14,11 @@
           "Sensitive": [
             {
               "Unmasked": "kd-rbac-wrong-api-group",
-              "Masked": "TmlkLnBpWUZUZ19dMzEvTHM6MT9OKHo="
+              "Masked": "YjtMY3lNQztod0hIMG45fXZYSjl4WkY="
             },
             {
               "Unmasked": "rollout-watcher",
-              "Masked": "SGtuLUBCT3hTLWpdQndp"
+              "Masked": "P3hpYzIiPzg2SyEnYmo1"
             }
           ]
         }
@@ -28,10 +28,10 @@
     },
     {
       "kind": "Pod",
-      "name": "kd-rbac-wrong-api-group/rollout-watcher-868db6486d-s8hzz",
+      "name": "kd-rbac-wrong-api-group/rollout-watcher-868db6486d-sqmgc",
       "error": [
         {
-          "Text": "the last termination reason is Error container=watcher pod=rollout-watcher-868db6486d-s8hzz",
+          "Text": "the last termination reason is Error container=watcher pod=rollout-watcher-868db6486d-sqmgc",
           "KubernetesDoc": "",
           "Sensitive": []
         }

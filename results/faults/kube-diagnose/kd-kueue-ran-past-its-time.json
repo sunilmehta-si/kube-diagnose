@@ -1,0 +1,49 @@
+{
+  "context": "kind-kd-faults",
+  "serverVersion": "v1.37.0",
+  "namespaces": [
+    "kd-kueue-ran-past-its-time"
+  ],
+  "collectedAt": "2026-12-25 15:22 UTC",
+  "findings": [
+    {
+      "rule": "KD479",
+      "title": "Kueue has deactivated the Job's Workload",
+      "severity": "critical",
+      "object": {
+        "kind": "Job",
+        "namespace": "kd-kueue-ran-past-its-time",
+        "name": "simulate"
+      },
+      "cause": "Job simulate is suspended and will stay so: Kueue's Workload for it, job-simulate-32b8b, is deactivated (spec.active: false), and Kueue admits no deactivated Workload; it ran past its maximum execution time (the Job's kueue.x-k8s.io/max-exec-time-seconds label), so Kueue stopped it. Kueue says: The workload is deactivated due to exceeding the maximum execution time",
+      "evidence": [
+        {
+          "object": {
+            "kind": "Job",
+            "namespace": "kd-kueue-ran-past-its-time",
+            "name": "simulate"
+          },
+          "what": "Job has spec.suspend: true",
+          "command": "kubectl get job simulate -n kd-kueue-ran-past-its-time -o jsonpath='{.spec.suspend}{\" \"}{.status.conditions}'"
+        },
+        {
+          "object": {
+            "kind": "Workload",
+            "namespace": "kd-kueue-ran-past-its-time",
+            "name": "job-simulate-32b8b"
+          },
+          "what": "Workload job-simulate-32b8b has spec.active: false",
+          "detail": "The workload is deactivated due to exceeding the maximum execution time",
+          "command": "kubectl get workloads.kueue.x-k8s.io job-simulate-32b8b -n kd-kueue-ran-past-its-time -o jsonpath='{.spec.active}{\" \"}{.status.conditions[?(@.type==\"Evicted\")]}'"
+        }
+      ],
+      "fix": "Raise the label's value on a new Job if the work needs longer, or find why it ran long. To let this one queue again, activate the Workload: kubectl patch workloads.kueue.x-k8s.io job-simulate-32b8b -n kd-kueue-ran-past-its-time --type=merge -p '{\"spec\":{\"active\":true}}'."
+    }
+  ],
+  "checked": {
+    "pods": 0,
+    "services": 0,
+    "persistentVolumeClaims": 0,
+    "nodes": 1
+  }
+}

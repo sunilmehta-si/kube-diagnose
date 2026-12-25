@@ -14,6 +14,11 @@ import (
 	"github.com/sunilmehta-si/kube-diagnose/internal/snapshot"
 )
 
+// namedSecond are the scenarios whose fault is not in the first finding, each with the reason. The README says so too.
+var namedSecond = map[string]string{
+	"keda-hpa-added-later": "the HPA someone added has a trouble of its own, KD176: the suite's cluster has no metrics server",
+}
+
 // TestRecordedFaultsAreDiagnosed replays every namespace the fault suite recorded on kind through today's code:
 // each fault's first finding must be the expected rule on the expected object and name the cause, and each healthy
 // namespace must have no finding, and must have been healthy when it was recorded. It is the fault suite without a cluster.
@@ -54,7 +59,15 @@ func TestRecordedFaultsAreDiagnosed(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if o := Judge(s, items); !o.First || !Exact(s, back) {
+			o := Judge(s, items)
+			why, second := namedSecond[s.Name]
+			if second && o.First {
+				t.Errorf("it is named first now: take it out of namedSecond (%s) and correct the README", why)
+			}
+			if second && len(back.Findings) > 1 {
+				back.Findings = back.Findings[1:] // the first is why's
+			}
+			if !o.Named || !o.First && !second || !Exact(s, back) {
 				var got []string
 				for _, it := range items {
 					got = append(got, it.Text)
@@ -141,11 +154,11 @@ func TestReadmeDescribesK8sGPTsOutput(t *testing.T) {
 	}
 	// The device-claim scenarios: k8sgpt names the Deployment short of replicas, and nothing of the claim.
 	dra, _ := filepath.Glob("../../results/faults/k8sgpt/kd-dra-*.json")
-	if len(dra) != 8 {
-		t.Errorf("the README says eight device-claim scenarios; results hold %d", len(dra))
+	if len(dra) != 9 {
+		t.Errorf("the README says nine device-claim scenarios; results hold %d", len(dra))
 	}
 	scheduler := map[string]string{"kd-dra-no-driver": "cannot allocate all claims", "kd-dra-selector-no-match": "cannot allocate all claims",
-		"kd-dra-too-many-devices": "cannot allocate all claims", "kd-dra-device-class-missing": "device class gpu.nvidia.com does not exist"}
+		"kd-dra-too-many-devices": "cannot allocate all claims", "kd-dra-claim-being-deleted": "cannot allocate all claims", "kd-dra-device-class-missing": "device class gpu.nvidia.com does not exist"}
 	for _, f := range dra {
 		ns := strings.TrimSuffix(filepath.Base(f), ".json")
 		got, n := text(ns)

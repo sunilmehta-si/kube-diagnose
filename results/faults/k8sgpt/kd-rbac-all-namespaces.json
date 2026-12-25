@@ -1,7 +1,43 @@
 {
   "provider": "",
   "errors": null,
-  "status": "OK",
-  "problems": 0,
-  "results": null
+  "status": "ProblemDetected",
+  "problems": 2,
+  "results": [
+    {
+      "kind": "Deployment",
+      "name": "kd-rbac-all-namespaces/pod-dashboard",
+      "error": [
+        {
+          "Text": "Deployment kd-rbac-all-namespaces/pod-dashboard has 1 replicas but 0 are available with status running",
+          "KubernetesDoc": "",
+          "Sensitive": [
+            {
+              "Unmasked": "kd-rbac-all-namespaces",
+              "Masked": "bTQ/QjBpeENYaWVyKGthPzljWkhiXg=="
+            },
+            {
+              "Unmasked": "pod-dashboard",
+              "Masked": "SD5QTydTVlBpO3o0Rg=="
+            }
+          ]
+        }
+      ],
+      "details": "",
+      "parentObject": ""
+    },
+    {
+      "kind": "Pod",
+      "name": "kd-rbac-all-namespaces/pod-dashboard-746cf4d754-7cbwd",
+      "error": [
+        {
+          "Text": "the last termination reason is Error container=dashboard pod=pod-dashboard-746cf4d754-7cbwd",
+          "KubernetesDoc": "",
+          "Sensitive": []
+        }
+      ],
+      "details": "",
+      "parentObject": "Deployment/pod-dashboard"
+    }
+  ]
 }

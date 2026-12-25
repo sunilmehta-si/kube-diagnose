@@ -2,7 +2,7 @@
   "provider": "",
   "errors": null,
   "status": "ProblemDetected",
-  "problems": 2,
+  "problems": 3,
   "results": [
     {
       "kind": "Deployment",
@@ -14,11 +14,25 @@
           "Sensitive": [
             {
               "Unmasked": "kd-dra-no-driver",
-              "Masked": "WmYkSUJ8PmpiVl5GaW1aVg=="
+              "Masked": "dUwrKzU3Wl5rK0V4bnsyag=="
             },
             {
               "Unmasked": "trainer",
-              "Masked": "VEVJOmhQRg=="
+              "Masked": "OU5qWT0nIw=="
+            }
+          ]
+        },
+        {
+          "Text": "Deployment kd-dra-no-driver/trainer has condition Progressing=False, reason ProgressDeadlineExceeded: ReplicaSet \"trainer-7845ff4f5b\" has timed out progressing.",
+          "KubernetesDoc": "",
+          "Sensitive": [
+            {
+              "Unmasked": "kd-dra-no-driver",
+              "Masked": "NnhfbCRmPCR9V3ZvRG5tSA=="
+            },
+            {
+              "Unmasked": "trainer",
+              "Masked": "QkdLP0E3Kw=="
             }
           ]
         }
@@ -28,7 +42,7 @@
     },
     {
       "kind": "Pod",
-      "name": "kd-dra-no-driver/trainer-7845ff4f5b-j9w47",
+      "name": "kd-dra-no-driver/trainer-7845ff4f5b-hzrd6",
       "error": [
         {
           "Text": "0/1 nodes are available: 1 cannot allocate all claims. preemption: 0/1 nodes are available: 1 Preemption is not helpful for scheduling.",

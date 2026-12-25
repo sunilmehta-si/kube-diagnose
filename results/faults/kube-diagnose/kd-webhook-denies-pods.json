@@ -1,0 +1,48 @@
+{
+  "context": "kind-kd-faults",
+  "serverVersion": "v1.37.0",
+  "namespaces": [
+    "kd-webhook-denies-pods"
+  ],
+  "collectedAt": "2026-12-25 15:46 UTC",
+  "findings": [
+    {
+      "rule": "KD173",
+      "title": "Admission webhook rejects the pods",
+      "severity": "critical",
+      "object": {
+        "kind": "Deployment",
+        "namespace": "kd-webhook-denies-pods",
+        "name": "web"
+      },
+      "cause": "Deployment kd-webhook-denies-pods/web cannot create pods: admission webhook images.policy.example.com denies them: image docker.io/library/busybox:1.37.0@sha256:a7dbc319b1438115a207e11930dc4bb3e643dcb3ec0bdd694bb36cd8fad289ec is not from registry.corp.example",
+      "evidence": [
+        {
+          "object": {
+            "kind": "ReplicaSet",
+            "namespace": "kd-webhook-denies-pods",
+            "name": "web-5c6d455c9d"
+          },
+          "what": "event FailedCreate (4 times)",
+          "detail": "Error creating: admission webhook \"images.policy.example.com\" denied the request: image docker.io/library/busybox:1.37.0@sha256:a7dbc319b1438115a207e11930dc4bb3e643dcb3ec0bdd694bb36cd8fad289ec is not from registry.corp.example",
+          "command": "kubectl get events -n kd-webhook-denies-pods --field-selector involvedObject.kind=ReplicaSet,involvedObject.name=web-5c6d455c9d"
+        },
+        {
+          "object": {
+            "kind": "ValidatingWebhookConfiguration",
+            "name": "*"
+          },
+          "what": "admission webhooks",
+          "command": "kubectl get validatingwebhookconfigurations,mutatingwebhookconfigurations"
+        }
+      ],
+      "fix": "Change the pod spec to satisfy the webhook's policy, or have its owner exempt this workload."
+    }
+  ],
+  "checked": {
+    "pods": 1,
+    "services": 1,
+    "persistentVolumeClaims": 0,
+    "nodes": 1
+  }
+}

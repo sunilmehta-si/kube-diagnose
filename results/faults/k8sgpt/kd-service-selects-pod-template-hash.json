@@ -9,30 +9,30 @@
       "name": "kd-service-selects-pod-template-hash/web",
       "error": [
         {
-          "Text": "Service has no endpoints, expected label app=web",
-          "KubernetesDoc": "",
-          "Sensitive": [
-            {
-              "Unmasked": "app",
-              "Masked": "JmlP"
-            },
-            {
-              "Unmasked": "web",
-              "Masked": "e0N9"
-            }
-          ]
-        },
-        {
           "Text": "Service has no endpoints, expected label pod-template-hash=5d9f7c6b8d",
           "KubernetesDoc": "",
           "Sensitive": [
             {
               "Unmasked": "pod-template-hash",
-              "Masked": "MilsJ1JNNF9JYnclYVYoMkU="
+              "Masked": "fCNdclJAeUpvdVZqSzMwSDk="
             },
             {
               "Unmasked": "5d9f7c6b8d",
-              "Masked": "RmhhO0pFJHkjQQ=="
+              "Masked": "KWk4fFJKPkNsKA=="
+            }
+          ]
+        },
+        {
+          "Text": "Service has no endpoints, expected label app=web",
+          "KubernetesDoc": "",
+          "Sensitive": [
+            {
+              "Unmasked": "app",
+              "Masked": "Ri0o"
+            },
+            {
+              "Unmasked": "web",
+              "Masked": "alEu"
             }
           ]
         }

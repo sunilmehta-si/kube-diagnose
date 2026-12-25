@@ -4,7 +4,7 @@
   "namespaces": [
     "kd-sysctl-forbidden"
   ],
-  "collectedAt": "2026-12-24 09:18 UTC",
+  "collectedAt": "2026-12-25 15:44 UTC",
   "findings": [
     {
       "rule": "KD232",

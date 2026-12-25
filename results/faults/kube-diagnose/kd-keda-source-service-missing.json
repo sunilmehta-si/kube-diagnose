@@ -4,7 +4,7 @@
   "namespaces": [
     "kd-keda-source-service-missing"
   ],
-  "collectedAt": "2026-12-24 09:09 UTC",
+  "collectedAt": "2026-12-25 15:20 UTC",
   "findings": [
     {
       "rule": "KD495",

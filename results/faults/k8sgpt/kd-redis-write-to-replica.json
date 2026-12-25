@@ -1,0 +1,43 @@
+{
+  "provider": "",
+  "errors": null,
+  "status": "ProblemDetected",
+  "problems": 2,
+  "results": [
+    {
+      "kind": "Deployment",
+      "name": "kd-redis-write-to-replica/api",
+      "error": [
+        {
+          "Text": "Deployment kd-redis-write-to-replica/api has 1 replicas but 0 are available with status running",
+          "KubernetesDoc": "",
+          "Sensitive": [
+            {
+              "Unmasked": "kd-redis-write-to-replica",
+              "Masked": "SGc8MzFJbDVrK0p9JyhtKjd2Z0xsUkVGSw=="
+            },
+            {
+              "Unmasked": "api",
+              "Masked": "SGoo"
+            }
+          ]
+        }
+      ],
+      "details": "",
+      "parentObject": ""
+    },
+    {
+      "kind": "Pod",
+      "name": "kd-redis-write-to-replica/api-64cf87fd99-bdwmt",
+      "error": [
+        {
+          "Text": "the last termination reason is Error container=api pod=api-64cf87fd99-bdwmt",
+          "KubernetesDoc": "",
+          "Sensitive": []
+        }
+      ],
+      "details": "",
+      "parentObject": "Deployment/api"
+    }
+  ]
+}

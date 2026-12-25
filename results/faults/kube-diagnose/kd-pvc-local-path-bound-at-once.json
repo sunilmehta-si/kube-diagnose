@@ -1,0 +1,56 @@
+{
+  "context": "kind-kd-faults",
+  "serverVersion": "v1.37.0",
+  "namespaces": [
+    "kd-pvc-local-path-bound-at-once"
+  ],
+  "collectedAt": "2026-12-25 15:35 UTC",
+  "findings": [
+    {
+      "rule": "KD152",
+      "title": "Volume is not provisioned",
+      "severity": "critical",
+      "object": {
+        "kind": "PersistentVolumeClaim",
+        "namespace": "kd-pvc-local-path-bound-at-once",
+        "name": "media"
+      },
+      "cause": "PersistentVolumeClaim media is not bound: failed to provision volume with StorageClass \"kd-local-now\": configuration error, no node was specified. StorageClass kd-local-now binds at once (volumeBindingMode Immediate), before a pod says which node the volume is for, and provisioner rancher.io/local-path makes volumes on a node's own disk",
+      "evidence": [
+        {
+          "object": {
+            "kind": "PersistentVolumeClaim",
+            "namespace": "kd-pvc-local-path-bound-at-once",
+            "name": "media"
+          },
+          "what": "PersistentVolumeClaim is Pending",
+          "command": "kubectl get pvc media -n kd-pvc-local-path-bound-at-once -o jsonpath='{.status.phase}'"
+        },
+        {
+          "object": {
+            "kind": "PersistentVolumeClaim",
+            "namespace": "kd-pvc-local-path-bound-at-once",
+            "name": "media"
+          },
+          "what": "event ProvisioningFailed (10 times)",
+          "detail": "failed to provision volume with StorageClass \"kd-local-now\": configuration error, no node was specified",
+          "command": "kubectl get events -n kd-pvc-local-path-bound-at-once --field-selector involvedObject.kind=PersistentVolumeClaim,involvedObject.name=media"
+        }
+      ],
+      "fix": "Recreate StorageClass kd-local-now with volumeBindingMode: WaitForFirstConsumer (a class's binding mode cannot be changed), then recreate the claim.",
+      "affects": [
+        {
+          "kind": "Pod",
+          "namespace": "kd-pvc-local-path-bound-at-once",
+          "name": "gallery-7ddbf57664-s9t4b"
+        }
+      ]
+    }
+  ],
+  "checked": {
+    "pods": 1,
+    "services": 0,
+    "persistentVolumeClaims": 1,
+    "nodes": 1
+  }
+}

@@ -1,0 +1,65 @@
+{
+  "context": "kind-kd-faults",
+  "serverVersion": "v1.37.0",
+  "namespaces": [
+    "kd-time-zone-name-unknown-python"
+  ],
+  "collectedAt": "2026-12-25 15:44 UTC",
+  "findings": [
+    {
+      "rule": "KD460",
+      "title": "App names a time zone that does not exist",
+      "severity": "critical",
+      "object": {
+        "kind": "Deployment",
+        "namespace": "kd-time-zone-name-unknown-python",
+        "name": "billing"
+      },
+      "cause": "container billing exits because the app loads time zone Asia/Bombay, which is no zone of the time zone database: its names begin with a region (Europe/Berlin, America/New_York, Asia/Kolkata, Etc/UTC); its log says: \"zoneinfo._common.ZoneInfoNotFoundError: 'No time zone found with key Asia/Bombay'\"; Deployment billing has 0 of 1 replicas ready",
+      "evidence": [
+        {
+          "object": {
+            "kind": "Pod",
+            "namespace": "kd-time-zone-name-unknown-python",
+            "name": "billing-866bc666f9-n95tp"
+          },
+          "what": "container billing exited with code 1 (Error), restarted 13 times",
+          "command": "kubectl get pod billing-866bc666f9-n95tp -n kd-time-zone-name-unknown-python -o jsonpath='{.status.containerStatuses[?(@.name==\"billing\")].state.terminated}'"
+        },
+        {
+          "object": {
+            "kind": "Pod",
+            "namespace": "kd-time-zone-name-unknown-python",
+            "name": "billing-866bc666f9-n95tp"
+          },
+          "what": "last lines of container billing's log (current run)",
+          "detail": "  File \"\u003cstring\u003e\", line 2, in \u003cmodule\u003e\n    print(\"day opens\", datetime.datetime.now(zoneinfo.ZoneInfo(\"Asia/Bombay\")).date(), flush=True)\n                                             ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^\n  File \"/usr/local/lib/python3.14/zoneinfo/_common.py\", line 29, in load_tzdata\n    raise ZoneInfoNotFoundError(f\"No time zone found with key {key}\")\nzoneinfo._common.ZoneInfoNotFoundError: 'No time zone found with key Asia/Bombay'",
+          "command": "kubectl logs billing-866bc666f9-n95tp -n kd-time-zone-name-unknown-python -c billing --tail=20"
+        },
+        {
+          "object": {
+            "kind": "Pod",
+            "namespace": "kd-time-zone-name-unknown-python",
+            "name": "billing-866bc666f9-n95tp"
+          },
+          "what": "container billing's variables and where they come from",
+          "command": "kubectl get pod billing-866bc666f9-n95tp -n kd-time-zone-name-unknown-python -o jsonpath='{.spec.containers[?(@.name==\"billing\")].env}'"
+        }
+      ],
+      "fix": "Use the zone's name as the database spells it, Region/City (timedatectl list-timezones, or the tz database's list).",
+      "affects": [
+        {
+          "kind": "Pod",
+          "namespace": "kd-time-zone-name-unknown-python",
+          "name": "billing-866bc666f9-n95tp"
+        }
+      ]
+    }
+  ],
+  "checked": {
+    "pods": 1,
+    "services": 0,
+    "persistentVolumeClaims": 0,
+    "nodes": 1
+  }
+}

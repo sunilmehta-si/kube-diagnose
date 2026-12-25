@@ -4,7 +4,7 @@
   "namespaces": [
     "kd-pvc-missing-storageclass"
   ],
-  "collectedAt": "2026-12-24 09:15 UTC",
+  "collectedAt": "2026-12-25 15:35 UTC",
   "findings": [
     {
       "rule": "KD150",
@@ -15,7 +15,7 @@
         "namespace": "kd-pvc-missing-storageclass",
         "name": "data"
       },
-      "cause": "PersistentVolumeClaim data asks for StorageClass fast-ssd, which does not exist (the cluster has standard (default))",
+      "cause": "PersistentVolumeClaim data asks for StorageClass fast-ssd, which does not exist (the cluster has kd-ebs, kd-local-now, standard (default))",
       "evidence": [
         {
           "object": {
@@ -40,7 +40,7 @@
             "kind": "StorageClass",
             "name": "fast-ssd"
           },
-          "what": "no StorageClass is named fast-ssd; the cluster has standard (default)",
+          "what": "no StorageClass is named fast-ssd; the cluster has kd-ebs, kd-local-now, standard (default)",
           "command": "kubectl get storageclasses"
         }
       ],
@@ -49,7 +49,7 @@
         {
           "kind": "Pod",
           "namespace": "kd-pvc-missing-storageclass",
-          "name": "web-689b97894-t4nwg"
+          "name": "web-689b97894-6hn2f"
         }
       ]
     }

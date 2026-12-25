@@ -5,13 +5,22 @@
   "problems": 3,
   "results": [
     {
-      "kind": "ConfigMap",
-      "name": "kd-configmap-name-plural/api-config",
+      "kind": "Deployment",
+      "name": "kd-configmap-name-plural/api",
       "error": [
         {
-          "Text": "ConfigMap api-config is not used by any pods in the namespace",
+          "Text": "Deployment kd-configmap-name-plural/api has 1 replicas but 0 are available with status running",
           "KubernetesDoc": "",
-          "Sensitive": []
+          "Sensitive": [
+            {
+              "Unmasked": "kd-configmap-name-plural",
+              "Masked": "TiouNylybVVZWmY7WUJxIyhSXjdbb3Yl"
+            },
+            {
+              "Unmasked": "api",
+              "Masked": "V10p"
+            }
+          ]
         }
       ],
       "details": "",
@@ -19,7 +28,7 @@
     },
     {
       "kind": "Pod",
-      "name": "kd-configmap-name-plural/api-6d5d5b47b9-bq7jx",
+      "name": "kd-configmap-name-plural/api-6d5d5b47b9-9nrvw",
       "error": [
         {
           "Text": "configmap \"api-configs\" not found",
@@ -31,22 +40,13 @@
       "parentObject": "Deployment/api"
     },
     {
-      "kind": "Deployment",
-      "name": "kd-configmap-name-plural/api",
+      "kind": "ConfigMap",
+      "name": "kd-configmap-name-plural/api-config",
       "error": [
         {
-          "Text": "Deployment kd-configmap-name-plural/api has 1 replicas but 0 are available with status running",
+          "Text": "ConfigMap api-config is not used by any pods in the namespace",
           "KubernetesDoc": "",
-          "Sensitive": [
-            {
-              "Unmasked": "kd-configmap-name-plural",
-              "Masked": "M1pxcXJTcyFIYUchM1dpaFtnTkA9Q1ZP"
-            },
-            {
-              "Unmasked": "api",
-              "Masked": "b040"
-            }
-          ]
+          "Sensitive": []
         }
       ],
       "details": "",

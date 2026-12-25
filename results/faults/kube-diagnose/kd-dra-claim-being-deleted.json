@@ -1,0 +1,46 @@
+{
+  "context": "kind-kd-faults",
+  "serverVersion": "v1.37.0",
+  "namespaces": [
+    "kd-dra-claim-being-deleted"
+  ],
+  "collectedAt": "2026-12-25 15:08 UTC",
+  "findings": [
+    {
+      "rule": "KD328",
+      "title": "Pod's ResourceClaim is being deleted",
+      "severity": "critical",
+      "object": {
+        "kind": "Deployment",
+        "namespace": "kd-dra-claim-being-deleted",
+        "name": "trainer"
+      },
+      "cause": "the pod uses ResourceClaim shared-gpu, which was deleted 13m0s ago: the scheduler does not try a pod whose claim is being deleted, so the pod waits with no event; no other pod holds the claim, and it stays until its finalizers are removed: example.com/usage-report; Deployment trainer has 0 of 1 replicas ready",
+      "evidence": [
+        {
+          "object": {
+            "kind": "ResourceClaim",
+            "namespace": "kd-dra-claim-being-deleted",
+            "name": "shared-gpu"
+          },
+          "what": "ResourceClaim shared-gpu has a deletionTimestamp (2026-12-25T14:55:27Z) and finalizers example.com/usage-report",
+          "command": "kubectl get resourceclaim shared-gpu -n kd-dra-claim-being-deleted -o jsonpath='{.metadata.deletionTimestamp}{\" \"}{.metadata.finalizers}{\" \"}{.status.reservedFor}'"
+        }
+      ],
+      "fix": "Create a new claim for the pod (a ResourceClaimTemplate gives each pod its own) once shared-gpu is gone, or recreate the pod after it is: a deleted claim cannot be taken back.",
+      "affects": [
+        {
+          "kind": "Pod",
+          "namespace": "kd-dra-claim-being-deleted",
+          "name": "trainer-bc5fd6fcf-dx5qw"
+        }
+      ]
+    }
+  ],
+  "checked": {
+    "pods": 2,
+    "services": 0,
+    "persistentVolumeClaims": 0,
+    "nodes": 1
+  }
+}

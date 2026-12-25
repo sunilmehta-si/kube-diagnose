@@ -2,7 +2,7 @@
   "provider": "",
   "errors": null,
   "status": "ProblemDetected",
-  "problems": 2,
+  "problems": 3,
   "results": [
     {
       "kind": "Deployment",
@@ -14,11 +14,11 @@
           "Sensitive": [
             {
               "Unmasked": "kd-app-listens-on-localhost",
-              "Masked": "SUlRTCQmPWRaIV88aCE1Z1JAc0k+dHhMfERU"
+              "Masked": "KHQyK3ZIbW9idyR9JUw0bk5IMCVbJVApazBi"
             },
             {
               "Unmasked": "web",
-              "Masked": "RSZ3"
+              "Masked": "O01Y"
             }
           ]
         }
@@ -28,7 +28,7 @@
     },
     {
       "kind": "Pod",
-      "name": "kd-app-listens-on-localhost/web-966bc545f-6szw4",
+      "name": "kd-app-listens-on-localhost/web-966bc545f-5m7sh",
       "error": [
         {
           "Text": "Readiness probe failed: Get \"http://10.244.0.12:8080/\": dial tcp 10.244.0.12:8080: connect: connection refused",
@@ -38,6 +38,32 @@
       ],
       "details": "",
       "parentObject": "Deployment/web"
+    },
+    {
+      "kind": "ValidatingWebhookConfiguration",
+      "name": "kd-webhook-denies-pods/images.policy.example.com",
+      "error": [
+        {
+          "Text": "Validating Webhook (images.policy.example.com) is pointing to an inactive receiver pod (image-policy-7565c5c79d-tkn6c)",
+          "KubernetesDoc": "",
+          "Sensitive": [
+            {
+              "Unmasked": "",
+              "Masked": ""
+            },
+            {
+              "Unmasked": "images.policy.example.com",
+              "Masked": "NyglNi5ETEsiNEJ7U2IpQHMtYV5nSntHOQ=="
+            },
+            {
+              "Unmasked": "image-policy-7565c5c79d-tkn6c",
+              "Masked": "bydUW21XckRnTW0pKi1yPjNTZ0leWzElK2giKGM="
+            }
+          ]
+        }
+      ],
+      "details": "",
+      "parentObject": ""
     }
   ]
 }

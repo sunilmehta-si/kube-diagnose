@@ -1,0 +1,57 @@
+{
+  "context": "kind-kd-faults",
+  "serverVersion": "v1.37.0",
+  "namespaces": [
+    "kd-kueue-admission-check-pending"
+  ],
+  "collectedAt": "2026-12-25 15:21 UTC",
+  "findings": [
+    {
+      "rule": "KD482",
+      "title": "An admission check holds the Job",
+      "severity": "warning",
+      "object": {
+        "kind": "Job",
+        "namespace": "kd-kueue-admission-check-pending",
+        "name": "retrain"
+      },
+      "cause": "Job retrain has its quota: Kueue reserved it in ClusterQueue kd-approved. It stays suspended because Kueue admits a workload only when every admission check of the ClusterQueue is Ready, and one is not: kd-budget-approval, which controller example.com/budget-approval answers, is Pending",
+      "evidence": [
+        {
+          "object": {
+            "kind": "Job",
+            "namespace": "kd-kueue-admission-check-pending",
+            "name": "retrain"
+          },
+          "what": "Job has spec.suspend: true",
+          "command": "kubectl get job retrain -n kd-kueue-admission-check-pending -o jsonpath='{.spec.suspend}{\" \"}{.status.conditions}'"
+        },
+        {
+          "object": {
+            "kind": "Workload",
+            "namespace": "kd-kueue-admission-check-pending",
+            "name": "job-retrain-27384"
+          },
+          "what": "Workload job-retrain-27384: kd-budget-approval, which controller example.com/budget-approval answers, is Pending",
+          "command": "kubectl get workloads.kueue.x-k8s.io job-retrain-27384 -n kd-kueue-admission-check-pending -o jsonpath='{range .status.admissionChecks[*]}{.name}{\" \"}{.state}{\" \"}{.message}{\"\\n\"}{end}'"
+        },
+        {
+          "object": {
+            "kind": "LocalQueue",
+            "namespace": "kd-kueue-admission-check-pending",
+            "name": "approved"
+          },
+          "what": "LocalQueue approved feeds ClusterQueue kd-approved",
+          "command": "kubectl get localqueues.kueue.x-k8s.io approved -n kd-kueue-admission-check-pending -o jsonpath='{.spec.clusterQueue}'"
+        }
+      ],
+      "fix": "The quota is not what holds the Job; the check is. Read the check's message above and the check's own objects: for a ProvisioningRequest check, kubectl get provisioningrequests -n kd-kueue-admission-check-pending shows whether the cluster autoscaler can add the nodes (a Failed request names why: no node group fits, a cloud quota); for MultiKueue, the worker cluster must be reachable and have the same queue. The AdmissionCheck names its controller: kubectl get admissionchecks.kueue.x-k8s.io."
+    }
+  ],
+  "checked": {
+    "pods": 1,
+    "services": 0,
+    "persistentVolumeClaims": 0,
+    "nodes": 1
+  }
+}

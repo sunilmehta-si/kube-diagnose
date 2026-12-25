@@ -1,0 +1,65 @@
+{
+  "context": "kind-kd-faults",
+  "serverVersion": "v1.37.0",
+  "namespaces": [
+    "kd-rbac-nothing-granted"
+  ],
+  "collectedAt": "2026-12-25 15:36 UTC",
+  "findings": [
+    {
+      "rule": "KD126",
+      "title": "ServiceAccount lacks RBAC permission",
+      "severity": "critical",
+      "object": {
+        "kind": "Deployment",
+        "namespace": "kd-rbac-nothing-granted",
+        "name": "inventory"
+      },
+      "cause": "container app exits because the API server refuses its ServiceAccount inventory: it may not list pods in namespace kd-rbac-nothing-granted; Deployment inventory has 0 of 1 replicas ready",
+      "evidence": [
+        {
+          "object": {
+            "kind": "Pod",
+            "namespace": "kd-rbac-nothing-granted",
+            "name": "inventory-599cf97fcf-fgnp7"
+          },
+          "what": "container app exited with code 1 (Error), restarted 11 times",
+          "command": "kubectl get pod inventory-599cf97fcf-fgnp7 -n kd-rbac-nothing-granted -o jsonpath='{.status.containerStatuses[?(@.name==\"app\")].lastState.terminated}'"
+        },
+        {
+          "object": {
+            "kind": "Pod",
+            "namespace": "kd-rbac-nothing-granted",
+            "name": "inventory-599cf97fcf-fgnp7"
+          },
+          "what": "last lines of container app's log (run that exited)",
+          "detail": "Error from server (Forbidden): pods is forbidden: User \"system:serviceaccount:kd-rbac-nothing-granted:inventory\" cannot list resource \"pods\" in API group \"\" in the namespace \"kd-rbac-nothing-granted\"",
+          "command": "kubectl logs inventory-599cf97fcf-fgnp7 -n kd-rbac-nothing-granted -c app --tail=20 --previous"
+        },
+        {
+          "object": {
+            "kind": "RoleBinding",
+            "namespace": "kd-rbac-nothing-granted",
+            "name": "*"
+          },
+          "what": "the RoleBindings and ClusterRoleBindings and the subjects they name",
+          "command": "kubectl get rolebindings,clusterrolebindings -A -o wide"
+        }
+      ],
+      "fix": "Grant it: kubectl create role inventory-pods -n kd-rbac-nothing-granted --verb=list --resource=pods, then kubectl create rolebinding inventory-pods -n kd-rbac-nothing-granted --role=inventory-pods --serviceaccount=kd-rbac-nothing-granted:inventory (or add the rule to a Role it already has).",
+      "affects": [
+        {
+          "kind": "Pod",
+          "namespace": "kd-rbac-nothing-granted",
+          "name": "inventory-599cf97fcf-fgnp7"
+        }
+      ]
+    }
+  ],
+  "checked": {
+    "pods": 1,
+    "services": 0,
+    "persistentVolumeClaims": 0,
+    "nodes": 1
+  }
+}

@@ -2,7 +2,7 @@
   "provider": "",
   "errors": null,
   "status": "ProblemDetected",
-  "problems": 2,
+  "problems": 3,
   "results": [
     {
       "kind": "Deployment",
@@ -14,11 +14,25 @@
           "Sensitive": [
             {
               "Unmasked": "kd-dra-device-class-missing",
-              "Masked": "InkkajdmUE5yO0hvXUA9Z2E8WWRtWk1rSCpB"
+              "Masked": "LEhmRi4rc3t2KTk7T1FxQ00kI09obUFHRElC"
             },
             {
               "Unmasked": "trainer",
-              "Masked": "QlZlKm5wZw=="
+              "Masked": "ZWk4L0ZWIQ=="
+            }
+          ]
+        },
+        {
+          "Text": "Deployment kd-dra-device-class-missing/trainer has condition Progressing=False, reason ProgressDeadlineExceeded: ReplicaSet \"trainer-7845ff4f5b\" has timed out progressing.",
+          "KubernetesDoc": "",
+          "Sensitive": [
+            {
+              "Unmasked": "kd-dra-device-class-missing",
+              "Masked": "KUkjJFlRaWY3QGxMMXZARF4iVHtLcUhVdUFm"
+            },
+            {
+              "Unmasked": "trainer",
+              "Masked": "ImRyUUMmLQ=="
             }
           ]
         }
@@ -28,7 +42,7 @@
     },
     {
       "kind": "Pod",
-      "name": "kd-dra-device-class-missing/trainer-7845ff4f5b-g6nwr",
+      "name": "kd-dra-device-class-missing/trainer-7845ff4f5b-pznqt",
       "error": [
         {
           "Text": "0/1 nodes are available: request gpu: device class gpu.nvidia.com does not exist. preemption: 0/1 nodes are available: 1 Preemption is not helpful for scheduling.",

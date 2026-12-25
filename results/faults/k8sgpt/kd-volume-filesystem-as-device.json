@@ -1,0 +1,57 @@
+{
+  "provider": "",
+  "errors": null,
+  "status": "ProblemDetected",
+  "problems": 3,
+  "results": [
+    {
+      "kind": "Deployment",
+      "name": "kd-volume-filesystem-as-device/indexer",
+      "error": [
+        {
+          "Text": "Deployment kd-volume-filesystem-as-device/indexer has 1 replicas but 0 are available with status running",
+          "KubernetesDoc": "",
+          "Sensitive": [
+            {
+              "Unmasked": "kd-volume-filesystem-as-device",
+              "Masked": "Njg6NWkjSEksQGFjMGlxIy9fQyVHaz1KbXxKdyNB"
+            },
+            {
+              "Unmasked": "indexer",
+              "Masked": "dE55J1FVPQ=="
+            }
+          ]
+        },
+        {
+          "Text": "Deployment kd-volume-filesystem-as-device/indexer has condition Progressing=False, reason ProgressDeadlineExceeded: ReplicaSet \"indexer-75b56dd4dc\" has timed out progressing.",
+          "KubernetesDoc": "",
+          "Sensitive": [
+            {
+              "Unmasked": "kd-volume-filesystem-as-device",
+              "Masked": "OGgyQiVkdC0wWUkiK1FuU0xNMzw7L3RUNUhFLWhX"
+            },
+            {
+              "Unmasked": "indexer",
+              "Masked": "RlFQLztbew=="
+            }
+          ]
+        }
+      ],
+      "details": "",
+      "parentObject": ""
+    },
+    {
+      "kind": "Pod",
+      "name": "kd-volume-filesystem-as-device/indexer-75b56dd4dc-cnpjt",
+      "error": [
+        {
+          "Text": "Unable to attach or mount volumes: unmounted volumes=[data], unattached volumes=[], failed to process volumes=[data]: volume data has volumeMode Filesystem, but is specified in volumeDevices",
+          "KubernetesDoc": "",
+          "Sensitive": []
+        }
+      ],
+      "details": "",
+      "parentObject": "Deployment/indexer"
+    }
+  ]
+}

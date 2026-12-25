@@ -2,7 +2,7 @@
   "provider": "",
   "errors": null,
   "status": "ProblemDetected",
-  "problems": 2,
+  "problems": 3,
   "results": [
     {
       "kind": "Deployment",
@@ -14,11 +14,11 @@
           "Sensitive": [
             {
               "Unmasked": "kd-capability-dropped",
-              "Masked": "dHVUeHg3QkFvYmlzLzFuVVN0ajh8"
+              "Masked": "cmxHNHxCTDJmKVVkLC1YI0dfeHA/"
             },
             {
               "Unmasked": "web",
-              "Masked": "OXl3"
+              "Masked": "WldQ"
             }
           ]
         }
@@ -28,16 +28,42 @@
     },
     {
       "kind": "Pod",
-      "name": "kd-capability-dropped/web-5cb88d7c4b-gq5jg",
+      "name": "kd-capability-dropped/web-5cb88d7c4b-kttd2",
       "error": [
         {
-          "Text": "the last termination reason is Error container=web pod=web-5cb88d7c4b-gq5jg",
+          "Text": "the last termination reason is Error container=web pod=web-5cb88d7c4b-kttd2",
           "KubernetesDoc": "",
           "Sensitive": []
         }
       ],
       "details": "",
       "parentObject": "Deployment/web"
+    },
+    {
+      "kind": "ValidatingWebhookConfiguration",
+      "name": "kd-webhook-denies-pods/images.policy.example.com",
+      "error": [
+        {
+          "Text": "Validating Webhook (images.policy.example.com) is pointing to an inactive receiver pod (image-policy-7565c5c79d-tkn6c)",
+          "KubernetesDoc": "",
+          "Sensitive": [
+            {
+              "Unmasked": "",
+              "Masked": ""
+            },
+            {
+              "Unmasked": "images.policy.example.com",
+              "Masked": "PDBvQnBvNzg3OnhabFFVIWFmaDh3bmdAfQ=="
+            },
+            {
+              "Unmasked": "image-policy-7565c5c79d-tkn6c",
+              "Masked": "Jy5APEBeVnhIcFFKbXBxcSdOKiZraHY1VEBZTHc="
+            }
+          ]
+        }
+      ],
+      "details": "",
+      "parentObject": ""
     }
   ]
 }

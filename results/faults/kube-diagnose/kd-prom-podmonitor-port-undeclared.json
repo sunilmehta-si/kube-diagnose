@@ -4,7 +4,7 @@
   "namespaces": [
     "kd-prom-podmonitor-port-undeclared"
   ],
-  "collectedAt": "2026-12-24 09:13 UTC",
+  "collectedAt": "2026-12-25 15:32 UTC",
   "findings": [
     {
       "rule": "KD516",
@@ -30,10 +30,10 @@
           "object": {
             "kind": "Pod",
             "namespace": "kd-prom-podmonitor-port-undeclared",
-            "name": "worker-6d656d8657-6g85r"
+            "name": "worker-6d656d8657-pmcqb"
           },
           "what": "the pod's containers declare no ports at all",
-          "command": "kubectl get pod worker-6d656d8657-6g85r -n kd-prom-podmonitor-port-undeclared -o jsonpath='{range .spec.containers[*]}{.name}: {.ports}{\"\\n\"}{end}'"
+          "command": "kubectl get pod worker-6d656d8657-pmcqb -n kd-prom-podmonitor-port-undeclared -o jsonpath='{range .spec.containers[*]}{.name}: {.ports}{\"\\n\"}{end}'"
         }
       ],
       "fix": "Declare the port the app serves its metrics on in the pod template of Deployment worker, with the name the monitor uses: ports: [{name: metrics, containerPort: \u003cthe port\u003e}] under container worker."

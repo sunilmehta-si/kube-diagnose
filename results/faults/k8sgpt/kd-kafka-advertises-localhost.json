@@ -14,11 +14,11 @@
           "Sensitive": [
             {
               "Unmasked": "kd-kafka-advertises-localhost",
-              "Masked": "bkdVU0QlJTdXSVlLfGNOMWVTQ1NWXjw0OzJEZWU="
+              "Masked": "cGxaJnpoKmw/ZG1aZEFmX0Z2OURiPUwpTyVsbXk="
             },
             {
               "Unmasked": "api",
-              "Masked": "a2ta"
+              "Masked": "YkRn"
             }
           ]
         }
@@ -28,10 +28,10 @@
     },
     {
       "kind": "Pod",
-      "name": "kd-kafka-advertises-localhost/api-6864d67695-8hvxp",
+      "name": "kd-kafka-advertises-localhost/api-6864d67695-5jsvw",
       "error": [
         {
-          "Text": "the termination reason is Error exitCode=1 container=api pod=api-6864d67695-8hvxp",
+          "Text": "the termination reason is Error exitCode=1 container=api pod=api-6864d67695-5jsvw",
           "KubernetesDoc": "",
           "Sensitive": []
         }
