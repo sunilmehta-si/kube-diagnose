@@ -1,0 +1,18 @@
+{
+  "namespace": "kd-webhook-denies-pods",
+  "description": "An admission webhook, images.policy.example.com, admits only images from registry.corp.example, and Deployment web runs one from Docker Hub, so the webhook denies every pod and none is created.",
+  "rule": "KD173",
+  "object": "Deployment/web",
+  "keywords": [
+    [
+      "images.policy.example.com"
+    ],
+    [
+      "denies",
+      "denied"
+    ],
+    [
+      "registry.corp.example"
+    ]
+  ]
+}
