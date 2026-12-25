@@ -1,0 +1,19 @@
+{
+  "namespace": "kd-webhook-certificate-untrusted",
+  "description": "The image policy's webhook serves a certificate it signed itself, and its ValidatingWebhookConfiguration has no caBundle for it, so the API server does not trust the server, cannot ask it, and with failurePolicy Fail refuses every new pod it covers.",
+  "rule": "KD277",
+  "object": "Deployment/web",
+  "keywords": [
+    [
+      "images.policy.example.com"
+    ],
+    [
+      "certificate"
+    ],
+    [
+      "does not accept",
+      "not trust",
+      "unknown authority"
+    ]
+  ]
+}
