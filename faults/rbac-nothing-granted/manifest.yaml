@@ -1,0 +1,38 @@
+# The inventory app lists the namespace's pods as ServiceAccount inventory, and no Role or ClusterRole is bound to that account, so the API server refuses the list.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: kd-rbac-nothing-granted
+
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: inventory
+  namespace: kd-rbac-nothing-granted
+
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: inventory
+  namespace: kd-rbac-nothing-granted
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: inventory
+  template:
+    metadata:
+      labels:
+        app: inventory
+    spec:
+      serviceAccountName: inventory
+      containers:
+        - name: app
+          image: registry.k8s.io/kubectl:v1.37.2@sha256:fe049faa65ae483ac200009a949a68fa4c9985daea12c9cb1195c9c7965301fc
+          # Lists the pods, as an app that finds its peers through the API does.
+          args: ["get", "pods"]
+          resources:
+            requests: {cpu: 5m, memory: 16Mi}
+            limits: {memory: 64Mi}
