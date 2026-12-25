@@ -1,0 +1,122 @@
+# The api writes to Service redis-replicas, which serves the namespace's Redis replica, and a replica takes no writes; Service redis-master serves the primary.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: kd-redis-write-to-replica
+
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: redis-master
+  namespace: kd-redis-write-to-replica
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: redis-master
+  template:
+    metadata:
+      labels:
+        app: redis-master
+    spec:
+      containers:
+        - name: redis
+          image: docker.io/library/redis:8.10.3-alpine@sha256:7958cfbb9d152f87dadfbc89f1b0b15938f0b81ff8982feb327476f4911935c3
+          command: ["redis-server", "--protected-mode", "no", "--save", ""]
+          ports:
+            - containerPort: 6379
+          readinessProbe:
+            tcpSocket: {port: 6379}
+            periodSeconds: 3
+          resources:
+            requests: {cpu: 5m, memory: 16Mi}
+            limits: {memory: 64Mi}
+
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: redis-master
+  namespace: kd-redis-write-to-replica
+spec:
+  selector:
+    app: redis-master
+  ports:
+    - port: 6379
+      targetPort: 6379
+
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: redis-replicas
+  namespace: kd-redis-write-to-replica
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: redis-replicas
+  template:
+    metadata:
+      labels:
+        app: redis-replicas
+    spec:
+      containers:
+        - name: redis
+          image: docker.io/library/redis:8.10.3-alpine@sha256:7958cfbb9d152f87dadfbc89f1b0b15938f0b81ff8982feb327476f4911935c3
+          command: ["redis-server", "--protected-mode", "no", "--save", "", "--replicaof", "redis-master", "6379"]
+          ports:
+            - containerPort: 6379
+          readinessProbe:
+            tcpSocket: {port: 6379}
+            periodSeconds: 3
+          resources:
+            requests: {cpu: 5m, memory: 16Mi}
+            limits: {memory: 64Mi}
+
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: redis-replicas
+  namespace: kd-redis-write-to-replica
+spec:
+  selector:
+    app: redis-replicas
+  ports:
+    - port: 6379
+      targetPort: 6379
+
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: api
+  namespace: kd-redis-write-to-replica
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: api
+  template:
+    metadata:
+      labels:
+        app: api
+    spec:
+      containers:
+        - name: api
+          image: docker.io/library/redis:8.10.3-alpine@sha256:7958cfbb9d152f87dadfbc89f1b0b15938f0b81ff8982feb327476f4911935c3
+          # redis-cli as the app: it waits for its server, writes once, and exits with Redis's answer.
+          command: ["sh", "-c"]
+          args:
+            - |
+              until redis-cli -h "$REDIS_HOST" ping 2>/dev/null | grep -q PONG; do sleep 1; done
+              redis-cli -e -h "$REDIS_HOST" set order:1 paid 2>&1 || exit 1
+              exec sleep 3600
+          env:
+            - name: REDIS_HOST
+              value: redis-replicas
+          resources:
+            requests: {cpu: 5m, memory: 16Mi}
+            limits: {memory: 64Mi}
