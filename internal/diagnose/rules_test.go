@@ -6158,6 +6158,37 @@ func TestClaimsSelectorStopsProvisioning(t *testing.T) {
 	expect(t, only(t, Diagnose(s)), "KD152", "PersistentVolumeClaim shop/data")
 }
 
+func TestVolumeIsNotProvisioned(t *testing.T) {
+	const waiting = "Waiting for a volume to be created either by the external provisioner 'ebs.csi.example.com' or manually by the system administrator. If volume creation is delayed, please verify that the provisioner is running and correctly registered."
+	s := snap()
+	var sc kube.StorageClass
+	sc.Metadata = kube.ObjectMeta{Name: "gp3"}
+	sc.Provisioner, sc.VolumeBindingMode = "ebs.csi.example.com", "Immediate"
+	s.StorageClasses = []kube.StorageClass{sc}
+	class := "gp3"
+	var pvc kube.PersistentVolumeClaim
+	pvc.Metadata = kube.ObjectMeta{Name: "data", Namespace: "shop"}
+	pvc.Spec.StorageClassName = &class
+	pvc.Status.Phase = "Pending"
+	s.PVCs = []kube.PersistentVolumeClaim{pvc}
+	s.Events = []kube.Event{event("PersistentVolumeClaim", "data", "ExternalProvisioning", waiting, time.Second)}
+	f := only(t, Diagnose(s))
+	expect(t, f, "KD152", "PersistentVolumeClaim shop/data", "waits for provisioner ebs.csi.example.com, StorageClass gp3's, to create a volume, and none has been created")
+	if !strings.Contains(f.Fix, "Check that ebs.csi.example.com runs in the cluster") {
+		t.Errorf("fix %q", f.Fix)
+	}
+
+	// The provisioner's error says more than the controller's reminder that it waits, which is written again and again
+	// and so is the newer of the two.
+	s.StorageClasses[0].Provisioner = "rancher.io/local-path"
+	s.Events = append(s.Events, event("PersistentVolumeClaim", "data", "ProvisioningFailed", `failed to provision volume with StorageClass "gp3": configuration error, no node was specified`, time.Minute))
+	f = only(t, Diagnose(s))
+	expect(t, f, "KD152", "PersistentVolumeClaim shop/data", "no node was specified", "StorageClass gp3 binds at once (volumeBindingMode Immediate), before a pod says which node")
+	if !strings.Contains(f.Fix, "volumeBindingMode: WaitForFirstConsumer") {
+		t.Errorf("fix %q", f.Fix)
+	}
+}
+
 func TestSpreadConstraintWithMoreMinDomainsThanTheNodesForm(t *testing.T) {
 	s := snap()
 	deployment(s, "web", 2, 1)

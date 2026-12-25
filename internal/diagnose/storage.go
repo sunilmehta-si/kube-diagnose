@@ -139,14 +139,28 @@ func pendingClaim(ix *index, pvc kube.PersistentVolumeClaim) *Finding {
 			Evidence: []Evidence{state, {Object: ref, What: "claim asks for access modes " + modes, Command: cmdGet("pvc", ns, name, "{.spec.accessModes}")}, eventEvidence(ref, e)},
 			Fix:      "Ask for an access mode the class supports (usually ReadWriteOnce), or use a StorageClass whose storage can be shared (NFS, CephFS, a cloud file store) for ReadWriteMany. A claim's access modes cannot be changed: recreate it."}
 	}
+	// The provisioner's own error says why. The controller's ExternalProvisioning says only that it waits, and is
+	// written again every few seconds, so it is often the newer one.
 	e := evs[0]
+	if failed := ix.eventsFor(ref, "ProvisioningFailed"); len(failed) > 0 {
+		e = failed[0]
+	}
 	cause := fmt.Sprintf("PersistentVolumeClaim %s is not bound: %s", name, e.Message)
-	if e.Reason == "ExternalProvisioning" {
+	fix := "Check that the StorageClass's provisioner runs in the cluster and read its logs; for static volumes, create a PersistentVolume that matches the claim."
+	sc := classOf(ix, pvc)
+	switch {
+	case e.Reason == "ExternalProvisioning" && sc != nil && sc.Provisioner != "":
+		cause = fmt.Sprintf("PersistentVolumeClaim %s waits for provisioner %s, StorageClass %s's, to create a volume, and none has been created", name, sc.Provisioner, sc.Metadata.Name)
+		fix = fmt.Sprintf("Check that %s runs in the cluster (a CSI driver is listed by kubectl get csidrivers) and read its logs; if this cluster has another storage driver, recreate the claim with a StorageClass of that one.", sc.Provisioner)
+	case e.Reason == "ExternalProvisioning":
 		cause = fmt.Sprintf("PersistentVolumeClaim %s waits for its provisioner to create a volume, and none has been created", name)
+	case strings.Contains(e.Message, "no node was specified") && sc != nil && sc.VolumeBindingMode != "WaitForFirstConsumer":
+		cause += fmt.Sprintf(". StorageClass %s binds at once (volumeBindingMode Immediate), before a pod says which node the volume is for, and provisioner %s makes volumes on a node's own disk", sc.Metadata.Name, sc.Provisioner)
+		fix = fmt.Sprintf("Recreate StorageClass %s with volumeBindingMode: WaitForFirstConsumer (a class's binding mode cannot be changed), then recreate the claim.", sc.Metadata.Name)
 	}
 	return &Finding{Rule: "KD152", Title: "Volume is not provisioned", Severity: Critical, Object: ref, Cause: cause,
 		Evidence: []Evidence{state, eventEvidence(ref, e)},
-		Fix:      "Check that the StorageClass's provisioner runs in the cluster and read its logs; for static volumes, create a PersistentVolume that matches the claim."}
+		Fix:      fix}
 }
 
 // reSelectorUnsupported is a provisioner refusing a claim with a selector: external-provisioner's and
