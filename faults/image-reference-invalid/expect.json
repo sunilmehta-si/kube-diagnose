@@ -1,0 +1,14 @@
+{
+  "namespace": "kd-image-reference-invalid",
+  "description": "Deployment web's image was put together from a registry, a name and two tags (busybox:1.37.0:stable), which is no image reference, so the kubelet never asks a registry for it.",
+  "rule": "KD104",
+  "object": "Deployment/web",
+  "keywords": [
+    [
+      "reference"
+    ],
+    [
+      "busybox:1.37.0:stable"
+    ]
+  ]
+}
