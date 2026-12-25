@@ -1,0 +1,100 @@
+# A log collector that runs as user 23401 holds every inotify instance the node allows that user, and the site's server, which runs as the same user and watches its files, cannot get one: the kernel says too many open files.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: kd-inotify-instances-used-up
+
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: collector
+  namespace: kd-inotify-instances-used-up
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: collector
+  template:
+    metadata:
+      labels:
+        app: collector
+    spec:
+      securityContext:
+        runAsUser: 23401
+      containers:
+        - name: collector
+          image: docker.io/library/python:3.14.9-slim@sha256:35caba83af2fe6da9a5d922f9b0156f21d1246a48278c58a08bd253303ba42e8
+          command: ["python", "-c"]
+          args:
+            - |
+              # Takes an inotify instance per file it would follow and never gives one back, then answers its readiness probe.
+              import ctypes, http.server, resource
+              hard = resource.getrlimit(resource.RLIMIT_NOFILE)[1]
+              resource.setrlimit(resource.RLIMIT_NOFILE, (hard, hard))
+              libc = ctypes.CDLL(None, use_errno=True)
+              held = 0
+              while held < hard - 64 and libc.inotify_init() >= 0:
+                  held += 1
+              print("following", held, "files", flush=True)
+              http.server.HTTPServer(("", 8080), http.server.SimpleHTTPRequestHandler).serve_forever()
+          workingDir: /tmp
+          ports:
+            - containerPort: 8080
+          readinessProbe:
+            tcpSocket: {port: 8080}
+            periodSeconds: 3
+          resources:
+            requests: {cpu: 5m, memory: 16Mi}
+            limits: {memory: 128Mi}
+
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: collector
+  namespace: kd-inotify-instances-used-up
+spec:
+  selector:
+    app: collector
+  ports:
+    - port: 8080
+      targetPort: 8080
+
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: site
+  namespace: kd-inotify-instances-used-up
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: site
+  template:
+    metadata:
+      labels:
+        app: site
+    spec:
+      securityContext:
+        runAsUser: 23401
+      initContainers:
+        - name: wait-for-collector
+          image: docker.io/library/busybox:1.37.0@sha256:a7dbc319b1438115a207e11930dc4bb3e643dcb3ec0bdd694bb36cd8fad289ec
+          command: ["sh", "-c", "until nc -z collector 8080; do sleep 1; done"]
+          resources:
+            requests: {cpu: 5m, memory: 16Mi}
+            limits: {memory: 64Mi}
+      containers:
+        - name: site
+          image: docker.io/library/node:24.22.3-alpine@sha256:116b800c3754b440ee0aa3ed2f20f5bf3d99a554bfd9adeea09ea8017f6e85f5
+          command: ["node", "-e"]
+          args:
+            - |
+              // Reloads its pages when they change, as a development server does.
+              require("fs").watch("/etc", () => {});
+              require("http").createServer((q, r) => r.end("ok")).listen(8080);
+          resources:
+            requests: {cpu: 5m, memory: 16Mi}
+            limits: {memory: 128Mi}
