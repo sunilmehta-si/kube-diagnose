@@ -47,7 +47,7 @@ func spreadKeyMissing(ix *index, p kube.Pod) *problem {
 			Evidence{Object: p.Ref(), What: fmt.Sprintf("topologySpreadConstraints: topologyKey %s, maxSkew %d", c.TopologyKey, c.MaxSkew),
 				Command: cmdGet("pod", p.Metadata.Namespace, p.Metadata.Name, "{.spec.topologySpreadConstraints}")},
 			Evidence{Object: kube.Ref{Kind: "Node", Name: "*"}, What: fmt.Sprintf("none of the %s has the label %s", plural(len(ix.s.Nodes), "node"), c.TopologyKey),
-				Command: "kubectl get nodes -L " + c.TopologyKey})
+				Command: kubectl("get", "nodes", "-L", c.TopologyKey)})
 	}
 	return nil
 }
@@ -148,7 +148,7 @@ func affinityPodsMissing(ix *index, p kube.Pod) *problem {
 			Evidence{Object: p.Ref(), What: fmt.Sprintf("required podAffinity: pods labelled %s, topologyKey %s", sel, t.TopologyKey),
 				Command: cmdGet("pod", p.Metadata.Namespace, p.Metadata.Name, "{.spec.affinity.podAffinity}")},
 			Evidence{Object: kube.Ref{Kind: "Pod", Namespace: nss[0], Name: "*"}, What: fmt.Sprintf("no pod in %s is labelled %s", where, sel),
-				Command: fmt.Sprintf("kubectl get pods -n %s -l '%s' --show-labels", nss[0], sel)})
+				Command: kubectl("get", "pods", "-n", nss[0], "-l", sel, "--show-labels")})
 	}
 	return nil
 }

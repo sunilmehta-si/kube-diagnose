@@ -50,7 +50,7 @@ func processLimit(p kube.Pod, cs kube.ContainerStatus, lines []string, ev []Evid
 		node = "NODE"
 	}
 	cause := fmt.Sprintf("container %s exits because it cannot start another process or thread (EAGAIN): the limit on their number is reached. For a pod that is the kubelet's podPidsLimit, which counts every process and thread of all the pod's containers; memory and files are not what is short", cs.Name)
-	fix := fmt.Sprintf("Compare what the pod runs (threads count too: a JVM or a worker pool has hundreds) with the kubelet's podPidsLimit on its node (kubectl get --raw /api/v1/nodes/%s/proxy/configz). Lower the app's thread and worker counts, or fix a leak of child processes it never reaps; or have the limit raised in the kubelet's configuration, since no field of the pod sets it.", node)
+	fix := fmt.Sprintf("Compare what the pod runs (threads count too: a JVM or a worker pool has hundreds) with the kubelet's podPidsLimit on its node (kubectl get --raw /api/v1/nodes/%s/proxy/configz). Lower the app's thread and worker counts, or fix a leak of child processes it never reaps; or have the limit raised in the kubelet's configuration, since no field of the pod sets it.", word(node))
 	return newProblem(p, cs.Name, "KD350", "Container cannot start more processes or threads", Critical, fmt.Sprintf("%s; its log says: %q", cause, clip(line, 200)), "pids", fix, ev...)
 }
 

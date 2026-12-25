@@ -102,7 +102,7 @@ func rolloutBlockedByOwnPod(ix *index, p kube.Pod, pr *problem) *problem {
 	pr.key = "rollout-own|" + pr.key
 	pr.cause = fmt.Sprintf("the new pod of Deployment %s's rollout %s: it needs %s, and pod %s of the same Deployment's earlier revision has it on %s. The rollout removes no old pod until a new one is ready (maxUnavailable %s of %d replica%s is 0), and the new one cannot start until the old one is gone, so neither moves",
 		name, verb, what, holder.Metadata.Name, orNode(holder.Spec.NodeName), written, w.Desired(), oneOrMany(int(w.Desired()), "", "s"))
-	pr.fix = fmt.Sprintf("Let an old pod go first: set strategy.type: Recreate on Deployment %s, or rollingUpdate with maxSurge: 0 and maxUnavailable: 1. The rollout that is stuck moves on once the old pod is deleted (kubectl delete pod %s%s).", name, holder.Metadata.Name, nsFlag(p.Metadata.Namespace))
+	pr.fix = fmt.Sprintf("Let an old pod go first: set strategy.type: Recreate on Deployment %s, or rollingUpdate with maxSurge: 0 and maxUnavailable: 1. The rollout that is stuck moves on once the old pod is deleted (kubectl delete pod %s%s).", name, word(holder.Metadata.Name), nsFlag(p.Metadata.Namespace))
 	pr.evidence = append(pr.evidence, Evidence{Object: holder.Ref(), What: fmt.Sprintf("pod %s, of ReplicaSet %s, runs on %s", holder.Metadata.Name, controllerName(*holder), orNode(holder.Spec.NodeName)),
 		Command: cmdGet("pod", holder.Metadata.Namespace, holder.Metadata.Name, `{.spec.nodeName}{" "}{.metadata.ownerReferences[0].name}`)},
 		Evidence{Object: owner, What: fmt.Sprintf("Deployment %s's update strategy", name), Command: cmdGet("deployment", owner.Namespace, name, "{.spec.strategy}")})

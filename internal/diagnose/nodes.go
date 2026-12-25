@@ -72,7 +72,7 @@ func terminating(ix *index, p kube.Pod) *problem {
 		fins := strings.Join(p.Metadata.Finalizers, ", ")
 		return &problem{rule: "KD194", title: "Pod is stuck terminating", severity: Warning, pod: p, key: "KD194|finalizer|" + fins, evidence: ev,
 			cause: fmt.Sprintf("%s: finalizer %s has not been removed, and a pod with a finalizer is not deleted until it is", head, fins),
-			fix:   fmt.Sprintf("Find the controller that owns finalizer %s and why it has not finished (it may not be running). Only when it is gone for good, remove the finalizer by hand (kubectl patch pod %s -n %s --type=json -p '[{\"op\":\"remove\",\"path\":\"/metadata/finalizers\"}]').", fins, name, ns)}
+			fix:   fmt.Sprintf("Find the controller that owns finalizer %s and why it has not finished (it may not be running). Only when it is gone for good, remove the finalizer by hand (kubectl patch pod %s -n %s --type=json -p '[{\"op\":\"remove\",\"path\":\"/metadata/finalizers\"}]').", fins, word(name), word(ns))}
 	case node != "" && !nodeReady(ix, node):
 		ev = append(ev, Evidence{Object: kube.Ref{Kind: "Node", Name: node}, What: "node " + node + " is not ready",
 			Command: cmdGet("node", "", node, `{.status.conditions[?(@.type=="Ready")]}`)})
@@ -84,7 +84,7 @@ func terminating(ix *index, p kube.Pod) *problem {
 			// not just slow to clean up.
 			pr.severity = Critical
 			pr.cause += fmt.Sprintf("; StatefulSet %s starts no replacement for %s while it exists, so that replica stays down until the node returns or the pod is removed", o.Name, name)
-			pr.fix = fmt.Sprintf("If node %s is down for good (or will stay down), taint it out of service: kubectl taint nodes %s node.kubernetes.io/out-of-service=nodeshutdown:NoExecute. Kubernetes then deletes its pods and detaches their volumes, and the StatefulSet starts %s elsewhere; remove the taint once the node is back or deleted. Do not do this while the node may still be running the pod: two copies could write one volume.", node, node, name)
+			pr.fix = fmt.Sprintf("If node %s is down for good (or will stay down), taint it out of service: kubectl taint nodes %s node.kubernetes.io/out-of-service=nodeshutdown:NoExecute. Kubernetes then deletes its pods and detaches their volumes, and the StatefulSet starts %s elsewhere; remove the taint once the node is back or deleted. Do not do this while the node may still be running the pod: two copies could write one volume.", node, word(node), name)
 		}
 		return pr
 	}

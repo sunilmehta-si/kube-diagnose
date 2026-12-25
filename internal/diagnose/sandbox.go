@@ -70,7 +70,7 @@ func sandboxProblem(ix *index, p kube.Pod) *problem {
 			fmt.Sprintf("%s on node %s fails to set up the pod's network, so its sandbox is never created: %s", plugin, node, clip(msg, 200)), "sandbox|cni",
 			"Check the network plugin's pods on that node (kubectl get pods -n kube-system -o wide) and their logs; every pod on the node is affected until it works.",
 			append(ev, Evidence{Object: kube.Ref{Kind: "Pod", Namespace: "kube-system", Name: "*"}, What: "the pods that run on node " + node,
-				Command: "kubectl get pods -A -o wide --field-selector spec.nodeName=" + node})...)
+				Command: kubectl("get", "pods", "-A", "-o", "wide", "--field-selector", "spec.nodeName="+node)})...)
 	}
 	return newProblem(p, "", "KD134", "Pod sandbox cannot be created", Critical,
 		fmt.Sprintf("node %s cannot create the pod's sandbox, so no container starts: %s", node, clip(msg, 200)), "sandbox|"+strings.SplitN(msg, ":", 2)[0],

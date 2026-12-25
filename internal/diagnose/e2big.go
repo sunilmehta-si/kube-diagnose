@@ -47,7 +47,7 @@ func envTooLarge(ix *index, p kube.Pod, cs kube.ContainerStatus, c kube.Containe
 			n, n*serviceLinkVars, n*serviceLinkVars*serviceLinkBytes/1024))
 		fix = "Set enableServiceLinks: false in the pod spec (clients find Services by DNS name; the variables are a leftover from Docker links), and pass large data as files."
 		ev = append(ev, Evidence{Object: p.Ref(), What: fmt.Sprintf("enableServiceLinks is on and namespace %s has %d Services", p.Metadata.Namespace, n),
-			Command: fmt.Sprintf("kubectl get services -n %s --no-headers | wc -l", p.Metadata.Namespace)})
+			Command: kubectl("get", "services", "-n", p.Metadata.Namespace, "--no-headers") + " | wc -l"})
 	}
 	var from []string
 	for _, e := range c.Env {

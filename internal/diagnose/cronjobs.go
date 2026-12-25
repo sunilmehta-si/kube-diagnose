@@ -96,7 +96,7 @@ func suspendedCronJob(ix *index, cj kube.CronJob) *Finding {
 	}
 	return &Finding{Rule: "KD189", Title: "CronJob is suspended", Severity: Info, Object: cj.Ref(), Cause: cause,
 		Evidence: []Evidence{{Object: cj.Ref(), What: "CronJob has spec.suspend: true", Command: cmdGet("cronjob", ns, name, `{.spec.suspend}{" "}{.status.lastScheduleTime}`)}},
-		Fix:      fmt.Sprintf("Resume it if it should run: kubectl patch cronjob %s -n %s --type=merge -p '{\"spec\":{\"suspend\":false}}'. Runs missed while it was suspended are not started, unless startingDeadlineSeconds still covers them.", name, ns)}
+		Fix:      fmt.Sprintf("Resume it if it should run: kubectl patch cronjob %s -n %s --type=merge -p '{\"spec\":{\"suspend\":false}}'. Runs missed while it was suspended are not started, unless startingDeadlineSeconds still covers them.", word(name), word(ns))}
 }
 
 // cronJobReplaces finds a CronJob with concurrencyPolicy Replace whose runs take longer than its schedule allows: each
@@ -271,7 +271,7 @@ func cronJobMissesStarts(ix *index, cj kube.CronJob) *Finding {
 		ev = append([]Evidence{eventEvidence(cj.Ref(), e)}, ev...)
 	}
 	return &Finding{Rule: "KD285", Title: "CronJob misses its starts: startingDeadlineSeconds is too short", Severity: sev, Object: cj.Ref(), Cause: cause, Evidence: ev,
-		Fix: fmt.Sprintf("Raise startingDeadlineSeconds to at least 10, or remove it (no deadline): kubectl patch cronjob %s -n %s --type=merge -p '{\"spec\":{\"startingDeadlineSeconds\":60}}'.", name, ns)}
+		Fix: fmt.Sprintf("Raise startingDeadlineSeconds to at least 10, or remove it (no deadline): kubectl patch cronjob %s -n %s --type=merge -p '{\"spec\":{\"startingDeadlineSeconds\":60}}'.", word(name), word(ns))}
 }
 
 // cronJobPilesUp finds a CronJob whose concurrencyPolicy is Allow (the default) with two or more of its Jobs running
@@ -377,5 +377,5 @@ func cronJobFailuresDeleted(ix *index, cj kube.CronJob) *Finding {
 		Evidence: []Evidence{eventEvidence(kube.Ref{Kind: newest.InvolvedObject.Kind, Namespace: ns, Name: newest.InvolvedObject.Name}, newest),
 			{Object: cj.Ref(), What: fmt.Sprintf("CronJob %s keeps no failed Job (failedJobsHistoryLimit: 0)", name),
 				Command: cmdGet("cronjob", ns, name, `{.spec.failedJobsHistoryLimit}{" "}{.status}`)}},
-		Fix: fmt.Sprintf("Set failedJobsHistoryLimit to 1 or more so the next failed run's Job and pods stay to be read (kubectl logs job/<name>), or start a run by hand to watch it: kubectl create job --from=cronjob/%s %s-debug -n %s.", name, name, ns)}
+		Fix: fmt.Sprintf("Set failedJobsHistoryLimit to 1 or more so the next failed run's Job and pods stay to be read (kubectl logs job/<name>), or start a run by hand to watch it: kubectl create job --from=cronjob/%s %s-debug -n %s.", word(name), word(name), word(ns))}
 }
