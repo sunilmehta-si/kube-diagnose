@@ -386,7 +386,7 @@ func initStuck(ix *index, p kube.Pod, cs kube.ContainerStatus) *problem {
 		cause += fmt.Sprintf("; it waits for Service %s, which has no ready pods", svc.Metadata.Name)
 		fix = fmt.Sprintf("Fix Service %s's pods (their own findings say why they are not ready, or the workload is scaled to 0); the init container finishes once they answer.", svc.Metadata.Name)
 		ev = append(ev, Evidence{Object: svc.Ref(), What: fmt.Sprintf("Service %s has no ready pods", svc.Metadata.Name),
-			Command: "kubectl get endpointslices -n " + svc.Metadata.Namespace + " -l kubernetes.io/service-name=" + svc.Metadata.Name})
+			Command: kubectl("get", "endpointslices", "-n", svc.Metadata.Namespace, "-l", "kubernetes.io/service-name="+svc.Metadata.Name)})
 	}
 	if svcNS, svc, _, ok := ix.missingService(p.Metadata.Namespace, lines); ok {
 		cause += fmt.Sprintf("; it waits for %s, and there is no Service %s in namespace %s", svc, svc, svcNS)
@@ -414,7 +414,7 @@ func initWaitsForItself(ix *index, p kube.Pod, cs kube.ContainerStatus, lines []
 	}
 	name := svc.Metadata.Name
 	ev = append(ev, Evidence{Object: svc.Ref(), What: fmt.Sprintf("Service %s selects pods with %s: the pods of %s %s, this one included", name, kube.FormatMap(svc.Spec.Selector), owner.Kind, owner.Name),
-		Command: "kubectl get pods -n " + ns + " -l " + kube.FormatMap(svc.Spec.Selector)})
+		Command: kubectl("get", "pods", "-n", ns, "-l", kube.FormatMap(svc.Spec.Selector))})
 	return newProblem(p, cs.Name, "KD220", "Init container waits for its own pod", Critical,
 		fmt.Sprintf("init container %s waits for Service %s, and the only pods behind that Service are %s %s's own: they serve only once their app containers run, and those start only after this init container exits, so each waits for the other; its log says: %q",
 			cs.Name, name, owner.Kind, owner.Name, clip(line, 200)),
@@ -900,7 +900,7 @@ func missingObject(ix *index, p kube.Pod, container, kind, name string, ev []Evi
 	if nss := ix.elsewhere(k, ns, name); len(nss) > 0 {
 		// The very name, in another namespace: the object was made, or the workload was, in the wrong place.
 		cause = fmt.Sprintf("%s needs %s %s, which does not exist in namespace %s; a %s of that name is in %s, and a pod reads only the ConfigMaps and Secrets of its own namespace", who, k, name, ns, k, inNamespaces(nss))
-		fix = fmt.Sprintf("Create %s %s in namespace %s too (kubectl get %s %s -n %s -o yaml shows it, to apply here with the namespace changed), or run the workload in %s.", k, name, ns, strings.ToLower(k), name, nss[0], inNamespaces(nss[:1]))
+		fix = fmt.Sprintf("Create %s %s in namespace %s too (kubectl get %s %s -n %s -o yaml shows it, to apply here with the namespace changed), or run the workload in %s.", k, name, ns, word(strings.ToLower(k)), word(name), word(nss[0]), inNamespaces(nss[:1]))
 	}
 	if m := reTokenSecret.FindStringSubmatch(name); m != nil && k == "Secret" && ix.sas[nsName{ns, m[1]}] {
 		// Before Kubernetes 1.24 every ServiceAccount had such a Secret, and manifests of that time mount it by name.
@@ -944,9 +944,8 @@ func missingKey(ix *index, p kube.Pod, container, kind, name, key string, ev []E
 			have = "keys " + strings.Join(ks.Keys, ", ")
 		}
 		ev = append(ev, Evidence{Object: kube.Ref{Kind: k, Namespace: ns, Name: name},
-			What: fmt.Sprintf("%s %s has %s, not %s", k, name, have, key),
-			Command: fmt.Sprintf("kubectl get %s %s -n %s -o go-template=%s", strings.ToLower(k), name, ns,
-				shq(`{{range $k, $v := .data}}{{$k}}{{"\n"}}{{end}}`))})
+			What:    fmt.Sprintf("%s %s has %s, not %s", k, name, have, key),
+			Command: kubectl("get", strings.ToLower(k), name, "-n", ns, "-o", dataKeysTemplate)})
 	}
 	return newProblem(p, container, "KD132", "Key missing from "+k, Critical, cause, k+"|"+name+"|"+key, fix, ev...)
 }
@@ -2276,7 +2275,7 @@ func oomKilled(ix *index, p kube.Pod, cs kube.ContainerStatus) *problem {
 			Detail:  p.Metadata.Annotations[limitRangerAnnotation],
 			Command: cmdGet("pod", p.Metadata.Namespace, p.Metadata.Name, `{.metadata.annotations.kubernetes\.io/limit-ranger}`)},
 			Evidence{Object: kube.Ref{Kind: "LimitRange", Namespace: p.Metadata.Namespace, Name: "*"}, What: "the namespace's LimitRanges",
-				Command: "kubectl get limitranges -n " + p.Metadata.Namespace + " -o yaml"})
+				Command: kubectl("get", "limitranges", "-n", p.Metadata.Namespace, "-o", "yaml")})
 	}
 	return newProblem(p, cs.Name, "KD111", "Container runs out of memory", Critical, cause, "oom|"+limit, fix, ev...)
 }

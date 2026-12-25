@@ -361,7 +361,7 @@ func optionalEnvFromMissing(ix *index, p kube.Pod, cs kube.ContainerStatus, c ku
 				fix := fmt.Sprintf("Create %s %s with the variables the app needs (%s among them), or point envFrom at the one that holds them; drop optional: true if the app cannot run without it.", kindName, ref.Name, name)
 				return newProblem(p, cs.Name, "KD235", "Optional key is missing, so a variable the app needs is unset", Critical, cause,
 					"optenvfrom|"+ref.Name, fix, append(ev, Evidence{Object: kube.Ref{Kind: kindName, Namespace: ns, Name: ref.Name},
-						What: fmt.Sprintf("there is no %s %s", kindName, ref.Name), Command: "kubectl get " + kind + "s -n " + ns},
+						What: fmt.Sprintf("there is no %s %s", kindName, ref.Name), Command: kubectl("get", kind+"s", "-n", ns)},
 						Evidence{Object: p.Ref(), What: fmt.Sprintf("container %s takes envFrom %s %s, optional", cs.Name, kindName, ref.Name),
 							Command: cmdGet("pod", ns, p.Metadata.Name, fmt.Sprintf(`{.spec.containers[?(@.name=="%s")].envFrom}`, cs.Name))})...)
 			}
