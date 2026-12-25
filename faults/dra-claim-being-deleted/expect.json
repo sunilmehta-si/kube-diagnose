@@ -1,0 +1,17 @@
+{
+  "namespace": "kd-dra-claim-being-deleted",
+  "description": "Someone deleted ResourceClaim shared-gpu, and finalizer example.com/usage-report, which nothing removes, keeps it in deletion: the scheduler leaves a pod whose claim is being deleted out of its queue, with no event.",
+  "rule": "KD328",
+  "object": "Deployment/trainer",
+  "keywords": [
+    [
+      "shared-gpu"
+    ],
+    [
+      "deleted"
+    ],
+    [
+      "example.com/usage-report"
+    ]
+  ]
+}
