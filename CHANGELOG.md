@@ -38,7 +38,9 @@
   the rules' source and fails on one that does not.
 - The command that shows what the nodes have of an extended resource (`nvidia.com/gpu`) printed `<none>` for every
   node when pasted: the shell took the backslash out of `nvidia\.com`. It is in quotes now.
-- KD460 reads Node.js's `Invalid time zone specified`. It knew Go's and Python's wording only.
+- KD460 looks a zone's name up in the time zone database, and reads Node.js's `Invalid time zone specified`. Python says the
+  same for a name that is no zone as for an image without the database, and `Asia/Bangalore` was answered with "install
+  tzdata" (KD459).
 - Rules that did not know what a real cluster says, found by breaking one for each:
   - KD154 reads the scheduler's newer wording for a volume pinned to another node (`didn't match PersistentVolume's node
     affinity`);
