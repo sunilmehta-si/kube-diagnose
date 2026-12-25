@@ -1,0 +1,4 @@
+{
+  "namespace": "kd-healthy-kueue-finished",
+  "description": "Control: a Job that a Kueue ClusterQueue with an execution time limit admitted, and that finished within it."
+}
