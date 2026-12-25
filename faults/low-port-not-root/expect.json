@@ -1,0 +1,18 @@
+{
+  "namespace": "kd-low-port-not-root",
+  "description": "The web server runs as user 1000 and listens on port 80, and the pod sets net.ipv4.ip_unprivileged_port_start to 1024, so only root may bind that port and the server exits.",
+  "rule": "KD405",
+  "object": "Deployment/web",
+  "keywords": [
+    [
+      "80"
+    ],
+    [
+      "ip_unprivileged_port_start"
+    ],
+    [
+      "1000",
+      "root"
+    ]
+  ]
+}
