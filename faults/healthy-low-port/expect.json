@@ -1,0 +1,4 @@
+{
+  "namespace": "kd-healthy-low-port",
+  "description": "Control: a web server that runs as user 1000 and listens on port 80, which the pod's own sysctl allows."
+}
