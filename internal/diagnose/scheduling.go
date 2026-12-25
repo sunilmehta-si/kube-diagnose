@@ -262,7 +262,8 @@ func classifySched(ix *index, p kube.Pod, r schedReason) (*problem, string) {
 			"Spread the pods that mount volumes over more nodes (add nodes, or a topology spread or anti-affinity rule), or use nodes whose limit is higher: the limit is the CSI driver's for the node type (CSINode shows it; for a cloud disk it depends on the instance type). CPU and memory to spare do not help.",
 			Evidence{Object: kube.Ref{Kind: "CSINode", Name: "*"}, What: "each node's volume limit per driver",
 				Command: `kubectl get csinodes -o custom-columns=NODE:.metadata.name,DRIVERS:.spec.drivers[*].name,LIMIT:.spec.drivers[*].allocatable.count`}), cause
-	case strings.Contains(r.text, "volume node affinity conflict"):
+	case strings.Contains(r.text, "volume node affinity conflict"), strings.Contains(r.text, "didn't match PersistentVolume's node affinity"):
+		// The second is how newer schedulers say it (1.37 does).
 		var vols []string
 		var ev []Evidence
 		for _, v := range p.Spec.Volumes {

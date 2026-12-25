@@ -1110,6 +1110,10 @@ func TestUnschedulableVolumeNodeAffinity(t *testing.T) {
 	s.PVCs = []kube.PersistentVolumeClaim{pvc}
 	f := only(t, Diagnose(s))
 	expect(t, f, "KD154", "Pod shop/web", "2 nodes are outside the node or zone that volume pvc-7f3a (claim data) is pinned to", "1 node has too little free memory")
+	// Kubernetes 1.37's words for it.
+	s.Pods = []kube.Pod{unschedulablePod("0/1 nodes are available: 1 node(s) didn't match PersistentVolume's node affinity. preemption: 0/1 nodes are available: 1 Preemption is not helpful for scheduling.")}
+	s.Pods[0].Spec.Volumes = p.Spec.Volumes
+	expect(t, only(t, Diagnose(s)), "KD154", "Pod shop/web", "1 node is outside the node or zone that volume pvc-7f3a (claim data) is pinned to")
 }
 
 func TestMultiAttach(t *testing.T) {
