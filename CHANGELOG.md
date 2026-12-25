@@ -4,7 +4,7 @@
 
 ### Added
 - The fault suite breaks its cluster in 25 more ways, for rules that had only unit tests: an admission webhook that denies
-  or is gone, a node at its limits of processes and of inotify instances, a heap that is full, a port below 1024, a write
+  or is not trusted, a node at its limits of processes and of inotify instances, a heap that is full, a port below 1024, a write
   to a Redis replica, an API server behind an egress policy, Kueue preemption, admission checks and time limits, and more.
   What those runs corrected in the rules is under Fixed.
 - The fault suite runs 30 healthy namespaces beside the 406 broken ones, where it had one: Jobs, a CronJob, a

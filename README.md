@@ -347,7 +347,7 @@ exited, one of them after a failed first try; a CronJob's history; a Deployment 
 budget; a rollout that left an empty ReplicaSet behind; a startup probe that failed while the app warmed up; a sidecar
 that is an init container; an optional ConfigMap that does not exist; scheduling preferences one node cannot meet; a
 default-deny NetworkPolicy with the rules that open it again; an HPA, a KEDA ScaledObject, a ServiceMonitor and a
-Kueue queue that do their work; an admission webhook that is gone and may be ignored; a Redis replica that is only read
+Kueue queue that do their work; an admission webhook that admits its pods; a Redis replica that is only read
 from; and a server on port 80 that is not root and may be. Whatever a tool reports there is a false alarm, a namespace counts as clean only when
 it reports nothing at all, and a run that failed on one is not clean either. The suite checks from the objects' own
 status that each of them was healthy when it was read, and the workflow fails if kube-diagnose reports anything on any. It also fails if kube-diagnose misses more than four
@@ -860,7 +860,8 @@ missed the fifth, through its own fault: its client made a single request, in th
 effect, and then sat idle; the clients of the policy scenarios now call every five seconds. A twentieth scenario, an
 admission webhook whose Service does not exist, was taken out again: a webhook configuration belongs to no namespace,
 and k8sgpt reported it in every namespace it scanned, the healthy one included, so one fault would have counted against
-it 160 times. KD277 has unit tests instead. The 21 added for 0.13.0 were named first, with the exact rule and object, on
+it 160 times. KD277 has a scenario now whose webhook runs with a certificate the API server does not trust, which
+k8sgpt does not look at, and a test keeps a webhook without a Service out of the suite. The 21 added for 0.13.0 were named first, with the exact rule and object, on
 their first run, but for three. Two had the right rule and object without the words of the root cause: the ConfigMap
 mounted as a directory was not said to be mounted without subPath, and the HPA on extensions/v1beta1 was not told that
 Deployments are served from apps/v1; both causes say so now. The third missed through its own fault: its server answered

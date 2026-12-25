@@ -379,6 +379,40 @@ func TestReadmeDescribesTheSuite(t *testing.T) {
 // TestNoScenarioCountsOnANamespaceTheSuiteMakes holds the scenarios whose fault is a namespace that does not exist
 // to one that does not: the suite's cluster gains namespaces as it gains operators (monitoring came with the
 // Prometheus Operator's Prometheus, and a KEDA scenario had counted on its absence).
+// TestAWebhooksServiceIsInItsManifest: a webhook configuration belongs to no namespace, and k8sgpt reports one whose
+// Service or pods are missing in every namespace it looks at. One scenario would then count against it hundreds of
+// times, and leave it no healthy namespace that is clean.
+func TestAWebhooksServiceIsInItsManifest(t *testing.T) {
+	paths, _ := filepath.Glob("../../faults/*/manifest.yaml")
+	service := regexp.MustCompile(`(?m)^      service:\n        name: (\S+)$`)
+	found := 0
+	for _, p := range paths {
+		b, _ := os.ReadFile(p)
+		for _, doc := range strings.Split(string(b), "\n---") {
+			if !regexp.MustCompile(`(?m)^kind: (?:Validating|Mutating)WebhookConfiguration$`).MatchString(doc) {
+				continue
+			}
+			m := service.FindStringSubmatch(doc)
+			if m == nil {
+				t.Errorf("%s: the test finds no Service in its webhook configuration", p)
+				continue
+			}
+			found++
+			for _, kind := range []string{"Service", "Deployment"} {
+				if !strings.Contains(string(b), "\nkind: "+kind+"\nmetadata:\n  name: "+m[1]+"\n") {
+					t.Errorf("%s: its webhook calls Service %s, and the manifest has no %s of that name", p, m[1], kind)
+				}
+			}
+			if !strings.Contains(doc, "namespaceSelector:") {
+				t.Errorf("%s: its webhook has no namespaceSelector, so it is asked about every namespace of the suite", p)
+			}
+		}
+	}
+	if found == 0 {
+		t.Error("no scenario has a webhook: has the manifests' form changed?")
+	}
+}
+
 func TestNoScenarioCountsOnANamespaceTheSuiteMakes(t *testing.T) {
 	// What the cluster has before any scenario: Kubernetes's and kind's own, those of the manifests faults.sh
 	// installs (it waits on Kueue in kueue-system and on KEDA in keda), and those of the suite's own manifests.
