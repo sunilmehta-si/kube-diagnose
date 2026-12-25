@@ -21,6 +21,8 @@ var (
 		regexp.MustCompile(`connection to server at "([A-Za-z0-9.-]+)"[^,]*, port (\d+) failed: (?:timeout expired|Connection timed out)`),
 		// Python's requests and urllib3: a connect timeout, not a read timeout (which means the server was reached).
 		regexp.MustCompile(`HTTPS?ConnectionPool\(host='([A-Za-z0-9.:-]+)', port=(\d+)\).*(?:ConnectTimeoutError|Connection to \S+ timed out)`),
+		// Node.js's fetch (undici), which gives up after ten seconds.
+		regexp.MustCompile(`Connect Timeout Error \(attempted address(?:es)?: \[?([A-Za-z0-9.:-]+?)\]?:(\d+)[,)]`),
 	}
 	reBareTimeout = regexp.MustCompile(`(?i)download timed out|connection timed out|operation timed out`)
 )

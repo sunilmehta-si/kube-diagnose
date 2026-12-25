@@ -3049,6 +3049,10 @@ func TestNetworkPolicyBlocksTheAPIServer(t *testing.T) {
 	s.Logs[0].Lines = []string{`Get "https://10.100.0.1:443/api?timeout=32s": dial tcp 10.100.0.1:443: i/o timeout`}
 	expect(t, only(t, Diagnose(s)), "KD267", "ReplicaSet shop/operator-rs", "API server (10.100.0.1)")
 
+	// Node.js's fetch, which names the host it tried.
+	s.Logs[0].Lines = []string{"TypeError: fetch failed", "  [cause]: ConnectTimeoutError: Connect Timeout Error (attempted address: kubernetes.default.svc:443, timeout: 10000ms)", "    code: 'UND_ERR_CONNECT_TIMEOUT'"}
+	expect(t, only(t, Diagnose(s)), "KD267", "ReplicaSet shop/operator-rs", "API server (kubernetes.default.svc)")
+
 	// A rule with an ipBlock on 6443 might allow it: no claim.
 	api := port(6443)
 	np.Spec.Egress = append(np.Spec.Egress, kube.NetworkPolicyRule{To: []kube.NetworkPolicyPeer{{IPBlock: &kube.IPBlock{CIDR: "172.18.0.2/32"}}}, Ports: []kube.NetworkPolicyPort{{Port: &api}}})
