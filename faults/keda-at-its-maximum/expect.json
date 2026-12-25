@@ -1,0 +1,17 @@
+{
+  "namespace": "kd-keda-at-its-maximum",
+  "description": "Sixty jobs wait in the Redis list ScaledObject worker reads, one worker takes five, and maxReplicaCount is 2, so the worker stays at two replicas with ten more needed.",
+  "rule": "KD177",
+  "object": "ScaledObject/worker",
+  "keywords": [
+    [
+      "worker"
+    ],
+    [
+      "maxReplicaCount"
+    ],
+    [
+      "2"
+    ]
+  ]
+}

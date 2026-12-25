@@ -1,0 +1,96 @@
+# Sixty jobs wait in the Redis list ScaledObject worker reads, one worker takes five, and maxReplicaCount is 2, so the worker stays at two replicas with ten more needed.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: kd-keda-at-its-maximum
+
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: redis
+  namespace: kd-keda-at-its-maximum
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: redis
+  template:
+    metadata:
+      labels:
+        app: redis
+    spec:
+      containers:
+        - name: redis
+          image: docker.io/library/redis:8.10.3-alpine@sha256:7958cfbb9d152f87dadfbc89f1b0b15938f0b81ff8982feb327476f4911935c3
+          command: ["sh", "-c"]
+          args:
+            - |
+              redis-server --protected-mode no --save "" &
+              until redis-cli ping 2>/dev/null | grep -q PONG; do sleep 1; done
+              for n in $(seq 60); do redis-cli rpush jobs "job $n" >/dev/null; done
+              wait
+          ports:
+            - containerPort: 6379
+          readinessProbe:
+            tcpSocket: {port: 6379}
+            periodSeconds: 3
+          resources:
+            requests: {cpu: 5m, memory: 16Mi}
+            limits: {memory: 64Mi}
+
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: redis
+  namespace: kd-keda-at-its-maximum
+spec:
+  selector:
+    app: redis
+  ports:
+    - port: 6379
+      targetPort: 6379
+
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: worker
+  namespace: kd-keda-at-its-maximum
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: worker
+  template:
+    metadata:
+      labels:
+        app: worker
+    spec:
+      containers:
+        - name: worker
+          image: docker.io/library/busybox:1.37.0@sha256:a7dbc319b1438115a207e11930dc4bb3e643dcb3ec0bdd694bb36cd8fad289ec
+          command: ["sh", "-c", "echo worker waits for jobs; exec sleep 3600"]
+          resources:
+            requests: {cpu: 5m, memory: 16Mi}
+            limits: {memory: 64Mi}
+
+---
+apiVersion: keda.sh/v1alpha1
+kind: ScaledObject
+metadata:
+  name: worker
+  namespace: kd-keda-at-its-maximum
+spec:
+  scaleTargetRef:
+    name: worker
+  minReplicaCount: 1
+  maxReplicaCount: 2
+  pollingInterval: 10
+  triggers:
+    - type: redis
+      metadata:
+        address: redis.kd-keda-at-its-maximum.svc.cluster.local:6379
+        listName: jobs
+        listLength: "5"
