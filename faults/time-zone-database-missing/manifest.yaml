@@ -1,0 +1,33 @@
+# The billing app opens its day in Asia/Kolkata, a real zone, and neither its slim image nor its Python packages hold the time zone database, so zoneinfo finds no zone and the app exits.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: kd-time-zone-database-missing
+
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: billing
+  namespace: kd-time-zone-database-missing
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: billing
+  template:
+    metadata:
+      labels:
+        app: billing
+    spec:
+      containers:
+        - name: billing
+          image: docker.io/library/python:3.14.9-slim@sha256:35caba83af2fe6da9a5d922f9b0156f21d1246a48278c58a08bd253303ba42e8
+          command: ["python", "-c"]
+          args:
+            - |
+              import datetime, zoneinfo
+              print("day opens", datetime.datetime.now(zoneinfo.ZoneInfo("Asia/Kolkata")).date(), flush=True)
+          resources:
+            requests: {cpu: 5m, memory: 16Mi}
+            limits: {memory: 64Mi}
