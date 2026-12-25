@@ -31,7 +31,10 @@
   with a volume called `tls` turned `tls.crt` into another key, and the redacted snapshot said the Ingress's Secret has
   no certificate (KD169). A healthy control of the fault suite found it.
 - Evidence commands quote a name a shell would read otherwise. A RoleBinding may be named `x; touch /tmp/y`, and
-  the command to paste ran the second half. The commands a rule writes by hand are not all quoted yet.
+  the command to paste ran the second half. The commands inside a fix's text quote their names too, and a test reads
+  the rules' source and fails on one that does not.
+- The command that shows what the nodes have of an extended resource (`nvidia.com/gpu`) printed `<none>` for every
+  node when pasted: the shell took the backslash out of `nvidia\.com`. It is in quotes now.
 - A snapshot whose custom resources hold quantities as bare numbers (Kueue's `nominalQuota: 9`, `cpu: 1` in a
   KEDA ScaledJob's template) failed to decode, and the run with it.
 - A read stopped while the logs were read (Ctrl-C, the time limit) is an error. It was a report without the logs,
