@@ -1,0 +1,17 @@
+{
+  "namespace": "kd-pvc-provisioner-not-installed",
+  "description": "Claim uploads asks StorageClass kd-ebs, whose provisioner is ebs.csi.example.com, and no such driver runs in the cluster, so nothing creates the volume and the pod that mounts it stays Pending.",
+  "rule": "KD152",
+  "object": "PersistentVolumeClaim/uploads",
+  "keywords": [
+    [
+      "uploads"
+    ],
+    [
+      "provisioner"
+    ],
+    [
+      "ebs.csi.example.com"
+    ]
+  ]
+}
