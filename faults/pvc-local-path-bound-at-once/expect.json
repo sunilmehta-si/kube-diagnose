@@ -1,0 +1,18 @@
+{
+  "namespace": "kd-pvc-local-path-bound-at-once",
+  "description": "StorageClass kd-local-now makes volumes on a node's own disk and has volumeBindingMode Immediate, so claim media is to be provisioned before a pod says which node, and the provisioner refuses: no node was specified.",
+  "rule": "KD152",
+  "object": "PersistentVolumeClaim/media",
+  "keywords": [
+    [
+      "media"
+    ],
+    [
+      "no node was specified"
+    ],
+    [
+      "WaitForFirstConsumer",
+      "Immediate"
+    ]
+  ]
+}

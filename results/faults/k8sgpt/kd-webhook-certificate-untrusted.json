@@ -1,0 +1,57 @@
+{
+  "provider": "",
+  "errors": null,
+  "status": "ProblemDetected",
+  "problems": 3,
+  "results": [
+    {
+      "kind": "Deployment",
+      "name": "kd-webhook-certificate-untrusted/web",
+      "error": [
+        {
+          "Text": "Deployment kd-webhook-certificate-untrusted/web has 1 replicas but 0 are available with status running",
+          "KubernetesDoc": "",
+          "Sensitive": [
+            {
+              "Unmasked": "kd-webhook-certificate-untrusted",
+              "Masked": "VzR9dm8kN0BNci9way1FcU98ZXoyR3ZBc1ZMSnNWY2s="
+            },
+            {
+              "Unmasked": "web",
+              "Masked": "IVhM"
+            }
+          ]
+        },
+        {
+          "Text": "Deployment kd-webhook-certificate-untrusted/web has condition Progressing=False, reason ProgressDeadlineExceeded: ReplicaSet \"web-5c6d455c9d\" has timed out progressing.",
+          "KubernetesDoc": "",
+          "Sensitive": [
+            {
+              "Unmasked": "kd-webhook-certificate-untrusted",
+              "Masked": "dCQ8WGdnTS43VClHMGs6JEs1Yyd3Zloqe2FjSigoZEo="
+            },
+            {
+              "Unmasked": "web",
+              "Masked": "QCFH"
+            }
+          ]
+        }
+      ],
+      "details": "",
+      "parentObject": ""
+    },
+    {
+      "kind": "ReplicaSet",
+      "name": "kd-webhook-certificate-untrusted/web-5c6d455c9d",
+      "error": [
+        {
+          "Text": "Internal error occurred: failed calling webhook \"images.policy.example.com\": failed to call webhook: Post \"https://image-policy.kd-webhook-certificate-untrusted.svc:443/validate?timeout=5s\": dial tcp 10.96.189.181:443: connect: connection refused",
+          "KubernetesDoc": "",
+          "Sensitive": []
+        }
+      ],
+      "details": "",
+      "parentObject": "Deployment/web"
+    }
+  ]
+}

@@ -2,7 +2,7 @@
   "provider": "",
   "errors": null,
   "status": "ProblemDetected",
-  "problems": 2,
+  "problems": 3,
   "results": [
     {
       "kind": "Deployment",
@@ -14,11 +14,25 @@
           "Sensitive": [
             {
               "Unmasked": "kd-cpu-request-no-millicores",
-              "Masked": "LXVHLClyUTcyZUIieDg3fUdaTig1IkQxKWYzRQ=="
+              "Masked": "Mm4pMmk8WXc3RWdfb3NtekM4KlY2SWlXeldvSQ=="
             },
             {
               "Unmasked": "api",
-              "Masked": "Xjhe"
+              "Masked": "MUVA"
+            }
+          ]
+        },
+        {
+          "Text": "Deployment kd-cpu-request-no-millicores/api has condition Progressing=False, reason ProgressDeadlineExceeded: ReplicaSet \"api-99c956787\" has timed out progressing.",
+          "KubernetesDoc": "",
+          "Sensitive": [
+            {
+              "Unmasked": "kd-cpu-request-no-millicores",
+              "Masked": "Omo/JWlCRyc3LGg3eVlWTjoiO1YmI200RSw5dQ=="
+            },
+            {
+              "Unmasked": "api",
+              "Masked": "fCUu"
             }
           ]
         }
@@ -28,7 +42,7 @@
     },
     {
       "kind": "Pod",
-      "name": "kd-cpu-request-no-millicores/api-99c956787-8xq6b",
+      "name": "kd-cpu-request-no-millicores/api-99c956787-jk89w",
       "error": [
         {
           "Text": "0/1 nodes are available: 1 Insufficient cpu. preemption: 0/1 nodes are available: 1 Preemption is not helpful for scheduling.",

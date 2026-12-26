@@ -1,0 +1,16 @@
+{
+  "namespace": "kd-time-zone-name-unknown-python",
+  "description": "The billing app opens its day in the time zone Asia/Bombay, which is no zone (India's is Asia/Kolkata); Python's zoneinfo says No time zone found, the words it also uses when an image has no time zone database, and this image has one.",
+  "rule": "KD460",
+  "object": "Deployment/billing",
+  "keywords": [
+    [
+      "Asia/Bombay"
+    ],
+    [
+      "no zone",
+      "does not exist",
+      "not a zone"
+    ]
+  ]
+}

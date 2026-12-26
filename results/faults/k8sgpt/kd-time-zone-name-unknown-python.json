@@ -1,0 +1,43 @@
+{
+  "provider": "",
+  "errors": null,
+  "status": "ProblemDetected",
+  "problems": 2,
+  "results": [
+    {
+      "kind": "Pod",
+      "name": "kd-time-zone-name-unknown-python/billing-866bc666f9-n95tp",
+      "error": [
+        {
+          "Text": "the termination reason is Error exitCode=1 container=billing pod=billing-866bc666f9-n95tp",
+          "KubernetesDoc": "",
+          "Sensitive": []
+        }
+      ],
+      "details": "",
+      "parentObject": "Deployment/billing"
+    },
+    {
+      "kind": "Deployment",
+      "name": "kd-time-zone-name-unknown-python/billing",
+      "error": [
+        {
+          "Text": "Deployment kd-time-zone-name-unknown-python/billing has 1 replicas but 0 are available with status running",
+          "KubernetesDoc": "",
+          "Sensitive": [
+            {
+              "Unmasked": "kd-time-zone-name-unknown-python",
+              "Masked": "LTdYWFRbdHV7e093cHZ3a0YzcC5LbnhuS1t9ZmtFUE8="
+            },
+            {
+              "Unmasked": "billing",
+              "Masked": "Zjw3aHV9dw=="
+            }
+          ]
+        }
+      ],
+      "details": "",
+      "parentObject": ""
+    }
+  ]
+}

@@ -72,7 +72,7 @@ func hpaMetrics(h kube.HorizontalPodAutoscaler) *Finding {
 		api := adapterMissing(c.Message)
 		f.Cause = fmt.Sprintf("HPA %s scales %s on a metric of the %s API, and no adapter serves that API in this cluster, so the HPA does not scale: %s", h.Metadata.Name, target, api, clip(c.Message, 220))
 		f.Evidence = append(f.Evidence, Evidence{Object: kube.Ref{Kind: "APIService", Name: "v1beta1." + api},
-			What: "the APIService an adapter registers for " + api, Command: "kubectl get apiservices v1beta1." + api})
+			What: "the APIService an adapter registers for " + api, Command: kubectl("get", "apiservices", "v1beta1."+api)})
 		f.Fix = "Install an adapter that serves " + api + " and the metric: prometheus-adapter (or the monitoring vendor's) for custom.metrics.k8s.io, KEDA for external.metrics.k8s.io; or scale on cpu or memory, which metrics-server serves."
 		if api == "external.metrics.k8s.io" {
 			f.Fix = "Install an adapter that serves external.metrics.k8s.io and the metric (KEDA, with a ScaledObject in place of this HPA, makes one), or scale on cpu or memory, which metrics-server serves."

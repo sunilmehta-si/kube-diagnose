@@ -3,7 +3,11 @@
 ## [Unreleased]
 
 ### Added
-- The fault suite runs 25 healthy namespaces beside the 381 broken ones, where it had one: Jobs, a CronJob, a
+- The fault suite breaks its cluster in 25 more ways, for rules that had only unit tests: an admission webhook that denies
+  or is not trusted, a node at its limits of processes and of inotify instances, a heap that is full, a port below 1024, a write
+  to a Redis replica, an API server behind an egress policy, Kueue preemption, admission checks and time limits, and more.
+  What those runs corrected in the rules is under Fixed.
+- The fault suite runs 30 healthy namespaces beside the 406 broken ones, where it had one: Jobs, a CronJob, a
   StatefulSet, a DaemonSet, a Deployment at 0 replicas, sidecars, probes, a finished rollout, an Ingress with TLS, a
   Gateway, NetworkPolicies, RBAC, quotas, budgets, an HPA, KEDA, Prometheus and Kueue, each working. The score gives the
   share that came back clean beside the faults named, lists each false alarm by namespace and rule, and the workflow
@@ -11,6 +15,9 @@
 - `plugins/diagnose.yaml`, a Krew manifest, so `kubectl krew install --manifest-url` installs the released binaries.
 
 ### Changed
+- The fault suite's results list each fault kube-diagnose did not name, with what it reported instead, and its workflow
+  fails when a full run misses more than four. Only a false alarm failed it before, so a rule that had stopped working
+  would have passed.
 - KD110: a restarted container that now runs is reported as crashing only until it has run for ten minutes and for
   longer than the run that failed. Three restarts from this morning are no crash loop; a container that fails at
   longer intervals than that is not reported between its failures.
@@ -31,7 +38,27 @@
   with a volume called `tls` turned `tls.crt` into another key, and the redacted snapshot said the Ingress's Secret has
   no certificate (KD169). A healthy control of the fault suite found it.
 - Evidence commands quote a name a shell would read otherwise. A RoleBinding may be named `x; touch /tmp/y`, and
-  the command to paste ran the second half. The commands a rule writes by hand are not all quoted yet.
+  the command to paste ran the second half. The commands inside a fix's text quote their names too, and a test reads
+  the rules' source and fails on one that does not.
+- The command that shows what the nodes have of an extended resource (`nvidia.com/gpu`) printed `<none>` for every
+  node when pasted: the shell took the backslash out of `nvidia\.com`. It is in quotes now.
+- KD460 looks a zone's name up in the time zone database, and reads Node.js's `Invalid time zone specified`. Python says the
+  same for a name that is no zone as for an image without the database, and `Asia/Bangalore` was answered with "install
+  tzdata" (KD459).
+- Rules that did not know what a real cluster says, found by breaking one for each:
+  - KD154 reads the scheduler's newer wording for a volume pinned to another node (`didn't match PersistentVolume's node
+    affinity`);
+  - KD351 reads Node.js's `EMFILE: too many open files, watch '...'`, which was taken for the container's own limit of
+    open files, and names the user whose limit it is;
+  - KD405 reads the port from the error object Node.js prints last, since the sentence that says it is no longer in the
+    log's last 20 lines, and reads an IPv6 address (`:::80`);
+  - KD267 and the other rules about connections that time out read Node.js's `fetch`.
+- KD152 names the provisioner a claim waits for, gives the provisioner's own error where there is one (the reminder that
+  the claim waits is newer, and hid it), and says when a class that makes volumes on a node's disk binds too early.
+- KD173 gives the webhook's reason in full. An image with a digest pushed it out of the cause.
+- KD328 names the finalizers that keep a deleted ResourceClaim when no other pod holds it.
+- KD501 no longer says the other HPA goes on scaling the workload when that HPA cannot read its metrics, and is found when
+  KEDA has written no status: its webhook refuses that write too, and KD506 said the operator had not seen the object.
 - A snapshot whose custom resources hold quantities as bare numbers (Kueue's `nominalQuota: 9`, `cpu: 1` in a
   KEDA ScaledJob's template) failed to decode, and the run with it.
 - A read stopped while the logs were read (Ctrl-C, the time limit) is an error. It was a report without the logs,

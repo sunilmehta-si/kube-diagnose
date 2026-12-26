@@ -2,7 +2,7 @@
   "provider": "",
   "errors": null,
   "status": "ProblemDetected",
-  "problems": 3,
+  "problems": 4,
   "results": [
     {
       "kind": "Deployment",
@@ -14,11 +14,11 @@
           "Sensitive": [
             {
               "Unmasked": "kd-bad-image-tag",
-              "Masked": "SV9GMkFVWERAMmsmZ0shYg=="
+              "Masked": "VjMkJTRBWUtwVCl6a2ZCLA=="
             },
             {
               "Unmasked": "web",
-              "Masked": "T0c8"
+              "Masked": "JUFf"
             }
           ]
         }
@@ -28,7 +28,7 @@
     },
     {
       "kind": "Pod",
-      "name": "kd-bad-image-tag/web-6847787ffb-mkts4",
+      "name": "kd-bad-image-tag/web-6847787ffb-bsqk8",
       "error": [
         {
           "Text": "Back-off pulling image \"docker.io/library/busybox:0.0.0-kube-diagnose-missing\": ErrImagePull: rpc error: code = NotFound desc = failed to pull and unpack image \"docker.io/library/busybox:0.0.0-kube-diagnose-missing\": failed to resolve reference \"docker.io/library/busybox:0.0.0-kube-diagnose-missing\": docker.io/library/busybox:0.0.0-kube-diagnose-missing: not found",
@@ -41,7 +41,7 @@
     },
     {
       "kind": "Pod",
-      "name": "kd-bad-image-tag/web-6847787ffb-pvbjz",
+      "name": "kd-bad-image-tag/web-6847787ffb-hllkr",
       "error": [
         {
           "Text": "Back-off pulling image \"docker.io/library/busybox:0.0.0-kube-diagnose-missing\": ErrImagePull: rpc error: code = NotFound desc = failed to pull and unpack image \"docker.io/library/busybox:0.0.0-kube-diagnose-missing\": failed to resolve reference \"docker.io/library/busybox:0.0.0-kube-diagnose-missing\": docker.io/library/busybox:0.0.0-kube-diagnose-missing: not found",
@@ -51,6 +51,32 @@
       ],
       "details": "",
       "parentObject": "Deployment/web"
+    },
+    {
+      "kind": "ValidatingWebhookConfiguration",
+      "name": "kd-webhook-denies-pods/images.policy.example.com",
+      "error": [
+        {
+          "Text": "Validating Webhook (images.policy.example.com) is pointing to an inactive receiver pod (image-policy-7565c5c79d-tkn6c)",
+          "KubernetesDoc": "",
+          "Sensitive": [
+            {
+              "Unmasked": "",
+              "Masked": ""
+            },
+            {
+              "Unmasked": "images.policy.example.com",
+              "Masked": "TWRFVVQsRD06eC0xNCUvVFZGdnhRVE55fA=="
+            },
+            {
+              "Unmasked": "image-policy-7565c5c79d-tkn6c",
+              "Masked": "Y0lXXjNGJi5vYT0jMXRuQzFEJks7czQjPEVEbnA="
+            }
+          ]
+        }
+      ],
+      "details": "",
+      "parentObject": ""
     }
   ]
 }

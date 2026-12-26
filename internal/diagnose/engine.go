@@ -273,7 +273,7 @@ func noReadyEndpoints(ix *index, svc kube.Ref, pods []kube.Ref) Finding {
 	return Finding{Rule: "KD162", Title: "Service has no ready pods", Severity: Critical, Object: svc,
 		Cause: fmt.Sprintf("Service %s selects %d pods and none of them is ready (%s)", svc.Name, len(pods), strings.Join(names, ", ")),
 		Evidence: []Evidence{{Object: svc, What: "selected pods are not ready",
-			Command: fmt.Sprintf("kubectl get pods -n %s -o wide", svc.Namespace)}},
+			Command: kubectl("get", "pods", "-n", svc.Namespace, "-o", "wide")}},
 		Fix:     "Find why the selected pods are not ready (kubectl describe pod) and fix that; the Service recovers on its own.",
 		Affects: pods}
 }

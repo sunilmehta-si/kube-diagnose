@@ -1,0 +1,43 @@
+{
+  "provider": "",
+  "errors": null,
+  "status": "ProblemDetected",
+  "problems": 2,
+  "results": [
+    {
+      "kind": "Deployment",
+      "name": "kd-open-files-limit/merge",
+      "error": [
+        {
+          "Text": "Deployment kd-open-files-limit/merge has 1 replicas but 0 are available with status running",
+          "KubernetesDoc": "",
+          "Sensitive": [
+            {
+              "Unmasked": "kd-open-files-limit",
+              "Masked": "NEZELV1mNyF9RCx0Z1ZVdHE2TQ=="
+            },
+            {
+              "Unmasked": "merge",
+              "Masked": "eypQKCQ="
+            }
+          ]
+        }
+      ],
+      "details": "",
+      "parentObject": ""
+    },
+    {
+      "kind": "Pod",
+      "name": "kd-open-files-limit/merge-5ddc666f64-c6c4d",
+      "error": [
+        {
+          "Text": "the last termination reason is Error container=merge pod=merge-5ddc666f64-c6c4d",
+          "KubernetesDoc": "",
+          "Sensitive": []
+        }
+      ],
+      "details": "",
+      "parentObject": "Deployment/merge"
+    }
+  ]
+}

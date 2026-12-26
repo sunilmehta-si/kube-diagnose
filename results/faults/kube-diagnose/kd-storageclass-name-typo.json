@@ -4,7 +4,7 @@
   "namespaces": [
     "kd-storageclass-name-typo"
   ],
-  "collectedAt": "2026-12-24 09:18 UTC",
+  "collectedAt": "2026-12-25 15:44 UTC",
   "findings": [
     {
       "rule": "KD150",
@@ -15,7 +15,7 @@
         "namespace": "kd-storageclass-name-typo",
         "name": "data"
       },
-      "cause": "PersistentVolumeClaim data asks for StorageClass standart, which does not exist (the cluster has standard (default)); standard, which differs by a letter or its spelling, was most likely meant",
+      "cause": "PersistentVolumeClaim data asks for StorageClass standart, which does not exist (the cluster has kd-ebs, kd-local-now, standard (default)); standard, which differs by a letter or its spelling, was most likely meant",
       "evidence": [
         {
           "object": {
@@ -40,7 +40,7 @@
             "kind": "StorageClass",
             "name": "standart"
           },
-          "what": "no StorageClass is named standart; the cluster has standard (default)",
+          "what": "no StorageClass is named standart; the cluster has kd-ebs, kd-local-now, standard (default)",
           "command": "kubectl get storageclasses"
         }
       ],
@@ -49,7 +49,7 @@
         {
           "kind": "Pod",
           "namespace": "kd-storageclass-name-typo",
-          "name": "web-689b97894-tzjp7"
+          "name": "web-689b97894-f4wqh"
         }
       ]
     }

@@ -268,6 +268,7 @@ func TestNonRootServerCannotBindALowPort(t *testing.T) {
 	for _, tc := range []struct{ line string }{
 		{"2026/12/04 10:00:00 listen tcp :80: bind: permission denied"},
 		{"Error: listen EACCES: permission denied 0.0.0.0:80"},
+		{"Error: listen EACCES: permission denied :::80"},
 		{`nginx: [emerg] bind() to 0.0.0.0:80 failed (13: Permission denied)`},
 		{"ERROR:    [Errno 13] error while attempting to bind on address ('0.0.0.0', 80): permission denied"},
 	} {
@@ -279,8 +280,17 @@ func TestNonRootServerCannotBindALowPort(t *testing.T) {
 		}
 	}
 
+	// The tail of a Node.js 24 server's log starts below the line that says it.
+	s := limitApp("    at listenInCluster (node:net:2499:12)", "Emitted 'error' event on Server instance at:", "    at process.processTicksAndRejections (node:internal/process/task_queues:90:21) {",
+		"  code: 'EACCES',", "  errno: -13,", "  syscall: 'listen',", "  address: '0.0.0.0',", "  port: 80", "}", "", "Node.js v24.22.3")
+	expect(t, only(t, Diagnose(s)), "KD405", "Deployment shop/web", "may not bind port 80", "code: 'EACCES', syscall: 'listen', port: 80")
+	s.Logs[0].Lines[3] = "  code: 'EADDRINUSE',"
+	if f := only(t, Diagnose(s)); f.Rule == "KD405" {
+		t.Errorf("a port in use: %s", f.Cause)
+	}
+
 	// The pod sets the sysctl, the container runs as 101 and adds NET_BIND_SERVICE.
-	s := limitApp("listen tcp :443: bind: permission denied")
+	s = limitApp("listen tcp :443: bind: permission denied")
 	uid := int64(101)
 	s.Pods[0].Spec.SecurityContext = &kube.PodSecurityContext{RunAsUser: &uid, Sysctls: []kube.Sysctl{{Name: "net.ipv4.ip_unprivileged_port_start", Value: "1024"}}}
 	s.Pods[0].Spec.Containers[0].SecurityContext = &kube.SecurityContext{Capabilities: &kube.Capabilities{Add: []string{"NET_BIND_SERVICE"}}}

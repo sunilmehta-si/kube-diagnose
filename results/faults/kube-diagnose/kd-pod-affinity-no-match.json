@@ -4,7 +4,7 @@
   "namespaces": [
     "kd-pod-affinity-no-match"
   ],
-  "collectedAt": "2026-12-24 09:12 UTC",
+  "collectedAt": "2026-12-25 15:29 UTC",
   "findings": [
     {
       "rule": "KD246",
@@ -21,20 +21,20 @@
           "object": {
             "kind": "Pod",
             "namespace": "kd-pod-affinity-no-match",
-            "name": "web-9ff68f68b-7tv6n"
+            "name": "web-9ff68f68b-skr2z"
           },
           "what": "pod is not scheduled: Unschedulable",
           "detail": "0/1 nodes are available: 1 node(s) didn't match pod affinity rules. preemption: 0/1 nodes are available: 1 Preemption is not helpful for scheduling.",
-          "command": "kubectl get pod web-9ff68f68b-7tv6n -n kd-pod-affinity-no-match -o jsonpath='{.status.conditions[?(@.type==\"PodScheduled\")].message}'"
+          "command": "kubectl get pod web-9ff68f68b-skr2z -n kd-pod-affinity-no-match -o jsonpath='{.status.conditions[?(@.type==\"PodScheduled\")].message}'"
         },
         {
           "object": {
             "kind": "Pod",
             "namespace": "kd-pod-affinity-no-match",
-            "name": "web-9ff68f68b-7tv6n"
+            "name": "web-9ff68f68b-skr2z"
           },
           "what": "required podAffinity: pods labelled app=cache, topologyKey kubernetes.io/hostname",
-          "command": "kubectl get pod web-9ff68f68b-7tv6n -n kd-pod-affinity-no-match -o jsonpath='{.spec.affinity.podAffinity}'"
+          "command": "kubectl get pod web-9ff68f68b-skr2z -n kd-pod-affinity-no-match -o jsonpath='{.spec.affinity.podAffinity}'"
         },
         {
           "object": {
@@ -43,7 +43,7 @@
             "name": "*"
           },
           "what": "no pod in namespace kd-pod-affinity-no-match is labelled app=cache",
-          "command": "kubectl get pods -n kd-pod-affinity-no-match -l 'app=cache' --show-labels"
+          "command": "kubectl get pods -n kd-pod-affinity-no-match -l app=cache --show-labels"
         }
       ],
       "fix": "Correct the podAffinity selector to the labels the pods it should run beside carry, start those pods first, or make the rule preferredDuringSchedulingIgnoredDuringExecution so the pod can run without them.",
@@ -51,7 +51,7 @@
         {
           "kind": "Pod",
           "namespace": "kd-pod-affinity-no-match",
-          "name": "web-9ff68f68b-7tv6n"
+          "name": "web-9ff68f68b-skr2z"
         }
       ]
     }

@@ -14,11 +14,11 @@
           "Sensitive": [
             {
               "Unmasked": "kd-scheduling-gate",
-              "Masked": "KHR7Vkg2Omc3LHl1JE1oUSdl"
+              "Masked": "K246YnZHeEpsOEx1N0kjSnRE"
             },
             {
               "Unmasked": "web",
-              "Masked": "M25R"
+              "Masked": "ODF6"
             }
           ]
         },
@@ -28,11 +28,11 @@
           "Sensitive": [
             {
               "Unmasked": "kd-scheduling-gate",
-              "Masked": "W0NtKEtZTGcjWzMtay1WQWUm"
+              "Masked": "e2coI3gkViZVLTdSSEQyXzJu"
             },
             {
               "Unmasked": "web",
-              "Masked": "bitQ"
+              "Masked": "PlFX"
             }
           ]
         }
@@ -42,7 +42,7 @@
     },
     {
       "kind": "Pod",
-      "name": "kd-scheduling-gate/web-65f8ddb774-q2hsn",
+      "name": "kd-scheduling-gate/web-65f8ddb774-h8fx5",
       "error": [
         {
           "Text": "Scheduling is blocked due to non-empty scheduling gates",

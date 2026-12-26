@@ -2,21 +2,8 @@
   "provider": "",
   "errors": null,
   "status": "ProblemDetected",
-  "problems": 2,
+  "problems": 3,
   "results": [
-    {
-      "kind": "Pod",
-      "name": "kd-image-wrong-platform/web-56dcc9c758-smgt8",
-      "error": [
-        {
-          "Text": "Back-off pulling image \"docker.io/arm64v8/busybox:1.37.0@sha256:b3b1fa492bae35fe28c5ff48dddb493b9d8a429b3d8b0a92b2e3f0774968acd7\": ErrImagePull: rpc error: code = NotFound desc = failed to pull and unpack image \"docker.io/arm64v8/busybox@sha256:b3b1fa492bae35fe28c5ff48dddb493b9d8a429b3d8b0a92b2e3f0774968acd7\": no match for platform in manifest: not found",
-          "KubernetesDoc": "",
-          "Sensitive": []
-        }
-      ],
-      "details": "",
-      "parentObject": "Deployment/web"
-    },
     {
       "kind": "Deployment",
       "name": "kd-image-wrong-platform/web",
@@ -27,17 +14,44 @@
           "Sensitive": [
             {
               "Unmasked": "kd-image-wrong-platform",
-              "Masked": "bDhqLTkydSt5JG1SR15DLWonYi12TTw="
+              "Masked": "XzVbbyh8M1hiQDliKjI5dVEhOiFjaUI="
             },
             {
               "Unmasked": "web",
-              "Masked": "c2Vi"
+              "Masked": "dk1T"
+            }
+          ]
+        },
+        {
+          "Text": "Deployment kd-image-wrong-platform/web has condition Progressing=False, reason ProgressDeadlineExceeded: ReplicaSet \"web-56dcc9c758\" has timed out progressing.",
+          "KubernetesDoc": "",
+          "Sensitive": [
+            {
+              "Unmasked": "kd-image-wrong-platform",
+              "Masked": "SF40UyhvQHN2YUFtclVqQi4pMjdkLUI="
+            },
+            {
+              "Unmasked": "web",
+              "Masked": "PEVZ"
             }
           ]
         }
       ],
       "details": "",
       "parentObject": ""
+    },
+    {
+      "kind": "Pod",
+      "name": "kd-image-wrong-platform/web-56dcc9c758-4k75n",
+      "error": [
+        {
+          "Text": "Back-off pulling image \"docker.io/arm64v8/busybox:1.37.0@sha256:b3b1fa492bae35fe28c5ff48dddb493b9d8a429b3d8b0a92b2e3f0774968acd7\": ErrImagePull: rpc error: code = NotFound desc = failed to pull and unpack image \"docker.io/arm64v8/busybox@sha256:b3b1fa492bae35fe28c5ff48dddb493b9d8a429b3d8b0a92b2e3f0774968acd7\": no match for platform in manifest: not found",
+          "KubernetesDoc": "",
+          "Sensitive": []
+        }
+      ],
+      "details": "",
+      "parentObject": "Deployment/web"
     }
   ]
 }

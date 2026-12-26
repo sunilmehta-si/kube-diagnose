@@ -1,0 +1,17 @@
+{
+  "namespace": "kd-volume-filesystem-as-device",
+  "description": "The indexer lists claim index under volumeDevices, as a raw device, and the claim's volumeMode is Filesystem (the default), so the kubelet refuses to set the volume up and the pod stays in ContainerCreating.",
+  "rule": "KD258",
+  "object": "Deployment/indexer",
+  "keywords": [
+    [
+      "index"
+    ],
+    [
+      "volumeMode"
+    ],
+    [
+      "volumeDevices"
+    ]
+  ]
+}

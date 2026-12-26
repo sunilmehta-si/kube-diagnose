@@ -1,0 +1,191 @@
+# An admission webhook, images.policy.example.com, admits only images from registry.corp.example, and Deployment web runs one from Docker Hub, so the webhook denies every pod and none is created.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: kd-webhook-denies-pods
+
+---
+# The webhook's server, with a certificate it makes when it starts and puts in the configuration below.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: image-policy
+  namespace: kd-webhook-denies-pods
+data:
+  server.py: |
+    import http.server, json, ssl
+
+    class Policy(http.server.BaseHTTPRequestHandler):
+        def do_POST(self):
+            review = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+            images = [c["image"] for c in review["request"]["object"]["spec"]["containers"]]
+            bad = [i for i in images if not i.startswith("registry.corp.example/")]
+            response = {"uid": review["request"]["uid"], "allowed": not bad}
+            if bad:
+                response["status"] = {"message": "image %s is not from registry.corp.example" % bad[0]}
+            body = json.dumps({"apiVersion": "admission.k8s.io/v1", "kind": "AdmissionReview", "response": response}).encode()
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
+    server = http.server.ThreadingHTTPServer(("", 8443), Policy)
+    context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+    context.load_cert_chain("/tls/tls.crt", "/tls/tls.key")
+    server.socket = context.wrap_socket(server.socket, server_side=True)
+    server.serve_forever()
+
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: image-policy
+  namespace: kd-webhook-denies-pods
+
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: kd-webhook-denies-pods
+rules:
+  - apiGroups: ["admissionregistration.k8s.io"]
+    resources: ["validatingwebhookconfigurations"]
+    resourceNames: ["kd-webhook-denies-pods"]
+    verbs: ["get", "patch"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: kd-webhook-denies-pods
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: kd-webhook-denies-pods
+subjects:
+  - kind: ServiceAccount
+    name: image-policy
+    namespace: kd-webhook-denies-pods
+
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: image-policy
+  namespace: kd-webhook-denies-pods
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: image-policy
+  template:
+    metadata:
+      labels:
+        app: image-policy
+    spec:
+      serviceAccountName: image-policy
+      initContainers:
+        - name: certificate
+          image: docker.io/library/python:3.14.9-slim@sha256:35caba83af2fe6da9a5d922f9b0156f21d1246a48278c58a08bd253303ba42e8
+          command: ["sh", "-c"]
+          args:
+            - |
+              openssl req -x509 -newkey rsa:2048 -nodes -keyout /tls/tls.key -out /tls/tls.crt -days 30 \
+                -subj /CN=image-policy.kd-webhook-denies-pods.svc -addext subjectAltName=DNS:image-policy.kd-webhook-denies-pods.svc
+              printf '[{"op":"add","path":"/webhooks/0/clientConfig/caBundle","value":"%s"}]' "$(base64 -w0 /tls/tls.crt)" > /tls/patch.json
+          volumeMounts:
+            - {name: tls, mountPath: /tls}
+        - name: register
+          image: registry.k8s.io/kubectl:v1.37.2@sha256:fe049faa65ae483ac200009a949a68fa4c9985daea12c9cb1195c9c7965301fc
+          args: ["patch", "validatingwebhookconfiguration", "kd-webhook-denies-pods", "--type=json", "--patch-file=/tls/patch.json"]
+          volumeMounts:
+            - {name: tls, mountPath: /tls}
+      containers:
+        - name: server
+          image: docker.io/library/python:3.14.9-slim@sha256:35caba83af2fe6da9a5d922f9b0156f21d1246a48278c58a08bd253303ba42e8
+          command: ["python", "/app/server.py"]
+          ports:
+            - containerPort: 8443
+          readinessProbe:
+            tcpSocket: {port: 8443}
+            periodSeconds: 3
+          volumeMounts:
+            - {name: tls, mountPath: /tls}
+            - {name: app, mountPath: /app}
+      volumes:
+        - name: tls
+          emptyDir: {}
+        - name: app
+          configMap:
+            name: image-policy
+
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: image-policy
+  namespace: kd-webhook-denies-pods
+spec:
+  selector:
+    app: image-policy
+  ports:
+    - port: 443
+      targetPort: 8443
+
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingWebhookConfiguration
+metadata:
+  name: kd-webhook-denies-pods
+webhooks:
+  - name: images.policy.example.com
+    admissionReviewVersions: ["v1"]
+    sideEffects: None
+    failurePolicy: Fail
+    timeoutSeconds: 5
+    clientConfig:
+      service:
+        name: image-policy
+        namespace: kd-webhook-denies-pods
+        path: /validate
+    # This scenario's namespace only: the rest of the suite's cluster never meets it.
+    namespaceSelector:
+      matchLabels:
+        kubernetes.io/metadata.name: kd-webhook-denies-pods
+    objectSelector:
+      matchLabels:
+        app: web
+    rules:
+      - apiGroups: [""]
+        apiVersions: ["v1"]
+        operations: ["CREATE"]
+        resources: ["pods"]
+
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: web
+  namespace: kd-webhook-denies-pods
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: web
+  template:
+    metadata:
+      labels:
+        app: web
+    spec:
+      containers:
+        - name: web
+          image: docker.io/library/busybox:1.37.0@sha256:a7dbc319b1438115a207e11930dc4bb3e643dcb3ec0bdd694bb36cd8fad289ec
+          command: ["sh", "-c", "mkdir -p /www && echo ok > /www/index.html && exec httpd -f -p 8080 -h /www"]
+          ports:
+            - containerPort: 8080
+          readinessProbe:
+            httpGet: {path: /, port: 8080}
+            periodSeconds: 5
+          resources:
+            requests: {cpu: 5m, memory: 16Mi}
+            limits: {memory: 64Mi}

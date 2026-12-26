@@ -4,7 +4,7 @@
   "namespaces": [
     "kd-keda-auth-key-missing"
   ],
-  "collectedAt": "2026-12-24 09:08 UTC",
+  "collectedAt": "2026-12-25 15:19 UTC",
   "findings": [
     {
       "rule": "KD493",
@@ -43,7 +43,7 @@
             "name": "redis"
           },
           "what": "Secret redis has no key password",
-          "command": "kubectl get secret redis -n kd-keda-auth-key-missing -o go-template='{{range $k, $v := .data}}{{$k}}{{\"\\n\"}}{{end}}'"
+          "command": "kubectl get secret redis -n kd-keda-auth-key-missing -o 'go-template={{range $k, $v := .data}}{{$k}}{{\"\\n\"}}{{end}}'"
         }
       ],
       "fix": "Add key password to Secret redis, or set the key of that reference in TriggerAuthentication redis-auth to the one that holds the password.",

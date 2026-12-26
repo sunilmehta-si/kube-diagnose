@@ -73,7 +73,7 @@ func secretUnwritten(ix *index, ns, name string) *unwritten {
 			ev: []Evidence{{Object: c.Ref(), What: fmt.Sprintf("Certificate %s writes Secret %s, and %s", c.Metadata.Name, name, state),
 				Command: cmdGet("certificate", ns, c.Metadata.Name, `{.spec.issuerRef}{"\n"}{range .status.conditions[*]}{.type}={.status} {.reason}: {.message}{"\n"}{end}`)}}}
 		u.why = fmt.Sprintf("cert-manager's Certificate %s writes it once its issuer signs the certificate, and %s", c.Metadata.Name, state)
-		u.fix = fmt.Sprintf("kubectl describe certificate %s -n %s shows where issuance stands, and its CertificateRequest and, for ACME, its Order and Challenges why it stops.", c.Metadata.Name, ns)
+		u.fix = fmt.Sprintf("kubectl describe certificate %s -n %s shows where issuance stands, and its CertificateRequest and, for ACME, its Order and Challenges why it stops.", word(c.Metadata.Name), word(ns))
 		kind, issuer := c.IssuerKind(), c.Spec.IssuerRef.Name
 		if g := c.Spec.IssuerRef.Group; g == "" || g == "cert-manager.io" {
 			var bad string
@@ -84,7 +84,7 @@ func secretUnwritten(ix *index, ns, name string) *unwritten {
 			}
 			if bad != "" {
 				u.why += "; the issuer it names is the cause: " + bad
-				u.fix = fmt.Sprintf("Fix the issuer: point the Certificate's issuerRef at an %s that exists and is ready, or create %s %s and see that it becomes ready (kubectl describe %s %s).", kind, kind, issuer, strings.ToLower(kind), issuer)
+				u.fix = fmt.Sprintf("Fix the issuer: point the Certificate's issuerRef at an %s that exists and is ready, or create %s %s and see that it becomes ready (kubectl describe %s %s).", kind, kind, issuer, strings.ToLower(kind), word(issuer))
 				if kind == "Issuer" {
 					u.fix += " An Issuer serves only its own namespace; a ClusterIssuer serves all."
 				}
@@ -107,7 +107,7 @@ func secretUnwritten(ix *index, ns, name string) *unwritten {
 			ev: []Evidence{{Object: e.Ref(), What: fmt.Sprintf("ExternalSecret %s writes Secret %s, and %s", e.Metadata.Name, name, state),
 				Command: cmdGet("externalsecret", ns, e.Metadata.Name, `{.spec.secretStoreRef}{"\n"}{range .status.conditions[*]}{.type}={.status} {.reason}: {.message}{"\n"}{end}`)}}}
 		u.why = fmt.Sprintf("ExternalSecret %s writes it from %s %s, and %s", e.Metadata.Name, e.StoreKind(), e.Spec.SecretStoreRef.Name, state)
-		u.fix = fmt.Sprintf("kubectl describe externalsecret %s -n %s shows the provider's error: a key that does not exist there (remoteRef), or a store whose credentials may not read it.", e.Metadata.Name, ns)
+		u.fix = fmt.Sprintf("kubectl describe externalsecret %s -n %s shows the provider's error: a key that does not exist there (remoteRef), or a store whose credentials may not read it.", word(e.Metadata.Name), word(ns))
 		kind, store := e.StoreKind(), e.Spec.SecretStoreRef.Name
 		var storeBad string
 		if kind == "ClusterSecretStore" {
@@ -117,7 +117,7 @@ func secretUnwritten(ix *index, ns, name string) *unwritten {
 		}
 		if storeBad != "" {
 			u.why += "; the store it reads through is the cause: " + storeBad
-			u.fix = fmt.Sprintf("Fix the store: point secretStoreRef at a %s that exists and is ready, or create %s %s and see that it becomes ready (kubectl describe %s %s): its provider address and the credentials it reads with.", kind, kind, store, strings.ToLower(kind), store)
+			u.fix = fmt.Sprintf("Fix the store: point secretStoreRef at a %s that exists and is ready, or create %s %s and see that it becomes ready (kubectl describe %s %s): its provider address and the credentials it reads with.", kind, kind, store, strings.ToLower(kind), word(store))
 		}
 		if strings.Contains(state, "no status") {
 			u.fix = "Check that External Secrets Operator runs (kubectl get pods -n external-secrets) and that its log names this ExternalSecret."
@@ -214,7 +214,7 @@ func certificateNotRenewed(ix *index) []Finding {
 		f := Finding{Rule: "KD422", Title: "Certificate is not renewed", Severity: Warning, Object: c.Ref(),
 			Evidence: []Evidence{{Object: c.Ref(), What: fmt.Sprintf("Certificate %s writes Secret %s, and %s", c.Metadata.Name, c.Spec.SecretName, why),
 				Command: cmdGet("certificate", ns, c.Metadata.Name, `{.status.notAfter} {.status.renewalTime} {.status.failedIssuanceAttempts}{"\n"}{range .status.conditions[*]}{.type}={.status} {.reason}: {.message}{"\n"}{end}`)}},
-			Fix: fmt.Sprintf("kubectl describe certificate %s -n %s and its latest CertificateRequest (and, for ACME, Order and Challenges) say why issuance fails; fix that, then kubectl cert-manager renew %s -n %s (or delete the failed CertificateRequest) to retry at once.", c.Metadata.Name, ns, c.Metadata.Name, ns)}
+			Fix: fmt.Sprintf("kubectl describe certificate %s -n %s and its latest CertificateRequest (and, for ACME, Order and Challenges) say why issuance fails; fix that, then kubectl cert-manager renew %s -n %s (or delete the failed CertificateRequest) to retry at once.", word(c.Metadata.Name), word(ns), word(c.Metadata.Name), word(ns))}
 		if expired {
 			f.Cause = fmt.Sprintf("the certificate in Secret %s expired at %s, and %s, so clients that check certificates refuse it; %s", c.Spec.SecretName, st.NotAfter.UTC().Format(time.RFC3339), why, served)
 			if len(users) > 0 {
@@ -284,7 +284,7 @@ func externalSecretStale(ix *index) []Finding {
 		out = append(out, Finding{Rule: "KD423", Title: "ExternalSecret no longer syncs its Secret", Severity: Warning, Object: e.Ref(), Cause: cause,
 			Evidence: []Evidence{{Object: e.Ref(), What: fmt.Sprintf("ExternalSecret %s's Ready condition and last refresh", e.Metadata.Name),
 				Command: cmdGet("externalsecret", ns, e.Metadata.Name, `{.status.refreshTime}{"\n"}{range .status.conditions[*]}{.type}={.status} {.reason}: {.message}{"\n"}{end}`)}},
-			Fix: fmt.Sprintf("kubectl describe externalsecret %s -n %s shows the provider's error; fix the store's credentials or the key the ExternalSecret reads, and the operator writes the Secret again at its next refresh, or at once after kubectl annotate externalsecret %s -n %s force-sync=$(date +%%s) --overwrite. Pods read env only when they start: restart those that take it as env.", e.Metadata.Name, ns, e.Metadata.Name, ns)})
+			Fix: fmt.Sprintf("kubectl describe externalsecret %s -n %s shows the provider's error; fix the store's credentials or the key the ExternalSecret reads, and the operator writes the Secret again at its next refresh, or at once after kubectl annotate externalsecret %s -n %s force-sync=$(date +%%s) --overwrite. Pods read env only when they start: restart those that take it as env.", word(e.Metadata.Name), word(ns), word(e.Metadata.Name), word(ns))})
 	}
 	return out
 }

@@ -1,0 +1,56 @@
+{
+  "context": "kind-kd-faults",
+  "serverVersion": "v1.37.0",
+  "namespaces": [
+    "kd-volume-filesystem-as-device"
+  ],
+  "collectedAt": "2026-12-25 15:45 UTC",
+  "findings": [
+    {
+      "rule": "KD258",
+      "title": "Container uses a volume against its volume mode",
+      "severity": "critical",
+      "object": {
+        "kind": "Deployment",
+        "namespace": "kd-volume-filesystem-as-device",
+        "name": "indexer"
+      },
+      "cause": "volume data (claim index) has volumeMode Filesystem, and a container lists it under volumeDevices, so the kubelet will not mount it and the pod stays in ContainerCreating; Deployment indexer has 0 of 1 replicas ready",
+      "evidence": [
+        {
+          "object": {
+            "kind": "Pod",
+            "namespace": "kd-volume-filesystem-as-device",
+            "name": "indexer-75b56dd4dc-cnpjt"
+          },
+          "what": "event FailedMount (183 times)",
+          "detail": "Unable to attach or mount volumes: unmounted volumes=[data], unattached volumes=[], failed to process volumes=[data]: volume data has volumeMode Filesystem, but is specified in volumeDevices",
+          "command": "kubectl get events -n kd-volume-filesystem-as-device --field-selector involvedObject.kind=Pod,involvedObject.name=indexer-75b56dd4dc-cnpjt"
+        },
+        {
+          "object": {
+            "kind": "PersistentVolumeClaim",
+            "namespace": "kd-volume-filesystem-as-device",
+            "name": "index"
+          },
+          "what": "claim index has volumeMode Filesystem",
+          "command": "kubectl get pvc index -n kd-volume-filesystem-as-device -o jsonpath='{.spec.volumeMode}'"
+        }
+      ],
+      "fix": "List data under the container's volumeMounts (mountPath) instead, or, if the container needs a raw block device, use a claim of volumeMode Block (a claim's volumeMode cannot be changed: create a new one).",
+      "affects": [
+        {
+          "kind": "Pod",
+          "namespace": "kd-volume-filesystem-as-device",
+          "name": "indexer-75b56dd4dc-cnpjt"
+        }
+      ]
+    }
+  ],
+  "checked": {
+    "pods": 1,
+    "services": 0,
+    "persistentVolumeClaims": 1,
+    "nodes": 1
+  }
+}

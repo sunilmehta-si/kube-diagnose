@@ -80,7 +80,7 @@ func namespaceFindings(ix *index) []Finding {
 				which = "finalizer " + strings.Join(fins, ", ")
 			}
 			f.Cause = fmt.Sprintf("%s: %s cannot be deleted until %s is removed, and nothing has removed it", head, what, which)
-			f.Fix = fmt.Sprintf("Find the controller that owns %s and why it has not finished: it may have been uninstalled before the objects it guards, or deleted with this namespace. Bring it back so it can clean up, or, when it is gone for good, list what is left (kubectl api-resources --verbs=list --namespaced -o name | xargs -n 1 kubectl get --show-kind --ignore-not-found -n %s) and remove the finalizer from each object (kubectl patch <object> -n %s --type=merge -p '{\"metadata\":{\"finalizers\":null}}'). Do not remove the namespace's own finalizer: that leaves its content behind in etcd.", which, name, name)
+			f.Fix = fmt.Sprintf("Find the controller that owns %s and why it has not finished: it may have been uninstalled before the objects it guards, or deleted with this namespace. Bring it back so it can clean up, or, when it is gone for good, list what is left (kubectl api-resources --verbs=list --namespaced -o name | xargs -n 1 kubectl get --show-kind --ignore-not-found -n %s) and remove the finalizer from each object (kubectl patch <object> -n %s --type=merge -p '{\"metadata\":{\"finalizers\":null}}'). Do not remove the namespace's own finalizer: that leaves its content behind in etcd.", which, word(name), word(name))
 			f.Evidence = append(ev, Evidence{Object: ref, What: "condition NamespaceFinalizersRemaining", Detail: c.Message,
 				Command: cmdGet("namespace", "", name, `{.status.conditions[?(@.type=="NamespaceFinalizersRemaining")].message}`)})
 			out = append(out, f)
@@ -210,7 +210,7 @@ func heldByFinalizer(ix *index) []Finding {
 			f.Evidence = ev
 		default:
 			f.Cause = fmt.Sprintf("%s: finalizer %s has not been removed, and an object with a finalizer is not deleted until it is", head, fins)
-			f.Fix = fmt.Sprintf("Find the controller that owns finalizer %s and why it has not finished: it may not be running, or was uninstalled. Only when it is gone for good, remove the finalizer by hand (kubectl patch %s %s%s --type=merge -p '{\"metadata\":{\"finalizers\":null}}'), which skips whatever cleanup it stood for.", fins, d.resource, d.ref.Name, nsFlag(d.ref.Namespace))
+			f.Fix = fmt.Sprintf("Find the controller that owns finalizer %s and why it has not finished: it may not be running, or was uninstalled. Only when it is gone for good, remove the finalizer by hand (kubectl patch %s %s%s --type=merge -p '{\"metadata\":{\"finalizers\":null}}'), which skips whatever cleanup it stood for.", fins, d.resource, word(d.ref.Name), nsFlag(d.ref.Namespace))
 		}
 		if w, ok := ix.workloads[d.ref]; ok && w.Status.Replicas > 0 && !slices.Contains(d.meta.Finalizers, "foregroundDeletion") {
 			f.Cause += fmt.Sprintf("; its %d pod%s keep running, but nothing manages them now: a deleted %s is not scaled, rolled out or repaired", w.Status.Replicas, oneOrMany(int(w.Status.Replicas), "", "s"), d.ref.Kind)

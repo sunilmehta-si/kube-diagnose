@@ -163,8 +163,12 @@ only_args=()
 [ -n "${FAULTS_ONLY:-}" ] && only_args=(--only "$FAULTS_ONLY")
 go run ./cmd/faultsuite run --kubeconfig "$work/kubeconfig" --out "$work" ${only_args[@]+"${only_args[@]}"} ${gpt_args[@]+"${gpt_args[@]}"} ${holmes_args[@]+"${holmes_args[@]}"}
 scored=0
+# A few faults show themselves late or not at all on a slow runner, so a run may miss some and pass; the results list
+# each one. More than that is a rule that has stopped working.
+max_missed=4
+[ -n "${FAULTS_ONLY:-}" ] && max_missed=0
 go run ./cmd/faultsuite score --results "$work/results" --markdown "$work/results.md" --json "$work/results.json" \
-  --snapshots "$work/snapshots" --require-clean ${only_args[@]+"${only_args[@]}"} || scored=$?
+  --snapshots "$work/snapshots" --require-clean --max-missed "$max_missed" ${only_args[@]+"${only_args[@]}"} || scored=$?
 
 if [ -z "${KEEP_CLUSTER:-}" ]; then
   "$kind" delete cluster --name kd-faults

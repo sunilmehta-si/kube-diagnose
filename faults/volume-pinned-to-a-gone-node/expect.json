@@ -1,0 +1,17 @@
+{
+  "namespace": "kd-volume-pinned-to-a-gone-node",
+  "description": "Claim ledger is bound to a local PersistentVolume whose nodeAffinity names node worker-3.corp.example, which has left the cluster, so no node can run the pod.",
+  "rule": "KD154",
+  "object": "Deployment/ledger",
+  "keywords": [
+    [
+      "kd-ledger-on-worker-3",
+      "ledger"
+    ],
+    [
+      "pinned",
+      "node affinity",
+      "nodeAffinity"
+    ]
+  ]
+}

@@ -1,0 +1,36 @@
+# The crawler starts a thread for each of 2,000 sites, and the kubelet allows a pod 1,024 processes and threads (podPidsLimit), so a thread cannot start and the app exits.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: kd-pod-pids-limit
+
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: crawler
+  namespace: kd-pod-pids-limit
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: crawler
+  template:
+    metadata:
+      labels:
+        app: crawler
+    spec:
+      containers:
+        - name: crawler
+          image: docker.io/library/python:3.14.9-slim@sha256:35caba83af2fe6da9a5d922f9b0156f21d1246a48278c58a08bd253303ba42e8
+          command: ["python", "-c"]
+          args:
+            - |
+              import threading, time
+              for site in range(2000):
+                  threading.Thread(target=time.sleep, args=(3600,), daemon=True).start()
+              print("crawling 2000 sites", flush=True)
+              time.sleep(3600)
+          resources:
+            requests: {cpu: 5m, memory: 16Mi}
+            limits: {memory: 256Mi}

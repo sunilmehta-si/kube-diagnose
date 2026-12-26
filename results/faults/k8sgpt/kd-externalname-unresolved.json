@@ -14,11 +14,11 @@
           "Sensitive": [
             {
               "Unmasked": "kd-externalname-unresolved",
-              "Masked": "MElIRXd4OGIpV0YhbXBNVy5aQU95WXRhTEI="
+              "Masked": "bkVTIyJCdy09MXQ+I0B5TWg0bEw8KCtFTyI="
             },
             {
               "Unmasked": "api",
-              "Masked": "dG9x"
+              "Masked": "WmZl"
             }
           ]
         }
@@ -28,10 +28,10 @@
     },
     {
       "kind": "Pod",
-      "name": "kd-externalname-unresolved/api-fc8cdb868-cgx29",
+      "name": "kd-externalname-unresolved/api-fc8cdb868-jzkj6",
       "error": [
         {
-          "Text": "the last termination reason is Error container=api pod=api-fc8cdb868-cgx29",
+          "Text": "the last termination reason is Error container=api pod=api-fc8cdb868-jzkj6",
           "KubernetesDoc": "",
           "Sensitive": []
         }

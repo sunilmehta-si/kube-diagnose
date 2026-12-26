@@ -5,19 +5,6 @@
   "problems": 3,
   "results": [
     {
-      "kind": "Pod",
-      "name": "kd-seccomp-profile-missing/api-69c86f6c44-2tdrh",
-      "error": [
-        {
-          "Text": "failed to create containerd container: cannot load seccomp profile \"/var/lib/kubelet/seccomp/profiles/kd-hardened.json\": open /var/lib/kubelet/seccomp/profiles/kd-hardened.json: no such file or directory",
-          "KubernetesDoc": "",
-          "Sensitive": []
-        }
-      ],
-      "details": "",
-      "parentObject": "Deployment/api"
-    },
-    {
       "kind": "Deployment",
       "name": "kd-seccomp-profile-missing/api",
       "error": [
@@ -27,11 +14,11 @@
           "Sensitive": [
             {
               "Unmasked": "kd-seccomp-profile-missing",
-              "Masked": "bjNHaS8meG5nVWo4UjUqcG55UjhqOWZZX00="
+              "Masked": "fXFfQ0dSbDVkVnU8VlcoWnw8SnM9NEQ6LGE="
             },
             {
               "Unmasked": "api",
-              "Masked": "az46"
+              "Masked": "VlJW"
             }
           ]
         },
@@ -41,17 +28,30 @@
           "Sensitive": [
             {
               "Unmasked": "kd-seccomp-profile-missing",
-              "Masked": "KF10R2VfVndOT2twZEBuN19hTUQ7RDwoRCs="
+              "Masked": "cSNkMFBSTiFyWF9YO0Vja2twTW1OSUxiKVc="
             },
             {
               "Unmasked": "api",
-              "Masked": "ZGEm"
+              "Masked": "anFN"
             }
           ]
         }
       ],
       "details": "",
       "parentObject": ""
+    },
+    {
+      "kind": "Pod",
+      "name": "kd-seccomp-profile-missing/api-69c86f6c44-x76jb",
+      "error": [
+        {
+          "Text": "failed to create containerd container: cannot load seccomp profile \"/var/lib/kubelet/seccomp/profiles/kd-hardened.json\": open /var/lib/kubelet/seccomp/profiles/kd-hardened.json: no such file or directory",
+          "KubernetesDoc": "",
+          "Sensitive": []
+        }
+      ],
+      "details": "",
+      "parentObject": "Deployment/api"
     }
   ]
 }

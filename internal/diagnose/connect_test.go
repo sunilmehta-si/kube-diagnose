@@ -23,6 +23,7 @@ func TestConnectionFailuresAsClientsPrintThem(t *testing.T) {
 		// Python's requests, through urllib3.
 		{"requests.exceptions.ConnectionError: HTTPConnectionPool(host='localhost', port=6379): Max retries exceeded with url: / (Caused by NewConnectionError('<urllib3.connection.HTTPConnection object at 0x7f>: Failed to establish a new connection: [Errno 111] Connection refused'))", "localhost", 6379, "refused"},
 		{"HTTPSConnectionPool(host='api.shop', port=443): Max retries exceeded with url: / (Caused by NewConnectionError('<urllib3.connection.HTTPSConnection object at 0x7f>: Failed to establish a new connection: [Errno 113] No route to host'))", "api.shop", 443, "unreachable"},
+		{"  [cause]: ConnectTimeoutError: Connect Timeout Error (attempted address: 10.96.4.7:443, timeout: 10000ms)", "10.96.4.7", 443, "timed out"},
 		{"HTTPConnectionPool(host='db', port=8080): Max retries exceeded with url: / (Caused by ConnectTimeoutError(<urllib3.connection.HTTPConnection object at 0x7f>, 'Connection to db timed out. (connect timeout=5)'))", "db", 8080, "timed out"},
 	} {
 		host, port, how, _ := connectFailure([]string{c.line})

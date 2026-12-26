@@ -126,7 +126,7 @@ func selectorMatchesNothing(ix *index, svc kube.Service) *Finding {
 	}
 	if near := nearestLabels(ix, ns, svc.Spec.Selector); near != "" {
 		ev = append(ev, Evidence{Object: kube.Ref{Kind: "Pod", Namespace: ns, Name: "*"},
-			What: "the closest labels on pods in the namespace are " + near, Command: "kubectl get pods -n " + ns + " --show-labels"})
+			What: "the closest labels on pods in the namespace are " + near, Command: kubectl("get", "pods", "-n", ns, "--show-labels")})
 		cause += fmt.Sprintf(" (the closest are %s)", near)
 		fix = fmt.Sprintf("Change the Service's selector from %s to match the pods (%s), or relabel the pods.", sel, near)
 	}
@@ -173,7 +173,7 @@ func generatedLabelSelector(ix *index, svc kube.Service, sel, cause string, ev [
 	sort.Strings(values)
 	others := kube.FormatMap(rest)
 	ev = append(ev, Evidence{Object: kube.Ref{Kind: "Pod", Namespace: ns, Name: "*"}, What: fmt.Sprintf("pods with %s carry %s", others, strings.Join(values, ", ")),
-		Command: fmt.Sprintf("kubectl get pods -n %s -l %s -L %s", ns, others, key)})
+		Command: kubectl("get", "pods", "-n", ns, "-l", others, "-L", key)})
 	cause += fmt.Sprintf(": %s is a label %s puts on the pods it creates, and it changes with each rollout, so a selector copied from a pod matches only that rollout's pods; the pods now carry %s",
 		key+"="+svc.Spec.Selector[key], generatedLabels[key], strings.Join(values, ", "))
 	fix := fmt.Sprintf("Remove %s from the Service's selector and select the pods by the labels their template gives them (%s).", key, others)
@@ -311,7 +311,7 @@ func missingNamedPort(ix *index, svc kube.Service, matching, ready []kube.Pod) *
 		}
 		if ix.read("endpointslices.discovery.k8s.io") {
 			ev = append(ev, Evidence{Object: svc.Ref(), What: fmt.Sprintf("Service has %d ready endpoints although %d of its pods are ready",
-				readyEndpoints(ix, svc), len(ready)), Command: "kubectl get endpointslices -n " + ns + " -l kubernetes.io/service-name=" + svc.Metadata.Name})
+				readyEndpoints(ix, svc), len(ready)), Command: kubectl("get", "endpointslices", "-n", ns, "-l", "kubernetes.io/service-name="+svc.Metadata.Name)})
 		}
 		cause := fmt.Sprintf("Service %s sends traffic to the named port %q, which no selected pod declares (they have %s), so it has no endpoints",
 			svc.Metadata.Name, sp.TargetPort.Str, have)
@@ -431,7 +431,7 @@ func denyAllIngress(ix *index, svc kube.Service, ready []kube.Pod) *Finding {
 			{Object: ref, What: fmt.Sprintf("NetworkPolicy selects pods with %s and has no ingress rules", selectorString(policy.Spec.PodSelector)),
 				Command: cmdGet("networkpolicy", ns, policy.Metadata.Name, "{.spec}")},
 			{Object: svc.Ref(), What: fmt.Sprintf("Service %s has %d ready pods, all selected by ingress policies with no rules", svc.Metadata.Name, len(ready)),
-				Command: "kubectl get networkpolicies -n " + ns},
+				Command: kubectl("get", "networkpolicies", "-n", ns)},
 		},
 		Fix:     fmt.Sprintf("Add an ingress rule that allows the Service's clients (by namespace or pod labels and port) to a NetworkPolicy that selects these pods, if %s is not meant to be closed.", svc.Metadata.Name),
 		Affects: []kube.Ref{svc.Ref()}}
@@ -478,7 +478,7 @@ func noSelectorNoEndpoints(ix *index, svc kube.Service) *Finding {
 		have = fmt.Sprintf("%s with no ready address", plural(len(slices), "EndpointSlice"))
 	}
 	ev := []Evidence{{Object: svc.Ref(), What: fmt.Sprintf("Service %s has no selector", name), Command: cmdGet("service", ns, name, "{.spec.selector}")},
-		{Object: svc.Ref(), What: fmt.Sprintf("Service %s has %s", name, have), Command: "kubectl get endpointslices -n " + ns + " -l kubernetes.io/service-name=" + name}}
+		{Object: svc.Ref(), What: fmt.Sprintf("Service %s has %s", name, have), Command: kubectl("get", "endpointslices", "-n", ns, "-l", "kubernetes.io/service-name="+name)}}
 	cause := fmt.Sprintf("Service %s has no selector, so Kubernetes keeps no endpoints for it, and it has %s: connections to it fail", name, have)
 	fix := fmt.Sprintf("Give Service %s a selector that matches the pods it fronts, or create an EndpointSlice labelled kubernetes.io/service-name: %s with the addresses it should send to.", name, name)
 	if es, ok := unlinkedSlice(ix, ns, name); ok {
@@ -486,7 +486,7 @@ func noSelectorNoEndpoints(ix *index, svc kube.Service) *Finding {
 		cause = fmt.Sprintf("Service %s has no selector and no EndpointSlice of its own: EndpointSlice %s, named for it, lacks the label kubernetes.io/service-name: %s, which is the only link between a slice and its Service, so kube-proxy and DNS never use its addresses and connections to the Service fail", name, es.Metadata.Name, name)
 		ev = append(ev, Evidence{Object: ref, What: fmt.Sprintf("EndpointSlice %s has no kubernetes.io/service-name label", es.Metadata.Name),
 			Command: cmdGet("endpointslice", ns, es.Metadata.Name, "{.metadata.labels}")})
-		fix = fmt.Sprintf("Label it: kubectl label endpointslice %s -n %s kubernetes.io/service-name=%s, and keep the label in the manifest that creates it.", es.Metadata.Name, ns, name)
+		fix = fmt.Sprintf("Label it: kubectl label endpointslice %s -n %s kubernetes.io/service-name=%s, and keep the label in the manifest that creates it.", word(es.Metadata.Name), word(ns), word(name))
 	}
 	return &Finding{Rule: "KD264", Title: "Service has no selector and no endpoints", Severity: Warning, Object: svc.Ref(),
 		Cause: cause, Evidence: ev, Fix: fix}
@@ -652,7 +652,7 @@ func selectsAnotherWorkload(ix *index, svc kube.Service, ready []kube.Pod) *Find
 				name, sel, strings.Join(other, ", "), strings.Join(serving, ", "), plural(n, "ready pod"), target, n, len(ready)),
 			Evidence: []Evidence{
 				{Object: svc.Ref(), What: fmt.Sprintf("Service %s has selector %s and targetPort %d", name, sel, target), Command: cmdGet("service", ns, name, `{.spec.selector}{" "}{.spec.ports}`)},
-				{Object: kube.Ref{Kind: "Pod", Namespace: ns, Name: "*"}, What: "the pods the selector matches, with their labels", Command: "kubectl get pods -n " + ns + " -l " + sel + " --show-labels"},
+				{Object: kube.Ref{Kind: "Pod", Namespace: ns, Name: "*"}, What: "the pods the selector matches, with their labels", Command: kubectl("get", "pods", "-n", ns, "-l", sel, "--show-labels")},
 				{Object: sample.Ref(), What: fmt.Sprintf("pod %s is selected and does not declare port %d", sample.Metadata.Name, target), Command: cmdGet("pod", ns, sample.Metadata.Name, "{.spec.containers[*].ports}")},
 			},
 			Fix: fmt.Sprintf("Give the Service a selector only its own pods match: add a label that tells the workloads apart (for example a component label) to the pod templates and to Service %s's selector.", name)}

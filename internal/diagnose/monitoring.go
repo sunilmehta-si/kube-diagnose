@@ -193,7 +193,7 @@ func (m *picked) labelMismatch() *Finding {
 			m.k.kind, name, promName(best), m.k.plural, selectorString(*sel), m.k.field, bestGap, labelsOrNone(m.labels), m.lost)
 		if len(bestAdd) > 0 {
 			f.Fix = fmt.Sprintf("Label the %s as the Prometheus asks: kubectl label %s %s -n %s %s --overwrite. Where a Helm chart makes it, set the label through the chart's value for the monitor's labels, or the next upgrade removes it. Or widen %s on Prometheus %s.",
-				m.k.kind, lower, name, ns, strings.ReplaceAll(kube.FormatMap(bestAdd), ",", " "), m.k.field, best.Metadata.Name)
+				m.k.kind, word(lower), word(name), word(ns), labelWords(bestAdd), m.k.field, best.Metadata.Name)
 		} else {
 			f.Fix = fmt.Sprintf("Change the %s's labels so that they satisfy %s of Prometheus %s (%s), or widen that selector.", m.k.kind, m.k.field, best.Metadata.Name, selectorString(*sel))
 		}
@@ -202,7 +202,7 @@ func (m *picked) labelMismatch() *Finding {
 		f.Cause += fmt.Sprintf("; the %d other Prometheus objects that look in this namespace do not select it either", others-1)
 	}
 	f.Evidence = []Evidence{
-		{Object: m.obj, What: fmt.Sprintf("%s %s has labels: %s", m.k.kind, name, labelsOrNone(m.labels)), Command: fmt.Sprintf("kubectl get %s %s -n %s --show-labels", lower, name, ns)},
+		{Object: m.obj, What: fmt.Sprintf("%s %s has labels: %s", m.k.kind, name, labelsOrNone(m.labels)), Command: kubectl("get", lower, name, "-n", ns, "--show-labels")},
 		{Object: best.Ref(), What: fmt.Sprintf("%s selects %s by %s", promName(best), m.k.plural, m.k.field),
 			Command: cmdGet("prometheus", best.Metadata.Namespace, best.Metadata.Name, fmt.Sprintf("{.spec.%s}{\"\\n\"}{.spec.%s}", m.k.field, m.k.nsField))},
 	}
@@ -264,11 +264,11 @@ func (m *picked) namespaceUnselected() *Finding {
 		f.Cause = fmt.Sprintf("%s %s is in a namespace no Prometheus takes %s from: %s looks only in namespaces labelled %s (its %s), and %s (namespace %s's labels: %s), so %s",
 			m.k.kind, name, m.k.plural, promName(best), selectorString(*nsSel), m.k.nsField, gap, ns, labelsOrNone(m.nsLabels), m.lost)
 		if len(add) > 0 {
-			f.Fix = fmt.Sprintf("Label the namespace as the Prometheus asks: kubectl label namespace %s %s --overwrite. Where the namespace comes from a manifest or a chart, add the label there too.", ns, strings.ReplaceAll(kube.FormatMap(add), ",", " "))
+			f.Fix = fmt.Sprintf("Label the namespace as the Prometheus asks: kubectl label namespace %s %s --overwrite. Where the namespace comes from a manifest or a chart, add the label there too.", word(ns), labelWords(add))
 		} else {
 			f.Fix = fmt.Sprintf("Change namespace %s's labels so that they satisfy %s of Prometheus %s (%s), or widen that selector.", ns, m.k.nsField, best.Metadata.Name, selectorString(*nsSel))
 		}
-		f.Evidence = []Evidence{{Object: kube.Ref{Kind: "Namespace", Name: ns}, What: fmt.Sprintf("namespace %s has labels: %s", ns, labelsOrNone(m.nsLabels)), Command: "kubectl get namespace " + ns + " --show-labels"}, ev}
+		f.Evidence = []Evidence{{Object: kube.Ref{Kind: "Namespace", Name: ns}, What: fmt.Sprintf("namespace %s has labels: %s", ns, labelsOrNone(m.nsLabels)), Command: kubectl("get", "namespace", ns, "--show-labels")}, ev}
 	}
 	if !labelsFit {
 		if sel := m.k.sel(best); sel != nil {
@@ -376,7 +376,7 @@ func selectsNoService(m *monitored) *Finding {
 	f := &Finding{Rule: "KD512", Title: ruleTitle("KD512"), Severity: Warning, Object: m.obj}
 	f.Cause = fmt.Sprintf("ServiceMonitor %s selects Services labelled %s, and no Service of %s carries those labels, so it gives Prometheus nothing to scrape", name, selectorString(sel), where)
 	f.Evidence = []Evidence{{Object: m.obj, What: fmt.Sprintf("ServiceMonitor %s selects Services by %s", name, selectorString(sel)), Command: m.specCmd()}}
-	f.Fix = fmt.Sprintf("Make the ServiceMonitor's selector and a Service's own labels agree (kubectl get services -n %s --show-labels).", ns)
+	f.Fix = fmt.Sprintf("Make the ServiceMonitor's selector and a Service's own labels agree (kubectl get services -n %s --show-labels).", word(ns))
 	// The Service that was most likely meant: the one in front of the pods the selector's labels are on, else the
 	// one whose labels come nearest.
 	var meant *kube.Service
@@ -428,10 +428,10 @@ func selectsNoService(m *monitored) *Finding {
 			f.Cause += fmt.Sprintf("; Service %s comes nearest, and %s (Service %s's own labels: %s)", svc, gap, svc, labelsOrNone(meant.Metadata.Labels))
 		}
 		f.Evidence = append(f.Evidence, Evidence{Object: meant.Ref(), What: fmt.Sprintf("Service %s has labels: %s", svc, labelsOrNone(meant.Metadata.Labels)),
-			Command: fmt.Sprintf("kubectl get service %s -n %s --show-labels", svc, meant.Metadata.Namespace)})
+			Command: kubectl("get", "service", svc, "-n", meant.Metadata.Namespace, "--show-labels")})
 		if len(add) > 0 {
 			f.Fix = fmt.Sprintf("Label the Service: kubectl label service %s -n %s %s --overwrite (and in its manifest or chart, so the label stays). Or change the ServiceMonitor's selector to labels the Service has.",
-				svc, meant.Metadata.Namespace, strings.ReplaceAll(kube.FormatMap(add), ",", " "))
+				word(svc), word(meant.Metadata.Namespace), labelWords(add))
 		}
 	}
 	return f
@@ -499,7 +499,7 @@ func matchNamesLeavesHomeOut(m *monitored) *Finding {
 	}
 	f.Evidence = []Evidence{
 		{Object: m.obj, What: fmt.Sprintf("%s %s's namespaceSelector names %s", m.k.kind, name, strings.Join(in.MatchNames, ", ")), Command: m.specCmd()},
-		{Object: besideRef, What: fmt.Sprintf("%s is in namespace %s and carries the labels the monitor selects", beside, ns), Command: fmt.Sprintf("kubectl get %s -n %s --show-labels", strings.ToLower(what), ns)},
+		{Object: besideRef, What: fmt.Sprintf("%s is in namespace %s and carries the labels the monitor selects", beside, ns), Command: kubectl("get", strings.ToLower(what), "-n", ns, "--show-labels")},
 	}
 	f.Fix = fmt.Sprintf("Remove namespaceSelector from %s %s to have it look in its own namespace, or add %s to its matchNames.", m.k.kind, name, ns)
 	return f
@@ -565,7 +565,7 @@ func portNotOnService(m *monitored) *Finding {
 			{Object: svc.Ref(), What: fmt.Sprintf("Service %s's ports: %s", sn, servicePorts(svc)), Command: cmdGet("service", svc.Metadata.Namespace, sn, `{range .spec.ports[*]}{.name}={.port} to {.targetPort}{"\n"}{end}`)},
 		}
 		nameIt := func(i int) string {
-			return fmt.Sprintf(`kubectl patch service %s -n %s --type=json -p='[{"op":"add","path":"/spec/ports/%d/name","value":"metrics"}]'`, sn, svc.Metadata.Namespace, i)
+			return fmt.Sprintf(`kubectl patch service %s -n %s --type=json -p='[{"op":"add","path":"/spec/ports/%d/name","value":"metrics"}]'`, word(sn), word(svc.Metadata.Namespace), i)
 		}
 		// A number where the name goes.
 		if n, err := strconv.Atoi(e.Port); err == nil {
@@ -658,7 +658,7 @@ func selectsNoPod(m *monitored) *Finding {
 	f := &Finding{Rule: "KD515", Title: ruleTitle("KD515"), Severity: Warning, Object: m.obj}
 	f.Cause = fmt.Sprintf("PodMonitor %s selects pods labelled %s, and no pod of %s carries those labels, so it gives Prometheus nothing to scrape", name, selectorString(sel), m.lookedInText())
 	f.Evidence = []Evidence{{Object: m.obj, What: fmt.Sprintf("PodMonitor %s selects pods by %s", name, selectorString(sel)), Command: m.specCmd()}}
-	f.Fix = fmt.Sprintf("Make the PodMonitor's selector and the pods' labels agree (kubectl get pods -n %s --show-labels).", ns)
+	f.Fix = fmt.Sprintf("Make the PodMonitor's selector and the pods' labels agree (kubectl get pods -n %s --show-labels).", word(ns))
 	// The pods that were most likely meant: those of the workload whose own labels the selector matches, else
 	// those that share most of the selector's keys or values.
 	var meant *kube.Pod
@@ -715,7 +715,7 @@ func selectsNoPod(m *monitored) *Finding {
 	gap = strings.ReplaceAll(gap, "it has no label", "they have no label")
 	f.Cause += fmt.Sprintf("; %s, and %s (their labels: %s)", how, gap, labelsOrNone(labels))
 	f.Evidence = append(f.Evidence, Evidence{Object: meant.Ref(), What: fmt.Sprintf("pod %s has labels: %s", meant.Metadata.Name, labelsOrNone(labels)),
-		Command: fmt.Sprintf("kubectl get pod %s -n %s --show-labels", meant.Metadata.Name, meant.Metadata.Namespace)})
+		Command: kubectl("get", "pod", meant.Metadata.Name, "-n", meant.Metadata.Namespace, "--show-labels")})
 	f.Fix = fmt.Sprintf("Select the pods by labels they carry: selector: {matchLabels: {%s}} in PodMonitor %s. Or add the monitor's labels to the pod template of the workload.", strings.ReplaceAll(kube.FormatMap(labels), "=", ": "), name)
 	return f
 }
@@ -895,7 +895,7 @@ func (m *picked) rejection() (rejection, bool) {
 	}
 	if evs := m.ix.eventsFor(m.obj, "InvalidConfiguration"); len(evs) > 0 {
 		return rejection{message: evs[0].Message, what: "the operator's event: " + clip(evs[0].Message, 300),
-			command: fmt.Sprintf("kubectl get events -n %s --field-selector involvedObject.name=%s,reason=InvalidConfiguration", m.obj.Namespace, m.obj.Name)}, true
+			command: kubectl("get", "events", "-n", m.obj.Namespace, "--field-selector", "involvedObject.name="+m.obj.Name+",reason=InvalidConfiguration")}, true
 	}
 	return rejection{}, false
 }
@@ -959,7 +959,7 @@ func credentialMissing(m *monitored) *Finding {
 				} else if other := m.ix.elsewhere(c.kind, ns, c.ref.Name); len(other) > 0 {
 					f.Cause += fmt.Sprintf("; a %s of that name is in namespace %s, and a monitor reads only from its own", kindName, strings.Join(other, ", "))
 				}
-				f.Evidence = append(f.Evidence, Evidence{Object: kube.Ref{Kind: kindName, Namespace: ns, Name: c.ref.Name}, What: fmt.Sprintf("%s %s does not exist in namespace %s", kindName, c.ref.Name, ns), Command: fmt.Sprintf("kubectl get %ss -n %s", c.kind, ns)})
+				f.Evidence = append(f.Evidence, Evidence{Object: kube.Ref{Kind: kindName, Namespace: ns, Name: c.ref.Name}, What: fmt.Sprintf("%s %s does not exist in namespace %s", kindName, c.ref.Name, ns), Command: kubectl("get", c.kind+"s", "-n", ns)})
 			} else {
 				f.Cause = fmt.Sprintf("%s %s's endpoint reads %s from key %s of %s %s, and the %s has no such key (its keys: %s). %s", m.k.kind, name, c.what, c.ref.Key, kindName, c.ref.Name, kindName, strings.Join(keys.Keys, ", "), tail)
 				f.Fix = fmt.Sprintf("Name a key the %s has in the endpoint's %s, or add key %s to %s %s.", kindName, c.field, c.ref.Key, kindName, c.ref.Name)
@@ -1223,7 +1223,7 @@ func discoveryRefused(m *monitored) *Finding {
 				}
 			}
 			create := fmt.Sprintf("kubectl create role prometheus-discovery -n %s --verb=get,list,watch --resource=%s && kubectl create rolebinding prometheus-discovery -n %s --role=prometheus-discovery --serviceaccount=%s:%s",
-				ns, strings.Join(resources, ","), ns, pns, sa)
+				word(ns), word(strings.Join(resources, ",")), word(ns), word(pns), word(sa))
 			if len(here) == 0 {
 				f.Cause += fmt.Sprintf(": no RoleBinding of namespace %s names the account, and none of its ClusterRoleBindings grants that across the cluster", ns)
 				f.Fix = fmt.Sprintf("Grant the Prometheus's ServiceAccount the namespace: %s. Where the Prometheus comes from kube-prometheus or a chart, add the namespace to its list of namespaces instead, so the grant is kept.", create)
@@ -1252,7 +1252,7 @@ func discoveryRefused(m *monitored) *Finding {
 			}
 			f.Cause += fmt.Sprintf(". The API server refuses Prometheus's discovery there (its log says: is forbidden), so it never learns of %s and scrapes nothing the monitor selects", what)
 			f.Evidence = append([]Evidence{{Object: p.Ref(), What: fmt.Sprintf("%s runs as ServiceAccount %s", promName(p), sa), Command: cmdGet("prometheus", pns, p.Metadata.Name, "{.spec.serviceAccountName}")}}, f.Evidence...)
-			f.Evidence = append(f.Evidence, Evidence{Object: kube.Ref{Kind: "RoleBinding", Namespace: ns, Name: "*"}, What: fmt.Sprintf("the RoleBindings of namespace %s and the subjects they name", ns), Command: fmt.Sprintf("kubectl get rolebindings -n %s -o wide", ns)})
+			f.Evidence = append(f.Evidence, Evidence{Object: kube.Ref{Kind: "RoleBinding", Namespace: ns, Name: "*"}, What: fmt.Sprintf("the RoleBindings of namespace %s and the subjects they name", ns), Command: kubectl("get", "rolebindings", "-n", ns, "-o", "wide")})
 			return f
 		}
 	}
@@ -1371,7 +1371,7 @@ func scrapeBehindPolicy(m *monitored) *Finding {
 				m.k.kind, name, promName(p), blocker, tg.via, pns, tg.port)
 			f.Evidence = []Evidence{
 				{Object: kube.Ref{Kind: "NetworkPolicy", Namespace: ns, Name: blocker}, What: fmt.Sprintf("NetworkPolicy %s selects %s and admits nothing from namespace %s on port %d", blocker, tg.via, pns, tg.port), Command: cmdGet("networkpolicy", ns, blocker, "{.spec}")},
-				{Object: p.Ref(), What: fmt.Sprintf("%s scrapes from namespace %s", promName(p), pns), Command: fmt.Sprintf("kubectl get pods -n %s -l app.kubernetes.io/name=prometheus -o wide", pns)},
+				{Object: p.Ref(), What: fmt.Sprintf("%s scrapes from namespace %s", promName(p), pns), Command: kubectl("get", "pods", "-n", pns, "-l", "app.kubernetes.io/name=prometheus", "-o", "wide")},
 			}
 			f.Fix = fmt.Sprintf("Add an ingress rule to NetworkPolicy %s (or a policy of its own for the same pods) that admits Prometheus on port %d: from a namespaceSelector with kubernetes.io/metadata.name: %s and, to admit only Prometheus, a podSelector with app.kubernetes.io/name: prometheus in the same from entry.",
 				blocker, tg.port, pns)

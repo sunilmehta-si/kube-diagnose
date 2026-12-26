@@ -4,7 +4,7 @@
   "namespaces": [
     "kd-device-plugin-missing"
   ],
-  "collectedAt": "2026-12-24 09:03 UTC",
+  "collectedAt": "2026-12-25 15:07 UTC",
   "findings": [
     {
       "rule": "KD140",
@@ -21,20 +21,20 @@
           "object": {
             "kind": "Pod",
             "namespace": "kd-device-plugin-missing",
-            "name": "train-f5cfdd7f-sfdbf"
+            "name": "train-f5cfdd7f-6r4mz"
           },
           "what": "pod is not scheduled: Unschedulable",
           "detail": "0/1 nodes are available: 1 Insufficient example.com/accelerator. preemption: 0/1 nodes are available: 1 Preemption is not helpful for scheduling.",
-          "command": "kubectl get pod train-f5cfdd7f-sfdbf -n kd-device-plugin-missing -o jsonpath='{.status.conditions[?(@.type==\"PodScheduled\")].message}'"
+          "command": "kubectl get pod train-f5cfdd7f-6r4mz -n kd-device-plugin-missing -o jsonpath='{.status.conditions[?(@.type==\"PodScheduled\")].message}'"
         },
         {
           "object": {
             "kind": "Pod",
             "namespace": "kd-device-plugin-missing",
-            "name": "train-f5cfdd7f-sfdbf"
+            "name": "train-f5cfdd7f-6r4mz"
           },
           "what": "pod requests 1 example.com/accelerator",
-          "command": "kubectl get pod train-f5cfdd7f-sfdbf -n kd-device-plugin-missing -o jsonpath='{.spec.containers[*].resources.requests}'"
+          "command": "kubectl get pod train-f5cfdd7f-6r4mz -n kd-device-plugin-missing -o jsonpath='{.spec.containers[*].resources.requests}'"
         },
         {
           "object": {
@@ -42,7 +42,7 @@
             "name": "*"
           },
           "what": "no node lists example.com/accelerator in its allocatable resources",
-          "command": "kubectl get nodes -o custom-columns=NAME:.metadata.name,EXAMPLE_COM_ACCELERATOR:.status.allocatable.example\\.com/accelerator"
+          "command": "kubectl get nodes -o 'custom-columns=NAME:.metadata.name,EXAMPLE_COM_ACCELERATOR:.status.allocatable.example\\.com/accelerator'"
         }
       ],
       "fix": "Install or fix the device plugin that provides example.com/accelerator (for nvidia.com/gpu, the NVIDIA device plugin or GPU Operator) and check its DaemonSet runs on the nodes that have the hardware; or remove the request.",
@@ -50,7 +50,7 @@
         {
           "kind": "Pod",
           "namespace": "kd-device-plugin-missing",
-          "name": "train-f5cfdd7f-sfdbf"
+          "name": "train-f5cfdd7f-6r4mz"
         }
       ]
     }

@@ -4,7 +4,7 @@
   "namespaces": [
     "kd-kueue-localqueue-stopped"
   ],
-  "collectedAt": "2026-12-24 09:09 UTC",
+  "collectedAt": "2026-12-25 15:22 UTC",
   "findings": [
     {
       "rule": "KD472",
@@ -15,7 +15,7 @@
         "namespace": "kd-kueue-localqueue-stopped",
         "name": "train"
       },
-      "cause": "Job train has waited 12m0s for Kueue to admit it from LocalQueue nightly, and the queue is stopped: its spec.stopPolicy is Hold, so Kueue admits nothing from it until the policy is None",
+      "cause": "Job train has waited 25m0s for Kueue to admit it from LocalQueue nightly, and the queue is stopped: its spec.stopPolicy is Hold, so Kueue admits nothing from it until the policy is None",
       "evidence": [
         {
           "object": {
@@ -30,11 +30,11 @@
           "object": {
             "kind": "Workload",
             "namespace": "kd-kueue-localqueue-stopped",
-            "name": "job-train-de8fb"
+            "name": "job-train-c8396"
           },
           "what": "Kueue's Workload for the Job has no quota reserved",
           "detail": "LocalQueue nightly is inactive",
-          "command": "kubectl get workloads.kueue.x-k8s.io job-train-de8fb -n kd-kueue-localqueue-stopped -o jsonpath='{.status.conditions[?(@.type==\"QuotaReserved\")]}'"
+          "command": "kubectl get workloads.kueue.x-k8s.io job-train-c8396 -n kd-kueue-localqueue-stopped -o jsonpath='{.status.conditions[?(@.type==\"QuotaReserved\")]}'"
         },
         {
           "object": {

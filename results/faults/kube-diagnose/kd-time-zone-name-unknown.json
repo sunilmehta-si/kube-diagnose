@@ -1,0 +1,65 @@
+{
+  "context": "kind-kd-faults",
+  "serverVersion": "v1.37.0",
+  "namespaces": [
+    "kd-time-zone-name-unknown"
+  ],
+  "collectedAt": "2026-12-25 15:44 UTC",
+  "findings": [
+    {
+      "rule": "KD460",
+      "title": "App names a time zone that does not exist",
+      "severity": "critical",
+      "object": {
+        "kind": "Deployment",
+        "namespace": "kd-time-zone-name-unknown",
+        "name": "scheduler"
+      },
+      "cause": "container scheduler exits because the app loads time zone Asia/Bangalore, which is no zone of the time zone database: its names begin with a region (Europe/Berlin, America/New_York, Asia/Kolkata, Etc/UTC); its log says: \"RangeError: Invalid time zone specified: Asia/Bangalore\"; Deployment scheduler has 0 of 1 replicas ready",
+      "evidence": [
+        {
+          "object": {
+            "kind": "Pod",
+            "namespace": "kd-time-zone-name-unknown",
+            "name": "scheduler-65f94df894-ddsxw"
+          },
+          "what": "container scheduler exited with code 1 (Error), restarted 13 times",
+          "command": "kubectl get pod scheduler-65f94df894-ddsxw -n kd-time-zone-name-unknown -o jsonpath='{.status.containerStatuses[?(@.name==\"scheduler\")].lastState.terminated}'"
+        },
+        {
+          "object": {
+            "kind": "Pod",
+            "namespace": "kd-time-zone-name-unknown",
+            "name": "scheduler-65f94df894-ddsxw"
+          },
+          "what": "last lines of container scheduler's log (run that exited)",
+          "detail": "    at [eval]-wrapper:6:24\n    at runScriptInContext (node:internal/process/execution:449:60)\n    at evalFunction (node:internal/process/execution:283:30)\n    at evalTypeScript (node:internal/process/execution:295:3)\n    at node:internal/main/eval_string:71:3\nNode.js v24.22.3",
+          "command": "kubectl logs scheduler-65f94df894-ddsxw -n kd-time-zone-name-unknown -c scheduler --tail=20 --previous"
+        },
+        {
+          "object": {
+            "kind": "Pod",
+            "namespace": "kd-time-zone-name-unknown",
+            "name": "scheduler-65f94df894-ddsxw"
+          },
+          "what": "container scheduler's variables and where they come from",
+          "command": "kubectl get pod scheduler-65f94df894-ddsxw -n kd-time-zone-name-unknown -o jsonpath='{.spec.containers[?(@.name==\"scheduler\")].env}'"
+        }
+      ],
+      "fix": "Use the zone's name as the database spells it, Region/City (timedatectl list-timezones, or the tz database's list).",
+      "affects": [
+        {
+          "kind": "Pod",
+          "namespace": "kd-time-zone-name-unknown",
+          "name": "scheduler-65f94df894-ddsxw"
+        }
+      ]
+    }
+  ],
+  "checked": {
+    "pods": 1,
+    "services": 0,
+    "persistentVolumeClaims": 0,
+    "nodes": 1
+  }
+}

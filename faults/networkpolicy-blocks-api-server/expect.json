@@ -1,0 +1,14 @@
+{
+  "namespace": "kd-networkpolicy-blocks-api-server",
+  "description": "NetworkPolicy egress-inside lets the namespace's pods reach DNS and each other and nothing else, and the leader app calls the Kubernetes API server, so its connection times out and it exits.",
+  "rule": "KD267",
+  "object": "Deployment/leader",
+  "keywords": [
+    [
+      "egress-inside"
+    ],
+    [
+      "API server"
+    ]
+  ]
+}

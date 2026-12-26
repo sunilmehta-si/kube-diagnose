@@ -1,7 +1,43 @@
 {
   "provider": "",
   "errors": null,
-  "status": "OK",
-  "problems": 0,
-  "results": null
+  "status": "ProblemDetected",
+  "problems": 2,
+  "results": [
+    {
+      "kind": "Deployment",
+      "name": "kd-mongo-transaction-on-standalone/api",
+      "error": [
+        {
+          "Text": "Deployment kd-mongo-transaction-on-standalone/api has 1 replicas but 0 are available with status running",
+          "KubernetesDoc": "",
+          "Sensitive": [
+            {
+              "Unmasked": "kd-mongo-transaction-on-standalone",
+              "Masked": "bWVlenBsX0ZLeE9dXi1NP0JGITolJjJNMFNHUS1DMXAzLg=="
+            },
+            {
+              "Unmasked": "api",
+              "Masked": "KWl6"
+            }
+          ]
+        }
+      ],
+      "details": "",
+      "parentObject": ""
+    },
+    {
+      "kind": "Pod",
+      "name": "kd-mongo-transaction-on-standalone/api-7fb859545d-njzps",
+      "error": [
+        {
+          "Text": "the last termination reason is Error container=api pod=api-7fb859545d-njzps",
+          "KubernetesDoc": "",
+          "Sensitive": []
+        }
+      ],
+      "details": "",
+      "parentObject": "Deployment/api"
+    }
+  ]
 }

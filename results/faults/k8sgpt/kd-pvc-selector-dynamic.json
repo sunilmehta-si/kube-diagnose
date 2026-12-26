@@ -14,11 +14,11 @@
           "Sensitive": [
             {
               "Unmasked": "kd-pvc-selector-dynamic",
-              "Masked": "ezZrNXwoWiZVN3RfUl9oe0NqaWhOTFA="
+              "Masked": "KiZjLlp4RDM5cVMnI1kjVUhnN3R9dG8="
             },
             {
               "Unmasked": "cache",
-              "Masked": "OiFwQzw="
+              "Masked": "aVgsc3U="
             }
           ]
         },
@@ -28,11 +28,11 @@
           "Sensitive": [
             {
               "Unmasked": "kd-pvc-selector-dynamic",
-              "Masked": "Jjg7LTg9a1M2bHpNP3BJQihCeH0tJFI="
+              "Masked": "ITcic0NMaE4sbSRHVCZFRWtvKil6KHQ="
             },
             {
               "Unmasked": "cache",
-              "Masked": "V3cuTmI="
+              "Masked": "TClPXiY="
             }
           ]
         }

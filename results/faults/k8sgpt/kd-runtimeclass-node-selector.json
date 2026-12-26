@@ -5,19 +5,6 @@
   "problems": 3,
   "results": [
     {
-      "kind": "Pod",
-      "name": "kd-runtimeclass-node-selector/scanner-6bd9474d68-59542",
-      "error": [
-        {
-          "Text": "0/1 nodes are available: 1 node(s) didn't match Pod's node affinity/selector. preemption: 0/1 nodes are available: 1 Preemption is not helpful for scheduling.",
-          "KubernetesDoc": "",
-          "Sensitive": []
-        }
-      ],
-      "details": "",
-      "parentObject": "Deployment/scanner"
-    },
-    {
       "kind": "Deployment",
       "name": "kd-runtimeclass-node-selector/scanner",
       "error": [
@@ -27,11 +14,11 @@
           "Sensitive": [
             {
               "Unmasked": "kd-runtimeclass-node-selector",
-              "Masked": "b3doJUBnVGk1Y0VtUGZDdT1BZHI2M296UGExN2s="
+              "Masked": "QlhwZTooOmwzQnFxM29uKkNaXSlERV4lQUg4YmM="
             },
             {
               "Unmasked": "scanner",
-              "Masked": "ZmUyaDg5SQ=="
+              "Masked": "dFJDbDl7NA=="
             }
           ]
         },
@@ -41,17 +28,30 @@
           "Sensitive": [
             {
               "Unmasked": "kd-runtimeclass-node-selector",
-              "Masked": "KiV2SXcqX3E0RlJ1ZEVnISlRKTooSmN5SzZiQUU="
+              "Masked": "P2tXSF88c018QlA4Lz0oTSZbVCFdKHEpSEZCPDg="
             },
             {
               "Unmasked": "scanner",
-              "Masked": "NF5bODBXRA=="
+              "Masked": "dTZaLiQ0ZQ=="
             }
           ]
         }
       ],
       "details": "",
       "parentObject": ""
+    },
+    {
+      "kind": "Pod",
+      "name": "kd-runtimeclass-node-selector/scanner-6bd9474d68-x8hl7",
+      "error": [
+        {
+          "Text": "0/1 nodes are available: 1 node(s) didn't match Pod's node affinity/selector. preemption: 0/1 nodes are available: 1 Preemption is not helpful for scheduling.",
+          "KubernetesDoc": "",
+          "Sensitive": []
+        }
+      ],
+      "details": "",
+      "parentObject": "Deployment/scanner"
     }
   ]
 }

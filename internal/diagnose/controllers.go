@@ -140,7 +140,7 @@ func failedCreate(ix *index, src, owner kube.Ref, e kube.Event) Finding {
 		f.Rule, f.Title = "KD174", "LimitRange rejects the pods"
 		f.Cause = fmt.Sprintf("%s cannot create pods: a LimitRange in %s rejects them (%s)", owner, ns, strings.Join(m, "; "))
 		f.Evidence = append(f.Evidence, Evidence{Object: kube.Ref{Kind: "LimitRange", Namespace: ns, Name: "*"},
-			What: "the namespace's LimitRanges", Command: "kubectl get limitranges -n " + ns + " -o yaml"})
+			What: "the namespace's LimitRanges", Command: kubectl("get", "limitranges", "-n", ns, "-o", "yaml")})
 		f.Fix = "Set the containers' requests and limits inside the LimitRange's minimum and maximum, or change the LimitRange."
 		if claim != "" {
 			f.Cause = fmt.Sprintf("%s cannot create PersistentVolumeClaim %s from its volumeClaimTemplates, so the pod that mounts it is never created: a LimitRange in %s rejects the claim (%s)", owner, claim, ns, strings.Join(m, "; "))
@@ -204,7 +204,7 @@ func failedCreate(ix *index, src, owner kube.Ref, e kube.Event) Finding {
 		level := rePSA.FindStringSubmatch(msg)[1]
 		f.Cause = fmt.Sprintf("%s cannot create pods: they violate the namespace's PodSecurity level %s (%s)", owner, level, clip(msg[strings.Index(msg, "violates"):], 220))
 		f.Evidence = append(f.Evidence, Evidence{Object: kube.Ref{Kind: "Namespace", Name: ns}, What: "namespace PodSecurity labels",
-			Command: "kubectl get namespace " + ns + " --show-labels"})
+			Command: kubectl("get", "namespace", ns, "--show-labels")})
 		f.Fix = "Change the pod spec to meet the level (the message lists each violation), or relax the namespace's pod-security.kubernetes.io/enforce label if that is intended."
 	case reVAP.MatchString(msg):
 		m := reVAP.FindStringSubmatch(msg)
@@ -222,7 +222,7 @@ func failedCreate(ix *index, src, owner kube.Ref, e kube.Event) Finding {
 	case reWebhk.MatchString(msg):
 		wh := reWebhk.FindStringSubmatch(msg)[1]
 		f.Rule, f.Title = "KD173", "Admission webhook rejects the pods"
-		f.Cause = fmt.Sprintf("%s cannot create pods: admission webhook %s denies them (%s)", owner, wh, clip(msg, 220))
+		f.Cause = fmt.Sprintf("%s cannot create pods: admission webhook %s denies them: %s", owner, wh, clip(webhookSaid(msg), 300))
 		f.Evidence = append(f.Evidence, Evidence{Object: kube.Ref{Kind: "ValidatingWebhookConfiguration", Name: "*"},
 			What: "admission webhooks", Command: "kubectl get validatingwebhookconfigurations,mutatingwebhookconfigurations"})
 		f.Fix = "Change the pod spec to satisfy the webhook's policy, or have its owner exempt this workload."
@@ -324,7 +324,7 @@ func paused(w kube.Workload) *Finding {
 	return &Finding{Rule: "KD184", Title: "Deployment rollout is paused", Severity: sev, Object: w.Ref(),
 		Cause:    fmt.Sprintf("Deployment %s is paused, so it does not roll out: %d of its %d replicas run the current pod template and %d are ready", name, w.Status.UpdatedReplicas, desired, w.Status.ReadyReplicas),
 		Evidence: ev,
-		Fix:      fmt.Sprintf("Resume it when the change is ready: kubectl rollout resume deployment/%s -n %s.", name, ns)}
+		Fix:      fmt.Sprintf("Resume it when the change is ready: kubectl rollout resume deployment/%s -n %s.", word(name), word(ns))}
 }
 
 // suspendedAfter is how long a Job may stay suspended before it is reported: Kueue admits a Job with quota free at
@@ -349,12 +349,12 @@ func suspendedJob(ix *index, j kube.Job) *Finding {
 	ev := []Evidence{{Object: j.Ref(), What: "Job has spec.suspend: true", Command: cmdGet("job", ns, name, `{.spec.suspend}{" "}{.status.conditions}`)}}
 	f := &Finding{Rule: "KD187", Title: "Job is suspended", Severity: Info, Object: j.Ref(), Evidence: ev,
 		Cause: fmt.Sprintf("Job %s has been suspended for %s, so it runs no pods until spec.suspend is set to false", name, held),
-		Fix:   fmt.Sprintf("Resume it if it should run: kubectl patch job %s -n %s --type=merge -p '{\"spec\":{\"suspend\":false}}'.", name, ns)}
+		Fix:   fmt.Sprintf("Resume it if it should run: kubectl patch job %s -n %s --type=merge -p '{\"spec\":{\"suspend\":false}}'.", word(name), word(ns))}
 	if q := j.Metadata.Labels[kueueQueueLabel]; q != "" {
 		f.Severity = Warning
 		f.Cause = fmt.Sprintf("Job %s has waited %s for Kueue to admit it from LocalQueue %s; Kueue keeps it suspended until the queue's ClusterQueue has quota for it", name, held, q)
 		f.Evidence = append(f.Evidence, Evidence{Object: kube.Ref{Kind: "Workload", Namespace: ns, Name: "*"}, What: "Kueue's Workloads in the namespace, with their admission status",
-			Command: "kubectl get workloads.kueue.x-k8s.io -n " + ns})
+			Command: kubectl("get", "workloads.kueue.x-k8s.io", "-n", ns)})
 		f.Fix = fmt.Sprintf("Read the Job's Workload (its QuotaReserved and Admitted conditions say why it waits): the ClusterQueue behind LocalQueue %s has no quota left for its flavor, or the LocalQueue does not exist. Do not unsuspend it by hand: Kueue would suspend it again.", q)
 		if kf := kueueHold(ix, j.Ref(), q, held, ev); kf != nil {
 			return kf
@@ -365,13 +365,13 @@ func suspendedJob(ix *index, j kube.Job) *Finding {
 			f.Severity = Critical
 			f.Cause = fmt.Sprintf("Job %s has waited %s, suspended, for Kueue to admit it from LocalQueue %s, and this cluster does not serve Kueue's API (kueue.x-k8s.io): Kueue is not installed, so nothing will ever unsuspend the Job", name, held, q)
 			f.Evidence = []Evidence{ev[0], {Object: kube.Ref{Kind: "LocalQueue", Namespace: ns, Name: q}, What: "the cluster has no resource type localqueues.kueue.x-k8s.io",
-				Command: "kubectl get localqueues.kueue.x-k8s.io -n " + ns}}
+				Command: kubectl("get", "localqueues.kueue.x-k8s.io", "-n", ns)}}
 			f.Fix = fmt.Sprintf("Install Kueue and create LocalQueue %s, or, to run the Job without it, recreate it without the kueue.x-k8s.io/queue-name label and with suspend: false.", q)
 		case ix.s.KueueAPI == "served" && !localQueueExists(ix, ns, q):
 			f.Severity = Critical
 			f.Cause = fmt.Sprintf("Job %s has waited %s, suspended, for Kueue to admit it from LocalQueue %s, and namespace %s has no LocalQueue %s, so Kueue never admits it", name, held, q, ns, q)
 			f.Evidence = []Evidence{ev[0], {Object: kube.Ref{Kind: "LocalQueue", Namespace: ns, Name: "*"}, What: "the LocalQueues of namespace " + ns,
-				Command: "kubectl get localqueues.kueue.x-k8s.io -n " + ns}}
+				Command: kubectl("get", "localqueues.kueue.x-k8s.io", "-n", ns)}}
 			f.Fix = fmt.Sprintf("Set the Job's kueue.x-k8s.io/queue-name label to a LocalQueue of namespace %s (a new Job: the label cannot be changed while Kueue manages it), or create LocalQueue %s pointing at a ClusterQueue.", ns, q)
 		}
 	}
@@ -424,7 +424,7 @@ func noParallelism(ix *index, j kube.Job) *Finding {
 		Cause: fmt.Sprintf("Job %s has parallelism 0, so it starts no pods: it has run none in %s and will never complete (%d succeeded, %d failed)", name, age, j.Status.Succeeded, j.Status.Failed),
 		Evidence: []Evidence{{Object: j.Ref(), What: fmt.Sprintf("Job %s has spec.parallelism 0 and no active pods", name),
 			Command: cmdGet("job", ns, name, `{.spec.parallelism}{" "}{.status}`)}},
-		Fix: fmt.Sprintf("Set parallelism to the number of pods to run at once: kubectl patch job %s -n %s --type=merge -p '{\"spec\":{\"parallelism\":1}}'; to pause a Job, spec.suspend says so plainly.", name, ns)}
+		Fix: fmt.Sprintf("Set parallelism to the number of pods to run at once: kubectl patch job %s -n %s --type=merge -p '{\"spec\":{\"parallelism\":1}}'; to pause a Job, spec.suspend says so plainly.", word(name), word(ns))}
 }
 
 // minReadyHolds finds a Deployment whose pods are all ready and still not counted available, because its
@@ -509,7 +509,7 @@ func daemonSetNoNodes(ix *index, w kube.Workload) *Finding {
 			Cause: fmt.Sprintf("DaemonSet %s's nodeSelector requires the labels %s, and none of the cluster's %s has them, so it runs no pods and nothing reports an error", name, s, plural(len(ix.s.Nodes), "node")),
 			Evidence: []Evidence{{Object: w.Ref(), What: fmt.Sprintf("DaemonSet %s should run on 0 nodes; its pods require node labels %s", name, s),
 				Command: cmdGet("daemonset", ns, name, `{.spec.template.spec.nodeSelector}{" "}{.status.desiredNumberScheduled}`)},
-				{Object: kube.Ref{Kind: "Node", Name: "*"}, What: fmt.Sprintf("none of the %d nodes has %s", len(ix.s.Nodes), s), Command: "kubectl get nodes -l " + s}},
+				{Object: kube.Ref{Kind: "Node", Name: "*"}, What: fmt.Sprintf("none of the %d nodes has %s", len(ix.s.Nodes), s), Command: kubectl("get", "nodes", "-l", s)}},
 			Fix: "Label the nodes it should run on (kubectl label node NODE " + strings.ReplaceAll(s, ",", " ") + "), or correct the nodeSelector."}
 	}
 	for _, n := range ix.s.Nodes {
@@ -596,7 +596,7 @@ func pastDeadline(f *Finding, j kube.Job) {
 		j.Metadata.Name, limit, limit, done)
 	f.Evidence = append(f.Evidence, Evidence{Object: j.Ref(), What: fmt.Sprintf("the Job's activeDeadlineSeconds is %d", limit),
 		Command: cmdGet("job", j.Metadata.Namespace, j.Metadata.Name, `{.spec.activeDeadlineSeconds}{" "}{.status.startTime}{" "}{.status.succeeded}`)})
-	f.Fix = fmt.Sprintf("If the work needs longer than %ds, recreate the Job with a higher activeDeadlineSeconds, or none: the deadline covers the whole Job from its start, every retry included. If the work hangs, read its log while it runs (kubectl logs -f job/%s): once the deadline passes the pods are deleted.", limit, j.Metadata.Name)
+	f.Fix = fmt.Sprintf("If the work needs longer than %ds, recreate the Job with a higher activeDeadlineSeconds, or none: the deadline covers the whole Job from its start, every retry included. If the work hangs, read its log while it runs (kubectl logs -f job/%s): once the deadline passes the pods are deleted.", limit, word(j.Metadata.Name))
 }
 
 // defaultBelowRequest explains pods the API server calls invalid because a container's request is above its limit,
@@ -629,8 +629,17 @@ func defaultBelowRequest(ix *index, f *Finding, src, owner kube.Ref, m []string)
 	}
 	f.Evidence = append(f.Evidence, Evidence{Object: owner, What: "the pod template's requests and limits",
 		Command: cmdGet(strings.ToLower(owner.Kind), ns, owner.Name, `{range .spec.template.spec.containers[*]}{.name}{" "}{.resources}{"\n"}{end}`)},
-		Evidence{Object: kube.Ref{Kind: "LimitRange", Namespace: ns, Name: "*"}, What: "the namespace's LimitRanges and their defaults", Command: "kubectl get limitranges -n " + ns + " -o yaml"})
+		Evidence{Object: kube.Ref{Kind: "LimitRange", Namespace: ns, Name: "*"}, What: "the namespace's LimitRanges and their defaults", Command: kubectl("get", "limitranges", "-n", ns, "-o", "yaml")})
 	f.Fix = fmt.Sprintf("Set the %s limit of %s in the pod template, at or above its request of %s, so that the LimitRange's default is not used; or lower the request to %s or less; or raise the default in the LimitRange.", res, container, request, limit)
+}
+
+// webhookSaid is the reason a webhook gave for denying a request, without what the API server and the controller put
+// before it, or the whole message when it gave none.
+func webhookSaid(msg string) string {
+	if _, why, ok := strings.Cut(msg, "denied the request: "); ok && strings.TrimSpace(why) != "" {
+		return strings.TrimSpace(why)
+	}
+	return msg
 }
 
 // webhookUnreachable explains pods refused because the API server could not call an admission webhook: its Service
@@ -674,7 +683,7 @@ func webhookUnreachable(f *Finding, owner kube.Ref, m []string) {
 	fix := "Bring the webhook back"
 	if svc != "" {
 		f.Evidence = append(f.Evidence, Evidence{Object: kube.Ref{Kind: "Service", Namespace: svcNS, Name: svc}, What: "the webhook's Service and the pods behind it",
-			Command: "kubectl get service,endpointslices,pods -n " + svcNS})
+			Command: kubectl("get", "service,endpointslices,pods", "-n", svcNS)})
 		fix = fmt.Sprintf("Bring the webhook back: Service %s in namespace %s and the pods behind it", svc, svcNS)
 	}
 	f.Fix = fmt.Sprintf("%s. If the webhook is gone for good, delete the ValidatingWebhookConfiguration or MutatingWebhookConfiguration that lists %s. A webhook that should not stop the cluster when it is down can set failurePolicy: Ignore, or leave this namespace out with a namespaceSelector.", fix, hook)
@@ -715,7 +724,7 @@ func onDeleteWaits(w kube.Workload) *Finding {
 		Cause: fmt.Sprintf("%s %s's pod template has changed, and %d of its %d pods still run the old one: its updateStrategy is OnDelete, which replaces a pod only when the pod is deleted, so the change reaches none of them until someone does",
 			w.Kind, name, old, all),
 		Evidence: []Evidence{ev},
-		Fix:      fmt.Sprintf("Delete the old pods one at a time (each comes back with the new template), or set updateStrategy type RollingUpdate on %s %s to have the controller do it: kubectl rollout status %s/%s then follows it.", w.Kind, name, kind, name)}
+		Fix:      fmt.Sprintf("Delete the old pods one at a time (each comes back with the new template), or set updateStrategy type RollingUpdate on %s %s to have the controller do it: kubectl rollout status %s/%s then follows it.", w.Kind, name, kind, word(name))}
 }
 
 // partitionHolds finds a StatefulSet whose rolling update stops at its partition: only pods with an ordinal at or
@@ -748,7 +757,7 @@ func partitionHolds(w kube.Workload) *Finding {
 		Cause: cause,
 		Evidence: []Evidence{{Object: w.Ref(), What: fmt.Sprintf("StatefulSet %s: partition %d, current revision %s, update revision %s, %d of %d pods updated", name, part, w.Status.CurrentRevision, w.Status.UpdateRevision, w.Status.UpdatedReplicas, all),
 			Command: cmdGet("statefulset", ns, name, `{.spec.updateStrategy}{" "}{.status.currentRevision}{" "}{.status.updateRevision}{" "}{.status.updatedReplicas}/{.status.replicas}`)}},
-		Fix: fmt.Sprintf("Lower the partition to roll the change out further (0 updates every pod), once the pods above it look healthy; kubectl rollout status statefulset/%s follows it.", name)}
+		Fix: fmt.Sprintf("Lower the partition to roll the change out further (0 updates every pod), once the pods above it look healthy; kubectl rollout status statefulset/%s follows it.", word(name))}
 }
 
 // deadlineTooShort finds a Deployment whose progressDeadlineSeconds is shorter than its new pods can take to count as

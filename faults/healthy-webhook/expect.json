@@ -1,0 +1,4 @@
+{
+  "namespace": "kd-healthy-webhook",
+  "description": "Control: an admission webhook that runs, whose certificate its configuration trusts, and that admits the pods of the Deployment it covers."
+}

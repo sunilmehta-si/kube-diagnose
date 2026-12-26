@@ -1,0 +1,14 @@
+{
+  "namespace": "kd-node-heap-full",
+  "description": "The export app is started with --max-old-space-size=48, builds its whole result in memory and fills that heap, so Node aborts while the container is far inside its 512Mi limit.",
+  "rule": "KD319",
+  "object": "Deployment/export",
+  "keywords": [
+    [
+      "heap"
+    ],
+    [
+      "max-old-space-size"
+    ]
+  ]
+}

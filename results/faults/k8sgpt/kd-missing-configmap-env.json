@@ -14,11 +14,11 @@
           "Sensitive": [
             {
               "Unmasked": "kd-missing-configmap-env",
-              "Masked": "Tlc1QDprbXNKUml5JVVZO19jPnBBYUNK"
+              "Masked": "VSxwVSguNVNwJkhQI3JvZ0taZjE7N1Fd"
             },
             {
               "Unmasked": "web",
-              "Masked": "Qmhz"
+              "Masked": "PEI7"
             }
           ]
         },
@@ -28,11 +28,11 @@
           "Sensitive": [
             {
               "Unmasked": "kd-missing-configmap-env",
-              "Masked": "P0c5fVFJdE1acTtLLW0xbF82Qk1LKDNX"
+              "Masked": "SFhTZ0lXRDpyNVQlMmlXal1Ma3toUzJx"
             },
             {
               "Unmasked": "web",
-              "Masked": "UFBr"
+              "Masked": "c2JG"
             }
           ]
         }
@@ -42,7 +42,7 @@
     },
     {
       "kind": "Pod",
-      "name": "kd-missing-configmap-env/web-797b746fc4-cf2wp",
+      "name": "kd-missing-configmap-env/web-797b746fc4-d2s29",
       "error": [
         {
           "Text": "configmap \"app-config\" not found",

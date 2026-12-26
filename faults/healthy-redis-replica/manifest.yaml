@@ -1,0 +1,117 @@
+# Control: a Redis primary and a replica, and an app that writes to the primary's Service and reads from the replica's. Every finding here is a false alarm.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: kd-healthy-redis-replica
+
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: redis-master
+  namespace: kd-healthy-redis-replica
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: redis-master
+  template:
+    metadata:
+      labels:
+        app: redis-master
+    spec:
+      containers:
+        - name: redis
+          image: docker.io/library/redis:8.10.3-alpine@sha256:7958cfbb9d152f87dadfbc89f1b0b15938f0b81ff8982feb327476f4911935c3
+          command: ["redis-server", "--protected-mode", "no", "--save", ""]
+          ports:
+            - containerPort: 6379
+          readinessProbe:
+            tcpSocket: {port: 6379}
+            periodSeconds: 3
+          resources:
+            requests: {cpu: 5m, memory: 16Mi}
+            limits: {memory: 64Mi}
+
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: redis-master
+  namespace: kd-healthy-redis-replica
+spec:
+  selector:
+    app: redis-master
+  ports:
+    - port: 6379
+      targetPort: 6379
+
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: redis-replicas
+  namespace: kd-healthy-redis-replica
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: redis-replicas
+  template:
+    metadata:
+      labels:
+        app: redis-replicas
+    spec:
+      containers:
+        - name: redis
+          image: docker.io/library/redis:8.10.3-alpine@sha256:7958cfbb9d152f87dadfbc89f1b0b15938f0b81ff8982feb327476f4911935c3
+          command: ["redis-server", "--protected-mode", "no", "--save", "", "--replicaof", "redis-master", "6379"]
+          ports:
+            - containerPort: 6379
+          readinessProbe:
+            tcpSocket: {port: 6379}
+            periodSeconds: 3
+          resources:
+            requests: {cpu: 5m, memory: 16Mi}
+            limits: {memory: 64Mi}
+
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: redis-replicas
+  namespace: kd-healthy-redis-replica
+spec:
+  selector:
+    app: redis-replicas
+  ports:
+    - port: 6379
+      targetPort: 6379
+
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: api
+  namespace: kd-healthy-redis-replica
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: api
+  template:
+    metadata:
+      labels:
+        app: api
+    spec:
+      containers:
+        - name: api
+          image: docker.io/library/redis:8.10.3-alpine@sha256:7958cfbb9d152f87dadfbc89f1b0b15938f0b81ff8982feb327476f4911935c3
+          command: ["sh", "-c"]
+          args:
+            - |
+              until redis-cli -h redis-master ping 2>/dev/null | grep -q PONG; do sleep 1; done
+              while redis-cli -e -h redis-master incr orders >/dev/null; do redis-cli -h redis-replicas get orders; sleep 5; done
+          resources:
+            requests: {cpu: 5m, memory: 16Mi}
+            limits: {memory: 64Mi}

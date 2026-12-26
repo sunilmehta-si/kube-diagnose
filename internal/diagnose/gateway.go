@@ -78,7 +78,7 @@ func backendTLSTarget(ix *index, b kube.BackendTLSPolicy) *Finding {
 		var why, fix string
 		if !exists {
 			why = fmt.Sprintf("there is no Service %s in namespace %s", t.Name, ns)
-			fix = fmt.Sprintf("Point the policy's targetRefs at the Service its routes send traffic to (kubectl get services -n %s).", ns)
+			fix = fmt.Sprintf("Point the policy's targetRefs at the Service its routes send traffic to (kubectl get services -n %s).", word(ns))
 			best, bestD := "", 4
 			for _, s := range ix.s.Services {
 				if s.Metadata.Namespace != ns {
@@ -92,7 +92,7 @@ func backendTLSTarget(ix *index, b kube.BackendTLSPolicy) *Finding {
 				why += fmt.Sprintf(" (there is a Service %s)", best)
 				fix = fmt.Sprintf("Point the policy's targetRefs at Service %s, if that is the one it was written for: a Gateway connects to it without TLS until a policy targets it.", best)
 			}
-			ev = append(ev, Evidence{Object: kube.Ref{Kind: "Service", Namespace: ns, Name: "*"}, What: "the Services of namespace " + ns, Command: "kubectl get services -n " + ns})
+			ev = append(ev, Evidence{Object: kube.Ref{Kind: "Service", Namespace: ns, Name: "*"}, What: "the Services of namespace " + ns, Command: kubectl("get", "services", "-n", ns)})
 		} else if t.SectionName != "" {
 			svc := serviceByName(ix, ns, t.Name)
 			var names []string
@@ -152,7 +152,7 @@ func backendTLSCA(ix *index, b kube.BackendTLSPolicy) *Finding {
 				name, strings.Join(targets, ", "), c.Name, why),
 			Evidence: []Evidence{{Object: b.Ref(), What: fmt.Sprintf("BackendTLSPolicy %s names ConfigMap %s as its CA certificate", name, c.Name), Command: cmdGet("backendtlspolicy", ns, name, "{.spec.validation}")},
 				{Object: kube.Ref{Kind: "ConfigMap", Namespace: ns, Name: c.Name}, What: why, Command: cmdGet("configmap", ns, c.Name, "{.data}")}},
-			Fix: fmt.Sprintf("Create ConfigMap %s in namespace %s with the backend's CA bundle under key ca.crt (kubectl create configmap %s --from-file=ca.crt=ca.pem -n %s), or point caCertificateRefs at the ConfigMap that holds it.", c.Name, ns, c.Name, ns)}
+			Fix: fmt.Sprintf("Create ConfigMap %s in namespace %s with the backend's CA bundle under key ca.crt (kubectl create configmap %s --from-file=ca.crt=ca.pem -n %s), or point caCertificateRefs at the ConfigMap that holds it.", c.Name, ns, word(c.Name), word(ns))}
 	}
 	return nil
 }
@@ -423,7 +423,7 @@ func parentMissing(ix *index, rt kube.Route, p kube.ParentRef, ns string) Findin
 		Cause: fmt.Sprintf("%s %s attaches to Gateway %s, which does not exist in namespace %s, so no Gateway serves the route and its requests get no answer from the cluster; %s",
 			rt.Kind, rt.Metadata.Name, p.Name, ns, have),
 		Evidence: []Evidence{routeEvidence(rt, rt.Kind+" parentRefs", "{.spec.parentRefs}"),
-			{Object: kube.Ref{Kind: "Gateway", Namespace: ns, Name: p.Name}, What: have, Command: fmt.Sprintf("kubectl get gateways -n %s", ns)}},
+			{Object: kube.Ref{Kind: "Gateway", Namespace: ns, Name: p.Name}, What: have, Command: kubectl("get", "gateways", "-n", ns)}},
 		Fix: fix}
 }
 
@@ -652,7 +652,7 @@ func listenerCertificate(ix *index, gw kube.Gateway) *Finding {
 				continue
 			}
 			why := fmt.Sprintf("there is no Secret %s in namespace %s", c.Name, ns)
-			fix := fmt.Sprintf("Create Secret %s in namespace %s of type kubernetes.io/tls (kubectl create secret tls %s --cert=... --key=... -n %s), or have cert-manager issue it; or point the listener's certificateRefs at the Secret that holds the certificate.", c.Name, ns, c.Name, ns)
+			fix := fmt.Sprintf("Create Secret %s in namespace %s of type kubernetes.io/tls (kubectl create secret tls %s --cert=... --key=... -n %s), or have cert-manager issue it; or point the listener's certificateRefs at the Secret that holds the certificate.", c.Name, ns, word(c.Name), word(ns))
 			if u := secretUnwritten(ix, ns, c.Name); !exists && u != nil {
 				return &Finding{Rule: u.rule, Title: u.title, Severity: Critical, Object: gw.Ref(),
 					Cause: fmt.Sprintf("listener %s of Gateway %s (port %d, %s) terminates TLS with Secret %s, which does not exist in namespace %s: %s; until it does, the controller cannot serve the listener",
@@ -703,7 +703,7 @@ func backendNotGranted(ix *index, rt kube.Route) *Finding {
 			Cause: fmt.Sprintf("%s %s sends traffic to Service %s in namespace %s (from rule %d), and no ReferenceGrant in namespace %s lets %ss of namespace %s refer to its Services, so the controller does not resolve the reference and answers that rule's requests with an error",
 				rt.Kind, rt.Metadata.Name, b.ref.Name, b.ns, b.rule, b.ns, rt.Kind, rt.Metadata.Namespace),
 			Evidence: []Evidence{routeEvidence(rt, rt.Kind+" backendRefs", "{.spec.rules[*].backendRefs}"),
-				{Object: kube.Ref{Kind: "ReferenceGrant", Namespace: b.ns, Name: "*"}, What: fmt.Sprintf("the ReferenceGrants of namespace %s", b.ns), Command: "kubectl get referencegrants -n " + b.ns + " -o yaml"}},
+				{Object: kube.Ref{Kind: "ReferenceGrant", Namespace: b.ns, Name: "*"}, What: fmt.Sprintf("the ReferenceGrants of namespace %s", b.ns), Command: kubectl("get", "referencegrants", "-n", b.ns, "-o", "yaml")}},
 			Fix: fmt.Sprintf("Create a ReferenceGrant in namespace %s with from: [{group: gateway.networking.k8s.io, kind: %s, namespace: %s}] and to: [{group: \"\", kind: Service}] (name: %s to allow that Service only).",
 				b.ns, rt.Kind, rt.Metadata.Namespace, b.ref.Name)}
 		if why, fix := grantMiss(ix, rt.Kind, rt.Metadata.Namespace, b.ns, "Service", b.ref.Name); why != "" {
@@ -891,7 +891,7 @@ func routeConflicts(ix *index) []Finding {
 			Cause: fmt.Sprintf("HTTPRoute %s claims %s: another route on the same Gateway already claims each of those, and the Gateway API gives a tie to the older route (or, created in the same second, the first by name), so %s gets none of those requests",
 				ref.Name, strings.Join(parts, "; "), ref.Name),
 			Evidence: []Evidence{{Object: ref, What: "the route's hostnames and matches", Command: cmdGet("httproute", ref.Namespace, ref.Name, "{.spec.hostnames}{\"\\n\"}{.spec.rules[*].matches}")},
-				{Object: kube.Ref{Kind: "HTTPRoute", Namespace: ref.Namespace, Name: "*"}, What: "the namespace's HTTPRoutes, oldest first", Command: "kubectl get httproutes -n " + ref.Namespace + " --sort-by=.metadata.creationTimestamp"}},
+				{Object: kube.Ref{Kind: "HTTPRoute", Namespace: ref.Namespace, Name: "*"}, What: "the namespace's HTTPRoutes, oldest first", Command: kubectl("get", "httproutes", "-n", ref.Namespace, "--sort-by=.metadata.creationTimestamp")}},
 			Fix: "Give the routes different hostnames or paths, or merge them; for a canary, send one rule to both Services with weights on its backendRefs."})
 	}
 	return out

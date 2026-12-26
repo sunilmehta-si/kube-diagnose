@@ -4,7 +4,7 @@
   "namespaces": [
     "kd-hpa-target-scaled-to-zero"
   ],
-  "collectedAt": "2026-12-24 09:07 UTC",
+  "collectedAt": "2026-12-25 15:16 UTC",
   "findings": [
     {
       "rule": "KD290",

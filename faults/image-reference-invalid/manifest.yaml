@@ -1,0 +1,27 @@
+# Deployment web's image was put together from a registry, a name and two tags (busybox:1.37.0:stable), which is no image reference, so the kubelet never asks a registry for it.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: kd-image-reference-invalid
+
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: web
+  namespace: kd-image-reference-invalid
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: web
+  template:
+    metadata:
+      labels:
+        app: web
+    spec:
+      containers:
+        - name: web
+          # The release script added its channel to a value that had a tag already.
+          image: docker.io/kube-diagnose-missing/busybox:1.37.0:stable
+          command: ["sh", "-c", "echo started; exec sleep 3600"]

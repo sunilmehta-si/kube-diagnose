@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 
@@ -59,7 +60,7 @@ func TestTheSuiteLoadsAndEveryScenarioIsWellFormed(t *testing.T) {
 	}
 	for _, k := range []string{"Deployment", "StatefulSet", "DaemonSet", "Job", "CronJob", "Service", "Ingress", "Gateway", "HTTPRoute", "NetworkPolicy",
 		"ConfigMap", "Secret", "Role", "RoleBinding", "ServiceAccount", "PersistentVolumeClaim", "PodDisruptionBudget", "ResourceQuota", "LimitRange",
-		"ScaledObject", "ServiceMonitor", "PrometheusRule", "LocalQueue"} {
+		"ScaledObject", "ServiceMonitor", "PrometheusRule", "LocalQueue", "ValidatingWebhookConfiguration"} {
 		if !kinds[k] {
 			t.Errorf("no healthy control has a %s", k)
 		}
@@ -312,6 +313,34 @@ func TestEvidenceDoesNotCountForKubeDiagnose(t *testing.T) {
 	}
 }
 
+func TestMissedSaysWhatWasReportedInstead(t *testing.T) {
+	dir := t.TempDir()
+	os.MkdirAll(filepath.Join(dir, "kube-diagnose"), 0o755)
+	for name, body := range map[string]string{"kd-named.json": kdJSON, "kd-wrong.json": kdJSON, "kd-quiet.json": `{"findings":[]}`,
+		"kd-failed.err": "kubectl:\n timed out\n", "kd-healthy.json": kdJSON} {
+		os.WriteFile(filepath.Join(dir, "kube-diagnose", name), []byte(body), 0o644)
+	}
+	fault := func(name, keyword string) Scenario {
+		return Scenario{Name: name, Namespace: "kd-" + name, Rule: "KD101", Object: "Deployment/web", Keywords: [][]string{{keyword}}}
+	}
+	r, err := Score([]Scenario{fault("named", "9090"), fault("wrong", "tag"), fault("quiet", "tag"), fault("failed", "tag"), fault("absent", "tag"),
+		{Name: "healthy", Namespace: "kd-healthy"}}, dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []string{"wrong: KD101 on Deployment/web expected, it reported KD112 on Deployment/web", "quiet: KD101 on Deployment/web expected, it reported nothing",
+		"failed: KD101 on Deployment/web expected, the run failed: kubectl: timed out", "absent: KD101 on Deployment/web expected, it did not run"}
+	if got := Missed(r); !slices.Equal(got, want) {
+		t.Errorf("got  %q\nwant %q", got, want)
+	}
+	if md := Markdown(r); !strings.Contains(md, "\nFaults kube-diagnose did not name:\n\n- "+want[0]+"\n") {
+		t.Errorf("markdown does not list what was missed:\n%s", md)
+	}
+	if md := Markdown(Result{Totals: map[string]Totals{}}); strings.Contains(md, "did not name:") {
+		t.Errorf("nothing was missed:\n%s", md)
+	}
+}
+
 // TestReadmeDescribesTheSuite holds the README's numbers about the fault suite to the scenarios and the runner.
 func TestReadmeDescribesTheSuite(t *testing.T) {
 	ss, err := Load("../../faults")
@@ -319,15 +348,18 @@ func TestReadmeDescribesTheSuite(t *testing.T) {
 		t.Fatal(err)
 	}
 	broken, healthy := 0, 0
+	covered := map[string]bool{}
 	for _, s := range ss {
 		if s.Healthy() {
 			healthy++
 		} else {
 			broken++
+			covered[s.Rule] = true
 		}
 	}
 	readme, _ := os.ReadFile("../../README.md")
 	for _, want := range []string{fmt.Sprintf("breaks a kind cluster in %d ways", broken), fmt.Sprintf("holds %d broken namespaces and %d healthy ones", broken, healthy),
+		fmt.Sprintf("%d of the %d rules are the answer to at least one of them", len(covered), len(diagnose.Rules)),
 		"lets them run for two and a half\nminutes", "the Prometheus Operator with one Prometheus\nfor those about scraping and alerts"} {
 		if !strings.Contains(string(readme), want) {
 			t.Errorf("README lacks %q", want)
@@ -347,6 +379,40 @@ func TestReadmeDescribesTheSuite(t *testing.T) {
 // TestNoScenarioCountsOnANamespaceTheSuiteMakes holds the scenarios whose fault is a namespace that does not exist
 // to one that does not: the suite's cluster gains namespaces as it gains operators (monitoring came with the
 // Prometheus Operator's Prometheus, and a KEDA scenario had counted on its absence).
+// TestAWebhooksServiceIsInItsManifest: a webhook configuration belongs to no namespace, and k8sgpt reports one whose
+// Service or pods are missing in every namespace it looks at. One scenario would then count against it hundreds of
+// times, and leave it no healthy namespace that is clean.
+func TestAWebhooksServiceIsInItsManifest(t *testing.T) {
+	paths, _ := filepath.Glob("../../faults/*/manifest.yaml")
+	service := regexp.MustCompile(`(?m)^      service:\n        name: (\S+)$`)
+	found := 0
+	for _, p := range paths {
+		b, _ := os.ReadFile(p)
+		for _, doc := range strings.Split(string(b), "\n---") {
+			if !regexp.MustCompile(`(?m)^kind: (?:Validating|Mutating)WebhookConfiguration$`).MatchString(doc) {
+				continue
+			}
+			m := service.FindStringSubmatch(doc)
+			if m == nil {
+				t.Errorf("%s: the test finds no Service in its webhook configuration", p)
+				continue
+			}
+			found++
+			for _, kind := range []string{"Service", "Deployment"} {
+				if !strings.Contains(string(b), "\nkind: "+kind+"\nmetadata:\n  name: "+m[1]+"\n") {
+					t.Errorf("%s: its webhook calls Service %s, and the manifest has no %s of that name", p, m[1], kind)
+				}
+			}
+			if !strings.Contains(doc, "namespaceSelector:") {
+				t.Errorf("%s: its webhook has no namespaceSelector, so it is asked about every namespace of the suite", p)
+			}
+		}
+	}
+	if found == 0 {
+		t.Error("no scenario has a webhook: has the manifests' form changed?")
+	}
+}
+
 func TestNoScenarioCountsOnANamespaceTheSuiteMakes(t *testing.T) {
 	// What the cluster has before any scenario: Kubernetes's and kind's own, those of the manifests faults.sh
 	// installs (it waits on Kueue in kueue-system and on KEDA in keda), and those of the suite's own manifests.

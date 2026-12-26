@@ -1,0 +1,57 @@
+{
+  "provider": "",
+  "errors": null,
+  "status": "ProblemDetected",
+  "problems": 3,
+  "results": [
+    {
+      "kind": "Deployment",
+      "name": "kd-pvc-local-path-bound-at-once/gallery",
+      "error": [
+        {
+          "Text": "Deployment kd-pvc-local-path-bound-at-once/gallery has 1 replicas but 0 are available with status running",
+          "KubernetesDoc": "",
+          "Sensitive": [
+            {
+              "Unmasked": "kd-pvc-local-path-bound-at-once",
+              "Masked": "dTwvYkIpK1RLclhpTy1LXXUiNmt3Om1oLXlASzlWJw=="
+            },
+            {
+              "Unmasked": "gallery",
+              "Masked": "X2UiLkVJZA=="
+            }
+          ]
+        },
+        {
+          "Text": "Deployment kd-pvc-local-path-bound-at-once/gallery has condition Progressing=False, reason ProgressDeadlineExceeded: ReplicaSet \"gallery-7ddbf57664\" has timed out progressing.",
+          "KubernetesDoc": "",
+          "Sensitive": [
+            {
+              "Unmasked": "kd-pvc-local-path-bound-at-once",
+              "Masked": "ME9RfEoudUpaZTcwLiQldnosJUBnQnJHWndwdlg9eg=="
+            },
+            {
+              "Unmasked": "gallery",
+              "Masked": "TUpJaEU8OA=="
+            }
+          ]
+        }
+      ],
+      "details": "",
+      "parentObject": ""
+    },
+    {
+      "kind": "Pod",
+      "name": "kd-pvc-local-path-bound-at-once/gallery-7ddbf57664-s9t4b",
+      "error": [
+        {
+          "Text": "0/1 nodes are available: pod has unbound immediate PersistentVolumeClaims. not found",
+          "KubernetesDoc": "",
+          "Sensitive": []
+        }
+      ],
+      "details": "",
+      "parentObject": "Deployment/gallery"
+    }
+  ]
+}

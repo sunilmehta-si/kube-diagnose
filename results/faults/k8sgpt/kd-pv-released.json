@@ -5,6 +5,42 @@
   "problems": 4,
   "results": [
     {
+      "kind": "Deployment",
+      "name": "kd-pv-released/db",
+      "error": [
+        {
+          "Text": "Deployment kd-pv-released/db has 1 replicas but 0 are available with status running",
+          "KubernetesDoc": "",
+          "Sensitive": [
+            {
+              "Unmasked": "kd-pv-released",
+              "Masked": "IkRPI05BVkReKjFZQ3s="
+            },
+            {
+              "Unmasked": "db",
+              "Masked": "N2Y="
+            }
+          ]
+        },
+        {
+          "Text": "Deployment kd-pv-released/db has condition Progressing=False, reason ProgressDeadlineExceeded: ReplicaSet \"db-56f8666648\" has timed out progressing.",
+          "KubernetesDoc": "",
+          "Sensitive": [
+            {
+              "Unmasked": "kd-pv-released",
+              "Masked": "bl4mLCtVP1JWM3NTd2s="
+            },
+            {
+              "Unmasked": "db",
+              "Masked": "RkE="
+            }
+          ]
+        }
+      ],
+      "details": "",
+      "parentObject": ""
+    },
+    {
       "kind": "PersistentVolumeClaim",
       "name": "kd-pv-released/data",
       "error": [
@@ -18,44 +54,8 @@
       "parentObject": ""
     },
     {
-      "kind": "Deployment",
-      "name": "kd-pv-released/db",
-      "error": [
-        {
-          "Text": "Deployment kd-pv-released/db has 1 replicas but 0 are available with status running",
-          "KubernetesDoc": "",
-          "Sensitive": [
-            {
-              "Unmasked": "kd-pv-released",
-              "Masked": "dm90VkpvQylkcTVHMmw="
-            },
-            {
-              "Unmasked": "db",
-              "Masked": "Jjc="
-            }
-          ]
-        },
-        {
-          "Text": "Deployment kd-pv-released/db has condition Progressing=False, reason ProgressDeadlineExceeded: ReplicaSet \"db-56f8666648\" has timed out progressing.",
-          "KubernetesDoc": "",
-          "Sensitive": [
-            {
-              "Unmasked": "kd-pv-released",
-              "Masked": "WXp1LWxsUFNaI1NtY0c="
-            },
-            {
-              "Unmasked": "db",
-              "Masked": "LzE="
-            }
-          ]
-        }
-      ],
-      "details": "",
-      "parentObject": ""
-    },
-    {
       "kind": "Pod",
-      "name": "kd-pv-released/db-56f8666648-w2cp7",
+      "name": "kd-pv-released/db-56f8666648-sdj6j",
       "error": [
         {
           "Text": "0/1 nodes are available: pod has unbound immediate PersistentVolumeClaims. not found",

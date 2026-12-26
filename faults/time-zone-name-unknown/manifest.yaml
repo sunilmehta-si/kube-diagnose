@@ -1,0 +1,36 @@
+# The scheduler reads its time zone from APP_TIMEZONE, which is Asia/Bangalore, and the time zone database has no zone of that name: India's is Asia/Kolkata.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: kd-time-zone-name-unknown
+
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: scheduler
+  namespace: kd-time-zone-name-unknown
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: scheduler
+  template:
+    metadata:
+      labels:
+        app: scheduler
+    spec:
+      containers:
+        - name: scheduler
+          image: docker.io/library/node:24.22.3-alpine@sha256:116b800c3754b440ee0aa3ed2f20f5bf3d99a554bfd9adeea09ea8017f6e85f5
+          command: ["node", "-e"]
+          args:
+            - |
+              const clock = new Intl.DateTimeFormat("en-IN", { timeZone: process.env.APP_TIMEZONE, timeStyle: "medium" });
+              setInterval(() => console.log("tick", clock.format(new Date())), 60000);
+          env:
+            - name: APP_TIMEZONE
+              value: Asia/Bangalore
+          resources:
+            requests: {cpu: 5m, memory: 16Mi}
+            limits: {memory: 128Mi}

@@ -161,7 +161,7 @@ func noVolumeFits(ix *index, pvc kube.PersistentVolumeClaim, state Evidence) (f 
 		f.Rule, f.Title = "KD251", "PersistentVolume is Released and does not bind again"
 		f.Cause = fmt.Sprintf("PersistentVolumeClaim %s stays Pending: PersistentVolume %s fits it, but is Released: it still carries the reference to claim %s/%s, which was deleted, and a Released volume is bound to no other claim until that reference is cleared (reclaim policy %s keeps the volume and its data for that decision)%s",
 			name, vol, cr.Namespace, cr.Name, policy, others)
-		f.Fix = fmt.Sprintf("If the data on %s may go to the new claim, or does not matter, clear the reference so that the volume is Available again: kubectl patch pv %s --type=json -p '[{\"op\":\"remove\",\"path\":\"/spec/claimRef\"}]'. Otherwise create a new PersistentVolume for the claim.", vol, vol)
+		f.Fix = fmt.Sprintf("If the data on %s may go to the new claim, or does not matter, clear the reference so that the volume is Available again: kubectl patch pv %s --type=json -p '[{\"op\":\"remove\",\"path\":\"/spec/claimRef\"}]'. Otherwise create a new PersistentVolume for the claim.", vol, word(vol))
 		return f, true
 	}
 	f.Cause = fmt.Sprintf("PersistentVolumeClaim %s stays Pending: it asks for %s, so only an existing PersistentVolume can satisfy it, and none fits: the nearest, %s, %s%s",

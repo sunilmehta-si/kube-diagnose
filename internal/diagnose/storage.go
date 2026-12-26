@@ -139,14 +139,28 @@ func pendingClaim(ix *index, pvc kube.PersistentVolumeClaim) *Finding {
 			Evidence: []Evidence{state, {Object: ref, What: "claim asks for access modes " + modes, Command: cmdGet("pvc", ns, name, "{.spec.accessModes}")}, eventEvidence(ref, e)},
 			Fix:      "Ask for an access mode the class supports (usually ReadWriteOnce), or use a StorageClass whose storage can be shared (NFS, CephFS, a cloud file store) for ReadWriteMany. A claim's access modes cannot be changed: recreate it."}
 	}
+	// The provisioner's own error says why. The controller's ExternalProvisioning says only that it waits, and is
+	// written again every few seconds, so it is often the newer one.
 	e := evs[0]
+	if failed := ix.eventsFor(ref, "ProvisioningFailed"); len(failed) > 0 {
+		e = failed[0]
+	}
 	cause := fmt.Sprintf("PersistentVolumeClaim %s is not bound: %s", name, e.Message)
-	if e.Reason == "ExternalProvisioning" {
+	fix := "Check that the StorageClass's provisioner runs in the cluster and read its logs; for static volumes, create a PersistentVolume that matches the claim."
+	sc := classOf(ix, pvc)
+	switch {
+	case e.Reason == "ExternalProvisioning" && sc != nil && sc.Provisioner != "":
+		cause = fmt.Sprintf("PersistentVolumeClaim %s waits for provisioner %s, StorageClass %s's, to create a volume, and none has been created", name, sc.Provisioner, sc.Metadata.Name)
+		fix = fmt.Sprintf("Check that %s runs in the cluster (a CSI driver is listed by kubectl get csidrivers) and read its logs; if this cluster has another storage driver, recreate the claim with a StorageClass of that one.", sc.Provisioner)
+	case e.Reason == "ExternalProvisioning":
 		cause = fmt.Sprintf("PersistentVolumeClaim %s waits for its provisioner to create a volume, and none has been created", name)
+	case strings.Contains(e.Message, "no node was specified") && sc != nil && sc.VolumeBindingMode != "WaitForFirstConsumer":
+		cause += fmt.Sprintf(". StorageClass %s binds at once (volumeBindingMode Immediate), before a pod says which node the volume is for, and provisioner %s makes volumes on a node's own disk", sc.Metadata.Name, sc.Provisioner)
+		fix = fmt.Sprintf("Recreate StorageClass %s with volumeBindingMode: WaitForFirstConsumer (a class's binding mode cannot be changed), then recreate the claim.", sc.Metadata.Name)
 	}
 	return &Finding{Rule: "KD152", Title: "Volume is not provisioned", Severity: Critical, Object: ref, Cause: cause,
 		Evidence: []Evidence{state, eventEvidence(ref, e)},
-		Fix:      "Check that the StorageClass's provisioner runs in the cluster and read its logs; for static volumes, create a PersistentVolume that matches the claim."}
+		Fix:      fix}
 }
 
 // reSelectorUnsupported is a provisioner refusing a claim with a selector: external-provisioner's and
@@ -241,11 +255,11 @@ func namedVolume(ix *index, pvc kube.PersistentVolumeClaim, state Evidence) *Fin
 	case cr != nil && (cr.Namespace != ns || cr.Name != name):
 		f.Cause = fmt.Sprintf("PersistentVolumeClaim %s names PersistentVolume %s, which is reserved for claim %s/%s (%s), so it cannot bind", name, vol, cr.Namespace, cr.Name, pv.Status.Phase)
 		f.Evidence = append(f.Evidence, pvEv(fmt.Sprintf("PersistentVolume %s is %s with claimRef %s/%s", vol, pv.Status.Phase, cr.Namespace, cr.Name), "{.status.phase} {.spec.claimRef}"))
-		f.Fix = fmt.Sprintf("If %s/%s is gone and its data is meant for this claim, clear the volume's claimRef (kubectl patch pv %s --type=json -p '[{\"op\":\"remove\",\"path\":\"/spec/claimRef\"}]'); otherwise point the claim at a free volume.", cr.Namespace, cr.Name, vol)
+		f.Fix = fmt.Sprintf("If %s/%s is gone and its data is meant for this claim, clear the volume's claimRef (kubectl patch pv %s --type=json -p '[{\"op\":\"remove\",\"path\":\"/spec/claimRef\"}]'); otherwise point the claim at a free volume.", cr.Namespace, cr.Name, word(vol))
 	case cr != nil && pv.Status.Phase == "Released" && cr.UID != "" && cr.UID != pvc.Metadata.UID:
 		f.Cause = fmt.Sprintf("PersistentVolumeClaim %s names PersistentVolume %s, which is Released: it still holds the UID of the deleted claim of the same name, so the new claim cannot bind", name, vol)
 		f.Evidence = append(f.Evidence, pvEv(fmt.Sprintf("PersistentVolume %s is Released, its claimRef UID %s is not the claim's", vol, cr.UID), "{.status.phase} {.spec.claimRef.uid}"))
-		f.Fix = fmt.Sprintf("Remove the old UID so the volume binds to the new claim, keeping its data: kubectl patch pv %s --type=json -p '[{\"op\":\"remove\",\"path\":\"/spec/claimRef/uid\"}]'.", vol)
+		f.Fix = fmt.Sprintf("Remove the old UID so the volume binds to the new claim, keeping its data: kubectl patch pv %s --type=json -p '[{\"op\":\"remove\",\"path\":\"/spec/claimRef/uid\"}]'.", word(vol))
 	case pvc.Spec.StorageClassName != nil && *pvc.Spec.StorageClassName != pv.Spec.StorageClassName:
 		f.Cause = fmt.Sprintf("PersistentVolumeClaim %s names PersistentVolume %s, but asks for StorageClass %q and the volume has %q, so it cannot bind", name, vol, *pvc.Spec.StorageClassName, pv.Spec.StorageClassName)
 		f.Evidence = append(f.Evidence, pvEv("PersistentVolume's storageClassName is "+fmt.Sprintf("%q", pv.Spec.StorageClassName), "{.spec.storageClassName}"))
@@ -339,7 +353,7 @@ func claimWaitsForBypass(ix *index, p kube.Pod) *problem {
 			{Object: pvc.Ref(), What: fmt.Sprintf("claim %s is Pending, with no %s annotation", claim, selectedNodeAnnotation),
 				Command: cmdGet("pvc", ns, claim, "{.status.phase}{\" \"}{.metadata.annotations}")},
 			{Object: kube.Ref{Kind: "StorageClass", Name: sc.Metadata.Name}, What: fmt.Sprintf("StorageClass %s has volumeBindingMode WaitForFirstConsumer", sc.Metadata.Name),
-				Command: "kubectl get storageclass " + sc.Metadata.Name + " -o jsonpath={.volumeBindingMode}"},
+				Command: kubectl("get", "storageclass", sc.Metadata.Name, "-o", "jsonpath={.volumeBindingMode}")},
 		}
 		return newProblem(p, "", "KD159", "Claim waits for a pod that bypasses the scheduler", Critical,
 			fmt.Sprintf("claim %s's StorageClass %s provisions a volume only once the scheduler places the pod that uses it, and the pod sets nodeName %s, which bypasses the scheduler, so the claim never binds and the pod never starts", claim, sc.Metadata.Name, p.Spec.NodeName),
@@ -450,7 +464,7 @@ func dataSourceMissing(ix *index, pvc kube.PersistentVolumeClaim) *Finding {
 				continue
 			}
 			f.Cause = fmt.Sprintf("PersistentVolumeClaim %s is to be restored from VolumeSnapshot %s (its dataSource), and the provisioner finds no such snapshot in namespace %s, so it creates no volume", name, src.Name, srcNS)
-			f.Fix = fmt.Sprintf("Check the snapshot's name and that it is in namespace %s and ready (kubectl get volumesnapshot -n %s): a restore reads a snapshot of the claim's own namespace. Then create the claim again; its data source cannot be changed.", srcNS, srcNS)
+			f.Fix = fmt.Sprintf("Check the snapshot's name and that it is in namespace %s and ready (kubectl get volumesnapshot -n %s): a restore reads a snapshot of the claim's own namespace. Then create the claim again; its data source cannot be changed.", srcNS, word(srcNS))
 			if strings.Contains(e.Message, "could not find the requested resource") {
 				f.Cause = fmt.Sprintf("PersistentVolumeClaim %s is to be restored from VolumeSnapshot %s, and the cluster does not serve VolumeSnapshots at all: the snapshot CRDs and controller are not installed", name, src.Name)
 				f.Fix = "Install the external-snapshotter CRDs and controller (and a CSI driver that supports snapshots), then create the snapshot and the claim again."

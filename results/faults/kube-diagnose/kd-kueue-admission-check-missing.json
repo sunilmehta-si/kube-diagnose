@@ -4,7 +4,7 @@
   "namespaces": [
     "kd-kueue-admission-check-missing"
   ],
-  "collectedAt": "2026-12-24 09:09 UTC",
+  "collectedAt": "2026-12-25 15:21 UTC",
   "findings": [
     {
       "rule": "KD473",
@@ -15,7 +15,7 @@
         "namespace": "kd-kueue-admission-check-missing",
         "name": "train"
       },
-      "cause": "Job train has waited 12m0s for Kueue to admit it from LocalQueue burst, and its ClusterQueue kd-burst is inactive (AdmissionCheckNotFound): it names AdmissionCheck kd-capacity-check, which the cluster does not have, and a ClusterQueue whose check is missing admits nothing; the cluster's AdmissionChecks are kd-budget-check",
+      "cause": "Job train has waited 25m0s for Kueue to admit it from LocalQueue burst, and its ClusterQueue kd-burst is inactive (AdmissionCheckNotFound): it names AdmissionCheck kd-capacity-check, which the cluster does not have, and a ClusterQueue whose check is missing admits nothing; the cluster's AdmissionChecks are kd-budget-approval, kd-budget-check",
       "evidence": [
         {
           "object": {
@@ -30,11 +30,11 @@
           "object": {
             "kind": "Workload",
             "namespace": "kd-kueue-admission-check-missing",
-            "name": "job-train-9ae33"
+            "name": "job-train-20e34"
           },
           "what": "Kueue's Workload for the Job has no quota reserved",
           "detail": "ClusterQueue kd-burst is inactive",
-          "command": "kubectl get workloads.kueue.x-k8s.io job-train-9ae33 -n kd-kueue-admission-check-missing -o jsonpath='{.status.conditions[?(@.type==\"QuotaReserved\")]}'"
+          "command": "kubectl get workloads.kueue.x-k8s.io job-train-20e34 -n kd-kueue-admission-check-missing -o jsonpath='{.status.conditions[?(@.type==\"QuotaReserved\")]}'"
         },
         {
           "object": {
@@ -59,7 +59,7 @@
             "kind": "AdmissionCheck",
             "name": "*"
           },
-          "what": "the cluster's AdmissionChecks: kd-budget-check",
+          "what": "the cluster's AdmissionChecks: kd-budget-approval, kd-budget-check",
           "command": "kubectl get admissionchecks.kueue.x-k8s.io"
         }
       ],

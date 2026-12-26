@@ -231,7 +231,7 @@ func TestTriggerAuthenticationReadsASecretThatDoesNotExist(t *testing.T) {
 	s.Secrets[0] = kube.KeySet{Namespace: "shop", Name: "redis-secret", Keys: []string{"redis-password"}}
 	f = only(t, Diagnose(s))
 	expect(t, f, "KD493", "ScaledObject shop/worker", "reads parameter password from key password of Secret redis-secret, which has no such key, so KEDA runs the trigger without a password", "its keys are redis-password")
-	if !strings.Contains(f.Fix, "Add key password to Secret redis-secret") || !strings.Contains(f.Evidence[2].Command, "kubectl get secret redis-secret -n shop -o go-template=") {
+	if !strings.Contains(f.Fix, "Add key password to Secret redis-secret") || !strings.Contains(f.Evidence[2].Command, "kubectl get secret redis-secret -n shop -o 'go-template={{range ") {
 		t.Errorf("fix %q evidence %+v", f.Fix, f.Evidence[2])
 	}
 	// A key that differs only in case.
@@ -821,6 +821,15 @@ func TestScaledObjectsWorkloadIsAlreadyScaledByAnHPA(t *testing.T) {
 	if !strings.Contains(f.Fix, "delete HPA worker-cpu") || !strings.Contains(f.Fix, "transfer-hpa-ownership") || len(f.Evidence) != 2 || !strings.Contains(f.Evidence[1].Command, "kubectl get hpa worker-cpu -n shop") {
 		t.Errorf("fix %q evidence %+v", f.Fix, f.Evidence)
 	}
+	// The other HPA reads no metrics: then nothing scales the workload, and saying the HPA goes on would be wrong.
+	s.HPAs[0].Status.Conditions = []kube.Condition{{Type: "ScalingActive", Status: "False", Reason: "FailedGetResourceMetric", Message: "the server could not find the requested resource (get pods.metrics.k8s.io)"}}
+	said := false
+	for _, f := range Diagnose(s).Findings {
+		said = said || f.Rule == "KD501" && strings.Contains(f.Cause, "HPA worker-cpu cannot read its own metrics, so nothing scales the Deployment")
+	}
+	if !said {
+		t.Errorf("findings %+v", Diagnose(s).Findings)
+	}
 	// Before KEDA has said so, the two objects are enough.
 	s = kedaWorker("", "")
 	s.HPAs = []kube.HorizontalPodAutoscaler{h}
@@ -986,6 +995,25 @@ func TestScaledObjectThatKEDAHasNotPickedUp(t *testing.T) {
 	s.ScaledObjects[0].Metadata.CreationTimestamp = t0.Add(-30 * time.Second)
 	if r := Diagnose(s); len(r.Findings) != 0 {
 		t.Errorf("a ScaledObject 30 seconds old: %+v", r.Findings)
+	}
+}
+
+func TestScaledObjectWithoutAStatusThatKEDAHasSeen(t *testing.T) {
+	// The fault suite's cluster: an HPA was added a moment after the ScaledObject, and KEDA's webhook refused every
+	// update the operator tried, the status's among them.
+	s := kedaUntended()
+	var h kube.HorizontalPodAutoscaler
+	h.Metadata = kube.ObjectMeta{Name: "worker-cpu", Namespace: "shop"}
+	h.Spec.ScaleTargetRef.Kind, h.Spec.ScaleTargetRef.Name, h.Spec.MaxReplicas = "Deployment", "worker", 5
+	s.HPAs = []kube.HorizontalPodAutoscaler{h}
+	expect(t, only(t, Diagnose(s)), "KD501", "ScaledObject shop/worker", "ScaledObject worker and HPA worker-cpu both scale Deployment worker")
+	// An event of the operator's on the object: whatever keeps the status away, the operator has seen it.
+	s = kedaUntended()
+	s.Events = append(s.Events, event("ScaledObject", "worker", "KEDAScalerInfo", "PollingInterval is configured but is not relevant for scaling.", time.Minute))
+	for _, f := range Diagnose(s).Findings {
+		if f.Rule == "KD506" {
+			t.Errorf("the operator wrote an event on it: %s", f.Cause)
+		}
 	}
 }
 

@@ -2,7 +2,7 @@
   "provider": "",
   "errors": null,
   "status": "ProblemDetected",
-  "problems": 2,
+  "problems": 3,
   "results": [
     {
       "kind": "Deployment",
@@ -14,11 +14,25 @@
           "Sensitive": [
             {
               "Unmasked": "kd-flags-in-command",
-              "Masked": "ZlolcXVhMFlSTU9FUl4kQE18Qw=="
+              "Masked": "czQ8d3xQcSIuXWprYWhkIWljWg=="
             },
             {
               "Unmasked": "web",
-              "Masked": "SUlH"
+              "Masked": "bSpq"
+            }
+          ]
+        },
+        {
+          "Text": "Deployment kd-flags-in-command/web has condition Progressing=False, reason ProgressDeadlineExceeded: ReplicaSet \"web-5cdb6c76fc\" has timed out progressing.",
+          "KubernetesDoc": "",
+          "Sensitive": [
+            {
+              "Unmasked": "kd-flags-in-command",
+              "Masked": "WTNBJCdlfXQtUXhSK1dQcl9NcQ=="
+            },
+            {
+              "Unmasked": "web",
+              "Masked": "PkMj"
             }
           ]
         }
@@ -28,10 +42,10 @@
     },
     {
       "kind": "Pod",
-      "name": "kd-flags-in-command/web-5cdb6c76fc-2nbd6",
+      "name": "kd-flags-in-command/web-5cdb6c76fc-sbkn8",
       "error": [
         {
-          "Text": "the last termination reason is StartError container=web pod=web-5cdb6c76fc-2nbd6",
+          "Text": "the last termination reason is StartError container=web pod=web-5cdb6c76fc-sbkn8",
           "KubernetesDoc": "",
           "Sensitive": []
         }

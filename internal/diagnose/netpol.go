@@ -21,6 +21,8 @@ var (
 		regexp.MustCompile(`connection to server at "([A-Za-z0-9.-]+)"[^,]*, port (\d+) failed: (?:timeout expired|Connection timed out)`),
 		// Python's requests and urllib3: a connect timeout, not a read timeout (which means the server was reached).
 		regexp.MustCompile(`HTTPS?ConnectionPool\(host='([A-Za-z0-9.:-]+)', port=(\d+)\).*(?:ConnectTimeoutError|Connection to \S+ timed out)`),
+		// Node.js's fetch (undici), which gives up after ten seconds.
+		regexp.MustCompile(`Connect Timeout Error \(attempted address(?:es)?: \[?([A-Za-z0-9.:-]+?)\]?:(\d+)[,)]`),
 	}
 	reBareTimeout = regexp.MustCompile(`(?i)download timed out|connection timed out|operation timed out`)
 )
@@ -248,7 +250,7 @@ func apiServerBlocked(ix *index, p kube.Pod, cs kube.ContainerStatus, lines []st
 	ns := p.Metadata.Namespace
 	ref := kube.Ref{Kind: "NetworkPolicy", Namespace: ns, Name: blocker}
 	ev = append(ev, Evidence{Object: ref, What: fmt.Sprintf("NetworkPolicy %s restricts the pod's egress, and no egress rule in the namespace has an ipBlock (or no peers) on the API server's port", blocker),
-		Command: "kubectl get networkpolicies -n " + ns + " -o yaml"},
+		Command: kubectl("get", "networkpolicies", "-n", ns, "-o", "yaml")},
 		Evidence{Object: kube.Ref{Kind: "Endpoints", Namespace: "default", Name: "kubernetes"}, What: "the API server's own addresses and port, which egress rules see",
 			Command: "kubectl get endpointslices -n default -l kubernetes.io/service-name=kubernetes"})
 	return newProblem(p, cs.Name, "KD267", "NetworkPolicy blocks the pod's connection to the API server", Critical,
@@ -288,7 +290,7 @@ func localTrafficDropped(ix *index, p kube.Pod, cs kube.ContainerStatus, lines [
 	ev = append(ev, Evidence{Object: svc.Ref(), What: fmt.Sprintf("Service %s sets internalTrafficPolicy: Local; its ready pods run on %s", svc.Metadata.Name, where),
 		Command: cmdGet("service", ns, svc.Metadata.Name, "{.spec.internalTrafficPolicy}")},
 		Evidence{Object: p.Ref(), What: "the client runs on node " + p.Spec.NodeName,
-			Command: fmt.Sprintf("kubectl get pods -n %s -o wide -l %s", ns, kube.FormatMap(svc.Spec.Selector))})
+			Command: kubectl("get", "pods", "-n", ns, "-o", "wide", "-l", kube.FormatMap(svc.Spec.Selector))})
 	return newProblem(p, cs.Name, "KD383", "Service with internalTrafficPolicy Local has no pod on the caller's node", Critical,
 		fmt.Sprintf("container %s exits because its connection to Service %s times out: the Service sets internalTrafficPolicy: Local, so a call goes only to its pods on the caller's node, and node %s has none (they run on %s), so kube-proxy drops it; its log says: %q",
 			cs.Name, svc.Metadata.Name, p.Spec.NodeName, where, clip(line, 200)),
@@ -340,7 +342,7 @@ func policyBlocksService(ix *index, p kube.Pod, cs kube.ContainerStatus, lines [
 	ref := kube.Ref{Kind: "NetworkPolicy", Namespace: ns, Name: np}
 	ev = append(ev, Evidence{Object: ref, What: fmt.Sprintf("NetworkPolicy %s restricts %s and no %s rule in the namespace allows %s pods to port %d of %s pods",
 		np, map[string]string{"egress": "the client's egress", "ingress": "the backends' ingress"}[dir], dir, kube.FormatMap(p.Metadata.Labels), bport, kube.FormatMap(backend.Metadata.Labels)),
-		Command: "kubectl get networkpolicies -n " + ns + " -o yaml"})
+		Command: kubectl("get", "networkpolicies", "-n", ns, "-o", "yaml")})
 	// The Service port the client dialled: the one in its log, or the Service's only port.
 	sport := port
 	if sport == 0 && len(svc.Spec.Ports) == 1 {
@@ -421,7 +423,7 @@ func policySelectsNothing(ix *index, np kube.NetworkPolicy) *Finding {
 	}
 	return &Finding{Rule: "KD262", Title: "NetworkPolicy selects no pods", Severity: Warning, Object: np.Ref(), Cause: cause,
 		Evidence: []Evidence{{Object: np.Ref(), What: "the policy's podSelector", Command: cmdGet("networkpolicy", ns, np.Metadata.Name, "{.spec.podSelector}")},
-			{Object: kube.Ref{Kind: "Pod", Namespace: ns, Name: "*"}, What: "pod labels in the namespace", Command: "kubectl get pods -n " + ns + " --show-labels"}},
+			{Object: kube.Ref{Kind: "Pod", Namespace: ns, Name: "*"}, What: "pod labels in the namespace", Command: kubectl("get", "pods", "-n", ns, "--show-labels")}},
 		Fix: fix}
 }
 
@@ -563,7 +565,7 @@ func namespaceHint(ix *index, sel kube.LabelSelector) (meant, text string) {
 func namespaceSelectorFix(np kube.NetworkPolicy, d deadSelector, meant string) string {
 	if meant != "" {
 		return fmt.Sprintf("Select the namespace by the label Kubernetes sets on every namespace: namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: %s}} in NetworkPolicy %s. Or add the label the policy expects (kubectl label namespace %s %s). For pods of the policy's own namespace a podSelector alone is enough.",
-			meant, np.Metadata.Name, meant, kube.FormatMap(d.sel.MatchLabels))
+			meant, np.Metadata.Name, word(meant), labelWords(d.sel.MatchLabels))
 	}
 	return fmt.Sprintf("Change the namespaceSelector of NetworkPolicy %s to labels the namespaces have (kubectl get namespaces --show-labels; every namespace carries kubernetes.io/metadata.name=<its name>), or add the label to the namespaces meant.", np.Metadata.Name)
 }

@@ -1,0 +1,57 @@
+{
+  "context": "kind-kd-faults",
+  "serverVersion": "v1.37.0",
+  "namespaces": [
+    "kd-webhook-certificate-untrusted"
+  ],
+  "collectedAt": "2026-12-25 15:46 UTC",
+  "findings": [
+    {
+      "rule": "KD277",
+      "title": "Admission webhook cannot be reached",
+      "severity": "critical",
+      "object": {
+        "kind": "Deployment",
+        "namespace": "kd-webhook-certificate-untrusted",
+        "name": "web"
+      },
+      "cause": "Deployment kd-webhook-certificate-untrusted/web cannot create pods: the API server must ask admission webhook images.policy.example.com before it admits a pod, and cannot: the API server does not accept the certificate of Service image-policy in namespace kd-webhook-certificate-untrusted (the caBundle in the webhook's configuration does not match it, or it has expired). The webhook rejected nothing; its failurePolicy is Fail, so every pod is refused for as long as it cannot be asked",
+      "evidence": [
+        {
+          "object": {
+            "kind": "ReplicaSet",
+            "namespace": "kd-webhook-certificate-untrusted",
+            "name": "web-5c6d455c9d"
+          },
+          "what": "event FailedCreate (6 times)",
+          "detail": "Error creating: Internal error occurred: failed calling webhook \"images.policy.example.com\": failed to call webhook: Post \"https://image-policy.kd-webhook-certificate-untrusted.svc:443/validate?timeout=5s\": tls: failed to verify certificate: x509: certificate signed by unknown authority",
+          "command": "kubectl get events -n kd-webhook-certificate-untrusted --field-selector involvedObject.kind=ReplicaSet,involvedObject.name=web-5c6d455c9d"
+        },
+        {
+          "object": {
+            "kind": "ValidatingWebhookConfiguration",
+            "name": "*"
+          },
+          "what": "the configuration that lists webhook images.policy.example.com",
+          "command": "kubectl get validatingwebhookconfigurations,mutatingwebhookconfigurations"
+        },
+        {
+          "object": {
+            "kind": "Service",
+            "namespace": "kd-webhook-certificate-untrusted",
+            "name": "image-policy"
+          },
+          "what": "the webhook's Service and the pods behind it",
+          "command": "kubectl get service,endpointslices,pods -n kd-webhook-certificate-untrusted"
+        }
+      ],
+      "fix": "Bring the webhook back: Service image-policy in namespace kd-webhook-certificate-untrusted and the pods behind it. If the webhook is gone for good, delete the ValidatingWebhookConfiguration or MutatingWebhookConfiguration that lists images.policy.example.com. A webhook that should not stop the cluster when it is down can set failurePolicy: Ignore, or leave this namespace out with a namespaceSelector."
+    }
+  ],
+  "checked": {
+    "pods": 1,
+    "services": 1,
+    "persistentVolumeClaims": 0,
+    "nodes": 1
+  }
+}

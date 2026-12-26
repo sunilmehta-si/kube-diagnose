@@ -1,0 +1,81 @@
+# Pod gateway-0 carries finalizer example.com/drain-connections, whose controller was uninstalled, and was then deleted: nothing removes the finalizer, so the pod stays in Terminating.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: kd-pod-finalizer-nobody-removes
+
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: gateway-0
+  namespace: kd-pod-finalizer-nobody-removes
+  finalizers: ["example.com/drain-connections"]
+spec:
+  terminationGracePeriodSeconds: 5
+  containers:
+    - name: gateway
+      image: docker.io/library/busybox:1.37.0@sha256:a7dbc319b1438115a207e11930dc4bb3e643dcb3ec0bdd694bb36cd8fad289ec
+      command: ["sh", "-c", "echo started; exec sleep 3600"]
+      resources:
+        requests: {cpu: 5m, memory: 16Mi}
+        limits: {memory: 64Mi}
+
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: deleter
+  namespace: kd-pod-finalizer-nobody-removes
+
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: deleter
+  namespace: kd-pod-finalizer-nobody-removes
+rules:
+  - apiGroups: [""]
+    resources: ["pods"]
+    verbs: ["get", "delete"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: deleter
+  namespace: kd-pod-finalizer-nobody-removes
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: deleter
+subjects:
+  - kind: ServiceAccount
+    name: deleter
+    namespace: kd-pod-finalizer-nobody-removes
+
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: deleter
+  namespace: kd-pod-finalizer-nobody-removes
+spec:
+  backoffLimit: 1
+  template:
+    spec:
+      restartPolicy: Never
+      serviceAccountName: deleter
+      initContainers:
+        - name: wait
+          image: docker.io/library/busybox:1.37.0@sha256:a7dbc319b1438115a207e11930dc4bb3e643dcb3ec0bdd694bb36cd8fad289ec
+          command: ["sleep", "15"]
+          resources:
+            requests: {cpu: 5m, memory: 16Mi}
+            limits: {memory: 64Mi}
+      containers:
+        - name: delete
+          image: registry.k8s.io/kubectl:v1.37.2@sha256:fe049faa65ae483ac200009a949a68fa4c9985daea12c9cb1195c9c7965301fc
+          args: ["delete", "pods", "gateway-0", "--wait=false"]
+          resources:
+            requests: {cpu: 5m, memory: 16Mi}
+            limits: {memory: 64Mi}

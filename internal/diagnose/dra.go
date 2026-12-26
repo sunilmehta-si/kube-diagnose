@@ -426,7 +426,7 @@ func driverNotRegistered(ix *index, p kube.Pod, refs []podClaimRef) *problem {
 		}
 		ev = append([]Evidence{eventEvidence(p.Ref(), e)}, ev...)
 		ev = append(ev, Evidence{Object: kube.Ref{Kind: "ResourceSlice", Name: "*"}, What: fmt.Sprintf("driver %s's slices, which offered the devices", driver),
-			Command: "kubectl get resourceslices --field-selector spec.driver=" + driver})
+			Command: kubectl("get", "resourceslices", "--field-selector", "spec.driver="+driver)})
 		fix := fmt.Sprintf("Run driver %s's kubelet plugin on node %s (it is usually a DaemonSet: check that it has a pod there, and its logs for why it did not register). A ResourceSlice that offers devices on nodes without the plugin (allNodes, or a node selector) lets the scheduler place pods where nothing can prepare them.", driver, node)
 		return newProblem(p, "", "KD326", "Node's kubelet has no plugin for the claim's driver", Critical, cause, "notregistered|"+driver, fix, ev...)
 	}
@@ -469,6 +469,8 @@ func claimDeleting(ix *index, p kube.Pod, r podClaimRef) *problem {
 	cause := fmt.Sprintf("the pod uses ResourceClaim %s, which was deleted %s ago: the scheduler does not try a pod whose claim is being deleted, so the pod waits with no event", name, ago)
 	if len(users) > 0 {
 		cause += fmt.Sprintf("; the claim stays until %s, which it is reserved for, %s", strings.Join(users, ", "), map[bool]string{true: "stops", false: "stop"}[len(users) == 1])
+	} else if fins := c.Metadata.Finalizers; len(fins) > 0 {
+		cause += fmt.Sprintf("; no other pod holds the claim, and it stays until its finalizers are removed: %s", strings.Join(fins, ", "))
 	}
 	fix := fmt.Sprintf("Create a new claim for the pod (a ResourceClaimTemplate gives each pod its own) once %s is gone, or recreate the pod after it is: a deleted claim cannot be taken back.", name)
 	return newProblem(p, "", "KD328", "Pod's ResourceClaim is being deleted", Critical, cause, "claimdeleting|"+name, fix,

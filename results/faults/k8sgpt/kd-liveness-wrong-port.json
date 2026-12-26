@@ -1,43 +1,7 @@
 {
   "provider": "",
   "errors": null,
-  "status": "ProblemDetected",
-  "problems": 2,
-  "results": [
-    {
-      "kind": "Pod",
-      "name": "kd-liveness-wrong-port/web-67fbcb44db-9czmr",
-      "error": [
-        {
-          "Text": "the last termination reason is Error container=web pod=web-67fbcb44db-9czmr",
-          "KubernetesDoc": "",
-          "Sensitive": []
-        }
-      ],
-      "details": "",
-      "parentObject": "Deployment/web"
-    },
-    {
-      "kind": "Deployment",
-      "name": "kd-liveness-wrong-port/web",
-      "error": [
-        {
-          "Text": "Deployment kd-liveness-wrong-port/web has 1 replicas but 0 are available with status running",
-          "KubernetesDoc": "",
-          "Sensitive": [
-            {
-              "Unmasked": "kd-liveness-wrong-port",
-              "Masked": "KnlKJm4+Y3ReVXUoKHc2RWlPUXA2ew=="
-            },
-            {
-              "Unmasked": "web",
-              "Masked": "WVRO"
-            }
-          ]
-        }
-      ],
-      "details": "",
-      "parentObject": ""
-    }
-  ]
+  "status": "OK",
+  "problems": 0,
+  "results": null
 }

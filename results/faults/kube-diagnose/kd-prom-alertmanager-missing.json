@@ -4,7 +4,7 @@
   "namespaces": [
     "kd-prom-alertmanager-missing"
   ],
-  "collectedAt": "2026-12-24 09:13 UTC",
+  "collectedAt": "2026-12-25 15:31 UTC",
   "findings": [
     {
       "rule": "KD524",

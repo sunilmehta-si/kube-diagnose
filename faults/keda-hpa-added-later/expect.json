@@ -1,0 +1,15 @@
+{
+  "namespace": "kd-keda-hpa-added-later",
+  "description": "ScaledObject worker scales Deployment worker on a Redis list, and someone added HPA worker-cpu for the same Deployment afterwards, so two HPAs set its replicas against each other.",
+  "rule": "KD501",
+  "object": "ScaledObject/worker",
+  "keywords": [
+    [
+      "worker-cpu"
+    ],
+    [
+      "both scale",
+      "two HPAs"
+    ]
+  ]
+}

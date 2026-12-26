@@ -291,6 +291,13 @@ func TestImageHasNoTimeZoneDatabase(t *testing.T) {
 	// A name that is no zone.
 	s.Logs[0].Lines = []string{"load schedule: unknown time zone India/Kolkata"}
 	expect(t, only(t, Diagnose(s)), "KD460", "Deployment shop/web", "time zone India/Kolkata, which is no zone of the time zone database")
+	// A region that is one, and no such zone in it: Python says the same words for that as for a missing database, and
+	// installing tzdata would not help.
+	s.Logs[0].Lines = []string{"zoneinfo._common.ZoneInfoNotFoundError: 'No time zone found with key Asia/Bangalore'"}
+	expect(t, only(t, Diagnose(s)), "KD460", "Deployment shop/web", "time zone Asia/Bangalore, which is no zone of the time zone database")
+	// Node.js has the database, so a name it refuses is no zone, though its region is one.
+	s.Logs[0].Lines = []string{"node:internal/process/promises:394", "RangeError: Invalid time zone specified: Asia/Bangalore", "    at new DateTimeFormat (<anonymous>)", "Node.js v24.22.3"}
+	expect(t, only(t, Diagnose(s)), "KD460", "Deployment shop/web", "time zone Asia/Bangalore, which is no zone of the time zone database")
 }
 
 func TestOldTimeZoneNamesAreZonesToo(t *testing.T) {

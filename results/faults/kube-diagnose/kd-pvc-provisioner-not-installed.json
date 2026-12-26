@@ -1,0 +1,56 @@
+{
+  "context": "kind-kd-faults",
+  "serverVersion": "v1.37.0",
+  "namespaces": [
+    "kd-pvc-provisioner-not-installed"
+  ],
+  "collectedAt": "2026-12-25 15:35 UTC",
+  "findings": [
+    {
+      "rule": "KD152",
+      "title": "Volume is not provisioned",
+      "severity": "critical",
+      "object": {
+        "kind": "PersistentVolumeClaim",
+        "namespace": "kd-pvc-provisioner-not-installed",
+        "name": "uploads"
+      },
+      "cause": "PersistentVolumeClaim uploads waits for provisioner ebs.csi.example.com, StorageClass kd-ebs's, to create a volume, and none has been created",
+      "evidence": [
+        {
+          "object": {
+            "kind": "PersistentVolumeClaim",
+            "namespace": "kd-pvc-provisioner-not-installed",
+            "name": "uploads"
+          },
+          "what": "PersistentVolumeClaim is Pending",
+          "command": "kubectl get pvc uploads -n kd-pvc-provisioner-not-installed -o jsonpath='{.status.phase}'"
+        },
+        {
+          "object": {
+            "kind": "PersistentVolumeClaim",
+            "namespace": "kd-pvc-provisioner-not-installed",
+            "name": "uploads"
+          },
+          "what": "event ExternalProvisioning (142 times)",
+          "detail": "Waiting for a volume to be created either by the external provisioner 'ebs.csi.example.com' or manually by the system administrator. If volume creation is delayed, please verify that the provisioner is running and correctly registered.",
+          "command": "kubectl get events -n kd-pvc-provisioner-not-installed --field-selector involvedObject.kind=PersistentVolumeClaim,involvedObject.name=uploads"
+        }
+      ],
+      "fix": "Check that ebs.csi.example.com runs in the cluster (a CSI driver is listed by kubectl get csidrivers) and read its logs; if this cluster has another storage driver, recreate the claim with a StorageClass of that one.",
+      "affects": [
+        {
+          "kind": "Pod",
+          "namespace": "kd-pvc-provisioner-not-installed",
+          "name": "uploader-7fc67cc568-fzzjr"
+        }
+      ]
+    }
+  ],
+  "checked": {
+    "pods": 1,
+    "services": 0,
+    "persistentVolumeClaims": 1,
+    "nodes": 1
+  }
+}

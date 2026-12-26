@@ -1,0 +1,56 @@
+{
+  "context": "kind-kd-faults",
+  "serverVersion": "v1.37.0",
+  "namespaces": [
+    "kd-inotify-instances-used-up"
+  ],
+  "collectedAt": "2026-12-25 15:18 UTC",
+  "findings": [
+    {
+      "rule": "KD351",
+      "title": "Node's inotify limit is used up",
+      "severity": "critical",
+      "object": {
+        "kind": "Deployment",
+        "namespace": "kd-inotify-instances-used-up",
+        "name": "site"
+      },
+      "cause": "container site exits because it cannot watch files for changes: node kd-faults-control-plane has no inotify instances (fs.inotify.max_user_instances, 128 by default) left. The limit is per user for the whole node, so every container that runs as the same user ID, 23401 here, draws on it, and the kernel's \"too many open files\" here is about that, not about files or disk; its log says: \"Error: EMFILE: too many open files, watch '/etc'\"; Deployment site has 0 of 1 replicas ready",
+      "evidence": [
+        {
+          "object": {
+            "kind": "Pod",
+            "namespace": "kd-inotify-instances-used-up",
+            "name": "site-78c7877dbd-c9c47"
+          },
+          "what": "container site exited with code 1 (Error), restarted 8 times",
+          "command": "kubectl get pod site-78c7877dbd-c9c47 -n kd-inotify-instances-used-up -o jsonpath='{.status.containerStatuses[?(@.name==\"site\")].lastState.terminated}'"
+        },
+        {
+          "object": {
+            "kind": "Pod",
+            "namespace": "kd-inotify-instances-used-up",
+            "name": "site-78c7877dbd-c9c47"
+          },
+          "what": "last lines of container site's log (run that exited)",
+          "detail": "  syscall: 'watch',\n  code: 'EMFILE',\n  path: '/etc',\n  filename: '/etc'\n}\nNode.js v24.22.3",
+          "command": "kubectl logs site-78c7877dbd-c9c47 -n kd-inotify-instances-used-up -c site --tail=20 --previous"
+        }
+      ],
+      "fix": "Raise fs.inotify.max_user_instances on the node (sysctl -w, made permanent in the node's image or by a privileged DaemonSet; 8192 instances and 524288 watches are common). It is not a namespaced sysctl, so a pod's securityContext.sysctls cannot set it. Then look for what uses them up: collectors and watchers that follow every pod's files.",
+      "affects": [
+        {
+          "kind": "Pod",
+          "namespace": "kd-inotify-instances-used-up",
+          "name": "site-78c7877dbd-c9c47"
+        }
+      ]
+    }
+  ],
+  "checked": {
+    "pods": 2,
+    "services": 1,
+    "persistentVolumeClaims": 0,
+    "nodes": 1
+  }
+}

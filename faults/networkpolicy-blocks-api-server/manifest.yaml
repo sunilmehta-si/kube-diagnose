@@ -1,0 +1,58 @@
+# NetworkPolicy egress-inside lets the namespace's pods reach DNS and each other and nothing else, and the leader app calls the Kubernetes API server, so its connection times out and it exits.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: kd-networkpolicy-blocks-api-server
+
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: egress-inside
+  namespace: kd-networkpolicy-blocks-api-server
+spec:
+  podSelector: {}
+  policyTypes: ["Egress"]
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+      ports:
+        - {port: 53, protocol: UDP}
+        - {port: 53, protocol: TCP}
+    - to:
+        - podSelector: {}
+
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: leader
+  namespace: kd-networkpolicy-blocks-api-server
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: leader
+  template:
+    metadata:
+      labels:
+        app: leader
+    spec:
+      containers:
+        - name: app
+          image: docker.io/library/node:24.22.3-alpine@sha256:116b800c3754b440ee0aa3ed2f20f5bf3d99a554bfd9adeea09ea8017f6e85f5
+          command: ["node", "-e"]
+          args:
+            - |
+              // Asks the API server who holds the lease, as a leader election does first.
+              const url = "https://kubernetes.default.svc/apis/coordination.k8s.io/v1/namespaces/kd-networkpolicy-blocks-api-server/leases/leader";
+              const token = require("fs").readFileSync("/var/run/secrets/kubernetes.io/serviceaccount/token", "utf8");
+              fetch(url, { headers: { authorization: "Bearer " + token } }).then((r) => console.log("lease:", r.status));
+          env:
+            - name: NODE_EXTRA_CA_CERTS
+              value: /var/run/secrets/kubernetes.io/serviceaccount/ca.crt
+          resources:
+            requests: {cpu: 5m, memory: 16Mi}
+            limits: {memory: 128Mi}

@@ -14,11 +14,11 @@
           "Sensitive": [
             {
               "Unmasked": "kd-mongo-replica-set-unreachable-members",
-              "Masked": "Pi1zQWVwSmJ4VzEwN3lYSzZwYlp0NUV6TiM5eWg3TE4qaSt6K3A4MA=="
+              "Masked": "Mzx9dG1VWl96U21yY0hYcFJCcEBOQXlzNEgtZkBKcm9kYnFIWW9XRQ=="
             },
             {
               "Unmasked": "api",
-              "Masked": "cz9H"
+              "Masked": "bipi"
             }
           ]
         }
@@ -28,10 +28,10 @@
     },
     {
       "kind": "Pod",
-      "name": "kd-mongo-replica-set-unreachable-members/api-56649f575f-t9px2",
+      "name": "kd-mongo-replica-set-unreachable-members/api-56649f575f-wdw8k",
       "error": [
         {
-          "Text": "the last termination reason is Error container=api pod=api-56649f575f-t9px2",
+          "Text": "the termination reason is Error exitCode=1 container=api pod=api-56649f575f-wdw8k",
           "KubernetesDoc": "",
           "Sensitive": []
         }

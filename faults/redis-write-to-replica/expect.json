@@ -1,0 +1,17 @@
+{
+  "namespace": "kd-redis-write-to-replica",
+  "description": "The api writes to Service redis-replicas, which serves the namespace's Redis replica, and a replica takes no writes; Service redis-master serves the primary.",
+  "rule": "KD414",
+  "object": "Deployment/api",
+  "keywords": [
+    [
+      "redis-replicas"
+    ],
+    [
+      "replica"
+    ],
+    [
+      "redis-master"
+    ]
+  ]
+}

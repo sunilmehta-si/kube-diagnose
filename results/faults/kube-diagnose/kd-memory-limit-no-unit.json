@@ -4,7 +4,7 @@
   "namespaces": [
     "kd-memory-limit-no-unit"
   ],
-  "collectedAt": "2026-12-24 09:10 UTC",
+  "collectedAt": "2026-12-25 15:24 UTC",
   "findings": [
     {
       "rule": "KD210",
@@ -21,20 +21,20 @@
           "object": {
             "kind": "Pod",
             "namespace": "kd-memory-limit-no-unit",
-            "name": "api-6f9bcbd468-7kgvd"
+            "name": "api-6f9bcbd468-pzpxc"
           },
-          "what": "event FailedMount (5 times)",
-          "detail": "(combined from similar events): MountVolume.SetUp failed for volume \"kube-api-access-kwl7j\" : write /var/lib/kubelet/pods/b6e9eae9-e530-4a64-8ce5-0681fecafe81/volumes/kubernetes.io~projected/kube-api-access-kwl7j/..2026_12_24_09_10_20.1578716772/ca.crt: no space left on device",
-          "command": "kubectl get events -n kd-memory-limit-no-unit --field-selector involvedObject.kind=Pod,involvedObject.name=api-6f9bcbd468-7kgvd"
+          "what": "event FailedMount (12 times)",
+          "detail": "(combined from similar events): MountVolume.SetUp failed for volume \"kube-api-access-868kv\" : write /var/lib/kubelet/pods/89af6cae-3701-49a1-9b0c-34b4f8ea0e35/volumes/kubernetes.io~projected/kube-api-access-868kv/..2026_12_25_15_23_51.4172510933/ca.crt: no space left on device",
+          "command": "kubectl get events -n kd-memory-limit-no-unit --field-selector involvedObject.kind=Pod,involvedObject.name=api-6f9bcbd468-pzpxc"
         },
         {
           "object": {
             "kind": "Pod",
             "namespace": "kd-memory-limit-no-unit",
-            "name": "api-6f9bcbd468-7kgvd"
+            "name": "api-6f9bcbd468-pzpxc"
           },
           "what": "container api's memory limit is 512, with no unit",
-          "command": "kubectl get pod api-6f9bcbd468-7kgvd -n kd-memory-limit-no-unit -o jsonpath='{.spec.containers[?(@.name==\"api\")].resources}'"
+          "command": "kubectl get pod api-6f9bcbd468-pzpxc -n kd-memory-limit-no-unit -o jsonpath='{.spec.containers[?(@.name==\"api\")].resources}'"
         }
       ],
       "fix": "Give the limit a unit: 512Mi if mebibytes were meant (Mi and Gi are powers of 1024; M and G are powers of 1000), and the request the same way.",
@@ -42,7 +42,7 @@
         {
           "kind": "Pod",
           "namespace": "kd-memory-limit-no-unit",
-          "name": "api-6f9bcbd468-7kgvd"
+          "name": "api-6f9bcbd468-pzpxc"
         }
       ]
     }

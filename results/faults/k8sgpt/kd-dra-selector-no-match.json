@@ -2,8 +2,21 @@
   "provider": "",
   "errors": null,
   "status": "ProblemDetected",
-  "problems": 2,
+  "problems": 3,
   "results": [
+    {
+      "kind": "Pod",
+      "name": "kd-dra-selector-no-match/trainer-7845ff4f5b-2b5rf",
+      "error": [
+        {
+          "Text": "0/1 nodes are available: 1 cannot allocate all claims. preemption: 0/1 nodes are available: 1 Preemption is not helpful for scheduling.",
+          "KubernetesDoc": "",
+          "Sensitive": []
+        }
+      ],
+      "details": "",
+      "parentObject": "Deployment/trainer"
+    },
     {
       "kind": "Deployment",
       "name": "kd-dra-selector-no-match/trainer",
@@ -14,30 +27,31 @@
           "Sensitive": [
             {
               "Unmasked": "kd-dra-selector-no-match",
-              "Masked": "KDljV0I1MVUqUzxHVExnXVJwdHt6eCsj"
+              "Masked": "ZThpKUZdfCdQbTxbbGJNUS0tSW87RWUr"
             },
             {
               "Unmasked": "trainer",
-              "Masked": "Y2FBLC1bUw=="
+              "Masked": "TEBRQlo5Tg=="
+            }
+          ]
+        },
+        {
+          "Text": "Deployment kd-dra-selector-no-match/trainer has condition Progressing=False, reason ProgressDeadlineExceeded: ReplicaSet \"trainer-7845ff4f5b\" has timed out progressing.",
+          "KubernetesDoc": "",
+          "Sensitive": [
+            {
+              "Unmasked": "kd-dra-selector-no-match",
+              "Masked": "QV8qN1ddK2lKdkxebmwvIXgpMER8RHNp"
+            },
+            {
+              "Unmasked": "trainer",
+              "Masked": "WSdMR2J0Lw=="
             }
           ]
         }
       ],
       "details": "",
       "parentObject": ""
-    },
-    {
-      "kind": "Pod",
-      "name": "kd-dra-selector-no-match/trainer-7845ff4f5b-ndc7h",
-      "error": [
-        {
-          "Text": "0/1 nodes are available: 1 cannot allocate all claims. preemption: 0/1 nodes are available: 1 Preemption is not helpful for scheduling.",
-          "KubernetesDoc": "",
-          "Sensitive": []
-        }
-      ],
-      "details": "",
-      "parentObject": "Deployment/trainer"
     }
   ]
 }

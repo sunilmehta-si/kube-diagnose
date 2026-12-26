@@ -1,0 +1,33 @@
+# The billing app opens its day in the time zone Asia/Bombay, which is no zone (India's is Asia/Kolkata); Python's zoneinfo says No time zone found, the words it also uses when an image has no time zone database, and this image has one.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: kd-time-zone-name-unknown-python
+
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: billing
+  namespace: kd-time-zone-name-unknown-python
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: billing
+  template:
+    metadata:
+      labels:
+        app: billing
+    spec:
+      containers:
+        - name: billing
+          image: docker.io/library/python:3.14.9-slim@sha256:35caba83af2fe6da9a5d922f9b0156f21d1246a48278c58a08bd253303ba42e8
+          command: ["python", "-c"]
+          args:
+            - |
+              import datetime, zoneinfo
+              print("day opens", datetime.datetime.now(zoneinfo.ZoneInfo("Asia/Bombay")).date(), flush=True)
+          resources:
+            requests: {cpu: 5m, memory: 16Mi}
+            limits: {memory: 64Mi}

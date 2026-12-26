@@ -1,0 +1,65 @@
+{
+  "context": "kind-kd-faults",
+  "serverVersion": "v1.37.0",
+  "namespaces": [
+    "kd-node-heap-full"
+  ],
+  "collectedAt": "2026-12-25 15:26 UTC",
+  "findings": [
+    {
+      "rule": "KD319",
+      "title": "App runs out of its own heap, inside the container's memory limit",
+      "severity": "critical",
+      "object": {
+        "kind": "Deployment",
+        "namespace": "kd-node-heap-full",
+        "name": "export"
+      },
+      "cause": "container export exits because Node's heap is full (JavaScript heap out of memory), not because the container ran out of memory: nothing was OOMKilled; the heap is capped by --max-old-space-size=48 (48Mi), and the container's memory limit is 512Mi; its log says: \"FATAL ERROR: Reached heap limit Allocation failed - JavaScript heap out of memory\"; Deployment export has 0 of 1 replicas ready",
+      "evidence": [
+        {
+          "object": {
+            "kind": "Pod",
+            "namespace": "kd-node-heap-full",
+            "name": "export-f5bb75c44-4jvbt"
+          },
+          "what": "container export exited with code 139 (Error), restarted 9 times",
+          "command": "kubectl get pod export-f5bb75c44-4jvbt -n kd-node-heap-full -o jsonpath='{.status.containerStatuses[?(@.name==\"export\")].lastState.terminated}'"
+        },
+        {
+          "object": {
+            "kind": "Pod",
+            "namespace": "kd-node-heap-full",
+            "name": "export-f5bb75c44-4jvbt"
+          },
+          "what": "last lines of container export's log (run that exited)",
+          "detail": "\u003c--- Last few GCs ---\u003e\nu [1:0x7f53f43fe000]     2274 ms: Mark-Compact (reduce) 46.7 (47.3) -\u003e 46.7 (48.3) MB, pooled: 0 MB, 328.49 / 0.00 ms  (+ 1.5 ms in 10 steps since start of marking, biggest step 0.5 ms, walltime since start of marking 384 ms) (average mu = 0.452, current mu[1:0x7f53f43fe000]     2430 ms: Mark-Compact (reduce) 47.6 (48.8) -\u003e 46.8 (49.0) MB, pooled: 0 MB, 137.45 / 0.00 ms  (+ 0.1 ms in 6 steps since…\nFATAL ERROR: Reached heap limit Allocation failed - JavaScript heap out of memory\n----- Native stack trace -----",
+          "command": "kubectl logs export-f5bb75c44-4jvbt -n kd-node-heap-full -c export --tail=20 --previous"
+        },
+        {
+          "object": {
+            "kind": "Pod",
+            "namespace": "kd-node-heap-full",
+            "name": "export-f5bb75c44-4jvbt"
+          },
+          "what": "container export's memory limit, command and options",
+          "command": "kubectl get pod export-f5bb75c44-4jvbt -n kd-node-heap-full -o jsonpath='{.spec.containers[?(@.name==\"export\")]['\\''resources'\\'','\\''command'\\'','\\''args'\\'','\\''env'\\'']}'"
+        }
+      ],
+      "fix": "Raise --max-old-space-size=48 if the app needs the heap, keeping it to about three quarters of the memory limit; otherwise find what fills the heap (node --heapsnapshot-near-heap-limit=1).",
+      "affects": [
+        {
+          "kind": "Pod",
+          "namespace": "kd-node-heap-full",
+          "name": "export-f5bb75c44-4jvbt"
+        }
+      ]
+    }
+  ],
+  "checked": {
+    "pods": 1,
+    "services": 0,
+    "persistentVolumeClaims": 0,
+    "nodes": 1
+  }
+}

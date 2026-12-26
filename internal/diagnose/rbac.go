@@ -177,7 +177,7 @@ func rbacFindings(ix *index) []Finding {
 			kind := strings.ToLower(b.RoleRef.Kind) + "s"
 			out = append(out, Finding{Rule: "KD227", Title: "RoleBinding grants a Role that does not exist", Severity: Warning, Object: b.Ref(), Cause: cause, Fix: fix,
 				Evidence: []Evidence{bindingEvidence(b), {Object: kube.Ref{Kind: b.RoleRef.Kind, Namespace: ns, Name: b.RoleRef.Name},
-					What: fmt.Sprintf("there is no %s %s", b.RoleRef.Kind, b.RoleRef.Name), Command: "kubectl get " + kind + nsFlagFor(b)}}})
+					What: fmt.Sprintf("there is no %s %s", b.RoleRef.Kind, b.RoleRef.Name), Command: kubectl("get", kind, "-n", roleNamespace(b))}}})
 			continue
 		}
 		if sa, ok := missingSubject(ix, b); ok {
@@ -186,17 +186,18 @@ func rbacFindings(ix *index) []Finding {
 					b.Metadata.Name, b.RoleRef.Kind, b.RoleRef.Name, sa, sa, ns, meantAccount(ix, ns, sa), unboundAccounts(ix, ns)),
 				Fix: fmt.Sprintf("Set the subject of RoleBinding %s to the ServiceAccount the pods run as (a binding's subjects can be edited), or create ServiceAccount %s and run the pods as it.", b.Metadata.Name, sa),
 				Evidence: []Evidence{bindingEvidence(b), {Object: kube.Ref{Kind: "ServiceAccount", Namespace: ns, Name: sa},
-					What: "there is no ServiceAccount " + sa, Command: "kubectl get serviceaccounts -n " + ns}}})
+					What: "there is no ServiceAccount " + sa, Command: kubectl("get", "serviceaccounts", "-n", ns)}}})
 		}
 	}
 	return out
 }
 
-func nsFlagFor(b kube.RoleBinding) string {
+// roleNamespace is the namespace of the role a RoleBinding names: its own for a Role, none for a ClusterRole.
+func roleNamespace(b kube.RoleBinding) string {
 	if b.RoleRef.Kind == "ClusterRole" {
 		return ""
 	}
-	return " -n " + b.Metadata.Namespace
+	return b.Metadata.Namespace
 }
 
 // unboundAccounts names the ServiceAccounts that pods of the namespace run as and that no RoleBinding of the

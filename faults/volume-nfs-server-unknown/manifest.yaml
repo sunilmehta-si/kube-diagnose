@@ -1,0 +1,37 @@
+# The reports volume is an NFS share on nfs.corp.example.invalid, a server name that does not resolve on the node, so the mount fails and the pod stays in ContainerCreating.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: kd-volume-nfs-server-unknown
+
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: reports
+  namespace: kd-volume-nfs-server-unknown
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: reports
+  template:
+    metadata:
+      labels:
+        app: reports
+    spec:
+      containers:
+        - name: reports
+          image: docker.io/library/busybox:1.37.0@sha256:a7dbc319b1438115a207e11930dc4bb3e643dcb3ec0bdd694bb36cd8fad289ec
+          command: ["sh", "-c", "echo started; exec sleep 3600"]
+          volumeMounts:
+            - name: reports
+              mountPath: /reports
+          resources:
+            requests: {cpu: 5m, memory: 16Mi}
+            limits: {memory: 64Mi}
+      volumes:
+        - name: reports
+          nfs:
+            server: nfs.corp.example.invalid
+            path: /exports/reports

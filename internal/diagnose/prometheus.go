@@ -76,7 +76,7 @@ func prometheusNotReconciled(ix *index, p *kube.Prometheus) *Finding {
 	if _, exists, known := ix.keySet(kind, ns, missing); !known || exists {
 		return f
 	}
-	f.Evidence = append(f.Evidence, Evidence{Object: kube.Ref{Kind: kindName, Namespace: ns, Name: missing}, What: fmt.Sprintf("%s %s does not exist in namespace %s", kindName, missing, ns), Command: fmt.Sprintf("kubectl get %ss -n %s", kind, ns)})
+	f.Evidence = append(f.Evidence, Evidence{Object: kube.Ref{Kind: kindName, Namespace: ns, Name: missing}, What: fmt.Sprintf("%s %s does not exist in namespace %s", kindName, missing, ns), Command: kubectl("get", kind+"s", "-n", ns)})
 	f.Fix = fmt.Sprintf("Create %s %s in namespace %s, or remove the reference to it from the spec of Prometheus %s; the operator reconciles again by itself.", kindName, missing, ns, name)
 	if field != "" {
 		f.Fix = fmt.Sprintf("Create Secret %s in namespace %s with the scrape configuration under key %s, or remove %s from Prometheus %s; the operator reconciles again by itself.", missing, ns, p.Spec.AdditionalScrapeConfigs.Key, field, name)
@@ -137,7 +137,7 @@ func alertmanagerMissing(ix *index, p *kube.Prometheus) *Finding {
 		spec := Evidence{Object: p.Ref(), What: fmt.Sprintf("spec.alerting.alertmanagers[%d] names Service %s of namespace %s, port %s", i, am.Name, amNS, am.Port.String()), Command: cmdGet("prometheus", ns, name, "{.spec.alerting.alertmanagers}")}
 		if !exists {
 			f.Cause = fmt.Sprintf("Prometheus %s is told to send its alerts to the Alertmanager behind Service %s of %s (spec.alerting.alertmanagers), and namespace %s has no Service of that name. %s", name, am.Name, where, amNS, effect)
-			f.Evidence = []Evidence{spec, {Object: kube.Ref{Kind: "Service", Namespace: amNS, Name: am.Name}, What: fmt.Sprintf("Service %s does not exist in namespace %s", am.Name, amNS), Command: fmt.Sprintf("kubectl get services -n %s", amNS)}}
+			f.Evidence = []Evidence{spec, {Object: kube.Ref{Kind: "Service", Namespace: amNS, Name: am.Name}, What: fmt.Sprintf("Service %s does not exist in namespace %s", am.Name, amNS), Command: kubectl("get", "services", "-n", amNS)}}
 			f.Fix = fmt.Sprintf("Name the Service of a running Alertmanager in spec.alerting.alertmanagers of Prometheus %s (the operator gives every Alertmanager object the Service alertmanager-operated in its namespace; kubectl get alertmanagers,services -A finds them), or create the Alertmanager.", name)
 			if meant := nearestName(am.Name, ix.serviceNames(amNS)); meant != "" {
 				f.Cause += fmt.Sprintf("; the namespace does have Service %s", meant)

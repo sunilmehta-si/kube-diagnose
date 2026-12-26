@@ -5,6 +5,19 @@
   "problems": 2,
   "results": [
     {
+      "kind": "Pod",
+      "name": "kd-envfrom-key-case/api-7b8d5f7cb7-chlrq",
+      "error": [
+        {
+          "Text": "the last termination reason is Error container=api pod=api-7b8d5f7cb7-chlrq",
+          "KubernetesDoc": "",
+          "Sensitive": []
+        }
+      ],
+      "details": "",
+      "parentObject": "Deployment/api"
+    },
+    {
       "kind": "Deployment",
       "name": "kd-envfrom-key-case/api",
       "error": [
@@ -14,30 +27,17 @@
           "Sensitive": [
             {
               "Unmasked": "kd-envfrom-key-case",
-              "Masked": "YWt3a0RrU09NR1ksSidQeERZMg=="
+              "Masked": "UzZLITB5U1RjV0NMcDshVmh7Sw=="
             },
             {
               "Unmasked": "api",
-              "Masked": "U2dA"
+              "Masked": "PCRo"
             }
           ]
         }
       ],
       "details": "",
       "parentObject": ""
-    },
-    {
-      "kind": "Pod",
-      "name": "kd-envfrom-key-case/api-7b8d5f7cb7-jqvbz",
-      "error": [
-        {
-          "Text": "the last termination reason is Error container=api pod=api-7b8d5f7cb7-jqvbz",
-          "KubernetesDoc": "",
-          "Sensitive": []
-        }
-      ],
-      "details": "",
-      "parentObject": "Deployment/api"
     }
   ]
 }

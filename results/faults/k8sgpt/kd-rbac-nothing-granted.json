@@ -1,0 +1,43 @@
+{
+  "provider": "",
+  "errors": null,
+  "status": "ProblemDetected",
+  "problems": 2,
+  "results": [
+    {
+      "kind": "Deployment",
+      "name": "kd-rbac-nothing-granted/inventory",
+      "error": [
+        {
+          "Text": "Deployment kd-rbac-nothing-granted/inventory has 1 replicas but 0 are available with status running",
+          "KubernetesDoc": "",
+          "Sensitive": [
+            {
+              "Unmasked": "kd-rbac-nothing-granted",
+              "Masked": "KitEN2h5RkZEVlFPUStSMy0pWFZSdjg="
+            },
+            {
+              "Unmasked": "inventory",
+              "Masked": "d1kxOi11J2hR"
+            }
+          ]
+        }
+      ],
+      "details": "",
+      "parentObject": ""
+    },
+    {
+      "kind": "Pod",
+      "name": "kd-rbac-nothing-granted/inventory-599cf97fcf-fgnp7",
+      "error": [
+        {
+          "Text": "the last termination reason is Error container=app pod=inventory-599cf97fcf-fgnp7",
+          "KubernetesDoc": "",
+          "Sensitive": []
+        }
+      ],
+      "details": "",
+      "parentObject": "Deployment/inventory"
+    }
+  ]
+}

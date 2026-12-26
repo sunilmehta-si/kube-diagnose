@@ -205,7 +205,7 @@ func invalidRule(m *ruled) *Finding {
 	if !found {
 		f.Cause = fmt.Sprintf("the operator rejected PrometheusRule %s as invalid and does not say which of its rules is at fault or why. %s", name, tail)
 		f.Evidence = m.rejectionEvidence()
-		f.Fix = fmt.Sprintf("Check the rules with promtool, which names the rule and the mistake: save the object's spec (kubectl get prometheusrule %s -n %s -o jsonpath='{.spec}') to a file and run promtool check rules on it. The operator loads the object again by itself once it is valid.", name, ns)
+		f.Fix = fmt.Sprintf("Check the rules with promtool, which names the rule and the mistake: save the object's spec (kubectl get prometheusrule %s -n %s -o jsonpath='{.spec}') to a file and run promtool check rules on it. The operator loads the object again by itself once it is valid.", word(name), word(ns))
 		return f
 	}
 	f.Cause = fmt.Sprintf("PrometheusRule %s holds a rule Prometheus cannot load: %s %s. %s", name, fault.name, fault.problem, tail)

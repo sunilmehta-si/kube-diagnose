@@ -75,7 +75,7 @@ func pdbSelectsNothing(ix *index, b kube.PodDisruptionBudget) *Finding {
 	return &Finding{Rule: "KD186", Title: "PodDisruptionBudget selects no pods", Severity: Warning, Object: b.Ref(), Cause: cause,
 		Evidence: []Evidence{{Object: b.Ref(), What: fmt.Sprintf("the budget has %s and expects 0 pods", sel),
 			Command: cmdGet("pdb", ns, b.Metadata.Name, "{.spec.selector}{\"\\n\"}{.status.expectedPods}")},
-			{Object: kube.Ref{Kind: "Pod", Namespace: ns, Name: "*"}, What: "pod labels in the namespace", Command: "kubectl get pods -n " + ns + " --show-labels"}},
+			{Object: kube.Ref{Kind: "Pod", Namespace: ns, Name: "*"}, What: "pod labels in the namespace", Command: kubectl("get", "pods", "-n", ns, "--show-labels")}},
 		Fix: fix}
 }
 

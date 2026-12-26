@@ -26,6 +26,11 @@ func TestNodesInotifyLimitIsUsedUp(t *testing.T) {
 	if !strings.Contains(f.Fix, "Raise fs.inotify.max_user_instances on the node") || !strings.Contains(f.Fix, "not a namespaced sysctl") {
 		t.Errorf("fix %q", f.Fix)
 	}
+	// Node.js names the call after the file, and says EMFILE, which without the call is the container's own limit.
+	uid := int64(23401)
+	s.Pods[0].Spec.SecurityContext = &kube.PodSecurityContext{RunAsUser: &uid}
+	s.Logs[0].Lines = []string{"Error: EMFILE: too many open files, watch '/etc'", "  code: 'EMFILE',"}
+	expect(t, only(t, Diagnose(s)), "KD351", "Deployment shop/web", "has no inotify instances", "every container that runs as the same user ID, 23401 here, draws on it")
 	// No watches left: it says no space left on device.
 	for _, l := range []string{
 		"Error: ENOSPC: System limit for number of file watchers reached, watch '/app/src'",

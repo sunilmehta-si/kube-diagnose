@@ -1,0 +1,17 @@
+{
+  "namespace": "kd-kueue-admission-check-pending",
+  "description": "Kueue has reserved the quota of Job retrain, and ClusterQueue kd-approved has an admission check, kd-budget-approval, that has not answered, so the Job stays suspended.",
+  "rule": "KD482",
+  "object": "Job/retrain",
+  "keywords": [
+    [
+      "retrain"
+    ],
+    [
+      "kd-budget-approval"
+    ],
+    [
+      "admission check"
+    ]
+  ]
+}

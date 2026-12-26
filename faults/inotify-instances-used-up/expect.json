@@ -1,0 +1,15 @@
+{
+  "namespace": "kd-inotify-instances-used-up",
+  "description": "A log collector that runs as user 23401 holds every inotify instance the node allows that user, and the site's server, which runs as the same user and watches its files, cannot get one: the kernel says too many open files.",
+  "rule": "KD351",
+  "object": "Deployment/site",
+  "keywords": [
+    [
+      "inotify"
+    ],
+    [
+      "23401",
+      "user"
+    ]
+  ]
+}

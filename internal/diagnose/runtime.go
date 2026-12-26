@@ -6,6 +6,8 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"time"
+	_ "time/tzdata" // the names of the zones there are, for isZone
 
 	"github.com/sunilmehta-si/kube-diagnose/internal/kube"
 )
@@ -563,12 +565,27 @@ func orFile(f string) string {
 // reNoZoneinfo is an app that loads a time zone by name and finds no time zone database in the image: Go's
 // time.LoadLocation and Python's zoneinfo read /usr/share/zoneinfo, which scratch, distroless/static and Alpine
 // images (without tzdata) do not have.
-var reNoZoneinfo = regexp.MustCompile(`unknown time zone ([A-Za-z_]+/[A-Za-z_/+-]+)|ZoneInfoNotFoundError: 'No time zone found with key ([^']+)'`)
+//
+// The third form is Node.js's, which carries a database of its own in every build, so a zone it does not find is a
+// name that is no zone, whatever region the name begins with.
+var reNoZoneinfo = regexp.MustCompile(`unknown time zone ([A-Za-z_]+/[A-Za-z_/+-]+)|ZoneInfoNotFoundError: 'No time zone found with key ([^']+)'|RangeError: Invalid time zone specified: (\S+)`)
 
 // zoneRegions is what a zone's name begins with in the time zone database: its regions, and the countries whose old
 // names (US/Pacific, Canada/Eastern) it still carries as links to today's.
 var zoneRegions = []string{"Africa", "America", "Antarctica", "Arctic", "Asia", "Atlantic", "Australia", "Europe", "Indian", "Pacific", "Etc",
 	"US", "Canada", "Brazil", "Mexico", "Chile"}
+
+// isZone reports whether the time zone database has a zone of this name. The binary carries Go's copy of the database,
+// for a machine that has none. The region is looked at first, since a file system that ignores case (macOS's) would find
+// europe/berlin.
+func isZone(name string) bool {
+	region, _, _ := strings.Cut(name, "/")
+	if !slices.Contains(zoneRegions, region) {
+		return false
+	}
+	_, err := time.LoadLocation(name)
+	return err == nil
+}
 
 // noZoneinfo is KD459: the image has no time zone database for the zone the app loads.
 func noZoneinfo(p kube.Pod, cs kube.ContainerStatus, lines []string, ev []Evidence) *problem {
@@ -577,13 +594,12 @@ func noZoneinfo(p kube.Pod, cs kube.ContainerStatus, lines []string, ev []Eviden
 		return nil
 	}
 	c, _ := containerSpec(p, cs.Name)
-	zone := m[1] + m[2]
+	zone := m[1] + m[2] + m[3]
 	lang, fix := "Go", "Embed the database in the program (import _ \"time/tzdata\", or build with -tags timetzdata), or copy /usr/share/zoneinfo into the image from the build stage."
 	if m[2] != "" {
 		lang, fix = "Python's zoneinfo", "Add the tzdata package to the app's dependencies (pip install tzdata), which zoneinfo falls back to, or install the system's tzdata in the image (apt-get install tzdata, apk add tzdata)."
 	}
-	region, _, _ := strings.Cut(zone, "/")
-	if !slices.Contains(zoneRegions, region) {
+	if m[3] != "" || !isZone(zone) {
 		return newProblem(p, cs.Name, "KD460", "App names a time zone that does not exist", Critical,
 			fmt.Sprintf("container %s exits because the app loads time zone %s, which is no zone of the time zone database: its names begin with a region (Europe/Berlin, America/New_York, Asia/Kolkata, Etc/UTC); its log says: %q", cs.Name, zone, clip(line, 200)),
 			"zonename|"+zone, "Use the zone's name as the database spells it, Region/City (timedatectl list-timezones, or the tz database's list).", append(ev, envEvidence(p, cs.Name))...)

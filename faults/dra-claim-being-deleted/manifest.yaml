@@ -1,0 +1,115 @@
+# Someone deleted ResourceClaim shared-gpu, and finalizer example.com/usage-report, which nothing removes, keeps it in deletion: the scheduler leaves a pod whose claim is being deleted out of its queue, with no event.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: kd-dra-claim-being-deleted
+
+---
+apiVersion: resource.k8s.io/v1
+kind: DeviceClass
+metadata:
+  name: kd-shared-gpu.example.com
+spec:
+  selectors:
+    - cel:
+        expression: device.driver == "kd-shared-gpu.example.com"
+
+---
+apiVersion: resource.k8s.io/v1
+kind: ResourceClaim
+metadata:
+  name: shared-gpu
+  namespace: kd-dra-claim-being-deleted
+  finalizers: ["example.com/usage-report"]
+spec:
+  devices:
+    requests:
+      - name: gpu
+        exactly:
+          deviceClassName: kd-shared-gpu.example.com
+
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: trainer
+  namespace: kd-dra-claim-being-deleted
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: trainer
+  template:
+    metadata:
+      labels:
+        app: trainer
+    spec:
+      resourceClaims:
+        - name: gpu
+          resourceClaimName: shared-gpu
+      containers:
+        - name: trainer
+          image: docker.io/library/busybox:1.37.0@sha256:a7dbc319b1438115a207e11930dc4bb3e643dcb3ec0bdd694bb36cd8fad289ec
+          command: ["sh", "-c", "exec sleep 3600"]
+          resources:
+            claims:
+              - name: gpu
+
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: deleter
+  namespace: kd-dra-claim-being-deleted
+
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: deleter
+  namespace: kd-dra-claim-being-deleted
+rules:
+  - apiGroups: ["resource.k8s.io"]
+    resources: ["resourceclaims"]
+    verbs: ["get", "delete"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: deleter
+  namespace: kd-dra-claim-being-deleted
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: deleter
+subjects:
+  - kind: ServiceAccount
+    name: deleter
+    namespace: kd-dra-claim-being-deleted
+
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: deleter
+  namespace: kd-dra-claim-being-deleted
+spec:
+  backoffLimit: 1
+  template:
+    spec:
+      restartPolicy: Never
+      serviceAccountName: deleter
+      initContainers:
+        - name: wait
+          image: docker.io/library/busybox:1.37.0@sha256:a7dbc319b1438115a207e11930dc4bb3e643dcb3ec0bdd694bb36cd8fad289ec
+          command: ["sleep", "15"]
+          resources:
+            requests: {cpu: 5m, memory: 16Mi}
+            limits: {memory: 64Mi}
+      containers:
+        - name: delete
+          image: registry.k8s.io/kubectl:v1.37.2@sha256:fe049faa65ae483ac200009a949a68fa4c9985daea12c9cb1195c9c7965301fc
+          args: ["delete", "resourceclaims", "shared-gpu", "--wait=false"]
+          resources:
+            requests: {cpu: 5m, memory: 16Mi}
+            limits: {memory: 64Mi}

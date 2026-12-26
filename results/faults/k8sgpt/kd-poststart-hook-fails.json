@@ -2,7 +2,7 @@
   "provider": "",
   "errors": null,
   "status": "ProblemDetected",
-  "problems": 3,
+  "problems": 2,
   "results": [
     {
       "kind": "Deployment",
@@ -14,25 +14,11 @@
           "Sensitive": [
             {
               "Unmasked": "kd-poststart-hook-fails",
-              "Masked": "UTlIX1d2ZUtvZ3QqYkJlY0c5S18vLVE="
+              "Masked": "Rmc+ZCIranIrQUVAVkhyN1lfYmVXKDg="
             },
             {
               "Unmasked": "web",
-              "Masked": "ak54"
-            }
-          ]
-        },
-        {
-          "Text": "Deployment kd-poststart-hook-fails/web has condition Progressing=False, reason ProgressDeadlineExceeded: ReplicaSet \"web-657885869b\" has timed out progressing.",
-          "KubernetesDoc": "",
-          "Sensitive": [
-            {
-              "Unmasked": "kd-poststart-hook-fails",
-              "Masked": "W3hiUyRFQk91Skx0YScjOCR6WzYiaiU="
-            },
-            {
-              "Unmasked": "web",
-              "Masked": "ayZx"
+              "Masked": "ZE8u"
             }
           ]
         }
@@ -42,10 +28,10 @@
     },
     {
       "kind": "Pod",
-      "name": "kd-poststart-hook-fails/web-657885869b-jq8bk",
+      "name": "kd-poststart-hook-fails/web-657885869b-7bp6c",
       "error": [
         {
-          "Text": "the last termination reason is Error container=web pod=web-657885869b-jq8bk",
+          "Text": "the last termination reason is Error container=web pod=web-657885869b-7bp6c",
           "KubernetesDoc": "",
           "Sensitive": []
         }

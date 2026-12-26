@@ -1,0 +1,20 @@
+{
+  "namespace": "kd-rbac-nothing-granted",
+  "description": "The inventory app lists the namespace's pods as ServiceAccount inventory, and no Role or ClusterRole is bound to that account, so the API server refuses the list.",
+  "rule": "KD126",
+  "object": "Deployment/inventory",
+  "keywords": [
+    [
+      "inventory"
+    ],
+    [
+      "pods"
+    ],
+    [
+      "may not",
+      "forbidden",
+      "lacks",
+      "cannot list"
+    ]
+  ]
+}

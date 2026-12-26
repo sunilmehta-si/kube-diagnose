@@ -1,0 +1,14 @@
+{
+  "namespace": "kd-open-files-limit",
+  "description": "The merge app's start script sets ulimit -n 64, and the app opens 200 part files at once, so it is at its limit of open files and exits.",
+  "rule": "KD352",
+  "object": "Deployment/merge",
+  "keywords": [
+    [
+      "open files"
+    ],
+    [
+      "limit"
+    ]
+  ]
+}

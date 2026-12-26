@@ -4,55 +4,55 @@
   "namespaces": [
     "kd-mongo-transaction-on-standalone"
   ],
-  "collectedAt": "2026-12-24 09:11 UTC",
+  "collectedAt": "2026-12-25 15:25 UTC",
   "findings": [
     {
       "rule": "KD443",
       "title": "App needs a MongoDB replica set and reaches a standalone server",
-      "severity": "warning",
+      "severity": "critical",
       "object": {
         "kind": "Deployment",
         "namespace": "kd-mongo-transaction-on-standalone",
         "name": "api"
       },
-      "cause": "container api exits because the app uses a transaction, which MongoDB allows only on a replica set or through mongos, and the server it reaches runs standalone; the MongoDB pod mongo-f886d8978-szqfk runs mongod without --replSet; its log says: \"MongoServerError: This MongoDB deployment does not support retryable writes. Please add retryWrites=false to your connection string.\"; Deployment api has 1 of 1 replicas ready",
+      "cause": "container api exits because the app uses a transaction, which MongoDB allows only on a replica set or through mongos, and the server it reaches runs standalone; the MongoDB pod mongo-f886d8978-5gt7v runs mongod without --replSet; its log says: \"MongoServerError: This MongoDB deployment does not support retryable writes. Please add retryWrites=false to your connection string.\"; Deployment api has 0 of 1 replicas ready",
       "evidence": [
         {
           "object": {
             "kind": "Pod",
             "namespace": "kd-mongo-transaction-on-standalone",
-            "name": "api-7fb859545d-g255m"
+            "name": "api-7fb859545d-njzps"
           },
-          "what": "container api exited with code 1 (Error), restarted 7 times",
-          "command": "kubectl get pod api-7fb859545d-g255m -n kd-mongo-transaction-on-standalone -o jsonpath='{.status.containerStatuses[?(@.name==\"api\")].lastState.terminated}'"
+          "what": "container api exited with code 1 (Error), restarted 8 times",
+          "command": "kubectl get pod api-7fb859545d-njzps -n kd-mongo-transaction-on-standalone -o jsonpath='{.status.containerStatuses[?(@.name==\"api\")].lastState.terminated}'"
         },
         {
           "object": {
             "kind": "Pod",
             "namespace": "kd-mongo-transaction-on-standalone",
-            "name": "api-7fb859545d-g255m"
+            "name": "api-7fb859545d-njzps"
           },
           "what": "last lines of container api's log (run that exited)",
           "detail": "MongoServerError: This MongoDB deployment does not support retryable writes. Please add retryWrites=false to your connection string.",
-          "command": "kubectl logs api-7fb859545d-g255m -n kd-mongo-transaction-on-standalone -c api --tail=20 --previous"
+          "command": "kubectl logs api-7fb859545d-njzps -n kd-mongo-transaction-on-standalone -c api --tail=20 --previous"
         },
         {
           "object": {
             "kind": "Pod",
             "namespace": "kd-mongo-transaction-on-standalone",
-            "name": "mongo-f886d8978-szqfk"
+            "name": "mongo-f886d8978-5gt7v"
           },
           "what": "the MongoDB pod's command and args",
-          "command": "kubectl get pod mongo-f886d8978-szqfk -n kd-mongo-transaction-on-standalone -o jsonpath='{.spec.containers[*].args}'"
+          "command": "kubectl get pod mongo-f886d8978-5gt7v -n kd-mongo-transaction-on-standalone -o jsonpath='{.spec.containers[*].args}'"
         },
         {
           "object": {
             "kind": "Pod",
             "namespace": "kd-mongo-transaction-on-standalone",
-            "name": "api-7fb859545d-g255m"
+            "name": "api-7fb859545d-njzps"
           },
           "what": "container api's variables and where they come from",
-          "command": "kubectl get pod api-7fb859545d-g255m -n kd-mongo-transaction-on-standalone -o jsonpath='{.spec.containers[?(@.name==\"api\")].env}'"
+          "command": "kubectl get pod api-7fb859545d-njzps -n kd-mongo-transaction-on-standalone -o jsonpath='{.spec.containers[?(@.name==\"api\")].env}'"
         }
       ],
       "fix": "Run MongoDB as a replica set: start mongod with --replSet rs0, run rs.initiate() once (a single member is enough for transactions), and add replicaSet=rs0 to the app's connection string; an operator or Helm chart in replica-set mode does all three. The driver's advice, retryWrites=false, does not help: a transaction's writes are numbered either way.",
@@ -60,7 +60,7 @@
         {
           "kind": "Pod",
           "namespace": "kd-mongo-transaction-on-standalone",
-          "name": "api-7fb859545d-g255m"
+          "name": "api-7fb859545d-njzps"
         }
       ]
     }

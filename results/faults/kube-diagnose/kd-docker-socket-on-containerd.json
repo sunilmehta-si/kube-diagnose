@@ -4,7 +4,7 @@
   "namespaces": [
     "kd-docker-socket-on-containerd"
   ],
-  "collectedAt": "2026-12-24 09:04 UTC",
+  "collectedAt": "2026-12-25 15:08 UTC",
   "findings": [
     {
       "rule": "KD135",
@@ -21,20 +21,20 @@
           "object": {
             "kind": "Pod",
             "namespace": "kd-docker-socket-on-containerd",
-            "name": "image-builder-86979f57d7-t75m9"
+            "name": "image-builder-86979f57d7-dxprr"
           },
-          "what": "event FailedMount (11 times)",
+          "what": "event FailedMount (14 times)",
           "detail": "MountVolume.SetUp failed for volume \"docker\" : hostPath type check failed, /var/run/docker.sock is not a socket file, unable to determine its type: path \"/var/run/docker.sock\" does not exist",
-          "command": "kubectl get events -n kd-docker-socket-on-containerd --field-selector involvedObject.kind=Pod,involvedObject.name=image-builder-86979f57d7-t75m9"
+          "command": "kubectl get events -n kd-docker-socket-on-containerd --field-selector involvedObject.kind=Pod,involvedObject.name=image-builder-86979f57d7-dxprr"
         },
         {
           "object": {
             "kind": "Pod",
             "namespace": "kd-docker-socket-on-containerd",
-            "name": "image-builder-86979f57d7-t75m9"
+            "name": "image-builder-86979f57d7-dxprr"
           },
           "what": "volume docker",
-          "command": "kubectl get pod image-builder-86979f57d7-t75m9 -n kd-docker-socket-on-containerd -o jsonpath='{.spec.volumes[?(@.name==\"docker\")]}'"
+          "command": "kubectl get pod image-builder-86979f57d7-dxprr -n kd-docker-socket-on-containerd -o jsonpath='{.spec.volumes[?(@.name==\"docker\")]}'"
         },
         {
           "object": {
@@ -50,7 +50,7 @@
         {
           "kind": "Pod",
           "namespace": "kd-docker-socket-on-containerd",
-          "name": "image-builder-86979f57d7-t75m9"
+          "name": "image-builder-86979f57d7-dxprr"
         }
       ]
     }

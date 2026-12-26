@@ -91,7 +91,7 @@ func karpenterDeclined(ix *index, p kube.Pod, pr *problem) *problem {
 			return newProblem(p, "", "KD390", "Cluster autoscaler will not add a node for the pod", Critical,
 				fmt.Sprintf("%s, and Karpenter will not launch a node: every instance type that fits would take NodePool %s past its limits (spec.limits)", pr.cause, pool),
 				"karpenter|"+pool,
-				fmt.Sprintf("Raise NodePool %s's spec.limits (kubectl get nodepool %s -o jsonpath='{.spec.limits}' against its status.resources), or let the pod use another NodePool with room; or lower what the pod requests.", pool, pool),
+				fmt.Sprintf("Raise NodePool %s's spec.limits (kubectl get nodepool %s -o jsonpath='{.spec.limits}' against its status.resources), or let the pod use another NodePool with room; or lower what the pod requests.", pool, word(pool)),
 				append(pr.evidence, ev)...)
 		}
 		if m := reKarpenterNoFit.FindStringSubmatch(e.Message); m != nil {

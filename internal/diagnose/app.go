@@ -445,20 +445,41 @@ func namespaceKeyHolder(ix *index, ns, key string) string {
 // reBindDenied is a server refused the port it binds: Go's bind: permission denied, Node's listen EACCES, nginx's
 // bind() failed (13: Permission denied), uvicorn's and Python's error while attempting to bind, busybox httpd's.
 var reBindDenied = regexp.MustCompile(`listen tcp4? [^:\s]*:(\d+): bind: permission denied` +
-	`|listen EACCES: permission denied [^\s:]*:(\d+)` +
+	`|listen EACCES: permission denied \S*:(\d+)` +
 	`|bind\(\) to [^\s]*:(\d+) failed \(13: Permission denied\)` +
 	`|error while attempting to bind on address \('[^']*', (\d+)\): \[?(?:Errno 13\]? )?[Pp]ermission denied`)
+
+// reErrorField is a field of the error object Node.js prints below a stack.
+var reErrorField = regexp.MustCompile(`^\s*(code|syscall|port): '?(\w+)'?,?$`)
+
+// nodeListenDenied reads the port a Node.js server may not bind from the error object at the end of its output. The
+// sentence that says it comes first, and the stack below it is long enough to push it out of the log's tail.
+func nodeListenDenied(lines []string) (int, string) {
+	fields := map[string]string{}
+	for _, l := range lines {
+		if m := reErrorField.FindStringSubmatch(l); m != nil {
+			fields[m[1]] = m[2]
+		}
+	}
+	if fields["code"] != "EACCES" || fields["syscall"] != "listen" {
+		return 0, ""
+	}
+	port, _ := strconv.Atoi(fields["port"])
+	return port, fmt.Sprintf("code: 'EACCES', syscall: 'listen', port: %d", port)
+}
 
 // privilegedPort is KD405: a server that runs as a user other than root cannot bind a port below 1024, because the
 // pod's network namespace keeps net.ipv4.ip_unprivileged_port_start at 1024 (runtimes before containerd 2.0 and
 // Docker 20.10 leave it there, as does a pod that sets it). Adding NET_BIND_SERVICE does not help a user other than
 // root, which gets no capabilities from the container's set.
 func privilegedPort(p kube.Pod, cs kube.ContainerStatus, lines []string, ev []Evidence) *problem {
+	var port int
 	line, m := lastMatch(lines, reBindDenied)
-	if m == nil {
-		return nil
+	if m != nil {
+		port, _ = strconv.Atoi(m[1] + m[2] + m[3] + m[4])
+	} else {
+		port, line = nodeListenDenied(lines)
 	}
-	port, _ := strconv.Atoi(m[1] + m[2] + m[3] + m[4])
 	if port == 0 || port >= 1024 {
 		return nil
 	}

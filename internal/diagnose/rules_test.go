@@ -1110,6 +1110,10 @@ func TestUnschedulableVolumeNodeAffinity(t *testing.T) {
 	s.PVCs = []kube.PersistentVolumeClaim{pvc}
 	f := only(t, Diagnose(s))
 	expect(t, f, "KD154", "Pod shop/web", "2 nodes are outside the node or zone that volume pvc-7f3a (claim data) is pinned to", "1 node has too little free memory")
+	// Kubernetes 1.37's words for it.
+	s.Pods = []kube.Pod{unschedulablePod("0/1 nodes are available: 1 node(s) didn't match PersistentVolume's node affinity. preemption: 0/1 nodes are available: 1 Preemption is not helpful for scheduling.")}
+	s.Pods[0].Spec.Volumes = p.Spec.Volumes
+	expect(t, only(t, Diagnose(s)), "KD154", "Pod shop/web", "1 node is outside the node or zone that volume pvc-7f3a (claim data) is pinned to")
 }
 
 func TestMultiAttach(t *testing.T) {
@@ -3044,6 +3048,10 @@ func TestNetworkPolicyBlocksTheAPIServer(t *testing.T) {
 	// cluster IP there is 10.100.0.1 or 172.20.0.1.
 	s.Logs[0].Lines = []string{`Get "https://10.100.0.1:443/api?timeout=32s": dial tcp 10.100.0.1:443: i/o timeout`}
 	expect(t, only(t, Diagnose(s)), "KD267", "ReplicaSet shop/operator-rs", "API server (10.100.0.1)")
+
+	// Node.js's fetch, which names the host it tried.
+	s.Logs[0].Lines = []string{"TypeError: fetch failed", "  [cause]: ConnectTimeoutError: Connect Timeout Error (attempted address: kubernetes.default.svc:443, timeout: 10000ms)", "    code: 'UND_ERR_CONNECT_TIMEOUT'"}
+	expect(t, only(t, Diagnose(s)), "KD267", "ReplicaSet shop/operator-rs", "API server (kubernetes.default.svc)")
 
 	// A rule with an ipBlock on 6443 might allow it: no claim.
 	api := port(6443)
@@ -4986,6 +4994,9 @@ func TestAdmissionWebhookCannotBeReached(t *testing.T) {
 	// A webhook that answers and says no is a policy, not an outage: KD173.
 	s.Events[0].Message = `Error creating: admission webhook "pods.policy.example.com" denied the request: images must come from registry.example.com`
 	expect(t, only(t, Diagnose(s)), "KD173", "Deployment shop/web")
+	// The webhook's own words are what says what to change. An image with a digest pushed them out of the cause.
+	s.Events[0].Message = `Error creating: admission webhook "pods.policy.example.com" denied the request: image docker.io/library/busybox:1.37.0@sha256:` + strings.Repeat("a7", 32) + ` is not from registry.corp.example`
+	expect(t, only(t, Diagnose(s)), "KD173", "Deployment shop/web", "admission webhook pods.policy.example.com denies them: image docker.io/library/busybox:1.37.0@sha256:", "is not from registry.corp.example")
 }
 
 func TestValidatingAdmissionPolicyRejectsThePods(t *testing.T) {
@@ -6145,6 +6156,37 @@ func TestClaimsSelectorStopsProvisioning(t *testing.T) {
 	// The same words, and no selector: KD152 reports the event as it is.
 	s.PVCs[0].Spec.Selector = nil
 	expect(t, only(t, Diagnose(s)), "KD152", "PersistentVolumeClaim shop/data")
+}
+
+func TestVolumeIsNotProvisioned(t *testing.T) {
+	const waiting = "Waiting for a volume to be created either by the external provisioner 'ebs.csi.example.com' or manually by the system administrator. If volume creation is delayed, please verify that the provisioner is running and correctly registered."
+	s := snap()
+	var sc kube.StorageClass
+	sc.Metadata = kube.ObjectMeta{Name: "gp3"}
+	sc.Provisioner, sc.VolumeBindingMode = "ebs.csi.example.com", "Immediate"
+	s.StorageClasses = []kube.StorageClass{sc}
+	class := "gp3"
+	var pvc kube.PersistentVolumeClaim
+	pvc.Metadata = kube.ObjectMeta{Name: "data", Namespace: "shop"}
+	pvc.Spec.StorageClassName = &class
+	pvc.Status.Phase = "Pending"
+	s.PVCs = []kube.PersistentVolumeClaim{pvc}
+	s.Events = []kube.Event{event("PersistentVolumeClaim", "data", "ExternalProvisioning", waiting, time.Second)}
+	f := only(t, Diagnose(s))
+	expect(t, f, "KD152", "PersistentVolumeClaim shop/data", "waits for provisioner ebs.csi.example.com, StorageClass gp3's, to create a volume, and none has been created")
+	if !strings.Contains(f.Fix, "Check that ebs.csi.example.com runs in the cluster") {
+		t.Errorf("fix %q", f.Fix)
+	}
+
+	// The provisioner's error says more than the controller's reminder that it waits, which is written again and again
+	// and so is the newer of the two.
+	s.StorageClasses[0].Provisioner = "rancher.io/local-path"
+	s.Events = append(s.Events, event("PersistentVolumeClaim", "data", "ProvisioningFailed", `failed to provision volume with StorageClass "gp3": configuration error, no node was specified`, time.Minute))
+	f = only(t, Diagnose(s))
+	expect(t, f, "KD152", "PersistentVolumeClaim shop/data", "no node was specified", "StorageClass gp3 binds at once (volumeBindingMode Immediate), before a pod says which node")
+	if !strings.Contains(f.Fix, "volumeBindingMode: WaitForFirstConsumer") {
+		t.Errorf("fix %q", f.Fix)
+	}
 }
 
 func TestSpreadConstraintWithMoreMinDomainsThanTheNodesForm(t *testing.T) {

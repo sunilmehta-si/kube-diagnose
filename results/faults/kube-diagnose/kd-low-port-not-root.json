@@ -1,0 +1,65 @@
+{
+  "context": "kind-kd-faults",
+  "serverVersion": "v1.37.0",
+  "namespaces": [
+    "kd-low-port-not-root"
+  ],
+  "collectedAt": "2026-12-25 15:23 UTC",
+  "findings": [
+    {
+      "rule": "KD405",
+      "title": "Server running as a user other than root cannot bind a port below 1024",
+      "severity": "critical",
+      "object": {
+        "kind": "Deployment",
+        "namespace": "kd-low-port-not-root",
+        "name": "web"
+      },
+      "cause": "container web exits because its server, running as user 1000, may not bind port 80: the pod sets net.ipv4.ip_unprivileged_port_start to 1024, so ports below that are for root; its log says: \"code: 'EACCES', syscall: 'listen', port: 80\"; Deployment web has 0 of 1 replicas ready",
+      "evidence": [
+        {
+          "object": {
+            "kind": "Pod",
+            "namespace": "kd-low-port-not-root",
+            "name": "web-55658f7966-qq45w"
+          },
+          "what": "container web exited with code 1 (Error), restarted 9 times",
+          "command": "kubectl get pod web-55658f7966-qq45w -n kd-low-port-not-root -o jsonpath='{.status.containerStatuses[?(@.name==\"web\")].lastState.terminated}'"
+        },
+        {
+          "object": {
+            "kind": "Pod",
+            "namespace": "kd-low-port-not-root",
+            "name": "web-55658f7966-qq45w"
+          },
+          "what": "last lines of container web's log (run that exited)",
+          "detail": "  errno: -13,\n  syscall: 'listen',\n  address: '0.0.0.0',\n  port: 80\n}\nNode.js v24.22.3",
+          "command": "kubectl logs web-55658f7966-qq45w -n kd-low-port-not-root -c web --tail=20 --previous"
+        },
+        {
+          "object": {
+            "kind": "Pod",
+            "namespace": "kd-low-port-not-root",
+            "name": "web-55658f7966-qq45w"
+          },
+          "what": "the user the container runs as and the pod's sysctls",
+          "command": "kubectl get pod web-55658f7966-qq45w -n kd-low-port-not-root -o jsonpath='{.spec.securityContext}{\"\\n\"}{.spec.containers[*].securityContext}'"
+        }
+      ],
+      "fix": "Have the server listen on a port of 1024 or above (8080) and keep 80 as the Service's port, with targetPort the new one; or set net.ipv4.ip_unprivileged_port_start to 0 in the pod's securityContext.sysctls (a safe sysctl, allowed by default).",
+      "affects": [
+        {
+          "kind": "Pod",
+          "namespace": "kd-low-port-not-root",
+          "name": "web-55658f7966-qq45w"
+        }
+      ]
+    }
+  ],
+  "checked": {
+    "pods": 1,
+    "services": 0,
+    "persistentVolumeClaims": 0,
+    "nodes": 1
+  }
+}
