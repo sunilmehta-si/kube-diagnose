@@ -1,0 +1,65 @@
+{
+  "context": "kind-kd-faults",
+  "serverVersion": "v1.37.0",
+  "namespaces": [
+    "kd-python-older-than-code"
+  ],
+  "collectedAt": "2027-01-01 07:46 UTC",
+  "findings": [
+    {
+      "rule": "KD465",
+      "title": "Image's Python is older than the app's code",
+      "severity": "critical",
+      "object": {
+        "kind": "Deployment",
+        "namespace": "kd-python-older-than-code",
+        "name": "api"
+      },
+      "cause": "container api exits because the app uses enum.StrEnum, which Python 3.11 added, and the image runs Python 3.10; the image is docker.io/library/python:3.10.22-slim-bookworm@sha256:5be5aaecb962a41567bc8041f1e9e3432cb085b037fe057f9a562630b2e4b370; its log says: \"ImportError: cannot import name 'StrEnum' from 'enum' (/usr/local/lib/python3.10/enum.py)\"; Deployment api has 0 of 1 replicas ready",
+      "evidence": [
+        {
+          "object": {
+            "kind": "Pod",
+            "namespace": "kd-python-older-than-code",
+            "name": "api-5f7fb8b5f7-pltnv"
+          },
+          "what": "container api exited with code 1 (Error), restarted 10 times",
+          "command": "kubectl get pod api-5f7fb8b5f7-pltnv -n kd-python-older-than-code -o jsonpath='{.status.containerStatuses[?(@.name==\"api\")].lastState.terminated}'"
+        },
+        {
+          "object": {
+            "kind": "Pod",
+            "namespace": "kd-python-older-than-code",
+            "name": "api-5f7fb8b5f7-pltnv"
+          },
+          "what": "last lines of container api's log (run that exited)",
+          "detail": "Traceback (most recent call last):\n  File \"/app/main.py\", line 1, in \u003cmodule\u003e\n    from enum import StrEnum\nImportError: cannot import name 'StrEnum' from 'enum' (/usr/local/lib/python3.10/enum.py)",
+          "command": "kubectl logs api-5f7fb8b5f7-pltnv -n kd-python-older-than-code -c api --tail=20 --previous"
+        },
+        {
+          "object": {
+            "kind": "Pod",
+            "namespace": "kd-python-older-than-code",
+            "name": "api-5f7fb8b5f7-pltnv"
+          },
+          "what": "container api's variables and where they come from",
+          "command": "kubectl get pod api-5f7fb8b5f7-pltnv -n kd-python-older-than-code -o jsonpath='{.spec.containers[?(@.name==\"api\")].env}'"
+        }
+      ],
+      "fix": "Run the app on Python 3.11 or newer (pin it in the image's tag: python:3.11-slim), or keep the code and its dependencies to what the image's Python has (typing_extensions and tomli backport most of it).",
+      "affects": [
+        {
+          "kind": "Pod",
+          "namespace": "kd-python-older-than-code",
+          "name": "api-5f7fb8b5f7-pltnv"
+        }
+      ]
+    }
+  ],
+  "checked": {
+    "pods": 1,
+    "services": 0,
+    "persistentVolumeClaims": 0,
+    "nodes": 1
+  }
+}

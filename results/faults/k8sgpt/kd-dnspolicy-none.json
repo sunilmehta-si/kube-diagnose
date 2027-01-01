@@ -14,11 +14,11 @@
           "Sensitive": [
             {
               "Unmasked": "kd-dnspolicy-none",
-              "Masked": "Zi9RUm9TIngzeHgjUkR9K3Y="
+              "Masked": "fDlbYThhIWN2VVZ6diYkd2I="
             },
             {
               "Unmasked": "api",
-              "Masked": "ZFk4"
+              "Masked": "VGRf"
             }
           ]
         }
@@ -28,10 +28,10 @@
     },
     {
       "kind": "Pod",
-      "name": "kd-dnspolicy-none/api-5c4f64b4b7-7mcjh",
+      "name": "kd-dnspolicy-none/api-5c4f64b4b7-ffzdd",
       "error": [
         {
-          "Text": "the termination reason is Error exitCode=1 container=api pod=api-5c4f64b4b7-7mcjh",
+          "Text": "the termination reason is Error exitCode=1 container=api pod=api-5c4f64b4b7-ffzdd",
           "KubernetesDoc": "",
           "Sensitive": []
         }

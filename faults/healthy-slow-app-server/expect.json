@@ -1,0 +1,7 @@
+{
+  "namespace": "kd-healthy-slow-app-server",
+  "description": "Control: a gunicorn app that takes twenty seconds to load, within the server's timeout and the startup probe's, and then answers every probe.",
+  "rule": "",
+  "object": "",
+  "keywords": []
+}

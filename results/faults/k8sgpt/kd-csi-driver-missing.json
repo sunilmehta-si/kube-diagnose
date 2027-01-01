@@ -14,11 +14,11 @@
           "Sensitive": [
             {
               "Unmasked": "kd-csi-driver-missing",
-              "Masked": "dmNAWDBDcltzejRQZV87bzEySHhx"
+              "Masked": "cWUpSkwtPkswTDQyV2UyKjAwRm9h"
             },
             {
               "Unmasked": "db",
-              "Masked": "eyw="
+              "Masked": "XSE="
             }
           ]
         },
@@ -28,11 +28,11 @@
           "Sensitive": [
             {
               "Unmasked": "kd-csi-driver-missing",
-              "Masked": "RUduam15IXsqJjFCLF9WS1UnXkBx"
+              "Masked": "Vkd0OCkka2pPZHlMZGE6Z19tMFFz"
             },
             {
               "Unmasked": "db",
-              "Masked": "X0k="
+              "Masked": "MGE="
             }
           ]
         }
@@ -42,7 +42,7 @@
     },
     {
       "kind": "Pod",
-      "name": "kd-csi-driver-missing/db-56f8666648-t45qx",
+      "name": "kd-csi-driver-missing/db-56f8666648-z4g52",
       "error": [
         {
           "Text": "MountVolume.MountDevice failed for volume \"kd-csi-driver-missing\" : kubernetes.io/csi: attacher.MountDevice failed to create newCsiDriverClient: driver name csi.kd-faults.example.com not found in the list of registered CSI drivers",

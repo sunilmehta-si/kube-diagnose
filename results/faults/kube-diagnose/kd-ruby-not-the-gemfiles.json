@@ -1,0 +1,65 @@
+{
+  "context": "kind-kd-faults",
+  "serverVersion": "v1.37.0",
+  "namespaces": [
+    "kd-ruby-not-the-gemfiles"
+  ],
+  "collectedAt": "2027-01-01 07:48 UTC",
+  "findings": [
+    {
+      "rule": "KD467",
+      "title": "Image's Ruby is not the Gemfile's",
+      "severity": "critical",
+      "object": {
+        "kind": "Deployment",
+        "namespace": "kd-ruby-not-the-gemfiles",
+        "name": "web"
+      },
+      "cause": "container web exits because Bundler refuses to run: the app's Gemfile asks for Ruby 3.3.6 and the image runs Ruby 3.4.13; the image is docker.io/library/ruby:3.4.13-alpine@sha256:9dcabcff41be1383e226da7504827406e535d3b694763881608240759dc68cdc; its log says: \"/usr/local/lib/ruby/3.4.0/bundler/definition.rb:451:in 'Bundler::Definition#validate_ruby!': Your Ruby version is 3.4.13, but your Gemfile specified 3.3.6 (Bundler::RubyVersionMismatch)\"; Deployment web has 0 of 1 replicas ready",
+      "evidence": [
+        {
+          "object": {
+            "kind": "Pod",
+            "namespace": "kd-ruby-not-the-gemfiles",
+            "name": "web-7748876c9b-xfw26"
+          },
+          "what": "container web exited with code 1 (Error), restarted 11 times",
+          "command": "kubectl get pod web-7748876c9b-xfw26 -n kd-ruby-not-the-gemfiles -o jsonpath='{.status.containerStatuses[?(@.name==\"web\")].lastState.terminated}'"
+        },
+        {
+          "object": {
+            "kind": "Pod",
+            "namespace": "kd-ruby-not-the-gemfiles",
+            "name": "web-7748876c9b-xfw26"
+          },
+          "what": "last lines of container web's log (run that exited)",
+          "detail": "\tfrom /usr/local/lib/ruby/3.4.0/bundler/setup.rb:32:in '\u003ctop (required)\u003e'\n\tfrom \u003cinternal:/usr/local/lib/ruby/3.4.0/rubygems/core_ext/kernel_require.rb\u003e:136:in 'Kernel#require'\n\tfrom \u003cinternal:/usr/local/lib/ruby/3.4.0/rubygems/core_ext/kernel_require.rb\u003e:136:in 'Kernel#require'\n\tfrom /usr/local/lib/ruby/3.4.0/rubygems.rb:1417:in '\u003ctop (required)\u003e'\n\tfrom \u003cinternal:gem_prelude\u003e:2:in 'Kernel#require'\n\tfrom \u003cinternal:gem_prelude\u003e:2:in '\u003cinternal:gem_prelude\u003e'",
+          "command": "kubectl logs web-7748876c9b-xfw26 -n kd-ruby-not-the-gemfiles -c web --tail=20 --previous"
+        },
+        {
+          "object": {
+            "kind": "Pod",
+            "namespace": "kd-ruby-not-the-gemfiles",
+            "name": "web-7748876c9b-xfw26"
+          },
+          "what": "container web's variables and where they come from",
+          "command": "kubectl get pod web-7748876c9b-xfw26 -n kd-ruby-not-the-gemfiles -o jsonpath='{.spec.containers[?(@.name==\"web\")].env}'"
+        }
+      ],
+      "fix": "Build the image FROM the Ruby the Gemfile names (ruby:3.3.6), or change the Gemfile's ruby line (and .ruby-version) to the image's Ruby and bundle again.",
+      "affects": [
+        {
+          "kind": "Pod",
+          "namespace": "kd-ruby-not-the-gemfiles",
+          "name": "web-7748876c9b-xfw26"
+        }
+      ]
+    }
+  ],
+  "checked": {
+    "pods": 1,
+    "services": 0,
+    "persistentVolumeClaims": 0,
+    "nodes": 1
+  }
+}

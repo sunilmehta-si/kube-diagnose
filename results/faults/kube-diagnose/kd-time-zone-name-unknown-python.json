@@ -4,7 +4,7 @@
   "namespaces": [
     "kd-time-zone-name-unknown-python"
   ],
-  "collectedAt": "2026-12-25 15:44 UTC",
+  "collectedAt": "2027-01-01 07:53 UTC",
   "findings": [
     {
       "rule": "KD460",
@@ -21,29 +21,29 @@
           "object": {
             "kind": "Pod",
             "namespace": "kd-time-zone-name-unknown-python",
-            "name": "billing-866bc666f9-n95tp"
+            "name": "billing-866bc666f9-pt9gn"
           },
-          "what": "container billing exited with code 1 (Error), restarted 13 times",
-          "command": "kubectl get pod billing-866bc666f9-n95tp -n kd-time-zone-name-unknown-python -o jsonpath='{.status.containerStatuses[?(@.name==\"billing\")].state.terminated}'"
+          "what": "container billing exited with code 1 (Error), restarted 12 times",
+          "command": "kubectl get pod billing-866bc666f9-pt9gn -n kd-time-zone-name-unknown-python -o jsonpath='{.status.containerStatuses[?(@.name==\"billing\")].lastState.terminated}'"
         },
         {
           "object": {
             "kind": "Pod",
             "namespace": "kd-time-zone-name-unknown-python",
-            "name": "billing-866bc666f9-n95tp"
+            "name": "billing-866bc666f9-pt9gn"
           },
-          "what": "last lines of container billing's log (current run)",
+          "what": "last lines of container billing's log (run that exited)",
           "detail": "  File \"\u003cstring\u003e\", line 2, in \u003cmodule\u003e\n    print(\"day opens\", datetime.datetime.now(zoneinfo.ZoneInfo(\"Asia/Bombay\")).date(), flush=True)\n                                             ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^\n  File \"/usr/local/lib/python3.14/zoneinfo/_common.py\", line 29, in load_tzdata\n    raise ZoneInfoNotFoundError(f\"No time zone found with key {key}\")\nzoneinfo._common.ZoneInfoNotFoundError: 'No time zone found with key Asia/Bombay'",
-          "command": "kubectl logs billing-866bc666f9-n95tp -n kd-time-zone-name-unknown-python -c billing --tail=20"
+          "command": "kubectl logs billing-866bc666f9-pt9gn -n kd-time-zone-name-unknown-python -c billing --tail=20 --previous"
         },
         {
           "object": {
             "kind": "Pod",
             "namespace": "kd-time-zone-name-unknown-python",
-            "name": "billing-866bc666f9-n95tp"
+            "name": "billing-866bc666f9-pt9gn"
           },
           "what": "container billing's variables and where they come from",
-          "command": "kubectl get pod billing-866bc666f9-n95tp -n kd-time-zone-name-unknown-python -o jsonpath='{.spec.containers[?(@.name==\"billing\")].env}'"
+          "command": "kubectl get pod billing-866bc666f9-pt9gn -n kd-time-zone-name-unknown-python -o jsonpath='{.spec.containers[?(@.name==\"billing\")].env}'"
         }
       ],
       "fix": "Use the zone's name as the database spells it, Region/City (timedatectl list-timezones, or the tz database's list).",
@@ -51,7 +51,7 @@
         {
           "kind": "Pod",
           "namespace": "kd-time-zone-name-unknown-python",
-          "name": "billing-866bc666f9-n95tp"
+          "name": "billing-866bc666f9-pt9gn"
         }
       ]
     }

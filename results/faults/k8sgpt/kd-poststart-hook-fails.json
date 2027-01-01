@@ -14,11 +14,11 @@
           "Sensitive": [
             {
               "Unmasked": "kd-poststart-hook-fails",
-              "Masked": "Rmc+ZCIranIrQUVAVkhyN1lfYmVXKDg="
+              "Masked": "N3VTakZqPnhxU211VS94cTQ+dzNrTVU="
             },
             {
               "Unmasked": "web",
-              "Masked": "ZE8u"
+              "Masked": "RDNC"
             }
           ]
         }
@@ -28,10 +28,10 @@
     },
     {
       "kind": "Pod",
-      "name": "kd-poststart-hook-fails/web-657885869b-7bp6c",
+      "name": "kd-poststart-hook-fails/web-657885869b-tmrb8",
       "error": [
         {
-          "Text": "the last termination reason is Error container=web pod=web-657885869b-7bp6c",
+          "Text": "the last termination reason is Error container=web pod=web-657885869b-tmrb8",
           "KubernetesDoc": "",
           "Sensitive": []
         }

@@ -1,0 +1,65 @@
+{
+  "context": "kind-kd-faults",
+  "serverVersion": "v1.37.0",
+  "namespaces": [
+    "kd-migration-left-dirty"
+  ],
+  "collectedAt": "2027-01-01 07:35 UTC",
+  "findings": [
+    {
+      "rule": "KD447",
+      "title": "Migration is blocked by what an earlier run left",
+      "severity": "critical",
+      "object": {
+        "kind": "Deployment",
+        "namespace": "kd-migration-left-dirty",
+        "name": "api"
+      },
+      "cause": "container migrate cannot migrate because golang-migrate marked the database dirty at version 2: that migration failed partway, and the tool runs nothing until someone says how far it got; it is an init container, so the pod's app containers do not start until it succeeds; its log says: \"error: Dirty database version 2. Fix and force version.\"; Deployment api has 0 of 1 replicas ready",
+      "evidence": [
+        {
+          "object": {
+            "kind": "Pod",
+            "namespace": "kd-migration-left-dirty",
+            "name": "api-85dcd7464b-6c62g"
+          },
+          "what": "container migrate exited with code 1 (Error), restarted 8 times",
+          "command": "kubectl get pod api-85dcd7464b-6c62g -n kd-migration-left-dirty -o jsonpath='{.status.initContainerStatuses[?(@.name==\"migrate\")].lastState.terminated}'"
+        },
+        {
+          "object": {
+            "kind": "Pod",
+            "namespace": "kd-migration-left-dirty",
+            "name": "api-85dcd7464b-6c62g"
+          },
+          "what": "last lines of container migrate's log (run that exited)",
+          "detail": "error: Dirty database version 2. Fix and force version.",
+          "command": "kubectl logs api-85dcd7464b-6c62g -n kd-migration-left-dirty -c migrate --tail=20 --previous"
+        },
+        {
+          "object": {
+            "kind": "Pod",
+            "namespace": "kd-migration-left-dirty",
+            "name": "api-85dcd7464b-6c62g"
+          },
+          "what": "container migrate's variables and where they come from",
+          "command": "kubectl get pod api-85dcd7464b-6c62g -n kd-migration-left-dirty -o jsonpath='{.spec.containers[?(@.name==\"migrate\")].env}'"
+        }
+      ],
+      "fix": "Read why version 2 failed (the earlier run's log), undo or finish its changes by hand, then set the version (migrate force 2 if they are applied, or the version before it if they are undone) and run again.",
+      "affects": [
+        {
+          "kind": "Pod",
+          "namespace": "kd-migration-left-dirty",
+          "name": "api-85dcd7464b-6c62g"
+        }
+      ]
+    }
+  ],
+  "checked": {
+    "pods": 2,
+    "services": 1,
+    "persistentVolumeClaims": 0,
+    "nodes": 1
+  }
+}

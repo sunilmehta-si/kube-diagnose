@@ -2,7 +2,7 @@
   "provider": "",
   "errors": null,
   "status": "ProblemDetected",
-  "problems": 2,
+  "problems": 3,
   "results": [
     {
       "kind": "Deployment",
@@ -14,11 +14,11 @@
           "Sensitive": [
             {
               "Unmasked": "kd-inotify-instances-used-up",
-              "Masked": "SjFfemVMcCZzckUlOjVzKyQmRXl1bHZ8WTUlMw=="
+              "Masked": "WjVsOGEmOjBoV3tWUi5zcVshWHFSLklmLC1oMA=="
             },
             {
               "Unmasked": "site",
-              "Masked": "dkA6Pg=="
+              "Masked": "O0ZfSQ=="
             }
           ]
         }
@@ -27,11 +27,24 @@
       "parentObject": ""
     },
     {
-      "kind": "Pod",
-      "name": "kd-inotify-instances-used-up/site-78c7877dbd-c9c47",
+      "kind": "Service",
+      "name": "kd-inotify-instances-used-up/collector",
       "error": [
         {
-          "Text": "the last termination reason is Error container=site pod=site-78c7877dbd-c9c47",
+          "Text": "Service kd-inotify-instances-used-up/collector has event Cluster IP [IPv4]: 10.96.167.109 is not allocated; repairing",
+          "KubernetesDoc": "",
+          "Sensitive": null
+        }
+      ],
+      "details": "",
+      "parentObject": ""
+    },
+    {
+      "kind": "Pod",
+      "name": "kd-inotify-instances-used-up/site-78c7877dbd-dvsqf",
+      "error": [
+        {
+          "Text": "the last termination reason is Error container=site pod=site-78c7877dbd-dvsqf",
           "KubernetesDoc": "",
           "Sensitive": []
         }

@@ -4,7 +4,7 @@
   "namespaces": [
     "kd-kueue-localqueue-missing"
   ],
-  "collectedAt": "2026-12-25 15:22 UTC",
+  "collectedAt": "2027-01-01 07:33 UTC",
   "findings": [
     {
       "rule": "KD187",

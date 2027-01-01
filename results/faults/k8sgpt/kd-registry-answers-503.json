@@ -1,0 +1,57 @@
+{
+  "provider": "",
+  "errors": null,
+  "status": "ProblemDetected",
+  "problems": 3,
+  "results": [
+    {
+      "kind": "Deployment",
+      "name": "kd-registry-answers-503/web",
+      "error": [
+        {
+          "Text": "Deployment kd-registry-answers-503/web has 1 replicas but 0 are available with status running",
+          "KubernetesDoc": "",
+          "Sensitive": [
+            {
+              "Unmasked": "kd-registry-answers-503",
+              "Masked": "Y05hPVBPZ19Ta3RabCZtTC82Uz5YMGg="
+            },
+            {
+              "Unmasked": "web",
+              "Masked": "bHVj"
+            }
+          ]
+        },
+        {
+          "Text": "Deployment kd-registry-answers-503/web has condition Progressing=False, reason ProgressDeadlineExceeded: ReplicaSet \"web-67d58554d8\" has timed out progressing.",
+          "KubernetesDoc": "",
+          "Sensitive": [
+            {
+              "Unmasked": "kd-registry-answers-503",
+              "Masked": "ISlRUkssOGRHQVEnUENSITFVKS4/djc="
+            },
+            {
+              "Unmasked": "web",
+              "Masked": "Iywt"
+            }
+          ]
+        }
+      ],
+      "details": "",
+      "parentObject": ""
+    },
+    {
+      "kind": "Pod",
+      "name": "kd-registry-answers-503/web-67d58554d8-ccs5h",
+      "error": [
+        {
+          "Text": "Back-off pulling image \"localhost:30503/kube-diagnose-missing/web:1.4.0\": ErrImagePull: failed to pull and unpack image \"localhost:30503/kube-diagnose-missing/web:1.4.0\": failed to resolve reference \"localhost:30503/kube-diagnose-missing/web:1.4.0\": unexpected status from HEAD request to http://localhost:30503/v2/kube-diagnose-missing/web/manifests/1.4.0: 503 Service Unavailable",
+          "KubernetesDoc": "",
+          "Sensitive": []
+        }
+      ],
+      "details": "",
+      "parentObject": "Deployment/web"
+    }
+  ]
+}

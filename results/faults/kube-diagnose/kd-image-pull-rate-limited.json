@@ -1,0 +1,57 @@
+{
+  "context": "kind-kd-faults",
+  "serverVersion": "v1.37.0",
+  "namespaces": [
+    "kd-image-pull-rate-limited"
+  ],
+  "collectedAt": "2027-01-01 07:28 UTC",
+  "findings": [
+    {
+      "rule": "KD105",
+      "title": "Registry rate-limits the image pull",
+      "severity": "critical",
+      "object": {
+        "kind": "Deployment",
+        "namespace": "kd-image-pull-rate-limited",
+        "name": "web"
+      },
+      "cause": "the registry is rate-limiting pulls of image localhost:30429/kube-diagnose-missing/web:1.4.0 (it answered 429 Too Many Requests); Deployment web has 0 of 1 replicas ready",
+      "evidence": [
+        {
+          "object": {
+            "kind": "Pod",
+            "namespace": "kd-image-pull-rate-limited",
+            "name": "web-78fbb7765f-9mxdc"
+          },
+          "what": "container web is waiting: ImagePullBackOff",
+          "detail": "Back-off pulling image \"localhost:30429/kube-diagnose-missing/web:1.4.0\": ErrImagePull: failed to pull and unpack image \"localhost:30429/kube-diagnose-missing/web:1.4.0\": failed to resolve reference \"localhost:30429/kube-diagnose-missing/web:1.4.0\": unexpected status from HEAD request to http://localhost:30429/v2/kube-diagnose-missing/web/manifests/1.4.0: 429 Too Many Requests",
+          "command": "kubectl get pod web-78fbb7765f-9mxdc -n kd-image-pull-rate-limited -o jsonpath='{.status.containerStatuses[?(@.name==\"web\")].state.waiting}'"
+        },
+        {
+          "object": {
+            "kind": "Pod",
+            "namespace": "kd-image-pull-rate-limited",
+            "name": "web-78fbb7765f-9mxdc"
+          },
+          "what": "event Failed (4 times)",
+          "detail": "Failed to pull image \"localhost:30429/kube-diagnose-missing/web:1.4.0\": failed to pull and unpack image \"localhost:30429/kube-diagnose-missing/web:1.4.0\": failed to resolve reference \"localhost:30429/kube-diagnose-missing/web:1.4.0\": unexpected status from HEAD request to http://localhost:30429/v2/kube-diagnose-missing/web/manifests/1.4.0: 429 Too Many Requests",
+          "command": "kubectl get events -n kd-image-pull-rate-limited --field-selector involvedObject.kind=Pod,involvedObject.name=web-78fbb7765f-9mxdc"
+        }
+      ],
+      "fix": "Pull with credentials (an account raises the limit; list a docker-registry Secret in imagePullSecrets), or mirror the image to a registry you control.",
+      "affects": [
+        {
+          "kind": "Pod",
+          "namespace": "kd-image-pull-rate-limited",
+          "name": "web-78fbb7765f-9mxdc"
+        }
+      ]
+    }
+  ],
+  "checked": {
+    "pods": 2,
+    "services": 1,
+    "persistentVolumeClaims": 0,
+    "nodes": 1
+  }
+}

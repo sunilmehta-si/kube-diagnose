@@ -1,0 +1,74 @@
+{
+  "context": "kind-kd-faults",
+  "serverVersion": "v1.37.0",
+  "namespaces": [
+    "kd-database-still-starting"
+  ],
+  "collectedAt": "2027-01-01 07:19 UTC",
+  "findings": [
+    {
+      "rule": "KD442",
+      "title": "App gives up on a database that is still starting",
+      "severity": "warning",
+      "object": {
+        "kind": "Deployment",
+        "namespace": "kd-database-still-starting",
+        "name": "api"
+      },
+      "cause": "container api exits because PostgreSQL answered that it is starting up and the app gives up on that one refusal instead of trying again; the database pod db-bc4bbf7d4-ngbqb has not restarted, and it has no readiness probe, so Kubernetes calls it ready whether or not the server takes connections yet; its log says: \"psql: error: connection to server at \\\"db\\\" (10.96.52.4), port 5432 failed: FATAL:  the database system is starting up\"; Deployment api has 0 of 1 replicas ready",
+      "evidence": [
+        {
+          "object": {
+            "kind": "Pod",
+            "namespace": "kd-database-still-starting",
+            "name": "api-64f7cf8668-dfgmz"
+          },
+          "what": "container api exited with code 2 (Error), restarted 7 times",
+          "command": "kubectl get pod api-64f7cf8668-dfgmz -n kd-database-still-starting -o jsonpath='{.status.containerStatuses[?(@.name==\"api\")].state.terminated}'"
+        },
+        {
+          "object": {
+            "kind": "Pod",
+            "namespace": "kd-database-still-starting",
+            "name": "api-64f7cf8668-dfgmz"
+          },
+          "what": "last lines of container api's log (current run)",
+          "detail": "psql: error: connection to server at \"db\" (10.96.52.4), port 5432 failed: FATAL:  the database system is starting up",
+          "command": "kubectl logs api-64f7cf8668-dfgmz -n kd-database-still-starting -c api --tail=20"
+        },
+        {
+          "object": {
+            "kind": "Pod",
+            "namespace": "kd-database-still-starting",
+            "name": "db-bc4bbf7d4-ngbqb"
+          },
+          "what": "the database pod's restarts and readiness",
+          "command": "kubectl get pod db-bc4bbf7d4-ngbqb -n kd-database-still-starting -o jsonpath='{.status.containerStatuses}'"
+        },
+        {
+          "object": {
+            "kind": "Pod",
+            "namespace": "kd-database-still-starting",
+            "name": "api-64f7cf8668-dfgmz"
+          },
+          "what": "container api's variables and where they come from",
+          "command": "kubectl get pod api-64f7cf8668-dfgmz -n kd-database-still-starting -o jsonpath='{.spec.containers[?(@.name==\"api\")].env}'"
+        }
+      ],
+      "fix": "Have the app retry its first connection with backoff (most pools and ORMs have a setting for it), or hold it back with an init container that waits for the server (pg_isready -h \u003chost\u003e, redis-cli -h \u003chost\u003e ping until PONG); the database's readinessProbe does not delay other pods. Give the database pod a readinessProbe (pg_isready), so its state says when it can be used; its log says what it is still doing.",
+      "affects": [
+        {
+          "kind": "Pod",
+          "namespace": "kd-database-still-starting",
+          "name": "api-64f7cf8668-dfgmz"
+        }
+      ]
+    }
+  ],
+  "checked": {
+    "pods": 2,
+    "services": 1,
+    "persistentVolumeClaims": 0,
+    "nodes": 1
+  }
+}

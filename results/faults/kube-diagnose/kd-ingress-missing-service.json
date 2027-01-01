@@ -4,7 +4,7 @@
   "namespaces": [
     "kd-ingress-missing-service"
   ],
-  "collectedAt": "2026-12-25 15:16 UTC",
+  "collectedAt": "2027-01-01 07:29 UTC",
   "findings": [
     {
       "rule": "KD165",

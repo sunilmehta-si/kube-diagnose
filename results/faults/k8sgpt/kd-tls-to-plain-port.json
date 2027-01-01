@@ -5,6 +5,19 @@
   "problems": 2,
   "results": [
     {
+      "kind": "Pod",
+      "name": "kd-tls-to-plain-port/web-85bc99fcbb-26qwr",
+      "error": [
+        {
+          "Text": "the termination reason is Error exitCode=1 container=web pod=web-85bc99fcbb-26qwr",
+          "KubernetesDoc": "",
+          "Sensitive": []
+        }
+      ],
+      "details": "",
+      "parentObject": "Deployment/web"
+    },
+    {
       "kind": "Deployment",
       "name": "kd-tls-to-plain-port/web",
       "error": [
@@ -14,30 +27,17 @@
           "Sensitive": [
             {
               "Unmasked": "kd-tls-to-plain-port",
-              "Masked": "TjVmTjQxLDRjMCp2XUNESU56cUs="
+              "Masked": "XjU5eDEhM18wQSllMTxYbWJURkQ="
             },
             {
               "Unmasked": "web",
-              "Masked": "aid7"
+              "Masked": "K3Uw"
             }
           ]
         }
       ],
       "details": "",
       "parentObject": ""
-    },
-    {
-      "kind": "Pod",
-      "name": "kd-tls-to-plain-port/web-85bc99fcbb-ngvgp",
-      "error": [
-        {
-          "Text": "the termination reason is Error exitCode=1 container=web pod=web-85bc99fcbb-ngvgp",
-          "KubernetesDoc": "",
-          "Sensitive": []
-        }
-      ],
-      "details": "",
-      "parentObject": "Deployment/web"
     }
   ]
 }

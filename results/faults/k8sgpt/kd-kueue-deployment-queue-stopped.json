@@ -5,44 +5,8 @@
   "problems": 3,
   "results": [
     {
-      "kind": "Deployment",
-      "name": "kd-kueue-deployment-queue-stopped/web",
-      "error": [
-        {
-          "Text": "Deployment kd-kueue-deployment-queue-stopped/web has 1 replicas but 0 are available with status running",
-          "KubernetesDoc": "",
-          "Sensitive": [
-            {
-              "Unmasked": "kd-kueue-deployment-queue-stopped",
-              "Masked": "VTc8OSEiSjR4aTJjIl5uMz9AXmZ8dG5WfSlpcWh0NVU7"
-            },
-            {
-              "Unmasked": "web",
-              "Masked": "WlFs"
-            }
-          ]
-        },
-        {
-          "Text": "Deployment kd-kueue-deployment-queue-stopped/web has condition Progressing=False, reason ProgressDeadlineExceeded: ReplicaSet \"web-fcd6cf4c5\" has timed out progressing.",
-          "KubernetesDoc": "",
-          "Sensitive": [
-            {
-              "Unmasked": "kd-kueue-deployment-queue-stopped",
-              "Masked": "Uk56My5teEpNJEcjWkBxVWR0MjRQeUx9WiRETFYvMUBV"
-            },
-            {
-              "Unmasked": "web",
-              "Masked": "M0VP"
-            }
-          ]
-        }
-      ],
-      "details": "",
-      "parentObject": ""
-    },
-    {
       "kind": "Pod",
-      "name": "kd-kueue-deployment-queue-stopped/web-fcd6cf4c5-rk9gk",
+      "name": "kd-kueue-deployment-queue-stopped/web-fcd6cf4c5-f62k2",
       "error": [
         {
           "Text": "Scheduling is blocked due to non-empty scheduling gates",
@@ -52,6 +16,42 @@
       ],
       "details": "",
       "parentObject": "Deployment/web"
+    },
+    {
+      "kind": "Deployment",
+      "name": "kd-kueue-deployment-queue-stopped/web",
+      "error": [
+        {
+          "Text": "Deployment kd-kueue-deployment-queue-stopped/web has 1 replicas but 0 are available with status running",
+          "KubernetesDoc": "",
+          "Sensitive": [
+            {
+              "Unmasked": "kd-kueue-deployment-queue-stopped",
+              "Masked": "ODtdVHVYZnk+az1XNFU/dURGPCw1NzU9fHpFVE1bPlYt"
+            },
+            {
+              "Unmasked": "web",
+              "Masked": "PXEx"
+            }
+          ]
+        },
+        {
+          "Text": "Deployment kd-kueue-deployment-queue-stopped/web has condition Progressing=False, reason ProgressDeadlineExceeded: ReplicaSet \"web-fcd6cf4c5\" has timed out progressing.",
+          "KubernetesDoc": "",
+          "Sensitive": [
+            {
+              "Unmasked": "kd-kueue-deployment-queue-stopped",
+              "Masked": "PG4yaUBROi1aaTBNaXo5bi5eLC0jcmMyWHpCKUxIRG51"
+            },
+            {
+              "Unmasked": "web",
+              "Masked": "UCd0"
+            }
+          ]
+        }
+      ],
+      "details": "",
+      "parentObject": ""
     }
   ]
 }

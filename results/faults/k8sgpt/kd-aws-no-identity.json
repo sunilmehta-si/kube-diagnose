@@ -1,0 +1,43 @@
+{
+  "provider": "",
+  "errors": null,
+  "status": "ProblemDetected",
+  "problems": 2,
+  "results": [
+    {
+      "kind": "Deployment",
+      "name": "kd-aws-no-identity/export",
+      "error": [
+        {
+          "Text": "Deployment kd-aws-no-identity/export has 1 replicas but 0 are available with status running",
+          "KubernetesDoc": "",
+          "Sensitive": [
+            {
+              "Unmasked": "kd-aws-no-identity",
+              "Masked": "aDRiVDAuOm95QEp3azhdWV8/"
+            },
+            {
+              "Unmasked": "export",
+              "Masked": "alJCanYr"
+            }
+          ]
+        }
+      ],
+      "details": "",
+      "parentObject": ""
+    },
+    {
+      "kind": "Pod",
+      "name": "kd-aws-no-identity/export-67cffd58f8-l8nzg",
+      "error": [
+        {
+          "Text": "the last termination reason is Error container=export pod=export-67cffd58f8-l8nzg",
+          "KubernetesDoc": "",
+          "Sensitive": []
+        }
+      ],
+      "details": "",
+      "parentObject": "Deployment/export"
+    }
+  ]
+}

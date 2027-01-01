@@ -14,11 +14,11 @@
           "Sensitive": [
             {
               "Unmasked": "kd-redis-cluster-never-created",
-              "Masked": "RCYlJUYlVTd5NmEiWGs8ci9uSFdJR19GcCtMOzR0"
+              "Masked": "WkMkcFtRZ3Z3MnNULEBFJDYqUHdDRCRVJEF2TjA8"
             },
             {
               "Unmasked": "api",
-              "Masked": "TWF8"
+              "Masked": "ayIm"
             }
           ]
         }
@@ -28,10 +28,10 @@
     },
     {
       "kind": "Pod",
-      "name": "kd-redis-cluster-never-created/api-8bb8cd687-slgzz",
+      "name": "kd-redis-cluster-never-created/api-8bb8cd687-xxqbb",
       "error": [
         {
-          "Text": "the last termination reason is Error container=api pod=api-8bb8cd687-slgzz",
+          "Text": "the last termination reason is Error container=api pod=api-8bb8cd687-xxqbb",
           "KubernetesDoc": "",
           "Sensitive": []
         }

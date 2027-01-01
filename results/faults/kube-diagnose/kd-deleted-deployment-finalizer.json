@@ -4,7 +4,7 @@
   "namespaces": [
     "kd-deleted-deployment-finalizer"
   ],
-  "collectedAt": "2026-12-25 15:07 UTC",
+  "collectedAt": "2027-01-01 07:19 UTC",
   "findings": [
     {
       "rule": "KD198",
@@ -23,7 +23,7 @@
             "namespace": "kd-deleted-deployment-finalizer",
             "name": "web"
           },
-          "what": "Deployment web has a deletionTimestamp (2026-12-25T14:55:22Z) and finalizers backups.example.com/snapshot",
+          "what": "Deployment web has a deletionTimestamp (2027-01-01T07:07:39Z) and finalizers backups.example.com/snapshot",
           "command": "kubectl get deployment web -n kd-deleted-deployment-finalizer -o jsonpath='{.metadata.deletionTimestamp}{\" \"}{.metadata.finalizers}'"
         }
       ],

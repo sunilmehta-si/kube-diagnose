@@ -14,11 +14,11 @@
           "Sensitive": [
             {
               "Unmasked": "kd-pvc-access-mode",
-              "Masked": "bD57QmFHUjUmLSEoVW5FXmNo"
+              "Masked": "TXM5IilGKFJVentWVC94Tk12"
             },
             {
               "Unmasked": "web",
-              "Masked": "Plpa"
+              "Masked": "NDdd"
             }
           ]
         },
@@ -28,11 +28,11 @@
           "Sensitive": [
             {
               "Unmasked": "kd-pvc-access-mode",
-              "Masked": "V3xYYT04Z1Byc09Nb1p2a3s4"
+              "Masked": "JnlmcUJ4ayxZQ0BSIngnMyQh"
             },
             {
               "Unmasked": "web",
-              "Masked": "e3Bv"
+              "Masked": "JzUm"
             }
           ]
         }

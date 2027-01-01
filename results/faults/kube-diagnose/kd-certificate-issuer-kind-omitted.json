@@ -1,0 +1,65 @@
+{
+  "context": "kind-kd-faults",
+  "serverVersion": "v1.37.0",
+  "namespaces": [
+    "kd-certificate-issuer-kind-omitted"
+  ],
+  "collectedAt": "2027-01-01 07:16 UTC",
+  "findings": [
+    {
+      "rule": "KD420",
+      "title": "Secret is missing because its cert-manager Certificate is not issued",
+      "severity": "critical",
+      "object": {
+        "kind": "Deployment",
+        "namespace": "kd-certificate-issuer-kind-omitted",
+        "name": "web"
+      },
+      "cause": "a volume of the pod needs Secret web-tls, which does not exist in namespace kd-certificate-issuer-kind-omitted: cert-manager's Certificate web writes it once its issuer signs the certificate, and it is not ready (DoesNotExist): \"Issuing certificate as Secret does not exist\"; the issuer it names is the cause: Issuer kd-internal does not exist; there is a ClusterIssuer kd-internal, and a reference that does not say kind: ClusterIssuer is not to it; Deployment web has 0 of 1 replicas ready",
+      "evidence": [
+        {
+          "object": {
+            "kind": "Pod",
+            "namespace": "kd-certificate-issuer-kind-omitted",
+            "name": "web-8bb45dd8-tlrpt"
+          },
+          "what": "event FailedMount (12 times)",
+          "detail": "MountVolume.SetUp failed for volume \"tls\" : secret \"web-tls\" not found",
+          "command": "kubectl get events -n kd-certificate-issuer-kind-omitted --field-selector involvedObject.kind=Pod,involvedObject.name=web-8bb45dd8-tlrpt"
+        },
+        {
+          "object": {
+            "kind": "Secret",
+            "namespace": "kd-certificate-issuer-kind-omitted",
+            "name": "web-tls"
+          },
+          "what": "there is no Secret web-tls in namespace kd-certificate-issuer-kind-omitted",
+          "command": "kubectl get secret web-tls -n kd-certificate-issuer-kind-omitted"
+        },
+        {
+          "object": {
+            "kind": "Certificate",
+            "namespace": "kd-certificate-issuer-kind-omitted",
+            "name": "web"
+          },
+          "what": "Certificate web writes Secret web-tls, and it is not ready (DoesNotExist): \"Issuing certificate as Secret does not exist\"",
+          "command": "kubectl get certificate web -n kd-certificate-issuer-kind-omitted -o jsonpath='{.spec.issuerRef}{\"\\n\"}{range .status.conditions[*]}{.type}={.status} {.reason}: {.message}{\"\\n\"}{end}'"
+        }
+      ],
+      "fix": "Set kind: ClusterIssuer in Certificate web's issuerRef: without a kind it means an Issuer of the Certificate's own namespace.",
+      "affects": [
+        {
+          "kind": "Pod",
+          "namespace": "kd-certificate-issuer-kind-omitted",
+          "name": "web-8bb45dd8-tlrpt"
+        }
+      ]
+    }
+  ],
+  "checked": {
+    "pods": 1,
+    "services": 0,
+    "persistentVolumeClaims": 0,
+    "nodes": 1
+  }
+}

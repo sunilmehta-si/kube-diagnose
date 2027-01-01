@@ -60,7 +60,7 @@ func TestTheSuiteLoadsAndEveryScenarioIsWellFormed(t *testing.T) {
 	}
 	for _, k := range []string{"Deployment", "StatefulSet", "DaemonSet", "Job", "CronJob", "Service", "Ingress", "Gateway", "HTTPRoute", "NetworkPolicy",
 		"ConfigMap", "Secret", "Role", "RoleBinding", "ServiceAccount", "PersistentVolumeClaim", "PodDisruptionBudget", "ResourceQuota", "LimitRange",
-		"ScaledObject", "ServiceMonitor", "PrometheusRule", "LocalQueue", "ValidatingWebhookConfiguration"} {
+		"ScaledObject", "ServiceMonitor", "PrometheusRule", "LocalQueue", "ValidatingWebhookConfiguration", "Certificate", "ExternalSecret"} {
 		if !kinds[k] {
 			t.Errorf("no healthy control has a %s", k)
 		}
@@ -289,8 +289,8 @@ func TestReadmeNamesThePinnedVersions(t *testing.T) {
 	if node == nil || pin["KIND_VERSION"] == "" || pin["KUEUE_VERSION"] == "" || pin["KEDA_VERSION"] == "" || pin["PROMETHEUS_OPERATOR_VERSION"] == "" || pin["PROMETHEUS_VERSION"] == "" || pin["K8SGPT_VERSION"] == "" {
 		t.Fatalf("versions.env lacks a pin the README names: %v", pin)
 	}
-	want := fmt.Sprintf("Kubernetes %s on kind %s with Kueue %s, KEDA v%s and the Prometheus Operator %s (Prometheus %s), k8sgpt %s)",
-		node[1], pin["KIND_VERSION"], pin["KUEUE_VERSION"], pin["KEDA_VERSION"], pin["PROMETHEUS_OPERATOR_VERSION"], pin["PROMETHEUS_VERSION"], pin["K8SGPT_VERSION"])
+	want := fmt.Sprintf("Kubernetes %s on kind %s with Kueue %s, KEDA v%s, the Prometheus Operator %s (Prometheus %s), cert-manager %s and External Secrets Operator %s, k8sgpt %s)",
+		node[1], pin["KIND_VERSION"], pin["KUEUE_VERSION"], pin["KEDA_VERSION"], pin["PROMETHEUS_OPERATOR_VERSION"], pin["PROMETHEUS_VERSION"], pin["CERT_MANAGER_VERSION"], pin["EXTERNAL_SECRETS_VERSION"], pin["K8SGPT_VERSION"])
 	readme, _ := os.ReadFile("../../README.md")
 	if !strings.Contains(strings.Join(strings.Fields(string(readme)), " "), want) {
 		t.Errorf("README's committed run should say %q", want)

@@ -1,0 +1,43 @@
+{
+  "provider": "",
+  "errors": null,
+  "status": "ProblemDetected",
+  "problems": 2,
+  "results": [
+    {
+      "kind": "Deployment",
+      "name": "kd-glibc-too-old/report",
+      "error": [
+        {
+          "Text": "Deployment kd-glibc-too-old/report has 1 replicas but 0 are available with status running",
+          "KubernetesDoc": "",
+          "Sensitive": [
+            {
+              "Unmasked": "kd-glibc-too-old",
+              "Masked": "dTgrbmFDRWozKktUW3ROWQ=="
+            },
+            {
+              "Unmasked": "report",
+              "Masked": "VFRVbz0j"
+            }
+          ]
+        }
+      ],
+      "details": "",
+      "parentObject": ""
+    },
+    {
+      "kind": "Pod",
+      "name": "kd-glibc-too-old/report-84785c9646-jxnr4",
+      "error": [
+        {
+          "Text": "the last termination reason is Error container=report pod=report-84785c9646-jxnr4",
+          "KubernetesDoc": "",
+          "Sensitive": []
+        }
+      ],
+      "details": "",
+      "parentObject": "Deployment/report"
+    }
+  ]
+}

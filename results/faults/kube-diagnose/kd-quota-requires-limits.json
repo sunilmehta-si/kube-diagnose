@@ -4,7 +4,7 @@
   "namespaces": [
     "kd-quota-requires-limits"
   ],
-  "collectedAt": "2026-12-25 15:36 UTC",
+  "collectedAt": "2027-01-01 07:46 UTC",
   "findings": [
     {
       "rule": "KD275",
@@ -24,7 +24,7 @@
             "name": "web-6d754df847"
           },
           "what": "event FailedCreate",
-          "detail": "Error creating: pods \"web-6d754df847-k62lv\" is forbidden: failed quota: compute: must specify limits.memory for: web",
+          "detail": "Error creating: pods \"web-6d754df847-gmw85\" is forbidden: failed quota: compute: must specify limits.memory for: web",
           "command": "kubectl get events -n kd-quota-requires-limits --field-selector involvedObject.kind=ReplicaSet,involvedObject.name=web-6d754df847"
         },
         {

@@ -14,11 +14,11 @@
           "Sensitive": [
             {
               "Unmasked": "kd-oomkilled",
-              "Masked": "N0NXWi5BTnN2UDlK"
+              "Masked": "ZyU4bHY9NW0+Qltf"
             },
             {
               "Unmasked": "web",
-              "Masked": "dkZa"
+              "Masked": "eC5U"
             }
           ]
         }
@@ -28,10 +28,10 @@
     },
     {
       "kind": "Pod",
-      "name": "kd-oomkilled/web-6f499f987f-bxp42",
+      "name": "kd-oomkilled/web-6f499f987f-zkcdm",
       "error": [
         {
-          "Text": "the last termination reason is OOMKilled container=web pod=web-6f499f987f-bxp42",
+          "Text": "the last termination reason is OOMKilled container=web pod=web-6f499f987f-zkcdm",
           "KubernetesDoc": "",
           "Sensitive": []
         }

@@ -4,7 +4,7 @@
   "namespaces": [
     "kd-preempted-by-higher-priority"
   ],
-  "collectedAt": "2026-12-25 15:30 UTC",
+  "collectedAt": "2027-01-01 07:41 UTC",
   "findings": [
     {
       "rule": "KD391",
@@ -15,26 +15,26 @@
         "namespace": "kd-preempted-by-higher-priority",
         "name": "web"
       },
-      "cause": "the scheduler removed pod web-64db54bf94-pkbqd from node kd-faults-control-plane to make room for pod kd-preempted-by-higher-priority/train-85496954f6-xkzqw (PriorityClass kd-faults-preempt-high, 1000), and its replacement waits: the pod requests 1 kd.example.com/slot and no node has that much free (other pods hold the rest); this pod's priority (no PriorityClass: 0, unless a global default class is set) is lower, so it cannot take the room back; Deployment web has 0 of 1 replicas ready",
+      "cause": "the scheduler removed pod web-64db54bf94-qw96c from node kd-faults-control-plane to make room for pod kd-preempted-by-higher-priority/train-85496954f6-wl9x2 (PriorityClass kd-faults-preempt-high, 1000), and its replacement waits: the pod requests 1 kd.example.com/slot and no node has that much free (other pods hold the rest); this pod's priority (no PriorityClass: 0, unless a global default class is set) is lower, so it cannot take the room back; Deployment web has 0 of 1 replicas ready",
       "evidence": [
         {
           "object": {
             "kind": "Pod",
             "namespace": "kd-preempted-by-higher-priority",
-            "name": "web-64db54bf94-5ctcx"
+            "name": "web-64db54bf94-h8rql"
           },
           "what": "pod is not scheduled: Unschedulable",
           "detail": "0/1 nodes are available: 1 Insufficient kd.example.com/slot. preemption: 0/1 nodes are available: 1 No preemption victims found for incoming pod.",
-          "command": "kubectl get pod web-64db54bf94-5ctcx -n kd-preempted-by-higher-priority -o jsonpath='{.status.conditions[?(@.type==\"PodScheduled\")].message}'"
+          "command": "kubectl get pod web-64db54bf94-h8rql -n kd-preempted-by-higher-priority -o jsonpath='{.status.conditions[?(@.type==\"PodScheduled\")].message}'"
         },
         {
           "object": {
             "kind": "Pod",
             "namespace": "kd-preempted-by-higher-priority",
-            "name": "web-64db54bf94-5ctcx"
+            "name": "web-64db54bf94-h8rql"
           },
           "what": "pod requests 1 kd.example.com/slot",
-          "command": "kubectl get pod web-64db54bf94-5ctcx -n kd-preempted-by-higher-priority -o jsonpath='{.spec.containers[*].resources.requests}'"
+          "command": "kubectl get pod web-64db54bf94-h8rql -n kd-preempted-by-higher-priority -o jsonpath='{.spec.containers[*].resources.requests}'"
         },
         {
           "object": {
@@ -48,11 +48,11 @@
           "object": {
             "kind": "Pod",
             "namespace": "kd-preempted-by-higher-priority",
-            "name": "web-64db54bf94-pkbqd"
+            "name": "web-64db54bf94-qw96c"
           },
           "what": "event Preempted",
-          "detail": "Preempted by pod ffc81ccc-53ba-4c79-a71d-03d136c64c8d on node kd-faults-control-plane",
-          "command": "kubectl get events -n kd-preempted-by-higher-priority --field-selector involvedObject.kind=Pod,involvedObject.name=web-64db54bf94-pkbqd"
+          "detail": "Preempted by pod 5c82e01f-d032-4976-8337-63a57da3c973 on node kd-faults-control-plane",
+          "command": "kubectl get events -n kd-preempted-by-higher-priority --field-selector involvedObject.kind=Pod,involvedObject.name=web-64db54bf94-qw96c"
         }
       ],
       "fix": "Give this workload a PriorityClass at least as high as the one that preempted it, if it matters as much; or add capacity (a node, or a larger node group) so both fit; or lower the requests so both fit on the nodes there are.",
@@ -60,7 +60,7 @@
         {
           "kind": "Pod",
           "namespace": "kd-preempted-by-higher-priority",
-          "name": "web-64db54bf94-5ctcx"
+          "name": "web-64db54bf94-h8rql"
         }
       ]
     }

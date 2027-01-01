@@ -4,7 +4,7 @@
   "namespaces": [
     "kd-networkpolicy-deny-all"
   ],
-  "collectedAt": "2026-12-25 15:25 UTC",
+  "collectedAt": "2027-01-01 07:37 UTC",
   "findings": [
     {
       "rule": "KD163",

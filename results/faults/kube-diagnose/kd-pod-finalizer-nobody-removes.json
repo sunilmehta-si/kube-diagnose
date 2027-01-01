@@ -4,7 +4,7 @@
   "namespaces": [
     "kd-pod-finalizer-nobody-removes"
   ],
-  "collectedAt": "2026-12-25 15:29 UTC",
+  "collectedAt": "2027-01-01 07:40 UTC",
   "findings": [
     {
       "rule": "KD194",
@@ -15,7 +15,7 @@
         "namespace": "kd-pod-finalizer-nobody-removes",
         "name": "gateway-0"
       },
-      "cause": "the pod was deleted and is still terminating 27m0s after its grace period ended: finalizer example.com/drain-connections has not been removed, and a pod with a finalizer is not deleted until it is",
+      "cause": "the pod was deleted and is still terminating 26m0s after its grace period ended: finalizer example.com/drain-connections has not been removed, and a pod with a finalizer is not deleted until it is",
       "evidence": [
         {
           "object": {
@@ -23,7 +23,7 @@
             "namespace": "kd-pod-finalizer-nobody-removes",
             "name": "gateway-0"
           },
-          "what": "pod was due to be gone at 2026-12-25T15:01:57Z and is still terminating",
+          "what": "pod was due to be gone at 2027-01-01T07:14:10Z and is still terminating",
           "command": "kubectl get pod gateway-0 -n kd-pod-finalizer-nobody-removes -o jsonpath='{.metadata.deletionTimestamp}{\" \"}{.metadata.finalizers}{\" \"}{.spec.nodeName}'"
         }
       ],

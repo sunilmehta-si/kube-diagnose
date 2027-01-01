@@ -4,7 +4,7 @@
   "namespaces": [
     "kd-prom-selector-pod-labels"
   ],
-  "collectedAt": "2026-12-25 15:34 UTC",
+  "collectedAt": "2027-01-01 07:44 UTC",
   "findings": [
     {
       "rule": "KD512",

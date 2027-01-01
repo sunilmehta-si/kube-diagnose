@@ -4,7 +4,7 @@
   "namespaces": [
     "kd-plain-http-to-tls-port"
   ],
-  "collectedAt": "2026-12-25 15:28 UTC",
+  "collectedAt": "2027-01-01 07:40 UTC",
   "findings": [
     {
       "rule": "KD335",
@@ -21,20 +21,20 @@
           "object": {
             "kind": "Pod",
             "namespace": "kd-plain-http-to-tls-port",
-            "name": "web-b5d94648d-lcwht"
+            "name": "web-b5d94648d-t6ljl"
           },
           "what": "container web exited with code 1 (Error), restarted 9 times",
-          "command": "kubectl get pod web-b5d94648d-lcwht -n kd-plain-http-to-tls-port -o jsonpath='{.status.containerStatuses[?(@.name==\"web\")].lastState.terminated}'"
+          "command": "kubectl get pod web-b5d94648d-t6ljl -n kd-plain-http-to-tls-port -o jsonpath='{.status.containerStatuses[?(@.name==\"web\")].lastState.terminated}'"
         },
         {
           "object": {
             "kind": "Pod",
             "namespace": "kd-plain-http-to-tls-port",
-            "name": "web-b5d94648d-lcwht"
+            "name": "web-b5d94648d-t6ljl"
           },
           "what": "last lines of container web's log (run that exited)",
           "detail": "GET http://api:8443/ failed: [Errno 104] Connection reset by peer",
-          "command": "kubectl logs web-b5d94648d-lcwht -n kd-plain-http-to-tls-port -c web --tail=20 --previous"
+          "command": "kubectl logs web-b5d94648d-t6ljl -n kd-plain-http-to-tls-port -c web --tail=20 --previous"
         },
         {
           "object": {
@@ -51,7 +51,7 @@
         {
           "kind": "Pod",
           "namespace": "kd-plain-http-to-tls-port",
-          "name": "web-b5d94648d-lcwht"
+          "name": "web-b5d94648d-t6ljl"
         }
       ]
     }

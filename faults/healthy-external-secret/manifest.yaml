@@ -1,0 +1,70 @@
+# Control: an ExternalSecret that syncs from its SecretStore every ten seconds, and an app that takes its password from the Secret it writes.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: kd-healthy-external-secret
+
+---
+# The provider is External Secrets Operator's own stand-in for a vault, which serves what is written here.
+apiVersion: external-secrets.io/v1
+kind: SecretStore
+metadata:
+  name: vault
+  namespace: kd-healthy-external-secret
+spec:
+  provider:
+    fake:
+      data:
+        - key: /shop/db
+          value: kd-db-1
+
+---
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: db
+  namespace: kd-healthy-external-secret
+spec:
+  refreshInterval: 10s
+  secretStoreRef:
+    name: vault
+    kind: SecretStore
+  target:
+    name: db-credentials
+  data:
+    - secretKey: password
+      remoteRef:
+        key: /shop/db
+
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: api
+  namespace: kd-healthy-external-secret
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: api
+  template:
+    metadata:
+      labels:
+        app: api
+    spec:
+      containers:
+        - name: api
+          image: docker.io/library/busybox:1.37.0@sha256:a7dbc319b1438115a207e11930dc4bb3e643dcb3ec0bdd694bb36cd8fad289ec
+          command: ["sh", "-c", "echo started; exec sleep 3600"]
+          env:
+            - name: DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: db-credentials
+                  key: password
+          resources:
+            requests:
+              cpu: 5m
+              memory: 16Mi
+            limits:
+              memory: 64Mi

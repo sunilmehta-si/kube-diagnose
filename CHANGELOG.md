@@ -7,11 +7,11 @@
   or is not trusted, a node at its limits of processes and of inotify instances, a heap that is full, a port below 1024, a write
   to a Redis replica, an API server behind an egress policy, Kueue preemption, admission checks and time limits, and more.
   What those runs corrected in the rules is under Fixed.
-- The fault suite runs 30 healthy namespaces beside the 406 broken ones, where it had one: Jobs, a CronJob, a
+- The fault suite runs 33 healthy namespaces beside the 435 broken ones, where it had one: Jobs, a CronJob, a
   StatefulSet, a DaemonSet, a Deployment at 0 replicas, sidecars, probes, a finished rollout, an Ingress with TLS, a
-  Gateway, NetworkPolicies, RBAC, quotas, budgets, an HPA, KEDA, Prometheus and Kueue, each working. The score gives the
-  share that came back clean beside the faults named, lists each false alarm by namespace and rule, and the workflow
-  fails on one. A control that was not healthy itself when it was read fails it too.
+  Gateway, NetworkPolicies, RBAC, quotas, budgets, an HPA, KEDA, Prometheus, Kueue, cert-manager and External Secrets
+  Operator, each working. The score gives the share that came back clean beside the faults named, lists each false
+  alarm by namespace and rule, and the workflow fails on one. A control that was not healthy itself when it was read fails it too.
 - The fault suite breaks its cluster in 29 further ways, with the real programs: a JVM, .NET, PHP, Ruby and an older
   Python that meet code built for another release, gunicorn and Django, RabbitMQ with a pika worker, golang-migrate, a
   registry that answers 429 and 503, a sysctl the kernel refuses. Its cluster also runs cert-manager v1.21.3 and

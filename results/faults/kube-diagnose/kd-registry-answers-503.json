@@ -1,0 +1,57 @@
+{
+  "context": "kind-kd-faults",
+  "serverVersion": "v1.37.0",
+  "namespaces": [
+    "kd-registry-answers-503"
+  ],
+  "collectedAt": "2027-01-01 07:48 UTC",
+  "findings": [
+    {
+      "rule": "KD100",
+      "title": "Image cannot be pulled",
+      "severity": "critical",
+      "object": {
+        "kind": "Deployment",
+        "namespace": "kd-registry-answers-503",
+        "name": "web"
+      },
+      "cause": "registry localhost:30503 answers the pull of image localhost:30503/kube-diagnose-missing/web:1.4.0 with 503 Service Unavailable Back: the node reaches it, and the registry, or a proxy in front of it, fails on its own side, so whether the image exists is not known; Deployment web has 0 of 1 replicas ready",
+      "evidence": [
+        {
+          "object": {
+            "kind": "Pod",
+            "namespace": "kd-registry-answers-503",
+            "name": "web-67d58554d8-ccs5h"
+          },
+          "what": "container web is waiting: ImagePullBackOff",
+          "detail": "Back-off pulling image \"localhost:30503/kube-diagnose-missing/web:1.4.0\": ErrImagePull: failed to pull and unpack image \"localhost:30503/kube-diagnose-missing/web:1.4.0\": failed to resolve reference \"localhost:30503/kube-diagnose-missing/web:1.4.0\": unexpected status from HEAD request to http://localhost:30503/v2/kube-diagnose-missing/web/manifests/1.4.0: 503 Service Unavailable",
+          "command": "kubectl get pod web-67d58554d8-ccs5h -n kd-registry-answers-503 -o jsonpath='{.status.containerStatuses[?(@.name==\"web\")].state.waiting}'"
+        },
+        {
+          "object": {
+            "kind": "Pod",
+            "namespace": "kd-registry-answers-503",
+            "name": "web-67d58554d8-ccs5h"
+          },
+          "what": "event Failed (3 times)",
+          "detail": "Failed to pull image \"localhost:30503/kube-diagnose-missing/web:1.4.0\": failed to pull and unpack image \"localhost:30503/kube-diagnose-missing/web:1.4.0\": failed to resolve reference \"localhost:30503/kube-diagnose-missing/web:1.4.0\": unexpected status from HEAD request to http://localhost:30503/v2/kube-diagnose-missing/web/manifests/1.4.0: 503 Service Unavailable",
+          "command": "kubectl get events -n kd-registry-answers-503 --field-selector involvedObject.kind=Pod,involvedObject.name=web-67d58554d8-ccs5h"
+        }
+      ],
+      "fix": "Look at registry localhost:30503 itself: its status page or its own logs, its storage, and what is behind the proxy that answers for it. The kubelet tries again by itself, up to five minutes apart, so the pods start once it serves; until then a mirror of the image, or a node that has it, works.",
+      "affects": [
+        {
+          "kind": "Pod",
+          "namespace": "kd-registry-answers-503",
+          "name": "web-67d58554d8-ccs5h"
+        }
+      ]
+    }
+  ],
+  "checked": {
+    "pods": 2,
+    "services": 1,
+    "persistentVolumeClaims": 0,
+    "nodes": 1
+  }
+}

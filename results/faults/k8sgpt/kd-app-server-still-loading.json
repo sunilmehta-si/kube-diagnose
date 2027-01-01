@@ -1,0 +1,43 @@
+{
+  "provider": "",
+  "errors": null,
+  "status": "ProblemDetected",
+  "problems": 2,
+  "results": [
+    {
+      "kind": "Pod",
+      "name": "kd-app-server-still-loading/web-78dff54c68-4zq69",
+      "error": [
+        {
+          "Text": "Readiness probe failed: Get \"http://10.244.0.20:8000/\": context deadline exceeded (Client.Timeout exceeded while awaiting headers)",
+          "KubernetesDoc": "",
+          "Sensitive": []
+        }
+      ],
+      "details": "",
+      "parentObject": "Deployment/web"
+    },
+    {
+      "kind": "Deployment",
+      "name": "kd-app-server-still-loading/web",
+      "error": [
+        {
+          "Text": "Deployment kd-app-server-still-loading/web has 1 replicas but 0 are available with status running",
+          "KubernetesDoc": "",
+          "Sensitive": [
+            {
+              "Unmasked": "kd-app-server-still-loading",
+              "Masked": "ZVF0UURkSFNIKVJxJCRIR1hYYylvTE1bYzZ9"
+            },
+            {
+              "Unmasked": "web",
+              "Masked": "b0U9"
+            }
+          ]
+        }
+      ],
+      "details": "",
+      "parentObject": ""
+    }
+  ]
+}

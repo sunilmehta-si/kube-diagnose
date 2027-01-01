@@ -4,7 +4,7 @@
   "namespaces": [
     "kd-kueue-job-preempted"
   ],
-  "collectedAt": "2026-12-25 15:22 UTC",
+  "collectedAt": "2027-01-01 07:33 UTC",
   "findings": [
     {
       "rule": "KD481",
@@ -30,11 +30,11 @@
           "object": {
             "kind": "Workload",
             "namespace": "kd-kueue-job-preempted",
-            "name": "job-backfill-110a5"
+            "name": "job-backfill-05067"
           },
-          "what": "Workload job-backfill-110a5 was preempted",
-          "detail": "Preempted to accommodate a workload (UID: 90e6ae58-bd0f-4e05-93a1-ff03c3424d9d, JobUID: 61e4405c-7e99-4e13-85c7-b6f04045f902) due to prioritization in the ClusterQueue; preemptor path: /kd-preempting; preemptee path: /kd-preempting",
-          "command": "kubectl get workloads.kueue.x-k8s.io job-backfill-110a5 -n kd-kueue-job-preempted -o jsonpath='{.status.conditions[?(@.type==\"Preempted\")]}{\" \"}{.status.conditions[?(@.type==\"Evicted\")].message}'"
+          "what": "Workload job-backfill-05067 was preempted",
+          "detail": "Preempted to accommodate a workload (UID: 3010d4ac-1d84-415b-a075-d18b978b5869, JobUID: 15cd0b76-c221-415c-8281-b4e728728c44) due to prioritization in the ClusterQueue; preemptor path: /kd-preempting; preemptee path: /kd-preempting",
+          "command": "kubectl get workloads.kueue.x-k8s.io job-backfill-05067 -n kd-kueue-job-preempted -o jsonpath='{.status.conditions[?(@.type==\"Preempted\")]}{\" \"}{.status.conditions[?(@.type==\"Evicted\")].message}'"
         },
         {
           "object": {

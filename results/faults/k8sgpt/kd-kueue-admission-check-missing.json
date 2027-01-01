@@ -14,11 +14,11 @@
           "Sensitive": [
             {
               "Unmasked": "kd-kueue-admission-check-missing",
-              "Masked": "XlpqWUxWQ2goRmJLZzp2UT9vSX1lWGtfLkFkc29NLlU="
+              "Masked": "YTNCTUg1bXJMKFRsT1JZM29Lb2xPSlZjNlYqdFc/ZDE="
             },
             {
               "Unmasked": "train",
-              "Masked": "UnVDTkc="
+              "Masked": "JHovOlQ="
             }
           ]
         }

@@ -4,7 +4,7 @@
   "namespaces": [
     "kd-volume-nfs-server-unknown"
   ],
-  "collectedAt": "2026-12-25 15:46 UTC",
+  "collectedAt": "2027-01-01 07:54 UTC",
   "findings": [
     {
       "rule": "KD133",
@@ -15,17 +15,17 @@
         "namespace": "kd-volume-nfs-server-unknown",
         "name": "reports"
       },
-      "cause": "a volume of the pod cannot be mounted: MountVolume.SetUp failed for volume \"reports\" : mount failed: exit status 32\nMounting command: mount\nMounting arguments:  -t nfs nfs.corp.example.invalid:/exports/reports /var/lib/kubelet/pods/a83d847a-825e-4b0a-8476-7950e526a6ac/volumes/kubernetes.io~nfs/reports\nOutput: mount.nfs: Failed to resolve server nfs.corp.example.invalid: Name or service not known\n; Deployment reports has 0 of 1 replicas ready",
+      "cause": "a volume of the pod cannot be mounted: MountVolume.SetUp failed for volume \"reports\" : mount failed: exit status 32\nMounting command: mount\nMounting arguments:  -t nfs nfs.corp.example.invalid:/exports/reports /var/lib/kubelet/pods/c461aaeb-179f-45de-8837-85820982cc32/volumes/kubernetes.io~nfs/reports\nOutput: mount.nfs: Failed to resolve server nfs.corp.example.invalid: Name or service not known\n; Deployment reports has 0 of 1 replicas ready",
       "evidence": [
         {
           "object": {
             "kind": "Pod",
             "namespace": "kd-volume-nfs-server-unknown",
-            "name": "reports-84b79b56cb-hpj8d"
+            "name": "reports-84b79b56cb-46tfz"
           },
-          "what": "event FailedMount (30 times)",
-          "detail": "MountVolume.SetUp failed for volume \"reports\" : mount failed: exit status 32\nMounting command: mount\nMounting arguments:  -t nfs nfs.corp.example.invalid:/exports/reports /var/lib/kubelet/pods/a83d847a-825e-4b0a-8476-7950e526a6ac/volumes/kubernetes.io~nfs/reports\nOutput: mount.nfs: Failed to resolve server nfs.corp.example.invalid: Name or service not known\n",
-          "command": "kubectl get events -n kd-volume-nfs-server-unknown --field-selector involvedObject.kind=Pod,involvedObject.name=reports-84b79b56cb-hpj8d"
+          "what": "event FailedMount (28 times)",
+          "detail": "MountVolume.SetUp failed for volume \"reports\" : mount failed: exit status 32\nMounting command: mount\nMounting arguments:  -t nfs nfs.corp.example.invalid:/exports/reports /var/lib/kubelet/pods/c461aaeb-179f-45de-8837-85820982cc32/volumes/kubernetes.io~nfs/reports\nOutput: mount.nfs: Failed to resolve server nfs.corp.example.invalid: Name or service not known\n",
+          "command": "kubectl get events -n kd-volume-nfs-server-unknown --field-selector involvedObject.kind=Pod,involvedObject.name=reports-84b79b56cb-46tfz"
         }
       ],
       "fix": "Read the mount error in the evidence; it names the volume and why it failed.",
@@ -33,7 +33,7 @@
         {
           "kind": "Pod",
           "namespace": "kd-volume-nfs-server-unknown",
-          "name": "reports-84b79b56cb-hpj8d"
+          "name": "reports-84b79b56cb-46tfz"
         }
       ]
     }

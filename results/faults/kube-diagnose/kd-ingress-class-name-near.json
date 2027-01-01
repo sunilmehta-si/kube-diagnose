@@ -4,7 +4,7 @@
   "namespaces": [
     "kd-ingress-class-name-near"
   ],
-  "collectedAt": "2026-12-25 15:16 UTC",
+  "collectedAt": "2027-01-01 07:28 UTC",
   "findings": [
     {
       "rule": "KD167",
@@ -15,7 +15,7 @@
         "namespace": "kd-ingress-class-name-near",
         "name": "web"
       },
-      "cause": "Ingress web asks for IngressClass kd-fault, which does not exist (the cluster has kd-faults), so no controller serves it; IngressClass kd-faults differs by a letter or its spelling",
+      "cause": "Ingress web asks for IngressClass kd-fault, which does not exist (the cluster has kd-faults, kd-healthy-certificate), so no controller serves it; IngressClass kd-faults differs by a letter or its spelling",
       "evidence": [
         {
           "object": {
@@ -31,7 +31,7 @@
             "kind": "IngressClass",
             "name": "*"
           },
-          "what": "the cluster has kd-faults",
+          "what": "the cluster has kd-faults, kd-healthy-certificate",
           "command": "kubectl get ingressclasses"
         }
       ],

@@ -4,7 +4,7 @@
   "namespaces": [
     "kd-pvc-local-path-bound-at-once"
   ],
-  "collectedAt": "2026-12-25 15:35 UTC",
+  "collectedAt": "2027-01-01 07:45 UTC",
   "findings": [
     {
       "rule": "KD152",
@@ -42,7 +42,7 @@
         {
           "kind": "Pod",
           "namespace": "kd-pvc-local-path-bound-at-once",
-          "name": "gallery-7ddbf57664-s9t4b"
+          "name": "gallery-7ddbf57664-72vnm"
         }
       ]
     }

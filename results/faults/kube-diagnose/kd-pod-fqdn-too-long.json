@@ -4,7 +4,7 @@
   "namespaces": [
     "kd-pod-fqdn-too-long"
   ],
-  "collectedAt": "2026-12-25 15:29 UTC",
+  "collectedAt": "2027-01-01 07:40 UTC",
   "findings": [
     {
       "rule": "KD239",

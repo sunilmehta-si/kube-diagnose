@@ -14,11 +14,11 @@
           "Sensitive": [
             {
               "Unmasked": "kd-redis-write-to-replica",
-              "Masked": "SGc8MzFJbDVrK0p9JyhtKjd2Z0xsUkVGSw=="
+              "Masked": "c0ojVFFFcyE3eiVicltJe3M7VnBmITJ9Zg=="
             },
             {
               "Unmasked": "api",
-              "Masked": "SGoo"
+              "Masked": "dG1q"
             }
           ]
         }
@@ -28,10 +28,10 @@
     },
     {
       "kind": "Pod",
-      "name": "kd-redis-write-to-replica/api-64cf87fd99-bdwmt",
+      "name": "kd-redis-write-to-replica/api-64cf87fd99-qq72t",
       "error": [
         {
-          "Text": "the last termination reason is Error container=api pod=api-64cf87fd99-bdwmt",
+          "Text": "the termination reason is Error exitCode=1 container=api pod=api-64cf87fd99-qq72t",
           "KubernetesDoc": "",
           "Sensitive": []
         }

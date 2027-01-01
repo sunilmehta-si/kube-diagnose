@@ -14,11 +14,11 @@
           "Sensitive": [
             {
               "Unmasked": "kd-kafka-topic-missing",
-              "Masked": "TlB7bC5ZbTNKWnNhQGZWa0xGSTNaLg=="
+              "Masked": "Y1ltSkItR3RxIUBOeUQhKjpMcV1wIw=="
             },
             {
               "Unmasked": "api",
-              "Masked": "QmMw"
+              "Masked": "dCZ6"
             }
           ]
         }
@@ -28,10 +28,10 @@
     },
     {
       "kind": "Pod",
-      "name": "kd-kafka-topic-missing/api-6864d67695-5mxnn",
+      "name": "kd-kafka-topic-missing/api-6864d67695-hcn5h",
       "error": [
         {
-          "Text": "the last termination reason is Error container=api pod=api-6864d67695-5mxnn",
+          "Text": "the last termination reason is Error container=api pod=api-6864d67695-hcn5h",
           "KubernetesDoc": "",
           "Sensitive": []
         }

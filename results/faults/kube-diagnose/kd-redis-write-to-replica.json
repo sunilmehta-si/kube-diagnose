@@ -4,7 +4,7 @@
   "namespaces": [
     "kd-redis-write-to-replica"
   ],
-  "collectedAt": "2026-12-25 15:38 UTC",
+  "collectedAt": "2027-01-01 07:48 UTC",
   "findings": [
     {
       "rule": "KD414",
@@ -21,29 +21,29 @@
           "object": {
             "kind": "Pod",
             "namespace": "kd-redis-write-to-replica",
-            "name": "api-64cf87fd99-bdwmt"
+            "name": "api-64cf87fd99-qq72t"
           },
           "what": "container api exited with code 1 (Error), restarted 11 times",
-          "command": "kubectl get pod api-64cf87fd99-bdwmt -n kd-redis-write-to-replica -o jsonpath='{.status.containerStatuses[?(@.name==\"api\")].lastState.terminated}'"
+          "command": "kubectl get pod api-64cf87fd99-qq72t -n kd-redis-write-to-replica -o jsonpath='{.status.containerStatuses[?(@.name==\"api\")].state.terminated}'"
         },
         {
           "object": {
             "kind": "Pod",
             "namespace": "kd-redis-write-to-replica",
-            "name": "api-64cf87fd99-bdwmt"
+            "name": "api-64cf87fd99-qq72t"
           },
-          "what": "last lines of container api's log (run that exited)",
+          "what": "last lines of container api's log (current run)",
           "detail": "READONLY You can't write against a read only replica.",
-          "command": "kubectl logs api-64cf87fd99-bdwmt -n kd-redis-write-to-replica -c api --tail=20 --previous"
+          "command": "kubectl logs api-64cf87fd99-qq72t -n kd-redis-write-to-replica -c api --tail=20"
         },
         {
           "object": {
             "kind": "Pod",
             "namespace": "kd-redis-write-to-replica",
-            "name": "api-64cf87fd99-bdwmt"
+            "name": "api-64cf87fd99-qq72t"
           },
           "what": "container api's variables and where they come from",
-          "command": "kubectl get pod api-64cf87fd99-bdwmt -n kd-redis-write-to-replica -o jsonpath='{.spec.containers[?(@.name==\"api\")].env}'"
+          "command": "kubectl get pod api-64cf87fd99-qq72t -n kd-redis-write-to-replica -o jsonpath='{.spec.containers[?(@.name==\"api\")].env}'"
         }
       ],
       "fix": "Point the app's writes at Service redis-master, the primary's, in place of redis-replicas; send reads to the replicas only from a connection of their own.",
@@ -51,7 +51,7 @@
         {
           "kind": "Pod",
           "namespace": "kd-redis-write-to-replica",
-          "name": "api-64cf87fd99-bdwmt"
+          "name": "api-64cf87fd99-qq72t"
         }
       ]
     }
