@@ -112,7 +112,7 @@ var reNodeABI = regexp.MustCompile(`The module '([^']+\.node)'\s+was compiled ag
 var reNodeABILine = regexp.MustCompile(`was compiled against a different Node\.js version`)
 
 // nodeOfABI is the Node.js release of a NODE_MODULE_VERSION.
-var nodeOfABI = map[string]string{"83": "14", "88": "15", "93": "16", "102": "17", "108": "18", "111": "19", "115": "20", "120": "21", "127": "22", "131": "23", "137": "24"}
+var nodeOfABI = map[string]string{"83": "14", "88": "15", "93": "16", "102": "17", "108": "18", "111": "19", "115": "20", "120": "21", "127": "22", "131": "23", "137": "24", "141": "25", "147": "26"}
 
 // nativeModule is KD408: a compiled module in the image was built for another platform or Node.js version.
 func nativeModule(p kube.Pod, cs kube.ContainerStatus, lines []string, ev []Evidence) *problem {

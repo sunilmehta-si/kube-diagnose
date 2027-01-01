@@ -66,6 +66,9 @@ func TestCompiledModuleBuiltForAnotherPlatform(t *testing.T) {
 	if !strings.Contains(f.Fix, ".dockerignore") || !strings.Contains(f.Fix, "npm rebuild") {
 		t.Errorf("fix %q", f.Fix)
 	}
+	// NODE_MODULE_VERSION as src/node_version.h of v25.0.0 and v26.0.0 defines it.
+	s.Logs[0].Lines[2], s.Logs[0].Lines[3] = "NODE_MODULE_VERSION 141. This version of Node.js requires", "NODE_MODULE_VERSION 147. Please try re-compiling or re-installing"
+	expect(t, only(t, Diagnose(s)), "KD408", "Deployment shop/web", "NODE_MODULE_VERSION 141 (Node.js 25) and the image runs NODE_MODULE_VERSION 147 (Node.js 26)")
 	for _, tc := range []struct{ line, has string }{
 		{"Error: /app/node_modules/bcrypt/lib/binding/napi-v3/bcrypt_lib.node: invalid ELF header", "is not a Linux binary (invalid ELF header)"},
 		{"Error: Error loading shared library /app/node_modules/bcrypt/lib/binding/napi-v3/bcrypt_lib.node: Exec format error", "bcrypt_lib.node is not a Linux binary (Exec format error, as musl says it)"},
