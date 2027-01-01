@@ -299,8 +299,11 @@ func clipStart(s string, n int) string {
 	return s
 }
 
-// inDays says a duration of two days or more in days, a shorter one in hours.
+// inDays says a duration of two days or more in days, a shorter one in hours, and one under two hours in minutes.
 func inDays(d time.Duration) string {
+	if d < 2*time.Hour {
+		return fmt.Sprintf("%d minutes", int(d.Minutes()))
+	}
 	if d >= 48*time.Hour {
 		return fmt.Sprintf("%d days", int(d.Hours()/24))
 	}

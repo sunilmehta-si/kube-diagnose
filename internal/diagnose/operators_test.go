@@ -352,3 +352,11 @@ func TestTLSSecretAskedOfCertManagerByAnnotation(t *testing.T) {
 		t.Errorf("fix %q", f.Fix)
 	}
 }
+
+func TestInDays(t *testing.T) {
+	for d, want := range map[time.Duration]string{150 * time.Second: "2 minutes", 119 * time.Minute: "119 minutes", 2 * time.Hour: "2 hours", 47 * time.Hour: "47 hours", 9 * 24 * time.Hour: "9 days"} {
+		if got := inDays(d); got != want {
+			t.Errorf("%s: %q, want %q", d, got, want)
+		}
+	}
+}
