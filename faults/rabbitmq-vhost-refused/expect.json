@@ -1,0 +1,17 @@
+{
+  "namespace": "kd-rabbitmq-vhost-refused",
+  "description": "RabbitMQ lets user shop log in and gives it permissions in vhost orders only, and the worker opens vhost billing, so the broker refuses the connection and the worker exits.",
+  "rule": "KD435",
+  "object": "Deployment/worker",
+  "keywords": [
+    [
+      "billing"
+    ],
+    [
+      "shop"
+    ],
+    [
+      "permission"
+    ]
+  ]
+}
