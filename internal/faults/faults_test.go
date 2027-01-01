@@ -109,7 +109,7 @@ func TestPick(t *testing.T) {
 }
 
 // clusterImage is a pin in versions.env of what the suite's cluster runs, which no scenario's manifest names.
-var clusterImage = regexp.MustCompile(`^(?:KIND|KUEUE|KEDA|PROMETHEUS_OPERATOR|PROMETHEUS_CONFIG_RELOADER|CERT_MANAGER)_`)
+var clusterImage = regexp.MustCompile(`^(?:KIND|KUEUE|KEDA|PROMETHEUS_OPERATOR|PROMETHEUS_CONFIG_RELOADER|CERT_MANAGER|EXTERNAL_SECRETS)_`)
 
 // TestManifestsUseThePinnedImages holds every working image in the scenarios to the digests in faults/versions.env, and
 // every digest there to a scenario that runs it.
@@ -206,7 +206,8 @@ func TestTheSuitesSecretWritersArePinned(t *testing.T) {
 	for _, op := range []struct {
 		prefix, image string
 		images        int
-	}{{"CERT_MANAGER", `quay\.io/jetstack/cert-manager-[a-z]+`, 4}} {
+	}{{"CERT_MANAGER", `quay\.io/jetstack/cert-manager-[a-z]+`, 4},
+		{"EXTERNAL_SECRETS", `ghcr\.io/external-secrets/external-secrets`, 1}} {
 		pin := map[string]string{}
 		for _, line := range strings.Split(string(env), "\n") {
 			if k, v, ok := strings.Cut(line, "="); ok && strings.HasPrefix(k, op.prefix+"_") {

@@ -185,6 +185,26 @@ for _ in $(seq 1 60); do
 done
 [ -n "$cm_ready" ] || { echo "faults.sh: cert-manager's webhook did not answer within two minutes" >&2; exit 1; }
 
+# External Secrets Operator goes in the same way, in the namespace default, where its release manifest puts it.
+eso="$work/external-secrets-$EXTERNAL_SECRETS_VERSION.yaml"
+[ -f "$eso" ] || fetch "https://github.com/external-secrets/external-secrets/releases/download/$EXTERNAL_SECRETS_VERSION/external-secrets.yaml" "$EXTERNAL_SECRETS_SHA256" "$eso"
+sed "s#image: ghcr.io/external-secrets/external-secrets:$EXTERNAL_SECRETS_VERSION\$#image: $EXTERNAL_SECRETS_IMAGE#" "$eso" > "$work/external-secrets-pinned.yaml"
+grep -q "image: $EXTERNAL_SECRETS_IMAGE\$" "$work/external-secrets-pinned.yaml" || { echo "faults.sh: External Secrets Operator's manifest does not name the image $EXTERNAL_SECRETS_VERSION is pinned to" >&2; exit 1; }
+kubectl --kubeconfig "$work/kubeconfig" apply --server-side -f "$work/external-secrets-pinned.yaml" >/dev/null
+for d in external-secrets external-secrets-cert-controller external-secrets-webhook; do
+  kubectl --kubeconfig "$work/kubeconfig" -n default rollout status "deployment/$d" --timeout 300s >/dev/null
+done
+eso_ready=""
+for _ in $(seq 1 60); do
+  if printf 'apiVersion: external-secrets.io/v1\nkind: SecretStore\nmetadata:\n  name: kd-faults-probe\n  namespace: default\nspec:\n  provider:\n    fake:\n      data: [{key: a, value: b}]\n' |
+    kubectl --kubeconfig "$work/kubeconfig" apply --dry-run=server -f - >/dev/null 2>&1; then
+    eso_ready=yes
+    break
+  fi
+  sleep 2
+done
+[ -n "$eso_ready" ] || { echo "faults.sh: External Secrets Operator's webhook did not answer within two minutes" >&2; exit 1; }
+
 make build
 gpt_args=()
 [ -n "$k8sgpt" ] && gpt_args=(--k8sgpt "$k8sgpt")
