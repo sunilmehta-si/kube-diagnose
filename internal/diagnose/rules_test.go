@@ -8092,3 +8092,29 @@ func TestCombinedEventIsReadAsTheOthers(t *testing.T) {
 		t.Error("the snapshot's own event was changed")
 	}
 }
+
+// TestSubPathExprUsesAVariableTheEnvDoesNotDefine: the kubelet says "missing value for POD_NAME" and no more.
+func TestSubPathExprUsesAVariableTheEnvDoesNotDefine(t *testing.T) {
+	s := snap()
+	deployment(s, "web", 1, 0)
+	p := pod("web-rs-a", "web")
+	p.Status.Phase = "Pending"
+	c := &p.Spec.Containers[0]
+	c.Env = []kube.EnvVar{{Name: "POD"}}
+	c.VolumeMounts = []kube.VolumeMount{{Name: "config", MountPath: "/etc/web"}, {Name: "logs", MountPath: "/var/log/web", SubPathExpr: "$(POD_NAME)"}}
+	waiting(&p, "CreateContainerConfigError", "missing value for POD_NAME")
+	s.Pods = []kube.Pod{p}
+	f := only(t, Diagnose(s))
+	expect(t, f, "KD139", "Deployment shop/web", "container web mounts volume logs at subPathExpr $(POD_NAME), and the container's env gives POD_NAME no value; it defines POD, so the kubelet")
+	if !strings.Contains(f.Fix, "env name: POD_NAME, valueFrom.fieldRef.fieldPath: metadata.name") || len(f.Evidence) < 2 {
+		t.Errorf("fix %q, evidence %+v", f.Fix, f.Evidence)
+	}
+	// Two at once, and no env at all.
+	c = &s.Pods[0].Spec.Containers[0]
+	c.Env, c.VolumeMounts[1].SubPathExpr = nil, "$(NS)/$(POD_NAME)"
+	s.Pods[0].Status.ContainerStatuses[0].State.Waiting.Message = "missing value for NS, POD_NAME"
+	expect(t, only(t, Diagnose(s)), "KD139", "Deployment shop/web", "gives NS, POD_NAME no value; it defines no variable of its own")
+	// A recording made before subPathExpr was read: the message as it is.
+	c.VolumeMounts = nil
+	expect(t, only(t, Diagnose(s)), "KD139", "Deployment shop/web", "container web cannot be created: missing value for NS, POD_NAME")
+}

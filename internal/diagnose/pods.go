@@ -780,6 +780,39 @@ var (
 	reMissingKey     = regexp.MustCompile(`couldn't find key (\S+) in (ConfigMap|Secret) ([^/\s]+)/(\S+)`)
 )
 
+// reSubPathVar is the kubelet's whole message for a volumeMount whose subPathExpr uses variables the container's env
+// does not define, or leaves empty (pkg/kubelet/container/helpers.go, ExpandContainerVolumeMounts).
+var reSubPathVar = regexp.MustCompile(`^missing value for ([^\s,]+(?:, [^\s,]+)*)$`)
+
+// subPathVariable is KD139 for that message, which does not say where the variable is used.
+func subPathVariable(p kube.Pod, cs kube.ContainerStatus, vars string, ev []Evidence) *problem {
+	c, ok := containerSpec(p, cs.Name)
+	if !ok {
+		return nil
+	}
+	first := strings.SplitN(vars, ", ", 2)[0]
+	for _, vm := range c.VolumeMounts {
+		if !strings.Contains(vm.SubPathExpr, "$("+first+")") {
+			continue
+		}
+		var have []string
+		for _, e := range c.Env {
+			have = append(have, e.Name)
+		}
+		defined := "; it defines no variable of its own"
+		if len(have) > 0 {
+			defined = "; it defines " + clip(strings.Join(have, ", "), 160)
+		}
+		ev = append(ev, Evidence{Object: p.Ref(), What: fmt.Sprintf("container %s mounts volume %s at %s with subPathExpr %s", cs.Name, vm.Name, vm.MountPath, vm.SubPathExpr),
+			Command: cmdGet("pod", p.Metadata.Namespace, p.Metadata.Name, fmt.Sprintf(`{.spec.containers[?(@.name=="%s")].volumeMounts}{"\n"}{.spec.containers[?(@.name=="%s")].env}`, cs.Name, cs.Name))})
+		return newProblem(p, cs.Name, "KD139", "Container configuration is invalid", Critical,
+			fmt.Sprintf("container %s mounts volume %s at subPathExpr %s, and the container's env gives %s no value%s, so the kubelet cannot work out the path and never creates the container", cs.Name, vm.Name, vm.SubPathExpr, vars, defined),
+			"subpathexpr|"+vm.Name+"|"+vars,
+			fmt.Sprintf("Define %s in the container's own env, or use in subPathExpr a variable it defines. A pod's name, for one, is env name: %s, valueFrom.fieldRef.fieldPath: metadata.name; a variable set to nothing counts as missing.", vars, first), ev...)
+	}
+	return nil
+}
+
 func configError(ix *index, p kube.Pod, cs kube.ContainerStatus) *problem {
 	msg := cs.State.Waiting.Message
 	ev := []Evidence{waitingEvidence(p, cs)}
@@ -798,6 +831,11 @@ func configError(ix *index, p kube.Pod, cs kube.ContainerStatus) *problem {
 	}
 	if m := reMissingObject.FindStringSubmatch(msg); m != nil {
 		return missingObject(ix, p, cs.Name, m[1], m[2], ev)
+	}
+	if m := reSubPathVar.FindStringSubmatch(msg); m != nil {
+		if pr := subPathVariable(p, cs, m[1], ev); pr != nil {
+			return pr
+		}
 	}
 	// The message names only the first missing reference; check the spec for one we can prove is missing.
 	if c, ok := containerSpec(p, cs.Name); ok {
