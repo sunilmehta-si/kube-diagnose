@@ -59,6 +59,13 @@ func TestRedactRemovesIdentifiersAndKeepsShape(t *testing.T) {
 					t.Errorf("%s: redacted snapshot still contains %q", name, sec)
 				}
 			}
+			// What a controller names after a workload: a pod, made or refused, and a revision.
+			for _, w := range s.Workloads {
+				made := regexp.MustCompile(`(?:^|[^A-Za-z0-9.-])` + regexp.QuoteMeta(w.Metadata.Name) + `-(?:[bcdfghjklmnpqrstvwxz2456789]{5,10}|[0-9])(?:-|[^A-Za-z0-9-])`)
+				if m := made.FindString(text); m != "" {
+					t.Errorf("%s: redacted snapshot still contains a name made from %s's: %q", name, w.Metadata.Name, m)
+				}
+			}
 			if !red.Redacted || red.Context != "" || len(red.Logs) != 0 || len(red.Pods) != len(s.Pods) || len(red.Events) != len(s.Events) {
 				t.Errorf("%s: shape changed: redacted=%v context=%q logs=%d pods %d/%d", name, red.Redacted, red.Context, len(red.Logs), len(red.Pods), len(s.Pods))
 			}
