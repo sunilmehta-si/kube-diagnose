@@ -1,0 +1,14 @@
+{
+  "namespace": "kd-migration-left-dirty",
+  "description": "The api's migration 2 names a column that does not exist and fails partway, so golang-migrate marks the database dirty at version 2 and every later run of the init container refuses to do anything.",
+  "rule": "KD447",
+  "object": "Deployment/api",
+  "keywords": [
+    [
+      "dirty"
+    ],
+    [
+      "version 2"
+    ]
+  ]
+}
