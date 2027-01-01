@@ -57,6 +57,33 @@ func otherKind(read bool, have []kube.Provider, kind, name string) string {
 	return ""
 }
 
+// issuerTrouble is why the issuer a Certificate names cannot sign for it: it does not exist, or is not ready; with the
+// fix. Both are "" when it is fine, belongs to another API group, or was not read.
+func issuerTrouble(ix *index, c kube.Certificate) (bad, fix string) {
+	ns, kind, issuer := c.Metadata.Namespace, c.IssuerKind(), c.Spec.IssuerRef.Name
+	if g := c.Spec.IssuerRef.Group; g != "" && g != "cert-manager.io" {
+		return "", ""
+	}
+	if kind == "ClusterIssuer" {
+		bad = providerState(ix.read("clusterissuers.cert-manager.io"), ix.s.ClusterIssuers, kind, issuer)
+	} else {
+		bad = providerState(ix.read("issuers.cert-manager.io") && ix.nsRead(ns), issuersIn(ix.s.Issuers, ns), kind, issuer)
+	}
+	if bad == "" {
+		return "", ""
+	}
+	if kind == "Issuer" && strings.Contains(bad, "does not exist") {
+		if other := otherKind(ix.read("clusterissuers.cert-manager.io"), ix.s.ClusterIssuers, "ClusterIssuer", issuer); other != "" {
+			return bad + other, fmt.Sprintf("Set kind: ClusterIssuer in Certificate %s's issuerRef: without a kind it means an Issuer of the Certificate's own namespace.", c.Metadata.Name)
+		}
+	}
+	fix = fmt.Sprintf("Fix the issuer: point the Certificate's issuerRef at an %s that exists and is ready, or create %s %s and see that it becomes ready (kubectl describe %s %s).", kind, kind, issuer, strings.ToLower(kind), word(issuer))
+	if kind == "Issuer" {
+		fix += " An Issuer serves only its own namespace; a ClusterIssuer serves all."
+	}
+	return bad, fix
+}
+
 // unreadyState is an object's Ready condition when it is False, or, when it has no conditions at all, a note that its
 // controller has not acted on it.
 func unreadyState(conds []kube.Condition, controller string) (string, bool) {
@@ -86,28 +113,9 @@ func secretUnwritten(ix *index, ns, name string) *unwritten {
 				Command: cmdGet("certificate", ns, c.Metadata.Name, `{.spec.issuerRef}{"\n"}{range .status.conditions[*]}{.type}={.status} {.reason}: {.message}{"\n"}{end}`)}}}
 		u.why = fmt.Sprintf("cert-manager's Certificate %s writes it once its issuer signs the certificate, and %s", c.Metadata.Name, state)
 		u.fix = fmt.Sprintf("kubectl describe certificate %s -n %s shows where issuance stands, and its CertificateRequest and, for ACME, its Order and Challenges why it stops.", word(c.Metadata.Name), word(ns))
-		kind, issuer := c.IssuerKind(), c.Spec.IssuerRef.Name
-		if g := c.Spec.IssuerRef.Group; g == "" || g == "cert-manager.io" {
-			var bad string
-			if kind == "ClusterIssuer" {
-				bad = providerState(ix.read("clusterissuers.cert-manager.io"), ix.s.ClusterIssuers, kind, issuer)
-			} else {
-				bad = providerState(ix.read("issuers.cert-manager.io") && ix.nsRead(ns), issuersIn(ix.s.Issuers, ns), kind, issuer)
-			}
-			other := ""
-			if kind == "Issuer" && strings.Contains(bad, "does not exist") {
-				other = otherKind(ix.read("clusterissuers.cert-manager.io"), ix.s.ClusterIssuers, "ClusterIssuer", issuer)
-			}
-			if other != "" {
-				u.why += "; the issuer it names is the cause: " + bad + other
-				u.fix = fmt.Sprintf("Set kind: ClusterIssuer in Certificate %s's issuerRef: without a kind it means an Issuer of the Certificate's own namespace.", c.Metadata.Name)
-			} else if bad != "" {
-				u.why += "; the issuer it names is the cause: " + bad
-				u.fix = fmt.Sprintf("Fix the issuer: point the Certificate's issuerRef at an %s that exists and is ready, or create %s %s and see that it becomes ready (kubectl describe %s %s).", kind, kind, issuer, strings.ToLower(kind), word(issuer))
-				if kind == "Issuer" {
-					u.fix += " An Issuer serves only its own namespace; a ClusterIssuer serves all."
-				}
-			}
+		if bad, fix := issuerTrouble(ix, c); bad != "" {
+			u.why += "; the issuer it names is the cause: " + bad
+			u.fix = fix
 		}
 		if strings.Contains(state, "no status") {
 			u.fix = "Check that cert-manager runs (kubectl get pods -n cert-manager) and that its controller's log names this Certificate; a cert-manager limited to some namespaces (--namespace) does not see others."
@@ -241,17 +249,28 @@ func certificateNotRenewed(ix *index) []Finding {
 		}
 		why := "cert-manager has not renewed it"
 		if cond, ok := kube.FindCondition(st.Conditions, "Issuing"); ok && cond.Message != "" {
+			// True while cert-manager is at it, for as long as the issuer does not sign; False once an attempt has failed.
 			why = fmt.Sprintf("its renewal fails (%s): %q", cond.Reason, clipStart(cond.Message, 240))
+			if cond.Status == "True" {
+				why = fmt.Sprintf("its renewal has started and does not finish (%s): %q", cond.Reason, clipStart(cond.Message, 240))
+			}
 		} else if cond, ok := kube.FindCondition(st.Conditions, "Ready"); ok && cond.Status == "False" {
 			why = fmt.Sprintf("it is not ready (%s): %q", cond.Reason, clip(cond.Message, 200))
 		}
 		if st.FailedIssuanceAttempts > 0 {
 			why += fmt.Sprintf("; %d issuance attempts have failed, and cert-manager waits longer before each retry", st.FailedIssuanceAttempts)
 		}
+		issuerBad, issuerFix := issuerTrouble(ix, c)
+		if issuerBad != "" {
+			why += "; the issuer it names is the cause: " + issuerBad
+		}
 		f := Finding{Rule: "KD422", Title: "Certificate is not renewed", Severity: Warning, Object: c.Ref(),
 			Evidence: []Evidence{{Object: c.Ref(), What: fmt.Sprintf("Certificate %s writes Secret %s, and %s", c.Metadata.Name, c.Spec.SecretName, why),
 				Command: cmdGet("certificate", ns, c.Metadata.Name, `{.status.notAfter} {.status.renewalTime} {.status.failedIssuanceAttempts}{"\n"}{range .status.conditions[*]}{.type}={.status} {.reason}: {.message}{"\n"}{end}`)}},
 			Fix: fmt.Sprintf("kubectl describe certificate %s -n %s and its latest CertificateRequest (and, for ACME, Order and Challenges) say why issuance fails; fix that, then kubectl cert-manager renew %s -n %s (or delete the failed CertificateRequest) to retry at once.", word(c.Metadata.Name), word(ns), word(c.Metadata.Name), word(ns))}
+		if issuerBad != "" {
+			f.Fix = issuerFix + fmt.Sprintf(" cert-manager then renews the certificate; kubectl cert-manager renew %s -n %s has it try at once.", word(c.Metadata.Name), word(ns))
+		}
 		if expired {
 			f.Cause = fmt.Sprintf("the certificate in Secret %s expired at %s, and %s, so clients that check certificates refuse it; %s", c.Spec.SecretName, st.NotAfter.UTC().Format(time.RFC3339), why, served)
 			if len(users) > 0 {

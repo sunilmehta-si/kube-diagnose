@@ -250,6 +250,18 @@ func TestCertificateIsNotRenewed(t *testing.T) {
 		t.Errorf("severity %s", f.Severity)
 	}
 
+	// The issuer cannot sign: cert-manager has asked and waits, so the renewal is under way for good (Issuing True).
+	conds, ref := s.Certificates[0].Status.Conditions, s.Certificates[0].Spec.IssuerRef
+	s.Certificates[0].Status.Conditions = []kube.Condition{{Type: "Issuing", Status: "True", Reason: "Expired", Message: "Issuing certificate as Certificate expired on Wed, 01 Jan 2025 00:00:00 UTC"}}
+	s.Certificates[0].Spec.IssuerRef.Name, s.Certificates[0].Spec.IssuerRef.Kind = "internal", "Issuer"
+	s.Issuers = []kube.Provider{provider("shop", "internal", kube.Condition{Type: "Ready", Status: "False", Reason: "ErrGetKeyPair", Message: `Error getting keypair for CA issuer: secrets "internal-ca" not found`})}
+	f = only(t, Diagnose(s))
+	expect(t, f, "KD422", "Certificate shop/shop-tls", "its renewal has started and does not finish (Expired)", `the issuer it names is the cause: Issuer internal is not ready (ErrGetKeyPair)`, "internal-ca")
+	if !strings.HasPrefix(f.Fix, "Fix the issuer") || !strings.Contains(f.Fix, "kubectl cert-manager renew shop-tls -n shop") {
+		t.Errorf("fix %q", f.Fix)
+	}
+	s.Certificates[0].Status.Conditions, s.Certificates[0].Spec.IssuerRef, s.Issuers = conds, ref, nil
+
 	// Renewal due less than an hour ago, or no failure yet: cert-manager is at work.
 	s.Certificates[0].Status.NotAfter = at(9 * 24 * time.Hour)
 	s.Certificates[0].Status.RenewalTime = at(-30 * time.Minute)
