@@ -1,0 +1,134 @@
+# Secret web-tls was restored from a backup whose certificate ended on 1 January 2025, and cert-manager cannot replace it, because the CA issuer it would sign with has lost its own Secret, internal-ca; the web pods serve the old one.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: kd-certificate-expired-not-renewed
+
+---
+apiVersion: cert-manager.io/v1
+kind: Issuer
+metadata:
+  name: internal
+  namespace: kd-certificate-expired-not-renewed
+spec:
+  ca:
+    secretName: internal-ca
+
+---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: web
+  namespace: kd-certificate-expired-not-renewed
+spec:
+  secretName: web-tls
+  dnsNames:
+    - shop.example.com
+  issuerRef:
+    name: internal
+
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: restore
+  namespace: kd-certificate-expired-not-renewed
+
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: restore
+  namespace: kd-certificate-expired-not-renewed
+rules:
+  - apiGroups: [""]
+    resources: ["secrets"]
+    verbs: ["create"]
+
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: restore
+  namespace: kd-certificate-expired-not-renewed
+subjects:
+  - kind: ServiceAccount
+    name: restore
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: restore
+
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: restore
+  namespace: kd-certificate-expired-not-renewed
+spec:
+  backoffLimit: 20
+  template:
+    metadata:
+      labels:
+        app: restore
+    spec:
+      restartPolicy: OnFailure
+      serviceAccountName: restore
+      initContainers:
+        - name: old-certificate
+          image: docker.io/library/python:3.14.9-slim@sha256:35caba83af2fe6da9a5d922f9b0156f21d1246a48278c58a08bd253303ba42e8
+          # The backup kept the label cert-manager gives a Secret it writes; without it cert-manager does not read one.
+          command:
+            - sh
+            - -ec
+            - |-
+              openssl req -x509 -newkey rsa:2048 -nodes -keyout /tls/tls.key -out /tls/tls.crt -not_before 20240101000000Z -not_after 20250101000000Z -subj /CN=shop.example.com -addext subjectAltName=DNS:shop.example.com
+              {
+                printf 'apiVersion: v1\nkind: Secret\ntype: kubernetes.io/tls\nmetadata:\n  name: web-tls\n'
+                printf '  labels: {controller.cert-manager.io/fao: "true"}\ndata:\n'
+                printf '  tls.crt: %s\n  tls.key: %s\n' "$(base64 -w0 /tls/tls.crt)" "$(base64 -w0 /tls/tls.key)"
+              } > /tls/secret.yaml
+              chmod 0444 /tls/secret.yaml
+          volumeMounts:
+            - name: tls
+              mountPath: /tls
+      containers:
+        - name: restore
+          image: registry.k8s.io/kubectl:v1.37.2@sha256:fe049faa65ae483ac200009a949a68fa4c9985daea12c9cb1195c9c7965301fc
+          args: ["create", "-f", "/tls/secret.yaml"]
+          volumeMounts:
+            - name: tls
+              mountPath: /tls
+      volumes:
+        - name: tls
+          emptyDir: {}
+
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: web
+  namespace: kd-certificate-expired-not-renewed
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: web
+  template:
+    metadata:
+      labels:
+        app: web
+    spec:
+      containers:
+        - name: web
+          image: docker.io/library/busybox:1.37.0@sha256:a7dbc319b1438115a207e11930dc4bb3e643dcb3ec0bdd694bb36cd8fad289ec
+          command: ["sh", "-c", "mkdir -p /www && echo ok > /www/index.html && exec httpd -f -p 8080 -h /www"]
+          ports:
+            - containerPort: 8080
+          volumeMounts:
+            - name: tls
+              mountPath: /tls
+      volumes:
+        - name: tls
+          secret:
+            secretName: web-tls

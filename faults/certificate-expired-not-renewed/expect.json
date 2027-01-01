@@ -1,0 +1,14 @@
+{
+  "namespace": "kd-certificate-expired-not-renewed",
+  "description": "Secret web-tls was restored from a backup whose certificate ended on 1 January 2025, and cert-manager cannot replace it, because the CA issuer it would sign with has lost its own Secret, internal-ca; the web pods serve the old one.",
+  "rule": "KD422",
+  "object": "Certificate/web",
+  "keywords": [
+    [
+      "expired"
+    ],
+    [
+      "internal-ca"
+    ]
+  ]
+}
