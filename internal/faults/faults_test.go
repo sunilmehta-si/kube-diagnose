@@ -232,6 +232,46 @@ func TestTheSuitesSecretWritersArePinned(t *testing.T) {
 	}
 }
 
+// TestPackagesAScenarioInstallsAreHashed: an app that needs a package fetches it as the scenario starts, from an index
+// that could serve another file tomorrow. Each is one version and one hash, a wheel, and brings nothing else with it.
+func TestPackagesAScenarioInstallsAreHashed(t *testing.T) {
+	paths, _ := filepath.Glob("../../faults/*/manifest.yaml")
+	install := regexp.MustCompile(`"pip", "install".*`)
+	list := regexp.MustCompile(`(?m)^  requirements\.txt: \|\n((?:    .*\n)+)`)
+	pinned := regexp.MustCompile(`^    [a-z0-9-]+==[0-9][0-9a-z.]* --hash=sha256:[0-9a-f]{64}$`)
+	for _, p := range paths {
+		b, err := os.ReadFile(p)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if strings.Contains(string(b), "npm install") || strings.Contains(string(b), "gem install") || strings.Contains(string(b), "pip3 install") {
+			t.Errorf("%s installs a package this test does not hold to a hash", p)
+		}
+		commands := install.FindAllString(string(b), -1)
+		if strings.Count(string(b), "pip install") > strings.Count(string(b), "RUN pip install") {
+			t.Errorf("%s runs pip install in a shell; write it as a list", p)
+		}
+		for _, c := range commands {
+			for _, flag := range []string{`"--no-deps"`, `"--only-binary", ":all:"`, `"--require-hashes"`} {
+				if !strings.Contains(c, flag) {
+					t.Errorf("%s: %s lacks %s", p, c, flag)
+				}
+			}
+		}
+		lists := list.FindAllStringSubmatch(string(b), -1)
+		if len(lists) != len(commands) {
+			t.Errorf("%s has %d pip installs and %d lists of requirements", p, len(commands), len(lists))
+		}
+		for _, l := range lists {
+			for _, line := range strings.Split(strings.TrimSuffix(l[1], "\n"), "\n") {
+				if !pinned.MatchString(line) {
+					t.Errorf("%s: %q is not one version by hash", p, strings.TrimSpace(line))
+				}
+			}
+		}
+	}
+}
+
 // TestReadmeNamesThePinnedVersions holds the versions the README gives for the committed run to faults/versions.env:
 // the run is of what the file pins, and a pin that moves without a new run leaves the README wrong.
 func TestReadmeNamesThePinnedVersions(t *testing.T) {
