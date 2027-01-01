@@ -1904,6 +1904,16 @@ func TestPodSandboxCannotBeCreated(t *testing.T) {
 	s.Events[0].Message = "(combined from similar events): " + s.Events[0].Message
 	expect(t, only(t, Diagnose(s)), "KD134", "Deployment shop/web", "so its sandbox is never created: failed to setup network for sandbox")
 
+	// A sysctl the kernel refuses: the event of a kind node (Kubernetes v1.37.0, containerd, runc), its sandbox id cut.
+	s.Events = []kube.Event{event("Pod", "web-rs-a", "FailedCreatePodSandBox", `(combined from similar events): Failed to create pod sandbox: rpc error: code = Unknown desc = failed to start sandbox "53a501c4": failed to create containerd task: failed to create shim task: OCI runtime create failed: runc create failed: unable to start container process: error during container init: failed to write sysctl net.ipv4.ip_local_port_range = "1024-65535": write fsmount:fscontext:proc/./sys/net/ipv4/ip_local_port_range: invalid argument`, time.Minute)}
+	f = only(t, Diagnose(s))
+	expect(t, f, "KD134", "Deployment shop/web", `the kernel refuses the value "1024-65535" the pod sets for sysctl net.ipv4.ip_local_port_range (invalid argument)`)
+	if !strings.Contains(f.Fix, "cat /proc/sys/net/ipv4/ip_local_port_range") {
+		t.Errorf("fix: %s", f.Fix)
+	}
+	s.Events[0].Message = `Failed to create pod sandbox: rpc error: code = Unknown desc = failed to create shim task: OCI runtime create failed: runc create failed: failed to write sysctl net.core.somaxcon2 = "1024": open fsmount:fscontext:proc/sys/net/core/somaxcon2: no such file or directory`
+	expect(t, only(t, Diagnose(s)), "KD134", "Deployment shop/web", "sysctl net.core.somaxcon2, which the kernel of node node-1 does not have")
+
 	// Anything else is quoted as the runtime reported it.
 	s.Events = []kube.Event{event("Pod", "web-rs-a", "FailedCreatePodSandBox", `Failed to create pod sandbox: rpc error: code = Unknown desc = failed to create containerd task: failed to create shim task: OCI runtime create failed: unable to start container process`, time.Minute)}
 	expect(t, only(t, Diagnose(s)), "KD134", "Deployment shop/web", "node node-1 cannot create the pod's sandbox", "OCI runtime create failed")

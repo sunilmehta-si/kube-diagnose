@@ -15,6 +15,8 @@ var (
 	reCNI           = regexp.MustCompile(`(?i)failed to setup network for sandbox|cni plugin not initialized|network plugin is not ready|failed to find plugin`)
 	// containerd: "failed to get sandbox runtime: no runtime for \"nvidia\" is configured"
 	reNoRuntime = regexp.MustCompile(`no runtime for "([^"]+)" is configured`)
+	// runc: "failed to write sysctl net.ipv4.ip_local_port_range = \"1024-65535\": write ...: invalid argument"
+	reSysctlWrite = regexp.MustCompile(`failed to write sysctl (\S+) = "([^"]*)": .*?: ([a-z ]+)$`)
 	// The kubelet, building the sandbox's hostname for a pod with setHostnameAsFQDN.
 	reFQDNTooLong = regexp.MustCompile(`FQDN (\S+) is too long \((\d+) characters is the max, (\d+) characters requested\)`)
 )
@@ -71,6 +73,18 @@ func sandboxProblem(ix *index, p kube.Pod) *problem {
 			"Check the network plugin's pods on that node (kubectl get pods -n kube-system -o wide) and their logs; every pod on the node is affected until it works.",
 			append(ev, Evidence{Object: kube.Ref{Kind: "Pod", Namespace: "kube-system", Name: "*"}, What: "the pods that run on node " + node,
 				Command: kubectl("get", "pods", "-A", "-o", "wide", "--field-selector", "spec.nodeName="+node)})...)
+	}
+	if m := reSysctlWrite.FindStringSubmatch(msg); m != nil {
+		name, value, why := m[1], m[2], m[3]
+		ev = append(ev, Evidence{Object: p.Ref(), What: fmt.Sprintf("the pod sets sysctl %s to %q", name, value),
+			Command: cmdGet("pod", p.Metadata.Namespace, p.Metadata.Name, `{.spec.securityContext.sysctls}`)})
+		cause := fmt.Sprintf("the kernel refuses the value %q the pod sets for sysctl %s (%s), so its sandbox is never created", value, name, why)
+		fix := fmt.Sprintf("Write the value of %s in securityContext.sysctls as the kernel reads it: what cat /proc/sys/%s prints in a running pod shows the form, and a list or a range is numbers with a space between.", name, strings.ReplaceAll(name, ".", "/"))
+		if strings.Contains(why, "no such file") {
+			cause = fmt.Sprintf("the pod sets sysctl %s, which the kernel of node %s does not have (%s), so its sandbox is never created", name, node, why)
+			fix = fmt.Sprintf("Take %s out of securityContext.sysctls, or correct its name; some exist only once a kernel module is loaded on the node, and only in newer kernels.", name)
+		}
+		return newProblem(p, "", "KD134", "Pod sandbox cannot be created", Critical, cause, "sandbox|sysctl|"+name, fix, ev...)
 	}
 	return newProblem(p, "", "KD134", "Pod sandbox cannot be created", Critical,
 		fmt.Sprintf("node %s cannot create the pod's sandbox, so no container starts: %s", node, clip(msg, 200)), "sandbox|"+strings.SplitN(msg, ":", 2)[0],
