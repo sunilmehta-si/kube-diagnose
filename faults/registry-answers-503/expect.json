@@ -1,0 +1,14 @@
+{
+  "namespace": "kd-registry-answers-503",
+  "description": "The registry that holds the web Deployment's image is up and answers every request for a manifest with 503 Service Unavailable, as one whose storage is down does, so the image cannot be pulled.",
+  "rule": "KD100",
+  "object": "Deployment/web",
+  "keywords": [
+    [
+      "503"
+    ],
+    [
+      "registry"
+    ]
+  ]
+}
