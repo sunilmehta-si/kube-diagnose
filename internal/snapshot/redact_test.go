@@ -1266,3 +1266,29 @@ func TestRedactReplacesWhatPeopleWriteUnderKubernetesDomains(t *testing.T) {
 		t.Errorf("annotations %v %v in %s", sa, ia, b)
 	}
 }
+
+// TestRedactReplacesWhatOnlyATemplateNames: a Deployment whose ServiceAccount does not exist has no pod, so what its
+// pods would name is in the template and in the event, and was left as it was.
+func TestRedactReplacesWhatOnlyATemplateNames(t *testing.T) {
+	spec := kube.PodSpec{ServiceAccountName: "acme-billing", PriorityClassName: "acme-gold",
+		Containers: []kube.Container{{Name: "ledger", Image: "registry.acme.example/ledger:1", EnvFrom: []kube.EnvFromSource{{SecretRef: &kube.NameRef{Name: "acme-keys"}}}}}}
+	s := &Snapshot{SchemaVersion: SchemaVersion, Namespaces: []string{"shop"},
+		Workloads: make([]kube.Workload, 1), Jobs: make([]kube.Job, 1), CronJobs: make([]kube.CronJob, 1),
+		Events: []kube.Event{{Message: `pods "x" is forbidden: error looking up service account shop/acme-billing: serviceaccount "acme-billing" not found`}}}
+	s.Workloads[0].Kind, s.Workloads[0].Spec.Template.Spec = "Deployment", spec
+	s.Jobs[0].Spec.Template.Spec.ServiceAccountName = "acme-import"
+	s.CronJobs[0].Spec.JobTemplate.Spec.Template.Spec.ServiceAccountName = "acme-nightly"
+	red, err := redactWithKey(s, []byte("k"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, _ := json.Marshal(red)
+	for _, own := range []string{"acme", "ledger"} {
+		if strings.Contains(string(b), own) {
+			t.Errorf("%s is left: %s", own, b)
+		}
+	}
+	if sa := red.Workloads[0].Spec.Template.Spec.ServiceAccountName; !strings.Contains(red.Events[0].Message, `serviceaccount "`+sa+`"`) {
+		t.Errorf("template says %s, event %q", sa, red.Events[0].Message)
+	}
+}

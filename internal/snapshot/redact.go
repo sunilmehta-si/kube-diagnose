@@ -197,6 +197,70 @@ var (
 	reGapUser    = regexp.MustCompile(`User "([^"]+)`)
 )
 
+// addPodSpec names what a pod's spec, or a template's, refers to.
+func (r *redactor) addPodSpec(spec kube.PodSpec) {
+	r.addName("node", spec.NodeName)
+	r.addName("sa", spec.ServiceAccountName)
+	for _, c := range append(append([]kubeContainer{}, toContainers(spec.InitContainers)...), toContainers(spec.Containers)...) {
+		r.addName("ctr", c.name)
+		r.addImage(c.image)
+	}
+	// Objects the pod refers to are named even when they do not exist, which is when a diagnosis names them.
+	for _, c := range append(append([]kube.Container{}, spec.InitContainers...), spec.Containers...) {
+		for _, e := range c.EnvFrom {
+			if e.ConfigMapRef != nil {
+				r.addName("cm", e.ConfigMapRef.Name)
+			}
+			if e.SecretRef != nil {
+				r.addName("secret", e.SecretRef.Name)
+			}
+		}
+		// A probe's host may name a machine; an IP address is replaced with the other addresses.
+		for _, pr := range []*kube.Probe{c.LivenessProbe, c.ReadinessProbe, c.StartupProbe} {
+			if pr != nil && pr.HTTPGet != nil && !reIPv4.MatchString(pr.HTTPGet.Host) && pr.HTTPGet.Host != "localhost" {
+				r.addName("host", pr.HTTPGet.Host)
+			}
+			if pr != nil && pr.TCPSocket != nil && !reIPv4.MatchString(pr.TCPSocket.Host) && pr.TCPSocket.Host != "localhost" {
+				r.addName("host", pr.TCPSocket.Host)
+			}
+		}
+		for _, e := range c.Env {
+			if e.ValueFrom != nil && e.ValueFrom.ConfigMapKeyRef != nil {
+				r.addName("cm", e.ValueFrom.ConfigMapKeyRef.Name)
+			}
+			if e.ValueFrom != nil && e.ValueFrom.SecretKeyRef != nil {
+				r.addName("secret", e.ValueFrom.SecretKeyRef.Name)
+			}
+		}
+	}
+	for _, ref := range spec.ImagePullSecrets {
+		r.addName("secret", ref.Name)
+	}
+	r.addName("pc", spec.PriorityClassName)
+	for _, v := range spec.Volumes {
+		r.addName("vol", v.Name)
+		if v.ConfigMap != nil {
+			r.addName("cm", v.ConfigMap.Name)
+		}
+		if v.Secret != nil {
+			r.addName("secret", v.Secret.SecretName)
+		}
+		if v.PersistentVolumeClaim != nil {
+			r.addName("pvc", v.PersistentVolumeClaim.ClaimName)
+		}
+		if v.Projected != nil {
+			for _, src := range v.Projected.Sources {
+				if src.ConfigMap != nil {
+					r.addName("cm", src.ConfigMap.Name)
+				}
+				if src.Secret != nil {
+					r.addName("secret", src.Secret.Name)
+				}
+			}
+		}
+	}
+}
+
 // collect gathers every identifier the snapshot holds, longest pseudonymised first later.
 func (r *redactor) collect(s *Snapshot) {
 	// The context is dropped from its own field, and is named again in the command of every read that failed.
@@ -235,69 +299,20 @@ func (r *redactor) collect(s *Snapshot) {
 	for _, p := range s.Pods {
 		r.addName("ns", p.Metadata.Namespace)
 		r.addName("pod", p.Metadata.Name)
-		r.addName("node", p.Spec.NodeName)
-		r.addName("sa", p.Spec.ServiceAccountName)
 		for _, o := range p.Metadata.OwnerReferences {
 			r.addName("owner", o.Name)
 		}
-		for _, c := range append(append([]kubeContainer{}, toContainers(p.Spec.InitContainers)...), toContainers(p.Spec.Containers)...) {
-			r.addName("ctr", c.name)
-			r.addImage(c.image)
-		}
-		// Objects the pod refers to are named even when they do not exist, which is when a diagnosis names them.
-		for _, c := range append(append([]kube.Container{}, p.Spec.InitContainers...), p.Spec.Containers...) {
-			for _, e := range c.EnvFrom {
-				if e.ConfigMapRef != nil {
-					r.addName("cm", e.ConfigMapRef.Name)
-				}
-				if e.SecretRef != nil {
-					r.addName("secret", e.SecretRef.Name)
-				}
-			}
-			// A probe's host may name a machine; an IP address is replaced with the other addresses.
-			for _, pr := range []*kube.Probe{c.LivenessProbe, c.ReadinessProbe, c.StartupProbe} {
-				if pr != nil && pr.HTTPGet != nil && !reIPv4.MatchString(pr.HTTPGet.Host) && pr.HTTPGet.Host != "localhost" {
-					r.addName("host", pr.HTTPGet.Host)
-				}
-				if pr != nil && pr.TCPSocket != nil && !reIPv4.MatchString(pr.TCPSocket.Host) && pr.TCPSocket.Host != "localhost" {
-					r.addName("host", pr.TCPSocket.Host)
-				}
-			}
-			for _, e := range c.Env {
-				if e.ValueFrom != nil && e.ValueFrom.ConfigMapKeyRef != nil {
-					r.addName("cm", e.ValueFrom.ConfigMapKeyRef.Name)
-				}
-				if e.ValueFrom != nil && e.ValueFrom.SecretKeyRef != nil {
-					r.addName("secret", e.ValueFrom.SecretKeyRef.Name)
-				}
-			}
-		}
-		for _, ref := range p.Spec.ImagePullSecrets {
-			r.addName("secret", ref.Name)
-		}
-		r.addName("pc", p.Spec.PriorityClassName)
-		for _, v := range p.Spec.Volumes {
-			r.addName("vol", v.Name)
-			if v.ConfigMap != nil {
-				r.addName("cm", v.ConfigMap.Name)
-			}
-			if v.Secret != nil {
-				r.addName("secret", v.Secret.SecretName)
-			}
-			if v.PersistentVolumeClaim != nil {
-				r.addName("pvc", v.PersistentVolumeClaim.ClaimName)
-			}
-			if v.Projected != nil {
-				for _, src := range v.Projected.Sources {
-					if src.ConfigMap != nil {
-						r.addName("cm", src.ConfigMap.Name)
-					}
-					if src.Secret != nil {
-						r.addName("secret", src.Secret.Name)
-					}
-				}
-			}
-		}
+		r.addPodSpec(p.Spec)
+	}
+	// And what a template names, which is in no pod when the pods are refused.
+	for _, w := range s.Workloads {
+		r.addPodSpec(w.Spec.Template.Spec)
+	}
+	for _, j := range s.Jobs {
+		r.addPodSpec(j.Spec.Template.Spec)
+	}
+	for _, c := range s.CronJobs {
+		r.addPodSpec(c.Spec.JobTemplate.Spec.Template.Spec)
 	}
 	for _, n := range s.Nodes {
 		r.addName("node", n.Metadata.Name)

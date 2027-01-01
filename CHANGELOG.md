@@ -38,6 +38,7 @@
   - the context and the user named in the errors of what could not be read;
   - annotations people write under `kubernetes.io`: an ingress controller's, a cloud load balancer's and
     external-dns's settings, and `kubernetes.io/description`. They hold ARNs with account numbers and host names.
+  - what only a workload's template names, when no pod could be made from it: its ServiceAccount, Secrets, images;
 - `--redact` keeps the keys of Kubernetes' own Secret types (`tls.crt`, `tls.key`, `ca.crt`, `.dockerconfigjson`). A pod
   with a volume called `tls` turned `tls.crt` into another key, and the redacted snapshot said the Ingress's Secret has
   no certificate (KD169). A healthy control of the fault suite found it.
