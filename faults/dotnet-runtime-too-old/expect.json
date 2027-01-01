@@ -1,0 +1,14 @@
+{
+  "namespace": "kd-dotnet-runtime-too-old",
+  "description": "The api is published for .NET 10 and its image carries the .NET 8 runtime only, so the dotnet host finds no framework to run it on and exits.",
+  "rule": "KD451",
+  "object": "Deployment/api",
+  "keywords": [
+    [
+      "Microsoft.NETCore.App 10.0.0"
+    ],
+    [
+      "8.0.34"
+    ]
+  ]
+}
