@@ -235,6 +235,14 @@ var reWorkerTimeout = regexp.MustCompile(`\[CRITICAL\] WORKER TIMEOUT \(pid:(\d+
 // reGunicornTimeout is a --timeout (or -t) in GUNICORN_CMD_ARGS or one argument.
 var reGunicornTimeout = regexp.MustCompile(`(?:--timeout|-t)[= ](\d+)`)
 
+// What gunicorn's log says of requests: one answered, as its access log or uvicorn's writes it; the one a killed worker
+// was at; and the frames of the traceback that follows, where it was in it.
+var (
+	reRequestAnswered = regexp.MustCompile(`"(?:GET|HEAD|POST|PUT|PATCH|DELETE|OPTIONS) \S+ HTTP/[\d.]+" \d{3}\b`)
+	reRequestAborted  = regexp.MustCompile(`\[ERROR\] Error handling request (\S+ \S+|\S+)`)
+	rePythonFrame     = regexp.MustCompile(`^\s+File "([^"]+)", line (\d+), in `)
+)
+
 // reGunicornStarts is the version gunicorn logs as it starts.
 var reGunicornStarts = regexp.MustCompile(`Starting gunicorn (\d+)\.`)
 
@@ -287,19 +295,26 @@ func gunicornTimeout(ix *index, p kube.Pod, cs kube.ContainerStatus, ev []Eviden
 	// From 22.0 on a worker is held to the timeout only once it has loaded the app and reported in: the heartbeat file
 	// is as old as the wall clock until then, and the master compares it with the monotonic clock
 	// (gunicorn/workers/workertmp.py, Arbiter.murder_workers). Before that, loading counted.
-	booted, major := false, 0
+	booted, major, blockedOn, frame := false, 0, "", ""
 	for _, l := range lines {
 		if m := reGunicornStarts.FindStringSubmatch(l); m != nil {
 			major, _ = strconv.Atoi(m[1])
 		}
-		booted = booted || strings.Contains(l, "Application startup complete") || strings.Contains(l, "GET /") || strings.Contains(l, "POST /")
+		booted = booted || strings.Contains(l, "Application startup complete") || reRequestAnswered.MatchString(l)
+		if m := reRequestAborted.FindStringSubmatch(l); m != nil {
+			blockedOn, frame = m[1], ""
+		} else if m := rePythonFrame.FindStringSubmatch(l); m != nil && blockedOn != "" && !strings.Contains(m[1], "/gunicorn/") {
+			frame = fmt.Sprintf(" (at %s, line %s)", m[1], m[2])
+		}
 	}
 	cause := fmt.Sprintf("gunicorn in container %s kills its workers that do not report in within %s: %d worker(s) killed in the log's last %d lines", cs.Name, timeout, len(pids), len(lines))
 	fix := "Raise gunicorn's --timeout above how long a worker takes to load the app or answer its slowest request, or load the app once in the master with --preload; for requests that wait on I/O, a gthread or async worker class (or uvicorn's) keeps the worker reporting in. The probe then has a worker to answer it."
-	if booted || major >= 22 {
+	if booted || blockedOn != "" || major >= 22 {
 		fix = "Find what the request waits for (a query, a call to another service with no timeout of its own) and bound it below gunicorn's --timeout, or raise the timeout above the slowest request; for requests that wait on I/O, a gthread or async worker class (or uvicorn's) keeps the worker reporting in. Keep the probe's path off that work, so it is answered meanwhile."
 	}
 	switch {
+	case blockedOn != "":
+		cause += fmt.Sprintf(". The worker was still at request %s%s when it was killed: a sync worker handles one request at a time and cannot report in meanwhile", blockedOn, frame)
 	case booted:
 		cause += ". The app served requests, so a worker is blocked on a slow request (a sync worker handles one at a time and cannot report in meanwhile)"
 	case major >= 22:

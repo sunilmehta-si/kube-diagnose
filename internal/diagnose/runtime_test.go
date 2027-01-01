@@ -155,6 +155,26 @@ func TestGunicornKillsItsWorkersBeforeTheyAnswer(t *testing.T) {
 	s.Logs[0].Lines = append(s.Logs[0].Lines, `10.244.0.1 - - [06/Dec/2026:08:01:00 +0000] "GET /orders HTTP/1.1" 200 512`, "[2026-12-06 08:02:01 +0000] [1] [CRITICAL] WORKER TIMEOUT (pid:9)")
 	expect(t, only(t, Diagnose(s)), "KD449", "Deployment shop/api", "within 60 seconds (--timeout): 3 worker(s)", "blocked on a slow request")
 
+	// The log of a kind node's gunicorn 27.0.1: it names the request, and its traceback the line of the app. That line
+	// says GET, and no request was answered.
+	s.Logs[0].Lines = []string{
+		"[2027-01-01 07:00:47 +0000] [46] [INFO] Booting worker with pid: 46",
+		"[2027-01-01 07:00:57 +0000] [1] [CRITICAL] WORKER TIMEOUT (pid:46)",
+		"[2027-01-01 07:00:57 +0000] [46] [ERROR] Error handling request GET /",
+		"Traceback (most recent call last):",
+		`  File "/deps/gunicorn/workers/sync.py", line 184, in handle_request`,
+		"    respiter = self.wsgi(environ, resp.start_response)",
+		`  File "/app/main.py", line 5, in app`,
+		"    time.sleep(300)  # works out the report",
+		`  File "/deps/gunicorn/workers/base.py", line 200, in handle_abort`,
+		"SystemExit: 1",
+	}
+	f = only(t, Diagnose(s))
+	expect(t, f, "KD449", "Deployment shop/api", "The worker was still at request GET / (at /app/main.py, line 5) when it was killed")
+	if strings.Contains(f.Cause, "served requests") || !strings.Contains(f.Fix, "Find what the request waits for") {
+		t.Errorf("cause %q, fix %q", f.Cause, f.Fix)
+	}
+
 	// Not ready, never restarted: the readiness probe fails for the same reason.
 	q := pod("api-rs-b", "api")
 	notReady(&q)
