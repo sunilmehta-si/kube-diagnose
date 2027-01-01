@@ -1,0 +1,16 @@
+{
+  "namespace": "kd-node-addon-from-macos",
+  "description": "The api's node_modules were installed on a Mac and copied into the image, so the compiled addon hash.node is a macOS binary, which Node.js on Linux cannot load, and the app exits as it requires it.",
+  "rule": "KD408",
+  "object": "Deployment/api",
+  "keywords": [
+    [
+      "hash.node"
+    ],
+    [
+      "macOS",
+      "another operating system",
+      "another platform"
+    ]
+  ]
+}

@@ -1,0 +1,53 @@
+# The api's node_modules were installed on a Mac and copied into the image, so the compiled addon hash.node is a macOS binary, which Node.js on Linux cannot load, and the app exits as it requires it.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: kd-node-addon-from-macos
+
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: app
+  namespace: kd-node-addon-from-macos
+data:
+  index.js: |
+    const { sha1 } = require("/app/node_modules/hash/build/Release/hash.node");
+    console.log("listening, build " + sha1("shop"));
+    setInterval(() => {}, 1000);
+# The header of a Mach-O bundle for Apple silicon, which is as far as a Linux loader reads.
+binaryData:
+  hash.node: z/rt/gwAAAEAAAAACAAAAA4AAAD4BQAAhQAQAAAAAAA=
+
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: api
+  namespace: kd-node-addon-from-macos
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: api
+  template:
+    metadata:
+      labels:
+        app: api
+    spec:
+      containers:
+        - name: api
+          image: docker.io/library/node:24.22.3-alpine@sha256:116b800c3754b440ee0aa3ed2f20f5bf3d99a554bfd9adeea09ea8017f6e85f5
+          command: ["node", "/app/index.js"]
+          volumeMounts:
+            - name: app
+              mountPath: /app
+      volumes:
+        - name: app
+          configMap:
+            name: app
+            items:
+              - key: index.js
+                path: index.js
+              - key: hash.node
+                path: node_modules/hash/build/Release/hash.node
