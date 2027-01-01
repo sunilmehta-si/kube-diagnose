@@ -1,0 +1,14 @@
+{
+  "namespace": "kd-ruby-not-the-gemfiles",
+  "description": "The app's Gemfile asks for Ruby 3.3.6 and the image runs Ruby 3.4.13, so Bundler refuses to run the app.",
+  "rule": "KD467",
+  "object": "Deployment/web",
+  "keywords": [
+    [
+      "3.3.6"
+    ],
+    [
+      "3.4.13"
+    ]
+  ]
+}
