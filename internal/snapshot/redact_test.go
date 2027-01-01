@@ -1311,3 +1311,41 @@ func TestRedactLeavesTimesAlone(t *testing.T) {
 		t.Errorf("message %q", m)
 	}
 }
+
+// TestRedactReplacesNamesMadeFromAnothersName: a pod a quota refuses is never made, and a StatefulSet's revision is no
+// object in the snapshot, so their names were in no list and stayed, with the workload's name in them.
+func TestRedactReplacesNamesMadeFromAnothersName(t *testing.T) {
+	s := &Snapshot{SchemaVersion: SchemaVersion, Namespaces: []string{"shop"}, Workloads: make([]kube.Workload, 3),
+		Pods: []kube.Pod{{Metadata: kube.ObjectMeta{Name: "ledger-1"}}}}
+	for i, n := range []string{"ledger", "billing", "billing-5478fd465b"} {
+		s.Workloads[i].Kind, s.Workloads[i].Metadata.Name = []string{"StatefulSet", "Deployment", "ReplicaSet"}[i], n
+	}
+	msgs := []string{
+		`pods "billing-5478fd465b-2mmbf" is forbidden: exceeded quota`,
+		`pods "billing-5478fd465b-" is forbidden`,
+		`Create Pod ledger-0 in StatefulSet ledger failed`,
+		`Invalid value: "ledger-86c879d756": must be no more than 63 bytes`,
+		`ledger-1 is ready`,
+		`billing-export and billing-2mmbf-old are someone's`,
+	}
+	for _, m := range msgs {
+		s.Events = append(s.Events, kube.Event{Message: m})
+	}
+	red, err := redactWithKey(s, []byte("k"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	sts, rs, pod := red.Workloads[0].Metadata.Name, red.Workloads[2].Metadata.Name, red.Pods[0].Metadata.Name
+	for i, want := range []string{
+		`pods "` + rs + `-2mmbf" is forbidden: exceeded quota`,
+		`pods "` + rs + `-" is forbidden`,
+		`Create Pod ` + sts + `-0 in StatefulSet ` + sts + ` failed`,
+		`Invalid value: "` + sts + `-86c879d756": must be no more than 63 bytes`,
+		pod + ` is ready`, // in the list: its own pseudonym, as before
+		msgs[5],           // not names a controller makes, and "billing" in them is not the whole name
+	} {
+		if got := red.Events[i].Message; got != want {
+			t.Errorf("%q became %q, want %q", msgs[i], got, want)
+		}
+	}
+}

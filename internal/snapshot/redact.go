@@ -87,6 +87,11 @@ type redactor struct {
 	// pod's pseudonym and the entry: such a claim may be named in a message before it exists, or after it is gone.
 	claimPrefixes map[string]string
 	claimRe       *regexp.Regexp
+	// makers are the objects whose controllers name other objects after them: NAME-xxxxx, a pod; NAME-0, a
+	// StatefulSet's; NAME-5478fd465b, its revision. childRe finds such a name, which may be of an object that was
+	// never made (the pod a quota refuses) and so is in no list, only in a message or a status.
+	makers  []string
+	childRe *regexp.Regexp
 	// svcRe finds a name in a cluster DNS name, service.namespace.svc, where a dot comes before it.
 	svcRe *regexp.Regexp
 	// resources are the extended resources that pods ask for and nodes offer (nvidia.com/gpu), longest first.
@@ -320,16 +325,19 @@ func (r *redactor) collect(s *Snapshot) {
 	for _, w := range s.Workloads {
 		r.addName("ns", w.Metadata.Namespace)
 		r.addName(strings.ToLower(w.Kind), w.Metadata.Name)
+		r.makers = append(r.makers, w.Metadata.Name)
 		r.addName("svc", w.Spec.ServiceName)
 	}
 	for _, c := range s.CronJobs {
 		r.addName("cronjob", c.Metadata.Name)
+		r.makers = append(r.makers, c.Metadata.Name)
 		for _, a := range c.Status.Active {
 			r.addName("job", a.Name)
 		}
 	}
 	for _, j := range s.Jobs {
 		r.addName("job", j.Metadata.Name)
+		r.makers = append(r.makers, j.Metadata.Name)
 		for _, o := range j.Metadata.OwnerReferences {
 			r.addName("owner", o.Name)
 		}
@@ -398,6 +406,7 @@ func (r *redactor) collect(s *Snapshot) {
 	// they name, which may not exist.
 	for _, x := range s.Certificates {
 		r.addName("cert", x.Metadata.Name)
+		r.makers = append(r.makers, x.Metadata.Name) // its CertificateRequest, NAME-1, and its next key's Secret
 		r.addName("secret", x.Spec.SecretName)
 		r.addName("issuer", x.Spec.IssuerRef.Name)
 		for _, h := range x.Spec.DNSNames {
@@ -906,6 +915,18 @@ func (r *redactor) build() {
 	if len(r.names) == 0 {
 		return
 	}
+	var makers []string
+	for _, m := range r.makers {
+		if _, ok := r.names[m]; ok {
+			makers = append(makers, regexp.QuoteMeta(m))
+		}
+	}
+	if len(makers) > 0 {
+		sort.Slice(makers, func(i, j int) bool {
+			return len(makers[i]) > len(makers[j]) || len(makers[i]) == len(makers[j]) && makers[i] < makers[j]
+		})
+		r.childRe = regexp.MustCompile(`(^|[^A-Za-z0-9.-])(` + strings.Join(makers, "|") + `)-((?:` + generated + `{5,10}|[0-9]{1,10})?(?:-` + generated + `{5})?-?)`)
+	}
 	names := make([]string, 0, len(r.names))
 	for n := range r.names {
 		names = append(names, regexp.QuoteMeta(n))
@@ -916,6 +937,33 @@ func (r *redactor) build() {
 	// Names never contain "_", and the kubelet writes pods as name_namespace(uid), so "_" ends a name.
 	r.nameRe = regexp.MustCompile(`(^|[^A-Za-z0-9.-])(` + strings.Join(names, "|") + `)($|[^A-Za-z0-9-]|\.[^A-Za-z0-9])`)
 	r.svcRe = regexp.MustCompile(`(\.)(` + strings.Join(names, "|") + `)(\.svc(?:$|[^A-Za-z0-9-]))`)
+}
+
+// generated is the alphabet Kubernetes makes suffixes and hashes of (apimachinery's util/rand): no vowels, so no words.
+const generated = `[bcdfghjklmnpqrstvwxz2456789]`
+
+// children gives each name made from another object's that object's pseudonym and the same suffix, through put, which
+// sets the result aside. A name that is in a list of its own has a pseudonym of its own.
+func (r *redactor) children(s string, put func(string) string) string {
+	if r.childRe == nil {
+		return s
+	}
+	var b strings.Builder
+	at := 0
+	for _, m := range r.childRe.FindAllStringSubmatchIndex(s, -1) {
+		whole, end := s[m[4]:m[7]], m[7]
+		if _, listed := r.names[whole]; listed || end < len(s) && (s[end] == '-' || isAlnum(s[end])) {
+			continue // web-sa, web-serviceaccount: someone's own name, not one made from web
+		}
+		b.WriteString(s[at:m[4]])
+		b.WriteString(put(r.names[s[m[4]:m[5]]] + s[m[5]:m[7]]))
+		at = end
+	}
+	return b.String() + s[at:]
+}
+
+func isAlnum(c byte) bool {
+	return c >= '0' && c <= '9' || c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z'
 }
 
 // reTimestamp is a time as Kubernetes writes one. A label whose value is 30 would take its seconds for the label's, and
@@ -1269,6 +1317,7 @@ func (r *redactor) text(s string) string {
 			own = append(own, name)
 		}
 	}
+	s = r.children(s, put)
 	// A match consumes its delimiters, so run until nothing changes to catch adjacent names.
 	for i := 0; i < 4; i++ {
 		next := r.nameRe.ReplaceAllStringFunc(s, func(m string) string {
