@@ -1,0 +1,14 @@
+{
+  "namespace": "kd-rabbitmq-queue-missing",
+  "description": "The worker consumes from queue incoming in RabbitMQ's vhost orders and only checks that it is there, and nothing has declared it, so the broker closes the channel with NOT_FOUND and the worker exits.",
+  "rule": "KD434",
+  "object": "Deployment/worker",
+  "keywords": [
+    [
+      "queue incoming"
+    ],
+    [
+      "vhost orders"
+    ]
+  ]
+}
