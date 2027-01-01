@@ -1900,6 +1900,10 @@ func TestPodSandboxCannotBeCreated(t *testing.T) {
 	s.Events = []kube.Event{event("Pod", "web-rs-a", "FailedCreatePodSandBox", `Failed to create pod sandbox: rpc error: code = Unknown desc = failed to setup network for sandbox "0c1f2a": plugin type="ptp" failed (add): failed to allocate for range 0: no IP addresses available in range set: 10.244.1.1-10.244.1.254`, time.Minute)}
 	expect(t, only(t, Diagnose(s)), "KD134", "Deployment shop/web", "node node-1 cannot give the pod an IP address")
 
+	// The kubelet folds repeats into one event, whose text starts with another prefix.
+	s.Events[0].Message = "(combined from similar events): " + s.Events[0].Message
+	expect(t, only(t, Diagnose(s)), "KD134", "Deployment shop/web", "so its sandbox is never created: failed to setup network for sandbox")
+
 	// Anything else is quoted as the runtime reported it.
 	s.Events = []kube.Event{event("Pod", "web-rs-a", "FailedCreatePodSandBox", `Failed to create pod sandbox: rpc error: code = Unknown desc = failed to create containerd task: failed to create shim task: OCI runtime create failed: unable to start container process`, time.Minute)}
 	expect(t, only(t, Diagnose(s)), "KD134", "Deployment shop/web", "node node-1 cannot create the pod's sandbox", "OCI runtime create failed")
@@ -8053,5 +8057,28 @@ func TestWordInWithNoNameFindsNothing(t *testing.T) {
 		if wordIn(line, "") {
 			t.Errorf("wordIn(%q, \"\") = true", line)
 		}
+	}
+}
+
+// TestCombinedEventIsReadAsTheOthers: a probe whose error differs each time, here by the id of the exec, ends in one
+// event "(combined from similar events): ...", and its text is the one left to read.
+func TestCombinedEventIsReadAsTheOthers(t *testing.T) {
+	s := snap()
+	deployment(s, "web", 1, 0)
+	p := pod("web-rs-a", "web")
+	notReady(&p)
+	p.Spec.Containers[0].ReadinessProbe = &kube.Probe{Exec: &kube.ExecAction{Command: []string{"curl", "-f", "http://localhost:8080/"}}}
+	s.Pods = []kube.Pod{p}
+	said := `Readiness probe errored and resulted in unknown state: rpc error: code = Unknown desc = failed to exec in container: failed to start exec "4f1c77": OCI runtime exec failed: exec failed: unable to start container process: exec: "curl": executable file not found in $PATH`
+	s.Events = []kube.Event{event("Pod", "web-rs-a", "Unhealthy", said, time.Minute)}
+	want := only(t, Diagnose(s))
+	expect(t, want, "KD120", "Deployment shop/web", "runs curl, which is not in image")
+	s.Events[0].Message = "(combined from similar events): " + said
+	got := only(t, Diagnose(s))
+	if got.Rule != want.Rule || got.Cause != want.Cause || len(got.Evidence) != len(want.Evidence) {
+		t.Errorf("combined: %s %q\nalone: %s %q", got.Rule, got.Cause, want.Rule, want.Cause)
+	}
+	if s.Events[0].Message != "(combined from similar events): "+said {
+		t.Error("the snapshot's own event was changed")
 	}
 }

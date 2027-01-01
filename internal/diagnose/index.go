@@ -47,6 +47,9 @@ func newIndex(s *snapshot.Snapshot) *index {
 		ix.jobs[s.Jobs[i].Ref()] = &s.Jobs[i]
 	}
 	for _, e := range s.Events {
+		// An object with more than ten alike events within ten minutes, each with another text, gets one that says so and
+		// repeats the newest text (client-go tools/record). The rules read that text.
+		e.Message = strings.TrimPrefix(e.Message, "(combined from similar events): ")
 		r := kube.Ref{Kind: e.InvolvedObject.Kind, Namespace: e.InvolvedObject.Namespace, Name: e.InvolvedObject.Name}
 		ix.events[r] = append(ix.events[r], e)
 	}
