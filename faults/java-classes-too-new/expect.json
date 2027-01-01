@@ -1,0 +1,14 @@
+{
+  "namespace": "kd-java-classes-too-new",
+  "description": "The app's classes are compiled by a Java 25 build step and run on a Java 21 runtime image, which cannot read class files that new, so the JVM exits at start.",
+  "rule": "KD406",
+  "object": "Deployment/api",
+  "keywords": [
+    [
+      "Java 25"
+    ],
+    [
+      "Java 21"
+    ]
+  ]
+}
