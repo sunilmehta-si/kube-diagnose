@@ -235,6 +235,16 @@ func TestImagesPHPIsNotWhatTheDependenciesNeed(t *testing.T) {
 		s.Logs[0].Lines = []string{l}
 		expect(t, only(t, Diagnose(s)), "KD452", "Deployment shop/web", want)
 	}
+	// The trace PHP 8.3 prints names the data source; Laravel's message names the connection.
+	for _, l := range []string{`#0 /app/worker.php(2): PDO->__construct('pgsql:host=db;d...', 'shop', Object(SensitiveParameterValue))`,
+		"Illuminate\\Database\\QueryException: could not find driver (Connection: pgsql, SQL: select * from \"orders\")"} {
+		s.Logs[0].Lines = []string{"PHP Fatal error:  Uncaught PDOException: could not find driver in /app/worker.php:2", l}
+		f := only(t, Diagnose(s))
+		expect(t, f, "KD452", "Deployment shop/web", "it opens a pgsql: data source, and the image's PHP lacks pdo_pgsql")
+		if !strings.Contains(f.Fix, "docker-php-ext-install pdo_pgsql in") || !strings.Contains(f.Fix, "libpq-dev") {
+			t.Errorf("fix %q", f.Fix)
+		}
+	}
 }
 
 func TestSpringBootAppFindsNoDatabaseURL(t *testing.T) {

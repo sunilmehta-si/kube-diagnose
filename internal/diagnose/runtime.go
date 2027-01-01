@@ -439,6 +439,10 @@ func phpExtensionOf(name string) string {
 	return "intl"
 }
 
+// rePDODriver is the driver a PDO data source name asks for, in the stack trace PHP prints (PDO->__construct('pgsql:...)
+// or in Laravel's message (Connection: pgsql, ...).
+var rePDODriver = regexp.MustCompile(`PDO(?:->|::)(?:__construct|connect)\('(mysql|pgsql|sqlite|sqlsrv|dblib|oci|odbc|firebird):|\(Connection: (mysql|pgsql|sqlite|sqlsrv),`)
+
 // phpPlatform is KD452: the image's PHP is not the release, or lacks the extensions, the app needs.
 func phpPlatform(p kube.Pod, cs kube.ContainerStatus, lines []string, ev []Evidence) *problem {
 	c, _ := containerSpec(p, cs.Name)
@@ -469,8 +473,17 @@ func phpPlatform(p kube.Pod, cs kube.ContainerStatus, lines []string, ev []Evide
 		if name == "could not find driver" {
 			cause = fmt.Sprintf("container %s fails because PDO has no driver for the app's database: the image's PHP lacks %s; the image is %s", cs.Name, ext, c.Image)
 			ext = "pdo_mysql (or pdo_pgsql)"
+			if _, d := lastMatch(lines, rePDODriver); d != nil {
+				driver := d[1] + d[2]
+				ext = "pdo_" + driver
+				key = "phpext|" + ext
+				cause = fmt.Sprintf("container %s fails because PDO has no driver for the app's database: it opens a %s: data source, and the image's PHP lacks %s; the image is %s", cs.Name, driver, ext, c.Image)
+			}
 		}
 		fix = fmt.Sprintf("Install the extension in the image (docker-php-ext-install %s in the php image, pecl install for redis and memcached), and rebuild.", ext)
+		if ext == "pdo_pgsql" || ext == "pgsql" {
+			fix += " It is compiled against PostgreSQL's client library: install postgresql-dev (alpine) or libpq-dev (Debian) first."
+		}
 	}
 	return newProblem(p, cs.Name, "KD452", "Image's PHP is not what the app's dependencies need", Critical,
 		fmt.Sprintf("%s%s; its log says: %q", cause, initNote(p, cs.Name), clip(line, 220)), key, fix, append(ev, envEvidence(p, cs.Name))...)
