@@ -1,0 +1,123 @@
+# ExternalSecret db wrote Secret db-credentials once, and then its key was taken out of the store, so it no longer syncs: the api runs on with the last copy, and a changed password would not reach it.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: kd-externalsecret-stopped-syncing
+
+---
+# The provider is External Secrets Operator's own stand-in for a vault, which serves what is written here.
+apiVersion: external-secrets.io/v1
+kind: SecretStore
+metadata:
+  name: vault
+  namespace: kd-externalsecret-stopped-syncing
+spec:
+  provider:
+    fake:
+      data:
+        - key: /shop/db
+          value: kd-db-1
+
+---
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: db
+  namespace: kd-externalsecret-stopped-syncing
+spec:
+  refreshInterval: 10s
+  secretStoreRef:
+    name: vault
+    kind: SecretStore
+  target:
+    name: db-credentials
+  data:
+    - secretKey: password
+      remoteRef:
+        key: /shop/db
+
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: api
+  namespace: kd-externalsecret-stopped-syncing
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: api
+  template:
+    metadata:
+      labels:
+        app: api
+    spec:
+      containers:
+        - name: api
+          image: docker.io/library/busybox:1.37.0@sha256:a7dbc319b1438115a207e11930dc4bb3e643dcb3ec0bdd694bb36cd8fad289ec
+          command: ["sh", "-c", "echo started; exec sleep 3600"]
+          env:
+            - name: DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: db-credentials
+                  key: password
+
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: rotate
+  namespace: kd-externalsecret-stopped-syncing
+
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: rotate
+  namespace: kd-externalsecret-stopped-syncing
+rules:
+  - apiGroups: [""]
+    resources: ["secrets"]
+    verbs: ["get", "list", "watch"]
+  - apiGroups: ["external-secrets.io"]
+    resources: ["secretstores"]
+    verbs: ["get", "patch"]
+
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: rotate
+  namespace: kd-externalsecret-stopped-syncing
+subjects:
+  - kind: ServiceAccount
+    name: rotate
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: rotate
+
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: rotate
+  namespace: kd-externalsecret-stopped-syncing
+spec:
+  backoffLimit: 20
+  template:
+    metadata:
+      labels:
+        app: rotate
+    spec:
+      restartPolicy: OnFailure
+      serviceAccountName: rotate
+      initContainers:
+        - name: after-the-first-sync
+          image: registry.k8s.io/kubectl:v1.37.2@sha256:fe049faa65ae483ac200009a949a68fa4c9985daea12c9cb1195c9c7965301fc
+          args: ["wait", "--for=create", "secret/db-credentials", "--timeout=300s"]
+      containers:
+        - name: move-the-key
+          image: registry.k8s.io/kubectl:v1.37.2@sha256:fe049faa65ae483ac200009a949a68fa4c9985daea12c9cb1195c9c7965301fc
+          args: ["patch", "secretstore", "vault", "--type=merge", "--patch", '{"spec":{"provider":{"fake":{"data":[{"key":"/shop/db-v2","value":"kd-db-2"}]}}}}']

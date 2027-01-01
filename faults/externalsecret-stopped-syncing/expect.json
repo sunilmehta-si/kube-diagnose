@@ -1,0 +1,14 @@
+{
+  "namespace": "kd-externalsecret-stopped-syncing",
+  "description": "ExternalSecret db wrote Secret db-credentials once, and then its key was taken out of the store, so it no longer syncs: the api runs on with the last copy, and a changed password would not reach it.",
+  "rule": "KD423",
+  "object": "ExternalSecret/db",
+  "keywords": [
+    [
+      "db-credentials"
+    ],
+    [
+      "no longer syncs"
+    ]
+  ]
+}
