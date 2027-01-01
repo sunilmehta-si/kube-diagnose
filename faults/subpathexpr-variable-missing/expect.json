@@ -1,0 +1,14 @@
+{
+  "namespace": "kd-subpathexpr-variable-missing",
+  "description": "Container web mounts its log directory at subPathExpr $(POD_NAME), and its env defines the pod's name as POD, so the kubelet cannot work out the path and never creates the container.",
+  "rule": "KD139",
+  "object": "Deployment/web",
+  "keywords": [
+    [
+      "POD_NAME"
+    ],
+    [
+      "subPathExpr"
+    ]
+  ]
+}
