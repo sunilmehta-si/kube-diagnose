@@ -1,0 +1,17 @@
+{
+  "namespace": "kd-app-server-still-loading",
+  "description": "The web app takes ten minutes to load its model as gunicorn imports it, and gunicorn takes connections before its worker has loaded the app, so the readiness probe connects, waits and times out. Gunicorn 27 kills no worker for that.",
+  "rule": "KD120",
+  "object": "Deployment/web",
+  "keywords": [
+    [
+      "readiness"
+    ],
+    [
+      "gunicorn"
+    ],
+    [
+      "loading"
+    ]
+  ]
+}
