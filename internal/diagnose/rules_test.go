@@ -949,6 +949,26 @@ func TestRegistryRateLimit(t *testing.T) {
 	}
 }
 
+// TestRegistryFailsOnItsOwnSide: a 5xx says nothing of the image, and trying another tag or adding credentials is no fix.
+func TestRegistryFailsOnItsOwnSide(t *testing.T) {
+	s := snap()
+	p := pod("web", "")
+	p.Spec.Containers[0].Image = "registry.corp.example:5000/shop/web:1.4.0"
+	waiting(&p, "ErrImagePull", "")
+	s.Pods = []kube.Pod{p}
+	for _, tc := range []struct{ said, status string }{
+		{`failed to pull and unpack image "registry.corp.example:5000/shop/web:1.4.0": failed to resolve reference "registry.corp.example:5000/shop/web:1.4.0": unexpected status from HEAD request to https://registry.corp.example:5000/v2/shop/web/manifests/1.4.0: 503 Service Unavailable`, "503 Service Unavailable"},
+		{`reading manifest 1.4.0 in registry.corp.example:5000/shop/web: received unexpected HTTP status: 502 Bad Gateway`, "502 Bad Gateway"},
+	} {
+		s.Events = []kube.Event{event("Pod", "web", "Failed", `Failed to pull image "registry.corp.example:5000/shop/web:1.4.0": `+tc.said, 0)}
+		f := only(t, Diagnose(s))
+		expect(t, f, "KD100", "Pod shop/web", "registry registry.corp.example:5000 answers the pull of image registry.corp.example:5000/shop/web:1.4.0 with "+tc.status+": the node reaches it")
+		if !strings.Contains(f.Fix, "Look at registry registry.corp.example:5000 itself") {
+			t.Errorf("fix: %s", f.Fix)
+		}
+	}
+}
+
 func TestImagePullSecretMissing(t *testing.T) {
 	s := snap()
 	p := pod("web", "")
@@ -1879,6 +1899,20 @@ func TestPodSandboxCannotBeCreated(t *testing.T) {
 	// The node's pod IP range is used up.
 	s.Events = []kube.Event{event("Pod", "web-rs-a", "FailedCreatePodSandBox", `Failed to create pod sandbox: rpc error: code = Unknown desc = failed to setup network for sandbox "0c1f2a": plugin type="ptp" failed (add): failed to allocate for range 0: no IP addresses available in range set: 10.244.1.1-10.244.1.254`, time.Minute)}
 	expect(t, only(t, Diagnose(s)), "KD134", "Deployment shop/web", "node node-1 cannot give the pod an IP address")
+
+	// The kubelet folds repeats into one event, whose text starts with another prefix.
+	s.Events[0].Message = "(combined from similar events): " + s.Events[0].Message
+	expect(t, only(t, Diagnose(s)), "KD134", "Deployment shop/web", "so its sandbox is never created: failed to setup network for sandbox")
+
+	// A sysctl the kernel refuses: the event of a kind node (Kubernetes v1.37.0, containerd, runc), its sandbox id cut.
+	s.Events = []kube.Event{event("Pod", "web-rs-a", "FailedCreatePodSandBox", `(combined from similar events): Failed to create pod sandbox: rpc error: code = Unknown desc = failed to start sandbox "53a501c4": failed to create containerd task: failed to create shim task: OCI runtime create failed: runc create failed: unable to start container process: error during container init: failed to write sysctl net.ipv4.ip_local_port_range = "1024-65535": write fsmount:fscontext:proc/./sys/net/ipv4/ip_local_port_range: invalid argument`, time.Minute)}
+	f = only(t, Diagnose(s))
+	expect(t, f, "KD134", "Deployment shop/web", `the kernel refuses the value "1024-65535" the pod sets for sysctl net.ipv4.ip_local_port_range (invalid argument)`)
+	if !strings.Contains(f.Fix, "cat /proc/sys/net/ipv4/ip_local_port_range") {
+		t.Errorf("fix: %s", f.Fix)
+	}
+	s.Events[0].Message = `Failed to create pod sandbox: rpc error: code = Unknown desc = failed to create shim task: OCI runtime create failed: runc create failed: failed to write sysctl net.core.somaxcon2 = "1024": open fsmount:fscontext:proc/sys/net/core/somaxcon2: no such file or directory`
+	expect(t, only(t, Diagnose(s)), "KD134", "Deployment shop/web", "sysctl net.core.somaxcon2, which the kernel of node node-1 does not have")
 
 	// Anything else is quoted as the runtime reported it.
 	s.Events = []kube.Event{event("Pod", "web-rs-a", "FailedCreatePodSandBox", `Failed to create pod sandbox: rpc error: code = Unknown desc = failed to create containerd task: failed to create shim task: OCI runtime create failed: unable to start container process`, time.Minute)}
@@ -8033,5 +8067,76 @@ func TestWordInWithNoNameFindsNothing(t *testing.T) {
 		if wordIn(line, "") {
 			t.Errorf("wordIn(%q, \"\") = true", line)
 		}
+	}
+}
+
+// TestCombinedEventIsReadAsTheOthers: a probe whose error differs each time, here by the id of the exec, ends in one
+// event "(combined from similar events): ...", and its text is the one left to read.
+func TestCombinedEventIsReadAsTheOthers(t *testing.T) {
+	s := snap()
+	deployment(s, "web", 1, 0)
+	p := pod("web-rs-a", "web")
+	notReady(&p)
+	p.Spec.Containers[0].ReadinessProbe = &kube.Probe{Exec: &kube.ExecAction{Command: []string{"curl", "-f", "http://localhost:8080/"}}}
+	s.Pods = []kube.Pod{p}
+	said := `Readiness probe errored and resulted in unknown state: rpc error: code = Unknown desc = failed to exec in container: failed to start exec "4f1c77": OCI runtime exec failed: exec failed: unable to start container process: exec: "curl": executable file not found in $PATH`
+	s.Events = []kube.Event{event("Pod", "web-rs-a", "Unhealthy", said, time.Minute)}
+	want := only(t, Diagnose(s))
+	expect(t, want, "KD120", "Deployment shop/web", "runs curl, which is not in image")
+	s.Events[0].Message = "(combined from similar events): " + said
+	got := only(t, Diagnose(s))
+	if got.Rule != want.Rule || got.Cause != want.Cause || len(got.Evidence) != len(want.Evidence) {
+		t.Errorf("combined: %s %q\nalone: %s %q", got.Rule, got.Cause, want.Rule, want.Cause)
+	}
+	if s.Events[0].Message != "(combined from similar events): "+said {
+		t.Error("the snapshot's own event was changed")
+	}
+}
+
+// TestSubPathExprUsesAVariableTheEnvDoesNotDefine: the kubelet says "missing value for POD_NAME" and no more.
+func TestSubPathExprUsesAVariableTheEnvDoesNotDefine(t *testing.T) {
+	s := snap()
+	deployment(s, "web", 1, 0)
+	p := pod("web-rs-a", "web")
+	p.Status.Phase = "Pending"
+	c := &p.Spec.Containers[0]
+	c.Env = []kube.EnvVar{{Name: "POD"}}
+	c.VolumeMounts = []kube.VolumeMount{{Name: "config", MountPath: "/etc/web"}, {Name: "logs", MountPath: "/var/log/web", SubPathExpr: "$(POD_NAME)"}}
+	waiting(&p, "CreateContainerConfigError", "missing value for POD_NAME")
+	s.Pods = []kube.Pod{p}
+	f := only(t, Diagnose(s))
+	expect(t, f, "KD139", "Deployment shop/web", "container web mounts volume logs at subPathExpr $(POD_NAME), and the container's env gives POD_NAME no value; it defines POD, so the kubelet")
+	if !strings.Contains(f.Fix, "env name: POD_NAME, valueFrom.fieldRef.fieldPath: metadata.name") || len(f.Evidence) < 2 {
+		t.Errorf("fix %q, evidence %+v", f.Fix, f.Evidence)
+	}
+	// Two at once, and no env at all.
+	c = &s.Pods[0].Spec.Containers[0]
+	c.Env, c.VolumeMounts[1].SubPathExpr = nil, "$(NS)/$(POD_NAME)"
+	s.Pods[0].Status.ContainerStatuses[0].State.Waiting.Message = "missing value for NS, POD_NAME"
+	expect(t, only(t, Diagnose(s)), "KD139", "Deployment shop/web", "gives NS, POD_NAME no value; it defines no variable of its own")
+	// A recording made before subPathExpr was read: the message as it is.
+	c.VolumeMounts = nil
+	expect(t, only(t, Diagnose(s)), "KD139", "Deployment shop/web", "container web cannot be created: missing value for NS, POD_NAME")
+}
+
+// TestStatefulSetNameTooLongForItsPodsLabel: the StatefulSet itself is accepted, and no pod of it ever is. The event
+// is that of Kubernetes v1.37.0.
+func TestStatefulSetNameTooLongForItsPodsLabel(t *testing.T) {
+	name := "recommendations-feature-store-online-serving-cache-replica"
+	s := snap()
+	w := kube.Workload{Kind: "StatefulSet", Metadata: kube.ObjectMeta{Name: name, Namespace: "shop"}}
+	w.Spec.Replicas = new(int32)
+	*w.Spec.Replicas = 1
+	s.Workloads = []kube.Workload{w}
+	s.Events = []kube.Event{event("StatefulSet", name, "FailedCreate", `Create Pod `+name+`-0 in StatefulSet `+name+` failed error: Pod "`+name+`-0" is invalid: metadata.labels: Invalid value: "`+name+`-86c879d756": must be no more than 63 bytes`, time.Minute)}
+	f := only(t, Diagnose(s))
+	expect(t, f, "KD179", "StatefulSet shop/"+name, "its name is too long, at 58 characters", name+"-86c879d756 (69 characters), a label's value may have 63")
+	if !strings.Contains(f.Fix, "52 characters or fewer") {
+		t.Errorf("fix: %s", f.Fix)
+	}
+	// A label of the template's own that is too long is another fault, and the API server's words are all there is.
+	s.Events[0].Message = strings.Replace(s.Events[0].Message, `"`+name+`-86c879d756"`, `"team-`+strings.Repeat("x", 60)+`"`, 1)
+	if f = only(t, Diagnose(s)); f.Rule != "KD179" || strings.Contains(f.Cause, "its name is too long") {
+		t.Errorf("%s: %s", f.Rule, f.Cause)
 	}
 }

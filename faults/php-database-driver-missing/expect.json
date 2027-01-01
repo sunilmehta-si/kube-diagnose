@@ -1,0 +1,14 @@
+{
+  "namespace": "kd-php-database-driver-missing",
+  "description": "The worker opens its PostgreSQL database through PDO, and the image is the stock PHP image, which has PDO's SQLite driver and not pdo_pgsql, so PHP finds no driver and the app exits.",
+  "rule": "KD452",
+  "object": "Deployment/worker",
+  "keywords": [
+    [
+      "driver"
+    ],
+    [
+      "pdo_pgsql"
+    ]
+  ]
+}

@@ -66,8 +66,12 @@ func TestCompiledModuleBuiltForAnotherPlatform(t *testing.T) {
 	if !strings.Contains(f.Fix, ".dockerignore") || !strings.Contains(f.Fix, "npm rebuild") {
 		t.Errorf("fix %q", f.Fix)
 	}
+	// NODE_MODULE_VERSION as src/node_version.h of v25.0.0 and v26.0.0 defines it.
+	s.Logs[0].Lines[2], s.Logs[0].Lines[3] = "NODE_MODULE_VERSION 141. This version of Node.js requires", "NODE_MODULE_VERSION 147. Please try re-compiling or re-installing"
+	expect(t, only(t, Diagnose(s)), "KD408", "Deployment shop/web", "NODE_MODULE_VERSION 141 (Node.js 25) and the image runs NODE_MODULE_VERSION 147 (Node.js 26)")
 	for _, tc := range []struct{ line, has string }{
 		{"Error: /app/node_modules/bcrypt/lib/binding/napi-v3/bcrypt_lib.node: invalid ELF header", "is not a Linux binary (invalid ELF header)"},
+		{"Error: Error loading shared library /app/node_modules/bcrypt/lib/binding/napi-v3/bcrypt_lib.node: Exec format error", "bcrypt_lib.node is not a Linux binary (Exec format error, as musl says it)"},
 		{`Error: Could not load the "sharp" module using the linux-x64 runtime`, "the sharp module has no binary for the image's platform, linux-x64"},
 		{"ImportError: /app/.venv/lib/python3.12/site-packages/_cffi_backend.so: wrong ELF class: ELFCLASS32", "built for another word size (ELFCLASS32)"},
 	} {
@@ -125,7 +129,7 @@ func TestGunicornKillsItsWorkersBeforeTheyAnswer(t *testing.T) {
 	s.Events = []kube.Event{event("Pod", p.Metadata.Name, "Unhealthy", "Liveness probe failed: Get \"http://10.244.0.9:8000/healthz\": context deadline exceeded", time.Minute),
 		event("Pod", p.Metadata.Name, "Killing", "Container web failed liveness probe, will be restarted", time.Minute)}
 	s.Logs = []snapshot.Log{{Pod: p.Ref(), Container: "web", Previous: true, Lines: []string{
-		"[2026-12-06 08:00:00 +0000] [1] [INFO] Starting gunicorn 25.1.0",
+		"[2026-12-06 08:00:00 +0000] [1] [INFO] Starting gunicorn 21.2.0",
 		"[2026-12-06 08:00:00 +0000] [7] [INFO] Booting worker with pid: 7",
 		"[2026-12-06 08:00:00 +0000] [8] [INFO] Booting worker with pid: 8",
 		"[2026-12-06 08:00:31 +0000] [1] [CRITICAL] WORKER TIMEOUT (pid:7)",
@@ -137,10 +141,39 @@ func TestGunicornKillsItsWorkersBeforeTheyAnswer(t *testing.T) {
 	if !strings.Contains(f.Fix, "--preload") {
 		t.Errorf("fix %q", f.Fix)
 	}
+	// From 22.0 on a worker that still loads is not held to the timeout, so the same log is of a blocked request.
+	starts := s.Logs[0].Lines[0]
+	s.Logs[0].Lines[0] = strings.Replace(starts, "21.2.0", "27.0.1", 1)
+	f = only(t, Diagnose(s))
+	expect(t, f, "KD449", "Deployment shop/api", "Gunicorn 27 holds a worker to it only once the app has loaded, so each one is blocked on a request")
+	if strings.Contains(f.Cause, "while it loads") || strings.Contains(f.Fix, "--preload") || !strings.Contains(f.Fix, "Find what the request waits for") {
+		t.Errorf("cause %q, fix %q", f.Cause, f.Fix)
+	}
+	s.Logs[0].Lines[0] = starts
 	// A set timeout, and a worker that served requests before: a slow request.
 	s.Pods[0].Spec.Containers[0].Env = []kube.EnvVar{{Name: "GUNICORN_CMD_ARGS", Value: "--timeout 60 --workers 2"}}
 	s.Logs[0].Lines = append(s.Logs[0].Lines, `10.244.0.1 - - [06/Dec/2026:08:01:00 +0000] "GET /orders HTTP/1.1" 200 512`, "[2026-12-06 08:02:01 +0000] [1] [CRITICAL] WORKER TIMEOUT (pid:9)")
 	expect(t, only(t, Diagnose(s)), "KD449", "Deployment shop/api", "within 60 seconds (--timeout): 3 worker(s)", "blocked on a slow request")
+
+	// The log of a kind node's gunicorn 27.0.1: it names the request, and its traceback the line of the app. That line
+	// says GET, and no request was answered.
+	s.Logs[0].Lines = []string{
+		"[2027-01-01 07:00:47 +0000] [46] [INFO] Booting worker with pid: 46",
+		"[2027-01-01 07:00:57 +0000] [1] [CRITICAL] WORKER TIMEOUT (pid:46)",
+		"[2027-01-01 07:00:57 +0000] [46] [ERROR] Error handling request GET /",
+		"Traceback (most recent call last):",
+		`  File "/deps/gunicorn/workers/sync.py", line 184, in handle_request`,
+		"    respiter = self.wsgi(environ, resp.start_response)",
+		`  File "/app/main.py", line 5, in app`,
+		"    time.sleep(300)  # works out the report",
+		`  File "/deps/gunicorn/workers/base.py", line 200, in handle_abort`,
+		"SystemExit: 1",
+	}
+	f = only(t, Diagnose(s))
+	expect(t, f, "KD449", "Deployment shop/api", "The worker was still at request GET / (at /app/main.py, line 5) when it was killed")
+	if strings.Contains(f.Cause, "served requests") || !strings.Contains(f.Fix, "Find what the request waits for") {
+		t.Errorf("cause %q, fix %q", f.Cause, f.Fix)
+	}
 
 	// Not ready, never restarted: the readiness probe fails for the same reason.
 	q := pod("api-rs-b", "api")
@@ -149,7 +182,36 @@ func TestGunicornKillsItsWorkersBeforeTheyAnswer(t *testing.T) {
 	s.Pods = []kube.Pod{q}
 	s.Events = []kube.Event{event("Pod", q.Metadata.Name, "Unhealthy", "Readiness probe failed: Get \"http://10.244.0.9:8000/ready\": context deadline exceeded", time.Minute)}
 	s.Logs = []snapshot.Log{{Pod: q.Ref(), Container: "web", Lines: []string{"[2026-12-06 08:00:31 +0000] [1] [CRITICAL] WORKER TIMEOUT (pid:7)"}}}
-	expect(t, only(t, Diagnose(s)), "KD449", "Deployment shop/api", "1 worker(s) killed")
+	expect(t, only(t, Diagnose(s)), "KD449", "Deployment shop/api", "1 worker(s) killed", "blocked on its first one, or, with a gunicorn older than 22, still loads the app")
+}
+
+// TestGunicornStillLoadsTheApp is the log of a kind node's gunicorn 27.0.1 with --timeout 10 whose app sleeps as it is
+// imported: two and a half minutes on, no worker has been killed, and every readiness probe connected and timed out.
+func TestGunicornStillLoadsTheApp(t *testing.T) {
+	s := snap()
+	deployment(s, "web", 1, 0)
+	p := pod("web-rs-a", "web")
+	notReady(&p)
+	p.Spec.Containers[0].ReadinessProbe = &kube.Probe{HTTPGet: &kube.HTTPGetAction{Path: "/", Port: port(8000)}}
+	s.Pods = []kube.Pod{p}
+	s.Events = []kube.Event{event("Pod", p.Metadata.Name, "Unhealthy", "Readiness probe failed: Get \"http://10.244.0.30:8000/\": context deadline exceeded (Client.Timeout exceeded while awaiting headers)", time.Minute)}
+	s.Logs = []snapshot.Log{{Pod: p.Ref(), Container: "web", Lines: []string{
+		"[2027-01-01 06:43:28 +0000] [1] [INFO] Starting gunicorn 27.0.1",
+		"[2027-01-01 06:43:28 +0000] [1] [INFO] Listening at: http://0.0.0.0:8000 (1)",
+		"[2027-01-01 06:43:28 +0000] [1] [INFO] Using worker: sync",
+		"[2027-01-01 06:43:28 +0000] [14] [INFO] Booting worker with pid: 14",
+		"[2027-01-01 06:43:29 +0000] [1] [INFO] Control socket listening at /root/.gunicorn/gunicorn.ctl",
+	}}}
+	f := only(t, Diagnose(s))
+	expect(t, f, "KD120", "Deployment shop/web", "readiness probe times out", "its log ends where gunicorn boots its workers", "may still be loading")
+	if !strings.HasPrefix(f.Fix, "See whether the app has finished loading") || !strings.Contains(f.Fix, "startupProbe") {
+		t.Errorf("fix %q", f.Fix)
+	}
+	// The app has logged since, so it has loaded, or says itself what it is at.
+	s.Logs[0].Lines = append(s.Logs[0].Lines, "INFO:shop:connected to the database")
+	if f = only(t, Diagnose(s)); f.Rule != "KD120" || strings.Contains(f.Cause, "gunicorn") {
+		t.Errorf("%s: %s", f.Rule, f.Cause)
+	}
 }
 
 func TestAppImportsAModuleItsPythonReleaseRemoved(t *testing.T) {
@@ -221,6 +283,16 @@ func TestImagesPHPIsNotWhatTheDependenciesNeed(t *testing.T) {
 	} {
 		s.Logs[0].Lines = []string{l}
 		expect(t, only(t, Diagnose(s)), "KD452", "Deployment shop/web", want)
+	}
+	// The trace PHP 8.3 prints names the data source; Laravel's message names the connection.
+	for _, l := range []string{`#0 /app/worker.php(2): PDO->__construct('pgsql:host=db;d...', 'shop', Object(SensitiveParameterValue))`,
+		"Illuminate\\Database\\QueryException: could not find driver (Connection: pgsql, SQL: select * from \"orders\")"} {
+		s.Logs[0].Lines = []string{"PHP Fatal error:  Uncaught PDOException: could not find driver in /app/worker.php:2", l}
+		f := only(t, Diagnose(s))
+		expect(t, f, "KD452", "Deployment shop/web", "it opens a pgsql: data source, and the image's PHP lacks pdo_pgsql")
+		if !strings.Contains(f.Fix, "docker-php-ext-install pdo_pgsql in") || !strings.Contains(f.Fix, "libpq-dev") {
+			t.Errorf("fix %q", f.Fix)
+		}
 	}
 }
 

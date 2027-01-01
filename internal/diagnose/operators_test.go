@@ -1,6 +1,7 @@
 package diagnose
 
 import (
+	"encoding/json"
 	"strings"
 	"testing"
 	"time"
@@ -72,6 +73,14 @@ func TestSecretMissingBecauseCertificateIsNotIssued(t *testing.T) {
 	}
 	s.Issuers[0].Metadata.Namespace = "certs"
 	expect(t, only(t, Diagnose(s)), "KD420", "Pod shop/webhook", "Issuer ca does not exist")
+	// The name is a ClusterIssuer's, and the issuerRef left the kind out, which means Issuer.
+	s.ClusterIssuers = append(s.ClusterIssuers, provider("", "ca", kube.Condition{Type: "Ready", Status: "True"}))
+	f = only(t, Diagnose(s))
+	expect(t, f, "KD420", "Pod shop/webhook", "Issuer ca does not exist; there is a ClusterIssuer ca, and a reference that does not say kind: ClusterIssuer is not to it")
+	if !strings.Contains(f.Fix, "Set kind: ClusterIssuer in Certificate shop-tls's issuerRef") {
+		t.Errorf("fix %q", f.Fix)
+	}
+	s.ClusterIssuers = s.ClusterIssuers[:len(s.ClusterIssuers)-1]
 	// Issuers not read: nothing said of the issuer.
 	s.Gaps = []snapshot.Gap{{Resource: "issuers.cert-manager.io"}}
 	if f = only(t, Diagnose(s)); f.Rule != "KD420" || strings.Contains(f.Cause, "issuer it names") {
@@ -161,15 +170,27 @@ func TestSecretMissingBecauseExternalSecretDoesNotSync(t *testing.T) {
 	f := only(t, Diagnose(s))
 	expect(t, f, "KD421", "Deployment shop/api", "container web needs Secret db-credentials, which does not exist in namespace shop: ExternalSecret db writes it from SecretStore vault",
 		`it is not ready (SecretSyncedError): "could not get secret data from provider"`)
-	if strings.Contains(f.Cause, "store it reads through") || !strings.Contains(f.Fix, "kubectl describe externalsecret db -n shop") {
+	if strings.Contains(f.Cause, "store it reads through") || !strings.Contains(f.Fix, "kubectl describe externalsecret db -n shop") || !strings.Contains(f.Fix, "is in the operator's log") {
 		t.Errorf("cause %q fix %q", f.Cause, f.Fix)
 	}
+	// Neither the condition nor the event of a 2.x release says which key: the spec does.
+	if err := json.Unmarshal([]byte(`{"data": [{"remoteRef": {"key": "/shop/database", "property": "user"}}, {"remoteRef": {"key": "/shop/database", "property": "password"}}], "dataFrom": [{"extract": {"key": "/shop/api"}}]}`), &s.ExternalSecrets[0].Spec); err != nil {
+		t.Fatal(err)
+	}
+	expect(t, only(t, Diagnose(s)), "KD421", "Deployment shop/api", "it asks the store for /shop/database, /shop/api")
 
 	// The store is not ready: its own message is the cause.
 	s.SecretStores[0].Status.Conditions = []kube.Condition{{Type: "Ready", Status: "False", Reason: "InvalidProviderConfig", Message: "unable to log in with Kubernetes auth: permission denied"}}
 	f = only(t, Diagnose(s))
 	expect(t, f, "KD421", "Deployment shop/api", `the store it reads through is the cause: SecretStore vault is not ready (InvalidProviderConfig): "unable to log in with Kubernetes auth: permission denied"`)
-	if !strings.Contains(f.Fix, "create SecretStore vault") {
+	if !strings.Contains(f.Fix, "Fix SecretStore vault, which exists and is not ready") || strings.Contains(f.Fix, "create") {
+		t.Errorf("fix %q", f.Fix)
+	}
+	// The store is a ClusterSecretStore, and the secretStoreRef left the kind out, which means SecretStore.
+	s.SecretStores, s.ClusterSecretStores = nil, []kube.Provider{provider("", "vault", kube.Condition{Type: "Ready", Status: "True"})}
+	f = only(t, Diagnose(s))
+	expect(t, f, "KD421", "Deployment shop/api", "SecretStore vault does not exist; there is a ClusterSecretStore vault")
+	if !strings.Contains(f.Fix, "Set kind: ClusterSecretStore in ExternalSecret db's secretStoreRef") {
 		t.Errorf("fix %q", f.Fix)
 	}
 	// A ClusterSecretStore that does not exist, with a near one.
@@ -228,6 +249,18 @@ func TestCertificateIsNotRenewed(t *testing.T) {
 	if f.Severity != Critical {
 		t.Errorf("severity %s", f.Severity)
 	}
+
+	// The issuer cannot sign: cert-manager has asked and waits, so the renewal is under way for good (Issuing True).
+	conds, ref := s.Certificates[0].Status.Conditions, s.Certificates[0].Spec.IssuerRef
+	s.Certificates[0].Status.Conditions = []kube.Condition{{Type: "Issuing", Status: "True", Reason: "Expired", Message: "Issuing certificate as Certificate expired on Wed, 01 Jan 2025 00:00:00 UTC"}}
+	s.Certificates[0].Spec.IssuerRef.Name, s.Certificates[0].Spec.IssuerRef.Kind = "internal", "Issuer"
+	s.Issuers = []kube.Provider{provider("shop", "internal", kube.Condition{Type: "Ready", Status: "False", Reason: "ErrGetKeyPair", Message: `Error getting keypair for CA issuer: secrets "internal-ca" not found`})}
+	f = only(t, Diagnose(s))
+	expect(t, f, "KD422", "Certificate shop/shop-tls", "its renewal has started and does not finish (Expired)", `the issuer it names is the cause: Issuer internal is not ready (ErrGetKeyPair)`, "internal-ca")
+	if !strings.HasPrefix(f.Fix, "Fix Issuer internal, which exists and is not ready: its condition says what it lacks (kubectl describe issuer internal -n shop)") || !strings.Contains(f.Fix, "kubectl cert-manager renew shop-tls -n shop") {
+		t.Errorf("fix %q", f.Fix)
+	}
+	s.Certificates[0].Status.Conditions, s.Certificates[0].Spec.IssuerRef, s.Issuers = conds, ref, nil
 
 	// Renewal due less than an hour ago, or no failure yet: cert-manager is at work.
 	s.Certificates[0].Status.NotAfter = at(9 * 24 * time.Hour)
@@ -317,5 +350,13 @@ func TestTLSSecretAskedOfCertManagerByAnnotation(t *testing.T) {
 	expect(t, f, "KD370", "Gateway shop/public", "annotation cert-manager.io/issuer: ca", "runs without the Gateway API enabled")
 	if !strings.Contains(f.Fix, "enableGatewayAPI") {
 		t.Errorf("fix %q", f.Fix)
+	}
+}
+
+func TestInDays(t *testing.T) {
+	for d, want := range map[time.Duration]string{150 * time.Second: "2 minutes", 119 * time.Minute: "119 minutes", 2 * time.Hour: "2 hours", 47 * time.Hour: "47 hours", 9 * 24 * time.Hour: "9 days"} {
+		if got := inDays(d); got != want {
+			t.Errorf("%s: %q, want %q", d, got, want)
+		}
 	}
 }

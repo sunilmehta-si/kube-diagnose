@@ -14,11 +14,11 @@
           "Sensitive": [
             {
               "Unmasked": "kd-init-before-sidecar",
-              "Masked": "WGlJJyFGSW15M3I7c0p4JmlhfWRJbg=="
+              "Masked": "ZSZiKU8xcCtJXm1nJSY6IXBhKjpfSQ=="
             },
             {
               "Unmasked": "api",
-              "Masked": "c2RJ"
+              "Masked": "Pjlr"
             }
           ]
         },
@@ -28,11 +28,11 @@
           "Sensitive": [
             {
               "Unmasked": "kd-init-before-sidecar",
-              "Masked": "dnN0TSpGXSxwQFlVNFExUmZ4YUFULQ=="
+              "Masked": "O2ImZ082LSs4K1QoIUx5Yi5fV2hHUQ=="
             },
             {
               "Unmasked": "api",
-              "Masked": "OyxO"
+              "Masked": "QURl"
             }
           ]
         }
@@ -42,10 +42,10 @@
     },
     {
       "kind": "Pod",
-      "name": "kd-init-before-sidecar/api-5b67f84bb9-vz864",
+      "name": "kd-init-before-sidecar/api-5b67f84bb9-jgnvf",
       "error": [
         {
-          "Text": "the last termination reason is Error container=migrate pod=api-5b67f84bb9-vz864",
+          "Text": "the last termination reason is Error container=migrate pod=api-5b67f84bb9-jgnvf",
           "KubernetesDoc": "",
           "Sensitive": []
         }

@@ -155,6 +155,56 @@ sed -e "s#PROMETHEUS_IMAGE\$#$PROMETHEUS_IMAGE#" -e "s#PROMETHEUS_VERSION\$#$PRO
 kubectl --kubeconfig "$work/kubeconfig" -n monitoring wait --for condition=Available --timeout 300s prometheus/k8s >/dev/null ||
   { kubectl --kubeconfig "$work/kubeconfig" -n monitoring get prometheus,statefulset,pods -o wide >&2; echo "faults.sh: Prometheus k8s is not available after five minutes" >&2; exit 1; }
 
+# cert-manager goes in too, for the scenarios whose Secret a Certificate writes. Its webhook answers for every
+# Certificate and issuer from then on, once cainjector has given it a certificate of its own: the suite waits for that.
+cm="$work/cert-manager-$CERT_MANAGER_VERSION.yaml"
+[ -f "$cm" ] || fetch "https://github.com/cert-manager/cert-manager/releases/download/$CERT_MANAGER_VERSION/cert-manager.yaml" "$CERT_MANAGER_SHA256" "$cm"
+sed -e "s#quay.io/jetstack/cert-manager-controller:$CERT_MANAGER_VERSION\"#$CERT_MANAGER_CONTROLLER_IMAGE\"#" \
+  -e "s#quay.io/jetstack/cert-manager-webhook:$CERT_MANAGER_VERSION\"#$CERT_MANAGER_WEBHOOK_IMAGE\"#" \
+  -e "s#quay.io/jetstack/cert-manager-cainjector:$CERT_MANAGER_VERSION\"#$CERT_MANAGER_CAINJECTOR_IMAGE\"#" \
+  -e "s#=quay.io/jetstack/cert-manager-acmesolver:$CERT_MANAGER_VERSION\$#=$CERT_MANAGER_ACMESOLVER_IMAGE#" \
+  "$cm" > "$work/cert-manager-pinned.yaml"
+for image in "$CERT_MANAGER_CONTROLLER_IMAGE" "$CERT_MANAGER_WEBHOOK_IMAGE" "$CERT_MANAGER_CAINJECTOR_IMAGE" "$CERT_MANAGER_ACMESOLVER_IMAGE"; do
+  grep -qF "$image" "$work/cert-manager-pinned.yaml" || { echo "faults.sh: cert-manager's manifest does not name the image $image is pinned from" >&2; exit 1; }
+done
+if grep -E '^ +(image:|- --acme).*quay.io/' "$work/cert-manager-pinned.yaml" | grep -qv '@sha256:'; then
+  echo "faults.sh: cert-manager's manifest runs an image that is not pinned by digest" >&2; exit 1
+fi
+kubectl --kubeconfig "$work/kubeconfig" apply --server-side -f "$work/cert-manager-pinned.yaml" >/dev/null
+for d in cert-manager cert-manager-cainjector cert-manager-webhook; do
+  kubectl --kubeconfig "$work/kubeconfig" -n cert-manager rollout status "deployment/$d" --timeout 300s >/dev/null
+done
+cm_ready=""
+for _ in $(seq 1 60); do
+  if printf 'apiVersion: cert-manager.io/v1\nkind: Issuer\nmetadata:\n  name: kd-faults-probe\n  namespace: default\nspec:\n  selfSigned: {}\n' |
+    kubectl --kubeconfig "$work/kubeconfig" apply --dry-run=server -f - >/dev/null 2>&1; then
+    cm_ready=yes
+    break
+  fi
+  sleep 2
+done
+[ -n "$cm_ready" ] || { echo "faults.sh: cert-manager's webhook did not answer within two minutes" >&2; exit 1; }
+
+# External Secrets Operator goes in the same way, in the namespace default, where its release manifest puts it.
+eso="$work/external-secrets-$EXTERNAL_SECRETS_VERSION.yaml"
+[ -f "$eso" ] || fetch "https://github.com/external-secrets/external-secrets/releases/download/$EXTERNAL_SECRETS_VERSION/external-secrets.yaml" "$EXTERNAL_SECRETS_SHA256" "$eso"
+sed "s#image: ghcr.io/external-secrets/external-secrets:$EXTERNAL_SECRETS_VERSION\$#image: $EXTERNAL_SECRETS_IMAGE#" "$eso" > "$work/external-secrets-pinned.yaml"
+grep -q "image: $EXTERNAL_SECRETS_IMAGE\$" "$work/external-secrets-pinned.yaml" || { echo "faults.sh: External Secrets Operator's manifest does not name the image $EXTERNAL_SECRETS_VERSION is pinned to" >&2; exit 1; }
+kubectl --kubeconfig "$work/kubeconfig" apply --server-side -f "$work/external-secrets-pinned.yaml" >/dev/null
+for d in external-secrets external-secrets-cert-controller external-secrets-webhook; do
+  kubectl --kubeconfig "$work/kubeconfig" -n default rollout status "deployment/$d" --timeout 300s >/dev/null
+done
+eso_ready=""
+for _ in $(seq 1 60); do
+  if printf 'apiVersion: external-secrets.io/v1\nkind: SecretStore\nmetadata:\n  name: kd-faults-probe\n  namespace: default\nspec:\n  provider:\n    fake:\n      data: [{key: a, value: b}]\n' |
+    kubectl --kubeconfig "$work/kubeconfig" apply --dry-run=server -f - >/dev/null 2>&1; then
+    eso_ready=yes
+    break
+  fi
+  sleep 2
+done
+[ -n "$eso_ready" ] || { echo "faults.sh: External Secrets Operator's webhook did not answer within two minutes" >&2; exit 1; }
+
 make build
 gpt_args=()
 [ -n "$k8sgpt" ] && gpt_args=(--k8sgpt "$k8sgpt")

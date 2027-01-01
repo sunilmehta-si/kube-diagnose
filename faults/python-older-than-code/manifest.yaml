@@ -1,0 +1,51 @@
+# The app imports StrEnum, which Python 3.11 added to enum, and its image runs Python 3.10, so the import fails and the app exits.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: kd-python-older-than-code
+
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: app
+  namespace: kd-python-older-than-code
+data:
+  main.py: |
+    from enum import StrEnum
+
+
+    class Status(StrEnum):
+        OPEN = "open"
+        PAID = "paid"
+
+
+    print("api started", list(Status), flush=True)
+
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: api
+  namespace: kd-python-older-than-code
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: api
+  template:
+    metadata:
+      labels:
+        app: api
+    spec:
+      containers:
+        - name: api
+          image: docker.io/library/python:3.10.22-slim-bookworm@sha256:5be5aaecb962a41567bc8041f1e9e3432cb085b037fe057f9a562630b2e4b370
+          command: ["python3", "/app/main.py"]
+          volumeMounts:
+            - name: app
+              mountPath: /app
+      volumes:
+        - name: app
+          configMap:
+            name: app

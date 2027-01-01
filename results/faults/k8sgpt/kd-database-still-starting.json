@@ -1,0 +1,43 @@
+{
+  "provider": "",
+  "errors": null,
+  "status": "ProblemDetected",
+  "problems": 2,
+  "results": [
+    {
+      "kind": "Deployment",
+      "name": "kd-database-still-starting/api",
+      "error": [
+        {
+          "Text": "Deployment kd-database-still-starting/api has 1 replicas but 0 are available with status running",
+          "KubernetesDoc": "",
+          "Sensitive": [
+            {
+              "Unmasked": "kd-database-still-starting",
+              "Masked": "KmIvT0p4e3dVQF86RTgyV3R3UyombEtQKUs="
+            },
+            {
+              "Unmasked": "api",
+              "Masked": "IXFR"
+            }
+          ]
+        }
+      ],
+      "details": "",
+      "parentObject": ""
+    },
+    {
+      "kind": "Pod",
+      "name": "kd-database-still-starting/api-64f7cf8668-dfgmz",
+      "error": [
+        {
+          "Text": "the termination reason is Error exitCode=2 container=api pod=api-64f7cf8668-dfgmz",
+          "KubernetesDoc": "",
+          "Sensitive": []
+        }
+      ],
+      "details": "",
+      "parentObject": "Deployment/api"
+    }
+  ]
+}

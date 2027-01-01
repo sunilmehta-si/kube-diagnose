@@ -1,0 +1,65 @@
+{
+  "context": "kind-kd-faults",
+  "serverVersion": "v1.37.0",
+  "namespaces": [
+    "kd-node-addon-from-macos"
+  ],
+  "collectedAt": "2027-01-01 07:37 UTC",
+  "findings": [
+    {
+      "rule": "KD408",
+      "title": "Compiled module was built for another platform or runtime",
+      "severity": "critical",
+      "object": {
+        "kind": "Deployment",
+        "namespace": "kd-node-addon-from-macos",
+        "name": "api"
+      },
+      "cause": "container api exits at start because /app/..2027_01_01_07_09_54.1883934998/node_modules/hash/build/Release/hash.node is not a Linux binary (Exec format error, as musl says it): it was built on another operating system, macOS or Windows, and copied into the image with the app's files; the image is docker.io/library/node:24.22.3-alpine@sha256:116b800c3754b440ee0aa3ed2f20f5bf3d99a554bfd9adeea09ea8017f6e85f5; its log says: \"Error: Error loading shared library /app/..2027_01_01_07_09_54.1883934998/node_modules/hash/build/Release/hash.node: Exec format error\"; Deployment api has 0 of 1 replicas ready",
+      "evidence": [
+        {
+          "object": {
+            "kind": "Pod",
+            "namespace": "kd-node-addon-from-macos",
+            "name": "api-7bcbc7c895-xrbmn"
+          },
+          "what": "container api exited with code 1 (Error), restarted 9 times",
+          "command": "kubectl get pod api-7bcbc7c895-xrbmn -n kd-node-addon-from-macos -o jsonpath='{.status.containerStatuses[?(@.name==\"api\")].lastState.terminated}'"
+        },
+        {
+          "object": {
+            "kind": "Pod",
+            "namespace": "kd-node-addon-from-macos",
+            "name": "api-7bcbc7c895-xrbmn"
+          },
+          "what": "last lines of container api's log (run that exited)",
+          "detail": "    at Module._compile (node:internal/modules/cjs/loader:1929:14)\n    at Object..js (node:internal/modules/cjs/loader:2060:10)\n    at Module.load (node:internal/modules/cjs/loader:1651:32) {\n  code: 'ERR_DLOPEN_FAILED'\n}\nNode.js v24.22.3",
+          "command": "kubectl logs api-7bcbc7c895-xrbmn -n kd-node-addon-from-macos -c api --tail=20 --previous"
+        },
+        {
+          "object": {
+            "kind": "Pod",
+            "namespace": "kd-node-addon-from-macos",
+            "name": "api-7bcbc7c895-xrbmn"
+          },
+          "what": "container api's variables and where they come from",
+          "command": "kubectl get pod api-7bcbc7c895-xrbmn -n kd-node-addon-from-macos -o jsonpath='{.spec.containers[?(@.name==\"api\")].env}'"
+        }
+      ],
+      "fix": "Install dependencies inside the image build, on the image the app runs on (npm ci or pip install in the Dockerfile), and keep the local node_modules or virtualenv out of the build context (.dockerignore); npm rebuild recompiles addons for the runtime that runs them.",
+      "affects": [
+        {
+          "kind": "Pod",
+          "namespace": "kd-node-addon-from-macos",
+          "name": "api-7bcbc7c895-xrbmn"
+        }
+      ]
+    }
+  ],
+  "checked": {
+    "pods": 1,
+    "services": 0,
+    "persistentVolumeClaims": 0,
+    "nodes": 1
+  }
+}

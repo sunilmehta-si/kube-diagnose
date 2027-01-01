@@ -1,0 +1,56 @@
+{
+  "context": "kind-kd-faults",
+  "serverVersion": "v1.37.0",
+  "namespaces": [
+    "kd-subpathexpr-variable-missing"
+  ],
+  "collectedAt": "2027-01-01 07:53 UTC",
+  "findings": [
+    {
+      "rule": "KD139",
+      "title": "Container configuration is invalid",
+      "severity": "critical",
+      "object": {
+        "kind": "Deployment",
+        "namespace": "kd-subpathexpr-variable-missing",
+        "name": "web"
+      },
+      "cause": "container web mounts volume logs at subPathExpr $(POD_NAME), and the container's env gives POD_NAME no value; it defines POD, so the kubelet cannot work out the path and never creates the container; Deployment web has 0 of 1 replicas ready",
+      "evidence": [
+        {
+          "object": {
+            "kind": "Pod",
+            "namespace": "kd-subpathexpr-variable-missing",
+            "name": "web-797956bc9f-8gzdg"
+          },
+          "what": "container web is waiting: CreateContainerConfigError",
+          "detail": "missing value for POD_NAME",
+          "command": "kubectl get pod web-797956bc9f-8gzdg -n kd-subpathexpr-variable-missing -o jsonpath='{.status.containerStatuses[?(@.name==\"web\")].state.waiting}'"
+        },
+        {
+          "object": {
+            "kind": "Pod",
+            "namespace": "kd-subpathexpr-variable-missing",
+            "name": "web-797956bc9f-8gzdg"
+          },
+          "what": "container web mounts volume logs at /var/log/web with subPathExpr $(POD_NAME)",
+          "command": "kubectl get pod web-797956bc9f-8gzdg -n kd-subpathexpr-variable-missing -o jsonpath='{.spec.containers[?(@.name==\"web\")].volumeMounts}{\"\\n\"}{.spec.containers[?(@.name==\"web\")].env}'"
+        }
+      ],
+      "fix": "Define POD_NAME in the container's own env, or use in subPathExpr a variable it defines. A pod's name, for one, is env name: POD_NAME, valueFrom.fieldRef.fieldPath: metadata.name; a variable set to nothing counts as missing.",
+      "affects": [
+        {
+          "kind": "Pod",
+          "namespace": "kd-subpathexpr-variable-missing",
+          "name": "web-797956bc9f-8gzdg"
+        }
+      ]
+    }
+  ],
+  "checked": {
+    "pods": 1,
+    "services": 0,
+    "persistentVolumeClaims": 0,
+    "nodes": 1
+  }
+}

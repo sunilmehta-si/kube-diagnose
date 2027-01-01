@@ -1,0 +1,159 @@
+# Queue incoming exists in RabbitMQ as a classic queue, and the worker declares it as a quorum queue, which the broker refuses, since a declaration must match the queue it names; the worker exits.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: kd-rabbitmq-queue-of-another-type
+
+---
+# The broker's users, vhosts and queues, as it loads them at start; the password is kept as its hash.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: rabbitmq
+  namespace: kd-rabbitmq-queue-of-another-type
+data:
+  20-definitions.conf: |
+    load_definitions = /etc/rabbitmq/definitions.json
+  definitions.json: |
+    {
+      "users": [{"name": "shop", "password_hash": "kI3GCrPpwMgMot9HacyHPVyYcMZ+aeb/462L6QYnF2a/PzVS", "hashing_algorithm": "rabbit_password_hashing_sha256", "tags": []}],
+      "vhosts": [{"name": "orders"}, {"name": "billing"}],
+      "permissions": [{"user": "shop", "vhost": "orders", "configure": ".*", "write": ".*", "read": ".*"}],
+      "queues": [{"name": "incoming", "vhost": "orders", "durable": true, "auto_delete": false, "arguments": {"x-queue-type": "classic"}}]
+    }
+
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: rabbitmq
+  namespace: kd-rabbitmq-queue-of-another-type
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: rabbitmq
+  template:
+    metadata:
+      labels:
+        app: rabbitmq
+    spec:
+      containers:
+        - name: rabbitmq
+          image: docker.io/library/rabbitmq:4.2.9-alpine@sha256:260a1a45e055e8481ca5665bc4468e94b094200f6a58f11e3be0839adf702011
+          ports:
+            - containerPort: 5672
+          readinessProbe:
+            tcpSocket:
+              port: 5672
+            periodSeconds: 5
+          volumeMounts:
+            - name: config
+              mountPath: /etc/rabbitmq/conf.d/20-definitions.conf
+              subPath: 20-definitions.conf
+            - name: config
+              mountPath: /etc/rabbitmq/definitions.json
+              subPath: definitions.json
+      volumes:
+        - name: config
+          configMap:
+            name: rabbitmq
+
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: rabbitmq
+  namespace: kd-rabbitmq-queue-of-another-type
+spec:
+  selector:
+    app: rabbitmq
+  ports:
+    - port: 5672
+      targetPort: 5672
+
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: app-amqp
+  namespace: kd-rabbitmq-queue-of-another-type
+stringData:
+  password: kd-shop-1
+
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: app
+  namespace: kd-rabbitmq-queue-of-another-type
+data:
+  requirements.txt: |
+    pika==1.5.1 --hash=sha256:251ec51a8064edeac1c41e549355774beb8cc9662b646e7a87b1794fda0a47ce
+  main.py: |
+    import os, socket, time
+    import pika
+
+    while True:  # the broker takes a while to start, and that is not this app's fault
+        try:
+            socket.create_connection(("rabbitmq", 5672), 2).close()
+            break
+        except OSError:
+            time.sleep(1)
+    login = pika.PlainCredentials("shop", os.environ["AMQP_PASSWORD"])
+    channel = pika.BlockingConnection(pika.ConnectionParameters("rabbitmq", virtual_host="orders", credentials=login)).channel()
+    channel.queue_declare("incoming", durable=True, arguments={"x-queue-type": "quorum"})
+    print("waiting for orders", flush=True)
+    channel.basic_consume("incoming", lambda *message: print(message, flush=True))
+    channel.start_consuming()
+
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: worker
+  namespace: kd-rabbitmq-queue-of-another-type
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: worker
+  template:
+    metadata:
+      labels:
+        app: worker
+    spec:
+      initContainers:
+        # What a Dockerfile's RUN pip install would have put in the image; each wheel is pinned by its hash.
+        - name: dependencies
+          image: docker.io/library/python:3.14.9-slim@sha256:35caba83af2fe6da9a5d922f9b0156f21d1246a48278c58a08bd253303ba42e8
+          command: ["pip", "install", "--no-cache-dir", "--no-deps", "--only-binary", ":all:", "--require-hashes", "--target", "/deps", "-r", "/app/requirements.txt"]
+          volumeMounts:
+            - name: deps
+              mountPath: /deps
+            - name: app
+              mountPath: /app
+      containers:
+        - name: worker
+          image: docker.io/library/python:3.14.9-slim@sha256:35caba83af2fe6da9a5d922f9b0156f21d1246a48278c58a08bd253303ba42e8
+          command: ["python3", "-u", "/app/main.py"]
+          env:
+            - name: PYTHONPATH
+              value: /deps
+            - name: AMQP_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: app-amqp
+                  key: password
+
+          volumeMounts:
+            - name: app
+              mountPath: /app
+            - name: deps
+              mountPath: /deps
+      volumes:
+        - name: app
+          configMap:
+            name: app
+        - name: deps
+          emptyDir: {}

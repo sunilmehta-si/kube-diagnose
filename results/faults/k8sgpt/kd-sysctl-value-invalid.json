@@ -1,0 +1,57 @@
+{
+  "provider": "",
+  "errors": null,
+  "status": "ProblemDetected",
+  "problems": 3,
+  "results": [
+    {
+      "kind": "Deployment",
+      "name": "kd-sysctl-value-invalid/web",
+      "error": [
+        {
+          "Text": "Deployment kd-sysctl-value-invalid/web has 1 replicas but 0 are available with status running",
+          "KubernetesDoc": "",
+          "Sensitive": [
+            {
+              "Unmasked": "kd-sysctl-value-invalid",
+              "Masked": "d3J1OVlOZ3VRLF1RMG9vRiZ1WGNOQy0="
+            },
+            {
+              "Unmasked": "web",
+              "Masked": "NGFZ"
+            }
+          ]
+        },
+        {
+          "Text": "Deployment kd-sysctl-value-invalid/web has condition Progressing=False, reason ProgressDeadlineExceeded: ReplicaSet \"web-5c5bb8b6bb\" has timed out progressing.",
+          "KubernetesDoc": "",
+          "Sensitive": [
+            {
+              "Unmasked": "kd-sysctl-value-invalid",
+              "Masked": "LUdJNnhrS2dCelNfKHolJCslZXVKOkY="
+            },
+            {
+              "Unmasked": "web",
+              "Masked": "Qjkw"
+            }
+          ]
+        }
+      ],
+      "details": "",
+      "parentObject": ""
+    },
+    {
+      "kind": "Pod",
+      "name": "kd-sysctl-value-invalid/web-5c5bb8b6bb-bdwtm",
+      "error": [
+        {
+          "Text": "(combined from similar events): Failed to create pod sandbox: rpc error: code = Unknown desc = failed to start sandbox \"3eedcfed7a5c0f3fbd7eaab8493042f80221834101f9682058edf2866767a00d\": failed to create containerd task: failed to create shim task: OCI runtime create failed: runc create failed: unable to start container process: error during container init: failed to write sysctl net.ipv4.ip_local_port_range = \"1024-65535\": write fsmount:fscontext:proc/./sys/net/ipv4/ip_local_port_range: invalid argument",
+          "KubernetesDoc": "",
+          "Sensitive": []
+        }
+      ],
+      "details": "",
+      "parentObject": "Deployment/web"
+    }
+  ]
+}

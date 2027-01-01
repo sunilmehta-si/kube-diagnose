@@ -1,0 +1,56 @@
+{
+  "context": "kind-kd-faults",
+  "serverVersion": "v1.37.0",
+  "namespaces": [
+    "kd-app-server-module-missing"
+  ],
+  "collectedAt": "2027-01-01 07:15 UTC",
+  "findings": [
+    {
+      "rule": "KD458",
+      "title": "App server cannot import the app its command names",
+      "severity": "warning",
+      "object": {
+        "kind": "Deployment",
+        "namespace": "kd-app-server-module-missing",
+        "name": "web"
+      },
+      "cause": "container web exits because its app server cannot import module main: Python looks for it from the image's working directory (WORKDIR) and on its path, and it is not there; the command names main:app; its log says: \"ModuleNotFoundError: No module named 'main'\"; Deployment web has 1 of 1 replicas ready",
+      "evidence": [
+        {
+          "object": {
+            "kind": "Pod",
+            "namespace": "kd-app-server-module-missing",
+            "name": "web-bd9f6875-xh8bd"
+          },
+          "what": "container web exited with code 3 (Error), restarted 6 times",
+          "command": "kubectl get pod web-bd9f6875-xh8bd -n kd-app-server-module-missing -o jsonpath='{.status.containerStatuses[?(@.name==\"web\")].lastState.terminated}'"
+        },
+        {
+          "object": {
+            "kind": "Pod",
+            "namespace": "kd-app-server-module-missing",
+            "name": "web-bd9f6875-xh8bd"
+          },
+          "what": "last lines of container web's log (run that exited)",
+          "detail": "No module named 'main'\n[2027-01-01 07:11:50 +0000] [15] [INFO] Worker exiting (pid: 15)\n[2027-01-01 07:11:56 +0000] [1] [ERROR] Worker (pid:15) exited with code 3.\n[2027-01-01 07:11:57 +0000] [1] [INFO] Control socket listening at /root/.gunicorn/gunicorn.ctl\n[2027-01-01 07:11:57 +0000] [1] [ERROR] Shutting down: Master\n[2027-01-01 07:11:57 +0000] [1] [ERROR] Reason: Worker failed to boot.",
+          "command": "kubectl logs web-bd9f6875-xh8bd -n kd-app-server-module-missing -c web --tail=20 --previous"
+        }
+      ],
+      "fix": "Set workingDir to the directory that holds main.py (or the main package), give the server that directory (gunicorn --chdir, uvicorn --app-dir), or name the module by its full path from the working directory (app.main:app for /app/app/main.py).",
+      "affects": [
+        {
+          "kind": "Pod",
+          "namespace": "kd-app-server-module-missing",
+          "name": "web-bd9f6875-xh8bd"
+        }
+      ]
+    }
+  ],
+  "checked": {
+    "pods": 1,
+    "services": 0,
+    "persistentVolumeClaims": 0,
+    "nodes": 1
+  }
+}

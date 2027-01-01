@@ -1,0 +1,14 @@
+{
+  "namespace": "kd-django-secret-key-empty",
+  "description": "Django's settings read SECRET_KEY from DJANGO_SECRET_KEY, which Secret web-keys holds and the Deployment does not load, so the key is empty and Django refuses to sign anything with it.",
+  "rule": "KD455",
+  "object": "Deployment/web",
+  "keywords": [
+    [
+      "SECRET_KEY"
+    ],
+    [
+      "web-keys"
+    ]
+  ]
+}

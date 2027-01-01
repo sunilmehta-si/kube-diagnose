@@ -316,7 +316,9 @@ type VolumeMount struct {
 	Name      string `json:"name"`
 	MountPath string `json:"mountPath"`
 	SubPath   string `json:"subPath,omitempty"`
-	ReadOnly  bool   `json:"readOnly,omitempty"`
+	// SubPathExpr is a subPath with $(VAR) of the container's env in it.
+	SubPathExpr string `json:"subPathExpr,omitempty"`
+	ReadOnly    bool   `json:"readOnly,omitempty"`
 }
 
 type Container struct {
@@ -1885,6 +1887,13 @@ type ExternalSecret struct {
 			Name string `json:"name,omitempty"`
 		} `json:"target"`
 		RefreshInterval string `json:"refreshInterval,omitempty"`
+		// Data and DataFrom are the keys it asks the store for: names, not values.
+		Data []struct {
+			RemoteRef RemoteRef `json:"remoteRef"`
+		} `json:"data,omitempty"`
+		DataFrom []struct {
+			Extract *RemoteRef `json:"extract,omitempty"`
+		} `json:"dataFrom,omitempty"`
 	} `json:"spec"`
 	Status struct {
 		Conditions []Condition `json:"conditions,omitempty"`
@@ -1895,6 +1904,30 @@ type ExternalSecret struct {
 
 func (e ExternalSecret) Ref() Ref {
 	return Ref{Kind: "ExternalSecret", Namespace: e.Metadata.Namespace, Name: e.Metadata.Name}
+}
+
+// RemoteRef is a secret in the provider an ExternalSecret reads from.
+type RemoteRef struct {
+	Key string `json:"key"`
+}
+
+// RemoteKeys are the provider's keys the ExternalSecret asks for, each once, in the order it lists them.
+func (e ExternalSecret) RemoteKeys() []string {
+	var out []string
+	add := func(r RemoteRef) {
+		if r.Key != "" && !slices.Contains(out, r.Key) {
+			out = append(out, r.Key)
+		}
+	}
+	for _, d := range e.Spec.Data {
+		add(d.RemoteRef)
+	}
+	for _, d := range e.Spec.DataFrom {
+		if d.Extract != nil {
+			add(*d.Extract)
+		}
+	}
+	return out
 }
 
 // TargetName is the Secret the ExternalSecret writes.

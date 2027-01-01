@@ -7,11 +7,15 @@
   or is not trusted, a node at its limits of processes and of inotify instances, a heap that is full, a port below 1024, a write
   to a Redis replica, an API server behind an egress policy, Kueue preemption, admission checks and time limits, and more.
   What those runs corrected in the rules is under Fixed.
-- The fault suite runs 30 healthy namespaces beside the 406 broken ones, where it had one: Jobs, a CronJob, a
+- The fault suite runs 33 healthy namespaces beside the 435 broken ones, where it had one: Jobs, a CronJob, a
   StatefulSet, a DaemonSet, a Deployment at 0 replicas, sidecars, probes, a finished rollout, an Ingress with TLS, a
-  Gateway, NetworkPolicies, RBAC, quotas, budgets, an HPA, KEDA, Prometheus and Kueue, each working. The score gives the
-  share that came back clean beside the faults named, lists each false alarm by namespace and rule, and the workflow
-  fails on one. A control that was not healthy itself when it was read fails it too.
+  Gateway, NetworkPolicies, RBAC, quotas, budgets, an HPA, KEDA, Prometheus, Kueue, cert-manager and External Secrets
+  Operator, each working. The score gives the share that came back clean beside the faults named, lists each false
+  alarm by namespace and rule, and the workflow fails on one. A control that was not healthy itself when it was read fails it too.
+- The fault suite breaks its cluster in 29 further ways, with the real programs: a JVM, .NET, PHP, Ruby and an older
+  Python that meet code built for another release, gunicorn and Django, RabbitMQ with a pika worker, golang-migrate, a
+  registry that answers 429 and 503, a sysctl the kernel refuses. Its cluster also runs cert-manager v1.21.3 and
+  External Secrets Operator v2.15.0, for the rules about Secrets they write (KD420 to KD423).
 - `plugins/diagnose.yaml`, a Krew manifest, so `kubectl krew install --manifest-url` installs the released binaries.
 
 ### Changed
@@ -34,6 +38,11 @@
   - the context and the user named in the errors of what could not be read;
   - annotations people write under `kubernetes.io`: an ingress controller's, a cloud load balancer's and
     external-dns's settings, and `kubernetes.io/description`. They hold ARNs with account numbers and host names.
+  - what only a workload's template names, when no pod could be made from it: its ServiceAccount, Secrets, images;
+  - a name made from a workload's that is of no object in the snapshot: the pod a quota or a policy refused
+    (`web-5478fd465b-2mmbf`), a StatefulSet's revision;
+- `--redact` leaves times alone. With a label whose value is a number such as 30, it replaced the seconds of a time that
+  ended in 30 and failed, as the snapshot could no longer be read. A recording of the fault suite found it.
 - `--redact` keeps the keys of Kubernetes' own Secret types (`tls.crt`, `tls.key`, `ca.crt`, `.dockerconfigjson`). A pod
   with a volume called `tls` turned `tls.crt` into another key, and the redacted snapshot said the Ingress's Secret has
   no certificate (KD169). A healthy control of the fault suite found it.
@@ -52,7 +61,24 @@
     open files, and names the user whose limit it is;
   - KD405 reads the port from the error object Node.js prints last, since the sentence that says it is no longer in the
     log's last 20 lines, and reads an IPv6 address (`:::80`);
-  - KD267 and the other rules about connections that time out read Node.js's `fetch`.
+  - KD267 and the other rules about connections that time out read Node.js's `fetch`;
+  - an event that stands for similar ones (`(combined from similar events): ...`) is read like the others. An exec probe
+    whose command is not in the image ends in such an event after ten failures, and the missing command was then no
+    longer named;
+  - KD408 reads musl's `Error loading shared library ...: Exec format error`. A Node.js addon from a Mac on an alpine
+    image was answered with "the image is for another CPU architecture" (KD113);
+  - KD449 no longer says that gunicorn 22 or later kills a worker while it loads the app: it holds a worker to its
+    timeout only once the app has loaded. KD120 says when gunicorn's app may still be loading as its probe times out;
+  - KD421 and KD423 name the keys an ExternalSecret asks its store for, and send the reader to the operator's log for the
+    provider's error. They said `kubectl describe` shows it, and a current release keeps it out on purpose;
+  - KD422 names an issuer that is not ready as the cause, and does not call a renewal that is under way a failed one.
+- Rules that gave the message and not the cause: KD100 names a registry's own failure (502, 503), KD134 the sysctl and the
+  value the kernel refuses, KD139 the variable a `subPathExpr` uses and the env lacks, KD179 a StatefulSet name too long
+  for its pods' label, KD420 and KD421 an issuer or store that exists as the cluster's when the reference leaves out its
+  kind, and KD452 the PDO driver the app's data source asks for.
+- KD442 does not say a database "is ready now" when its pod has no readiness probe, and tells a standby that takes no
+  connections at all (`hot_standby` off) from a server that is starting.
+- KD408 knows the addon versions of Node.js 25 and 26.
 - KD152 names the provisioner a claim waits for, gives the provisioner's own error where there is one (the reminder that
   the claim waits is newer, and hid it), and says when a class that makes volumes on a node's disk binds too early.
 - KD173 gives the webhook's reason in full. An image with a digest pushed it out of the cause.

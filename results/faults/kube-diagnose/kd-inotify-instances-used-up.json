@@ -4,7 +4,7 @@
   "namespaces": [
     "kd-inotify-instances-used-up"
   ],
-  "collectedAt": "2026-12-25 15:18 UTC",
+  "collectedAt": "2027-01-01 07:30 UTC",
   "findings": [
     {
       "rule": "KD351",
@@ -21,20 +21,20 @@
           "object": {
             "kind": "Pod",
             "namespace": "kd-inotify-instances-used-up",
-            "name": "site-78c7877dbd-c9c47"
+            "name": "site-78c7877dbd-dvsqf"
           },
           "what": "container site exited with code 1 (Error), restarted 8 times",
-          "command": "kubectl get pod site-78c7877dbd-c9c47 -n kd-inotify-instances-used-up -o jsonpath='{.status.containerStatuses[?(@.name==\"site\")].lastState.terminated}'"
+          "command": "kubectl get pod site-78c7877dbd-dvsqf -n kd-inotify-instances-used-up -o jsonpath='{.status.containerStatuses[?(@.name==\"site\")].lastState.terminated}'"
         },
         {
           "object": {
             "kind": "Pod",
             "namespace": "kd-inotify-instances-used-up",
-            "name": "site-78c7877dbd-c9c47"
+            "name": "site-78c7877dbd-dvsqf"
           },
           "what": "last lines of container site's log (run that exited)",
           "detail": "  syscall: 'watch',\n  code: 'EMFILE',\n  path: '/etc',\n  filename: '/etc'\n}\nNode.js v24.22.3",
-          "command": "kubectl logs site-78c7877dbd-c9c47 -n kd-inotify-instances-used-up -c site --tail=20 --previous"
+          "command": "kubectl logs site-78c7877dbd-dvsqf -n kd-inotify-instances-used-up -c site --tail=20 --previous"
         }
       ],
       "fix": "Raise fs.inotify.max_user_instances on the node (sysctl -w, made permanent in the node's image or by a privileged DaemonSet; 8192 instances and 524288 watches are common). It is not a namespaced sysctl, so a pod's securityContext.sysctls cannot set it. Then look for what uses them up: collectors and watchers that follow every pod's files.",
@@ -42,7 +42,7 @@
         {
           "kind": "Pod",
           "namespace": "kd-inotify-instances-used-up",
-          "name": "site-78c7877dbd-c9c47"
+          "name": "site-78c7877dbd-dvsqf"
         }
       ]
     }

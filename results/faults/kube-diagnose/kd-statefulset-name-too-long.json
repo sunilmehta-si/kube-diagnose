@@ -1,0 +1,49 @@
+{
+  "context": "kind-kd-faults",
+  "serverVersion": "v1.37.0",
+  "namespaces": [
+    "kd-statefulset-name-too-long"
+  ],
+  "collectedAt": "2027-01-01 07:52 UTC",
+  "findings": [
+    {
+      "rule": "KD179",
+      "title": "Controller cannot create pods",
+      "severity": "critical",
+      "object": {
+        "kind": "StatefulSet",
+        "namespace": "kd-statefulset-name-too-long",
+        "name": "recommendations-feature-store-online-serving-cache-replica"
+      },
+      "cause": "StatefulSet kd-statefulset-name-too-long/recommendations-feature-store-online-serving-cache-replica cannot create pods: its name is too long, at 58 characters. The controller labels each pod with the name and a revision hash, recommendations-feature-store-online-serving-cache-replica-86c879d756 (69 characters), a label's value may have 63, and so the API server refuses every pod",
+      "evidence": [
+        {
+          "object": {
+            "kind": "StatefulSet",
+            "namespace": "kd-statefulset-name-too-long",
+            "name": "recommendations-feature-store-online-serving-cache-replica"
+          },
+          "what": "event FailedCreate (20 times)",
+          "detail": "Create Pod recommendations-feature-store-online-serving-cache-replica-0 in StatefulSet recommendations-feature-store-online-serving-cache-replica failed error: Pod \"recommendations-feature-store-online-serving-cache-replica-0\" is invalid: metadata.labels: Invalid value: \"recommendations-feature-store-online-serving-cache-replica-86c879d756\": must be no more than 63 bytes",
+          "command": "kubectl get events -n kd-statefulset-name-too-long --field-selector involvedObject.kind=StatefulSet,involvedObject.name=recommendations-feature-store-online-serving-cache-replica"
+        },
+        {
+          "object": {
+            "kind": "StatefulSet",
+            "namespace": "kd-statefulset-name-too-long",
+            "name": "recommendations-feature-store-online-serving-cache-replica"
+          },
+          "what": "the StatefulSet's name has 58 characters, and its revision's 69",
+          "command": "kubectl get statefulset recommendations-feature-store-online-serving-cache-replica -n kd-statefulset-name-too-long -o jsonpath='{.metadata.name}{\" \"}{.status.updateRevision}'"
+        }
+      ],
+      "fix": "Give the StatefulSet a name of 52 characters or fewer (a hash of up to 10 and a hyphen follow it). A name cannot be changed: create it under the new one, and mind that its claims are named after it too, so data it already holds has to be moved. A Helm chart builds the name from the release's, which fullnameOverride shortens."
+    }
+  ],
+  "checked": {
+    "pods": 0,
+    "services": 1,
+    "persistentVolumeClaims": 0,
+    "nodes": 1
+  }
+}

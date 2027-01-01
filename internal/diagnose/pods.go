@@ -647,11 +647,19 @@ func imagePull(ix *index, p kube.Pod, cs kube.ContainerStatus) *problem {
 		return newProblem(p, cs.Name, "KD101", "Image does not exist", Critical,
 			fmt.Sprintf("image %s does not exist in its registry (the tag or digest is not there)", image), "notfound|"+image,
 			"Correct the image tag or digest, or push that tag to the registry.", ev...)
+	case reRegistryFails.MatchString(msg):
+		host, status := registry(image), reRegistryFails.FindStringSubmatch(msg)[1]
+		return newProblem(p, cs.Name, "KD100", "Image cannot be pulled", Critical,
+			fmt.Sprintf("registry %s answers the pull of image %s with %s: the node reaches it, and the registry, or a proxy in front of it, fails on its own side, so whether the image exists is not known", host, image, status), "registry5xx|"+host,
+			fmt.Sprintf("Look at registry %s itself: its status page or its own logs, its storage, and what is behind the proxy that answers for it. The kubelet tries again by itself, up to five minutes apart, so the pods start once it serves; until then a mirror of the image, or a node that has it, works.", host), ev...)
 	}
 	return newProblem(p, cs.Name, "KD100", "Image cannot be pulled", Critical,
 		fmt.Sprintf("image %s cannot be pulled", image), "pull|"+image,
 		"Read the pull error in the evidence; the node's container runtime reported it.", ev...)
 }
+
+// reRegistryFails is a registry that answers a pull with a failure of its own (HTTP 5xx), as containerd and CRI-O say it.
+var reRegistryFails = regexp.MustCompile(`(?i:unexpected (?:http )?status)[^\n]*?: (5\d\d(?: [A-Z][A-Za-z]+)*)`)
 
 // pullSaid is a pull error without the image's own name in it, so that a tag or repository that reads like a
 // registry's answer (web:1.403.0, a build numbered 401) is not taken for one. The tag goes from the manifest's URL too.
@@ -772,6 +780,39 @@ var (
 	reMissingKey     = regexp.MustCompile(`couldn't find key (\S+) in (ConfigMap|Secret) ([^/\s]+)/(\S+)`)
 )
 
+// reSubPathVar is the kubelet's whole message for a volumeMount whose subPathExpr uses variables the container's env
+// does not define, or leaves empty (pkg/kubelet/container/helpers.go, ExpandContainerVolumeMounts).
+var reSubPathVar = regexp.MustCompile(`^missing value for ([^\s,]+(?:, [^\s,]+)*)$`)
+
+// subPathVariable is KD139 for that message, which does not say where the variable is used.
+func subPathVariable(p kube.Pod, cs kube.ContainerStatus, vars string, ev []Evidence) *problem {
+	c, ok := containerSpec(p, cs.Name)
+	if !ok {
+		return nil
+	}
+	first := strings.SplitN(vars, ", ", 2)[0]
+	for _, vm := range c.VolumeMounts {
+		if !strings.Contains(vm.SubPathExpr, "$("+first+")") {
+			continue
+		}
+		var have []string
+		for _, e := range c.Env {
+			have = append(have, e.Name)
+		}
+		defined := "; it defines no variable of its own"
+		if len(have) > 0 {
+			defined = "; it defines " + clip(strings.Join(have, ", "), 160)
+		}
+		ev = append(ev, Evidence{Object: p.Ref(), What: fmt.Sprintf("container %s mounts volume %s at %s with subPathExpr %s", cs.Name, vm.Name, vm.MountPath, vm.SubPathExpr),
+			Command: cmdGet("pod", p.Metadata.Namespace, p.Metadata.Name, fmt.Sprintf(`{.spec.containers[?(@.name=="%s")].volumeMounts}{"\n"}{.spec.containers[?(@.name=="%s")].env}`, cs.Name, cs.Name))})
+		return newProblem(p, cs.Name, "KD139", "Container configuration is invalid", Critical,
+			fmt.Sprintf("container %s mounts volume %s at subPathExpr %s, and the container's env gives %s no value%s, so the kubelet cannot work out the path and never creates the container", cs.Name, vm.Name, vm.SubPathExpr, vars, defined),
+			"subpathexpr|"+vm.Name+"|"+vars,
+			fmt.Sprintf("Define %s in the container's own env, or use in subPathExpr a variable it defines. A pod's name, for one, is env name: %s, valueFrom.fieldRef.fieldPath: metadata.name; a variable set to nothing counts as missing.", vars, first), ev...)
+	}
+	return nil
+}
+
 func configError(ix *index, p kube.Pod, cs kube.ContainerStatus) *problem {
 	msg := cs.State.Waiting.Message
 	ev := []Evidence{waitingEvidence(p, cs)}
@@ -790,6 +831,11 @@ func configError(ix *index, p kube.Pod, cs kube.ContainerStatus) *problem {
 	}
 	if m := reMissingObject.FindStringSubmatch(msg); m != nil {
 		return missingObject(ix, p, cs.Name, m[1], m[2], ev)
+	}
+	if m := reSubPathVar.FindStringSubmatch(msg); m != nil {
+		if pr := subPathVariable(p, cs, m[1], ev); pr != nil {
+			return pr
+		}
 	}
 	// The message names only the first missing reference; check the spec for one we can prove is missing.
 	if c, ok := containerSpec(p, cs.Name); ok {
@@ -1422,7 +1468,8 @@ func crash(ix *index, p kube.Pod, cs kube.ContainerStatus) *problem {
 		}
 	}
 	for _, l := range log.Lines {
-		if reExecFormat.MatchString(l) {
+		// musl says it of a library too, which is another fault than the image's own binary (KD408).
+		if reExecFormat.MatchString(l) && !strings.Contains(l, "Error loading shared library ") {
 			return execFormat(p, cs, append([]Evidence{terminatedEvidence(p, cs, t)}, logEvidence(p, cs.Name, log)))
 		}
 	}
@@ -2534,6 +2581,10 @@ func probeProblem(ix *index, p kube.Pod, cs kube.ContainerStatus) *problem {
 			}
 			cause = fmt.Sprintf("container %s runs but its readiness probe times out: the app does not answer within the probe's %ds timeoutSeconds, so it gets no traffic", cs.Name, limit)
 			fix = fmt.Sprintf("Raise the readiness probe's timeoutSeconds above how long the check takes (it is %ds), or make the health check cheaper: one that waits on a database or another service is slow whenever they are.", limit)
+			if note, tip := gunicornLoading(ix, p, cs.Name); note != "" {
+				cause += note
+				fix = tip + " " + strings.ToLower(fix[:1]) + fix[1:]
+			}
 			if note, tip := cpuThrottled(c); note != "" {
 				cause += note
 				fix = tip + " " + fix

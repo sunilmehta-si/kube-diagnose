@@ -1,0 +1,114 @@
+# Control: a Certificate that cert-manager has issued from an Issuer of its namespace, whose Secret the web pods mount and an Ingress serves.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: kd-healthy-certificate
+
+---
+apiVersion: cert-manager.io/v1
+kind: Issuer
+metadata:
+  name: internal
+  namespace: kd-healthy-certificate
+spec:
+  selfSigned: {}
+
+---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: web
+  namespace: kd-healthy-certificate
+spec:
+  secretName: web-tls
+  dnsNames:
+    - shop.example.com
+  issuerRef:
+    name: internal
+    kind: Issuer
+
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: web
+  namespace: kd-healthy-certificate
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: web
+  template:
+    metadata:
+      labels:
+        app: web
+    spec:
+      containers:
+        - name: web
+          image: docker.io/library/busybox:1.37.0@sha256:a7dbc319b1438115a207e11930dc4bb3e643dcb3ec0bdd694bb36cd8fad289ec
+          command: ["sh", "-c", "mkdir -p /www && echo ok > /www/index.html && exec httpd -f -p 8080 -h /www"]
+          ports:
+            - containerPort: 8080
+          readinessProbe:
+            httpGet:
+              path: /
+              port: 8080
+            periodSeconds: 3
+          resources:
+            requests:
+              cpu: 5m
+              memory: 16Mi
+            limits:
+              memory: 64Mi
+          volumeMounts:
+            - name: tls
+              mountPath: /tls
+      volumes:
+        - name: tls
+          secret:
+            secretName: web-tls
+
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: web
+  namespace: kd-healthy-certificate
+spec:
+  selector:
+    app: web
+  ports:
+    - port: 80
+      targetPort: 8080
+
+---
+apiVersion: networking.k8s.io/v1
+kind: IngressClass
+metadata:
+  name: kd-healthy-certificate
+spec:
+  controller: example.com/kd-faults
+
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: web
+  namespace: kd-healthy-certificate
+spec:
+  ingressClassName: kd-healthy-certificate
+  tls:
+    - hosts:
+        - shop.example.com
+      secretName: web-tls
+  rules:
+    - host: shop.example.com
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: web
+                port:
+                  number: 80

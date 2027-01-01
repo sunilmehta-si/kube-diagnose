@@ -5,44 +5,8 @@
   "problems": 3,
   "results": [
     {
-      "kind": "Deployment",
-      "name": "kd-image-never-pull/web",
-      "error": [
-        {
-          "Text": "Deployment kd-image-never-pull/web has 1 replicas but 0 are available with status running",
-          "KubernetesDoc": "",
-          "Sensitive": [
-            {
-              "Unmasked": "kd-image-never-pull",
-              "Masked": "VV5kJDYwS0EwcWI7cUAlLWxQRA=="
-            },
-            {
-              "Unmasked": "web",
-              "Masked": "OSNp"
-            }
-          ]
-        },
-        {
-          "Text": "Deployment kd-image-never-pull/web has condition Progressing=False, reason ProgressDeadlineExceeded: ReplicaSet \"web-7859f6669f\" has timed out progressing.",
-          "KubernetesDoc": "",
-          "Sensitive": [
-            {
-              "Unmasked": "kd-image-never-pull",
-              "Masked": "V0NGJHBWOyE/R3Vjc0E5TUhTLQ=="
-            },
-            {
-              "Unmasked": "web",
-              "Masked": "fENr"
-            }
-          ]
-        }
-      ],
-      "details": "",
-      "parentObject": ""
-    },
-    {
       "kind": "Pod",
-      "name": "kd-image-never-pull/web-7859f6669f-q9hdj",
+      "name": "kd-image-never-pull/web-7859f6669f-85kkb",
       "error": [
         {
           "Text": "Container image \"ghcr.io/sunilmehta-si/kube-diagnose-missing:1.0.0\" is not present with pull policy of Never",
@@ -52,6 +16,42 @@
       ],
       "details": "",
       "parentObject": "Deployment/web"
+    },
+    {
+      "kind": "Deployment",
+      "name": "kd-image-never-pull/web",
+      "error": [
+        {
+          "Text": "Deployment kd-image-never-pull/web has 1 replicas but 0 are available with status running",
+          "KubernetesDoc": "",
+          "Sensitive": [
+            {
+              "Unmasked": "kd-image-never-pull",
+              "Masked": "Nik1SEw5fEVAL08mTCE4VDNsdg=="
+            },
+            {
+              "Unmasked": "web",
+              "Masked": "YnpY"
+            }
+          ]
+        },
+        {
+          "Text": "Deployment kd-image-never-pull/web has condition Progressing=False, reason ProgressDeadlineExceeded: ReplicaSet \"web-7859f6669f\" has timed out progressing.",
+          "KubernetesDoc": "",
+          "Sensitive": [
+            {
+              "Unmasked": "kd-image-never-pull",
+              "Masked": "bjhXVUJRaSRyOmE9bmo4WiR4Mw=="
+            },
+            {
+              "Unmasked": "web",
+              "Masked": "T1Y8"
+            }
+          ]
+        }
+      ],
+      "details": "",
+      "parentObject": ""
     }
   ]
 }

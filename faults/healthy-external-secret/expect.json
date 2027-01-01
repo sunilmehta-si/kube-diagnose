@@ -1,0 +1,7 @@
+{
+  "namespace": "kd-healthy-external-secret",
+  "description": "Control: an ExternalSecret that syncs from its SecretStore every ten seconds, and an app that takes its password from the Secret it writes.",
+  "rule": "",
+  "object": "",
+  "keywords": []
+}

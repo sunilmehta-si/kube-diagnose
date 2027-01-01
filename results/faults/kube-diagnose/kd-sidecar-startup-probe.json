@@ -4,7 +4,7 @@
   "namespaces": [
     "kd-sidecar-startup-probe"
   ],
-  "collectedAt": "2026-12-25 15:42 UTC",
+  "collectedAt": "2027-01-01 07:52 UTC",
   "findings": [
     {
       "rule": "KD112",
@@ -21,21 +21,21 @@
           "object": {
             "kind": "Pod",
             "namespace": "kd-sidecar-startup-probe",
-            "name": "web-6cf79ccb5b-lz2qk"
+            "name": "web-6cf79ccb5b-nds2m"
           },
-          "what": "event Unhealthy (40 times)",
-          "detail": "Startup probe failed: Get \"http://10.244.1.208:15021/ready\": dial tcp 10.244.1.208:15021: connect: connection refused",
-          "command": "kubectl get events -n kd-sidecar-startup-probe --field-selector involvedObject.kind=Pod,involvedObject.name=web-6cf79ccb5b-lz2qk"
+          "what": "event Unhealthy (43 times)",
+          "detail": "Startup probe failed: Get \"http://10.244.2.3:15021/ready\": dial tcp 10.244.2.3:15021: connect: connection refused",
+          "command": "kubectl get events -n kd-sidecar-startup-probe --field-selector involvedObject.kind=Pod,involvedObject.name=web-6cf79ccb5b-nds2m"
         },
         {
           "object": {
             "kind": "Pod",
             "namespace": "kd-sidecar-startup-probe",
-            "name": "web-6cf79ccb5b-lz2qk"
+            "name": "web-6cf79ccb5b-nds2m"
           },
           "what": "event Killing (13 times)",
           "detail": "Init container proxy failed startup probe",
-          "command": "kubectl get events -n kd-sidecar-startup-probe --field-selector involvedObject.kind=Pod,involvedObject.name=web-6cf79ccb5b-lz2qk"
+          "command": "kubectl get events -n kd-sidecar-startup-probe --field-selector involvedObject.kind=Pod,involvedObject.name=web-6cf79ccb5b-nds2m"
         }
       ],
       "fix": "Point the probe at a port and path the app serves, or give it a startupProbe or longer initialDelaySeconds if it starts slowly.",
@@ -43,7 +43,7 @@
         {
           "kind": "Pod",
           "namespace": "kd-sidecar-startup-probe",
-          "name": "web-6cf79ccb5b-lz2qk"
+          "name": "web-6cf79ccb5b-nds2m"
         }
       ]
     }

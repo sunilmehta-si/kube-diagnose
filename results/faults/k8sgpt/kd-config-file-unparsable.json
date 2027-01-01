@@ -14,11 +14,11 @@
           "Sensitive": [
             {
               "Unmasked": "kd-config-file-unparsable",
-              "Masked": "RiR6RFh2NnglW3M4NFFOcnJEKiJFISdCRg=="
+              "Masked": "Y3dKbDZqcmNDT2pxOHlxUVJJL2whPTI6bQ=="
             },
             {
               "Unmasked": "api",
-              "Masked": "PX1A"
+              "Masked": "d1pJ"
             }
           ]
         }
@@ -28,10 +28,10 @@
     },
     {
       "kind": "Pod",
-      "name": "kd-config-file-unparsable/api-6764f54fb7-s4kn4",
+      "name": "kd-config-file-unparsable/api-6764f54fb7-888hr",
       "error": [
         {
-          "Text": "the termination reason is Error exitCode=1 container=api pod=api-6764f54fb7-s4kn4",
+          "Text": "the last termination reason is Error container=api pod=api-6764f54fb7-888hr",
           "KubernetesDoc": "",
           "Sensitive": []
         }

@@ -1,0 +1,14 @@
+{
+  "namespace": "kd-java-main-class-missing",
+  "description": "The api container starts java with main class com.example.shop.ShopApplication and a classpath, /app/lib, that holds no such class, so the JVM exits before any of the app runs.",
+  "rule": "KD409",
+  "object": "Deployment/api",
+  "keywords": [
+    [
+      "com.example.shop.ShopApplication"
+    ],
+    [
+      "classpath"
+    ]
+  ]
+}

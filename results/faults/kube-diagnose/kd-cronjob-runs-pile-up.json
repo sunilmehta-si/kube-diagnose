@@ -4,7 +4,7 @@
   "namespaces": [
     "kd-cronjob-runs-pile-up"
   ],
-  "collectedAt": "2026-12-25 15:06 UTC",
+  "collectedAt": "2027-01-01 07:18 UTC",
   "findings": [
     {
       "rule": "KD286",
@@ -15,7 +15,7 @@
         "namespace": "kd-cronjob-runs-pile-up",
         "name": "report"
       },
-      "cause": "CronJob report has 11 Jobs running at once (report-29970176, report-29970177, report-29970178, report-29970179, report-29970180, report-29970181, report-29970182, report-29970183, report-29970184, report-29970185, report-29970186): its concurrencyPolicy is Allow, and each run takes longer than the schedule \"* * * * *\" leaves, so every new run starts beside the ones still going; the oldest, report-29970176, has run for 10m2s",
+      "cause": "CronJob report has 11 Jobs running at once (report-29979788, report-29979789, report-29979790, report-29979791, report-29979792, report-29979793, report-29979794, report-29979795, report-29979796, report-29979797, report-29979798): its concurrencyPolicy is Allow, and each run takes longer than the schedule \"* * * * *\" leaves, so every new run starts beside the ones still going; the oldest, report-29979788, has run for 10m29s",
       "evidence": [
         {
           "object": {

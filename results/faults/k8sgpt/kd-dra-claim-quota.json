@@ -14,11 +14,11 @@
           "Sensitive": [
             {
               "Unmasked": "kd-dra-claim-quota",
-              "Masked": "KEBmUkA/RWlPbFpGKlB2TmQ2"
+              "Masked": "XjNZVDdxRTJrfWZZMyQyQDAq"
             },
             {
               "Unmasked": "trainer",
-              "Masked": "bEBqPXRWWw=="
+              "Masked": "YyZHMnUnNg=="
             }
           ]
         },
@@ -28,11 +28,11 @@
           "Sensitive": [
             {
               "Unmasked": "kd-dra-claim-quota",
-              "Masked": "UFg0PyFoJ0xQQmcxMDBTVlRT"
+              "Masked": "ZkJNNWZyeHIoMTUjcF52bm51"
             },
             {
               "Unmasked": "trainer",
-              "Masked": "KjFlR0tiPw=="
+              "Masked": "OWYmOWNLYg=="
             }
           ]
         }

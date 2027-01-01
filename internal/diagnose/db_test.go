@@ -446,7 +446,15 @@ func TestAppGivesUpOnADatabaseThatIsStillStarting(t *testing.T) {
 	s.Pods[1].Status.ContainerStatuses[0].Ready = true
 	s.Services = []kube.Service{service("db", map[string]string{"app": "db"}, port(5432))}
 	s.EndpointSlices = []kube.EndpointSlice{slice("db", 1)}
+	// A database without a readiness probe is Ready as soon as it runs: that says nothing of the server.
 	f := only(t, Diagnose(s))
+	expect(t, f, "KD442", "Deployment shop/web", "the database pod db-0 has not restarted, and it has no readiness probe")
+	if strings.Contains(f.Cause, "is ready now") || !strings.Contains(f.Fix, "readinessProbe (pg_isready)") {
+		t.Errorf("cause %q, fix %q", f.Cause, f.Fix)
+	}
+
+	s.Pods[1].Spec.Containers[0].ReadinessProbe = &kube.Probe{Exec: &kube.ExecAction{Command: []string{"pg_isready"}}}
+	f = only(t, Diagnose(s))
 	expect(t, f, "KD442", "Deployment shop/web", "PostgreSQL answered that it is starting up and the app gives up", "the database pod db-0 is ready now and has not restarted")
 	if !strings.Contains(f.Fix, "init container that waits") || !hasEvidence(f, "Pod shop/db-0") {
 		t.Errorf("fix %q, evidence %+v", f.Fix, f.Evidence)
@@ -478,6 +486,15 @@ func TestAppGivesUpOnADatabaseThatIsStillStarting(t *testing.T) {
 	} {
 		s.Logs[0].Lines = []string{tc.line}
 		expect(t, only(t, Diagnose(s)), "KD442", "Deployment shop/web", tc.has)
+	}
+
+	// Not "not yet": a standby with hot_standby off never takes a connection, so waiting is no advice
+	// (src/backend/tcop/backend_startup.c, CAC_NOTHOTSTANDBY).
+	s.Logs[0].Lines = []string{`psql: error: connection to server at "db" (10.96.0.40), port 5432 failed: FATAL:  the database system is not accepting connections`, `DETAIL:  Hot standby mode is disabled.`}
+	f = only(t, Diagnose(s))
+	expect(t, f, "KD442", "Deployment shop/web", "is a standby with hot_standby off")
+	if f.Severity != Critical || strings.Contains(f.Cause, "trying again") || !strings.Contains(f.Fix, "Point the app at the primary") {
+		t.Errorf("severity %s, cause %q, fix %q", f.Severity, f.Cause, f.Fix)
 	}
 }
 

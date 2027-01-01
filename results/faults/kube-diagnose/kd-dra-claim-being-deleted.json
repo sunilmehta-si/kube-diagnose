@@ -4,7 +4,7 @@
   "namespaces": [
     "kd-dra-claim-being-deleted"
   ],
-  "collectedAt": "2026-12-25 15:08 UTC",
+  "collectedAt": "2027-01-01 07:20 UTC",
   "findings": [
     {
       "rule": "KD328",
@@ -23,7 +23,7 @@
             "namespace": "kd-dra-claim-being-deleted",
             "name": "shared-gpu"
           },
-          "what": "ResourceClaim shared-gpu has a deletionTimestamp (2026-12-25T14:55:27Z) and finalizers example.com/usage-report",
+          "what": "ResourceClaim shared-gpu has a deletionTimestamp (2027-01-01T07:08:00Z) and finalizers example.com/usage-report",
           "command": "kubectl get resourceclaim shared-gpu -n kd-dra-claim-being-deleted -o jsonpath='{.metadata.deletionTimestamp}{\" \"}{.metadata.finalizers}{\" \"}{.status.reservedFor}'"
         }
       ],
@@ -32,7 +32,7 @@
         {
           "kind": "Pod",
           "namespace": "kd-dra-claim-being-deleted",
-          "name": "trainer-bc5fd6fcf-dx5qw"
+          "name": "trainer-bc5fd6fcf-c886v"
         }
       ]
     }

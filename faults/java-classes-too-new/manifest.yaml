@@ -1,0 +1,60 @@
+# The app's classes are compiled by a Java 25 build step and run on a Java 21 runtime image, which cannot read class files that new, so the JVM exits at start.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: kd-java-classes-too-new
+
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: source
+  namespace: kd-java-classes-too-new
+data:
+  Shop.java: |
+    public class Shop {
+        public static void main(String[] args) throws Exception {
+            System.out.println("shop api started");
+            Thread.sleep(Long.MAX_VALUE);
+        }
+    }
+
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: api
+  namespace: kd-java-classes-too-new
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: api
+  template:
+    metadata:
+      labels:
+        app: api
+    spec:
+      initContainers:
+        # The build stage, whose JDK is newer than the image the app runs on.
+        - name: build
+          image: docker.io/library/eclipse-temurin:25.0.5.1_2-jdk-alpine@sha256:22edbb1021420ae6e248519d1af07577742314d67d4c60fcbb2e285b7e47fa78
+          command: ["javac", "-d", "/classes", "/source/Shop.java"]
+          volumeMounts:
+            - name: source
+              mountPath: /source
+            - name: classes
+              mountPath: /classes
+      containers:
+        - name: api
+          image: docker.io/library/eclipse-temurin:21.0.13.1_2-jre-alpine@sha256:5d7689f47d670aca766b9503a70bccc2d73b4eb9221ae8f714ae958313c4ce70
+          command: ["java", "-cp", "/classes", "Shop"]
+          volumeMounts:
+            - name: classes
+              mountPath: /classes
+      volumes:
+        - name: source
+          configMap:
+            name: source
+        - name: classes
+          emptyDir: {}

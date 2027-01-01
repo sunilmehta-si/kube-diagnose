@@ -5,6 +5,19 @@
   "problems": 2,
   "results": [
     {
+      "kind": "Pod",
+      "name": "kd-liveness-cpu-throttled/web-865fcc8898-cb8gc",
+      "error": [
+        {
+          "Text": "the last termination reason is Error container=web pod=web-865fcc8898-cb8gc",
+          "KubernetesDoc": "",
+          "Sensitive": []
+        }
+      ],
+      "details": "",
+      "parentObject": "Deployment/web"
+    },
+    {
       "kind": "Deployment",
       "name": "kd-liveness-cpu-throttled/web",
       "error": [
@@ -14,30 +27,17 @@
           "Sensitive": [
             {
               "Unmasked": "kd-liveness-cpu-throttled",
-              "Masked": "R3FPVW1XW1dKbndxI3IyOHkmS0dCR0c7OA=="
+              "Masked": "dXMoQ2tkNXF3UWpROzAqeS5MI2UzUFZHXg=="
             },
             {
               "Unmasked": "web",
-              "Masked": "c2J9"
+              "Masked": "PkJs"
             }
           ]
         }
       ],
       "details": "",
       "parentObject": ""
-    },
-    {
-      "kind": "Pod",
-      "name": "kd-liveness-cpu-throttled/web-865fcc8898-ss2dh",
-      "error": [
-        {
-          "Text": "the last termination reason is Error container=web pod=web-865fcc8898-ss2dh",
-          "KubernetesDoc": "",
-          "Sensitive": []
-        }
-      ],
-      "details": "",
-      "parentObject": "Deployment/web"
     }
   ]
 }

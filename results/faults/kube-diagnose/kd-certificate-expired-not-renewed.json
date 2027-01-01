@@ -1,0 +1,39 @@
+{
+  "context": "kind-kd-faults",
+  "serverVersion": "v1.37.0",
+  "namespaces": [
+    "kd-certificate-expired-not-renewed"
+  ],
+  "collectedAt": "2027-01-01 07:16 UTC",
+  "findings": [
+    {
+      "rule": "KD422",
+      "title": "Certificate is not renewed",
+      "severity": "critical",
+      "object": {
+        "kind": "Certificate",
+        "namespace": "kd-certificate-expired-not-renewed",
+        "name": "web"
+      },
+      "cause": "the certificate in Secret web-tls expired at 2025-01-01T00:00:00Z, and its renewal has started and does not finish (DoesNotExist): \"Issuing certificate as Secret does not exist\"; the issuer it names is the cause: Issuer internal is not ready (ErrGetKeyPair): \"Error getting keypair for CA issuer: secrets \\\"internal-ca\\\" not found\", so clients that check certificates refuse it; it is served by Deployment web",
+      "evidence": [
+        {
+          "object": {
+            "kind": "Certificate",
+            "namespace": "kd-certificate-expired-not-renewed",
+            "name": "web"
+          },
+          "what": "Certificate web writes Secret web-tls, and its renewal has started and does not finish (DoesNotExist): \"Issuing certificate as Secret does not exist\"; the issuer it names is the cause: Issuer internal is not ready (ErrGetKeyPair): \"Error getting keypair for CA issuer: secrets \\\"internal-ca\\\" not found\"",
+          "command": "kubectl get certificate web -n kd-certificate-expired-not-renewed -o jsonpath='{.status.notAfter} {.status.renewalTime} {.status.failedIssuanceAttempts}{\"\\n\"}{range .status.conditions[*]}{.type}={.status} {.reason}: {.message}{\"\\n\"}{end}'"
+        }
+      ],
+      "fix": "Fix Issuer internal, which exists and is not ready: its condition says what it lacks (kubectl describe issuer internal -n kd-certificate-expired-not-renewed). An Issuer serves only its own namespace; a ClusterIssuer serves all. cert-manager then renews the certificate; kubectl cert-manager renew web -n kd-certificate-expired-not-renewed has it try at once."
+    }
+  ],
+  "checked": {
+    "pods": 2,
+    "services": 0,
+    "persistentVolumeClaims": 0,
+    "nodes": 1
+  }
+}

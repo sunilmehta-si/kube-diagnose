@@ -5,19 +5,6 @@
   "problems": 2,
   "results": [
     {
-      "kind": "Pod",
-      "name": "kd-time-zone-name-unknown-python/billing-866bc666f9-n95tp",
-      "error": [
-        {
-          "Text": "the termination reason is Error exitCode=1 container=billing pod=billing-866bc666f9-n95tp",
-          "KubernetesDoc": "",
-          "Sensitive": []
-        }
-      ],
-      "details": "",
-      "parentObject": "Deployment/billing"
-    },
-    {
       "kind": "Deployment",
       "name": "kd-time-zone-name-unknown-python/billing",
       "error": [
@@ -27,17 +14,30 @@
           "Sensitive": [
             {
               "Unmasked": "kd-time-zone-name-unknown-python",
-              "Masked": "LTdYWFRbdHV7e093cHZ3a0YzcC5LbnhuS1t9ZmtFUE8="
+              "Masked": "WkhjPy85ZncuQ3I9RT1POUVUWS4vV3hXaHJUUzAnZmI="
             },
             {
               "Unmasked": "billing",
-              "Masked": "Zjw3aHV9dw=="
+              "Masked": "WVYpdEwuLQ=="
             }
           ]
         }
       ],
       "details": "",
       "parentObject": ""
+    },
+    {
+      "kind": "Pod",
+      "name": "kd-time-zone-name-unknown-python/billing-866bc666f9-pt9gn",
+      "error": [
+        {
+          "Text": "the last termination reason is Error container=billing pod=billing-866bc666f9-pt9gn",
+          "KubernetesDoc": "",
+          "Sensitive": []
+        }
+      ],
+      "details": "",
+      "parentObject": "Deployment/billing"
     }
   ]
 }

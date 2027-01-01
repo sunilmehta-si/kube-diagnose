@@ -4,7 +4,7 @@
   "namespaces": [
     "kd-prom-rule-bad-expression"
   ],
-  "collectedAt": "2026-12-25 15:33 UTC",
+  "collectedAt": "2027-01-01 07:43 UTC",
   "findings": [
     {
       "rule": "KD522",

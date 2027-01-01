@@ -1,0 +1,57 @@
+{
+  "provider": "",
+  "errors": null,
+  "status": "ProblemDetected",
+  "problems": 3,
+  "results": [
+    {
+      "kind": "Deployment",
+      "name": "kd-gunicorn-worker-timeout/web",
+      "error": [
+        {
+          "Text": "Deployment kd-gunicorn-worker-timeout/web has 1 replicas but 0 are available with status running",
+          "KubernetesDoc": "",
+          "Sensitive": [
+            {
+              "Unmasked": "kd-gunicorn-worker-timeout",
+              "Masked": "QypJTEpvdUpLWWJtNS1Ob1RDN0ItOjNxQ0I="
+            },
+            {
+              "Unmasked": "web",
+              "Masked": "Qj8z"
+            }
+          ]
+        },
+        {
+          "Text": "Deployment kd-gunicorn-worker-timeout/web has condition Progressing=False, reason ProgressDeadlineExceeded: ReplicaSet \"web-dd98885d\" has timed out progressing.",
+          "KubernetesDoc": "",
+          "Sensitive": [
+            {
+              "Unmasked": "kd-gunicorn-worker-timeout",
+              "Masked": "cCVjQEFLdXxISzpIZig3I0JkeG1FOkg8Uj8="
+            },
+            {
+              "Unmasked": "web",
+              "Masked": "V0ZU"
+            }
+          ]
+        }
+      ],
+      "details": "",
+      "parentObject": ""
+    },
+    {
+      "kind": "Pod",
+      "name": "kd-gunicorn-worker-timeout/web-dd98885d-f598x",
+      "error": [
+        {
+          "Text": "Readiness probe failed: Get \"http://10.244.0.117:8000/\": context deadline exceeded (Client.Timeout exceeded while awaiting headers)",
+          "KubernetesDoc": "",
+          "Sensitive": []
+        }
+      ],
+      "details": "",
+      "parentObject": "Deployment/web"
+    }
+  ]
+}

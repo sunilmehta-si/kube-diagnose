@@ -1,0 +1,43 @@
+{
+  "provider": "",
+  "errors": null,
+  "status": "ProblemDetected",
+  "problems": 2,
+  "results": [
+    {
+      "kind": "Deployment",
+      "name": "kd-certificate-issuer-kind-omitted/web",
+      "error": [
+        {
+          "Text": "Deployment kd-certificate-issuer-kind-omitted/web has 1 replicas but 0 are available with status running",
+          "KubernetesDoc": "",
+          "Sensitive": [
+            {
+              "Unmasked": "kd-certificate-issuer-kind-omitted",
+              "Masked": "NTtCNWkiM0hQVTZnRDZmJENtQX02czxGNmh1LEdibit2bQ=="
+            },
+            {
+              "Unmasked": "web",
+              "Masked": "S2la"
+            }
+          ]
+        }
+      ],
+      "details": "",
+      "parentObject": ""
+    },
+    {
+      "kind": "Pod",
+      "name": "kd-certificate-issuer-kind-omitted/web-8bb45dd8-tlrpt",
+      "error": [
+        {
+          "Text": "MountVolume.SetUp failed for volume \"tls\" : secret \"web-tls\" not found",
+          "KubernetesDoc": "",
+          "Sensitive": []
+        }
+      ],
+      "details": "",
+      "parentObject": "Deployment/web"
+    }
+  ]
+}

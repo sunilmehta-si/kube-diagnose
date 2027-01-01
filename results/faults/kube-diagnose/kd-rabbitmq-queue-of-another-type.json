@@ -1,0 +1,65 @@
+{
+  "context": "kind-kd-faults",
+  "serverVersion": "v1.37.0",
+  "namespaces": [
+    "kd-rabbitmq-queue-of-another-type"
+  ],
+  "collectedAt": "2027-01-01 07:46 UTC",
+  "findings": [
+    {
+      "rule": "KD444",
+      "title": "App declares a RabbitMQ queue or exchange that exists with other settings",
+      "severity": "critical",
+      "object": {
+        "kind": "Deployment",
+        "namespace": "kd-rabbitmq-queue-of-another-type",
+        "name": "worker"
+      },
+      "cause": "container worker exits because RabbitMQ refuses its declaration of queue incoming in vhost orders: the queue exists with x-queue-type classic, the app declares it with x-queue-type quorum, and a declaration must match the one that made it; its log says: \"pika.exceptions.ChannelClosedByBroker: (406, \\\"PRECONDITION_FAILED - inequivalent arg 'x-queue-type' for queue 'incoming' in vhost 'orders': received 'quorum' but current is 'classic'\\\")\"; Deployment worker has 0 of 1 replicas ready",
+      "evidence": [
+        {
+          "object": {
+            "kind": "Pod",
+            "namespace": "kd-rabbitmq-queue-of-another-type",
+            "name": "worker-9dc47c954-76rnh"
+          },
+          "what": "container worker exited with code 1 (Error), restarted 10 times",
+          "command": "kubectl get pod worker-9dc47c954-76rnh -n kd-rabbitmq-queue-of-another-type -o jsonpath='{.status.containerStatuses[?(@.name==\"worker\")].lastState.terminated}'"
+        },
+        {
+          "object": {
+            "kind": "Pod",
+            "namespace": "kd-rabbitmq-queue-of-another-type",
+            "name": "worker-9dc47c954-76rnh"
+          },
+          "what": "last lines of container worker's log (run that exited)",
+          "detail": "  File \"/deps/pika/adapters/blocking_connection.py\", line 2687, in queue_declare\n    self._flush_output(declare_ok_result.is_ready)\n    ~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/deps/pika/adapters/blocking_connection.py\", line 1452, in _flush_output\n    raise self._closing_reason\npika.exceptions.ChannelClosedByBroker: (406, \"PRECONDITION_FAILED - inequivalent arg 'x-queue-type' for queue 'incoming' in vhost 'orders': received 'quorum' but current is 'classic'\")",
+          "command": "kubectl logs worker-9dc47c954-76rnh -n kd-rabbitmq-queue-of-another-type -c worker --tail=20 --previous"
+        },
+        {
+          "object": {
+            "kind": "Pod",
+            "namespace": "kd-rabbitmq-queue-of-another-type",
+            "name": "worker-9dc47c954-76rnh"
+          },
+          "what": "container worker's variables and where they come from",
+          "command": "kubectl get pod worker-9dc47c954-76rnh -n kd-rabbitmq-queue-of-another-type -o jsonpath='{.spec.containers[?(@.name==\"worker\")].env}'"
+        }
+      ],
+      "fix": "Declare queue incoming with the same x-queue-type as the one on the broker (classic), in every service that declares it; or, to change it, delete the queue (its messages are lost: drain it first, or move to a new name) and let the new declaration make it. A declaration with passive set only checks that it exists. A queue's type cannot be changed in place: migrate classic to quorum through a new queue (or a new vhost with a default queue type) and move the consumers over.",
+      "affects": [
+        {
+          "kind": "Pod",
+          "namespace": "kd-rabbitmq-queue-of-another-type",
+          "name": "worker-9dc47c954-76rnh"
+        }
+      ]
+    }
+  ],
+  "checked": {
+    "pods": 2,
+    "services": 1,
+    "persistentVolumeClaims": 0,
+    "nodes": 1
+  }
+}

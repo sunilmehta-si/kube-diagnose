@@ -1,0 +1,14 @@
+{
+  "namespace": "kd-database-client-too-old",
+  "description": "The api's image carries psql and libpq 9.6, which cannot do SCRAM, and the namespace's PostgreSQL 18 stores passwords as SCRAM-SHA-256, so every login fails though the password is right.",
+  "rule": "KD440",
+  "object": "Deployment/api",
+  "keywords": [
+    [
+      "SCRAM"
+    ],
+    [
+      "libpq"
+    ]
+  ]
+}

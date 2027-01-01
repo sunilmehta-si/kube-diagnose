@@ -1,0 +1,43 @@
+{
+  "provider": "",
+  "errors": null,
+  "status": "ProblemDetected",
+  "problems": 2,
+  "results": [
+    {
+      "kind": "Deployment",
+      "name": "kd-java-main-class-missing/api",
+      "error": [
+        {
+          "Text": "Deployment kd-java-main-class-missing/api has 1 replicas but 0 are available with status running",
+          "KubernetesDoc": "",
+          "Sensitive": [
+            {
+              "Unmasked": "kd-java-main-class-missing",
+              "Masked": "IUJRdG9wfSJRRXdqeV06UTh6TzFSPT9Henc="
+            },
+            {
+              "Unmasked": "api",
+              "Masked": "Ojkz"
+            }
+          ]
+        }
+      ],
+      "details": "",
+      "parentObject": ""
+    },
+    {
+      "kind": "Pod",
+      "name": "kd-java-main-class-missing/api-57dc59c644-d8ptx",
+      "error": [
+        {
+          "Text": "the last termination reason is Error container=api pod=api-57dc59c644-d8ptx",
+          "KubernetesDoc": "",
+          "Sensitive": []
+        }
+      ],
+      "details": "",
+      "parentObject": "Deployment/api"
+    }
+  ]
+}

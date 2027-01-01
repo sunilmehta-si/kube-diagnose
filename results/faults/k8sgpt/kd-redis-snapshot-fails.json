@@ -2,7 +2,7 @@
   "provider": "",
   "errors": null,
   "status": "ProblemDetected",
-  "problems": 2,
+  "problems": 1,
   "results": [
     {
       "kind": "Deployment",
@@ -14,30 +14,17 @@
           "Sensitive": [
             {
               "Unmasked": "kd-redis-snapshot-fails",
-              "Masked": "PkQyKGtUUiQ0LEtmOFRnZ1hLaGRNQEA="
+              "Masked": "TURiVjwyaCtjP2dJMyc9SCFkNWRScU4="
             },
             {
               "Unmasked": "api",
-              "Masked": "Ulhb"
+              "Masked": "a0Aj"
             }
           ]
         }
       ],
       "details": "",
       "parentObject": ""
-    },
-    {
-      "kind": "Pod",
-      "name": "kd-redis-snapshot-fails/api-6699b876c-jw8k8",
-      "error": [
-        {
-          "Text": "the last termination reason is Error container=api pod=api-6699b876c-jw8k8",
-          "KubernetesDoc": "",
-          "Sensitive": []
-        }
-      ],
-      "details": "",
-      "parentObject": "Deployment/api"
     }
   ]
 }

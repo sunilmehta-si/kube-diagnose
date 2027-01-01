@@ -1,0 +1,43 @@
+{
+  "provider": "",
+  "errors": null,
+  "status": "ProblemDetected",
+  "problems": 2,
+  "results": [
+    {
+      "kind": "Pod",
+      "name": "kd-ruby-not-the-gemfiles/web-7748876c9b-xfw26",
+      "error": [
+        {
+          "Text": "the last termination reason is Error container=web pod=web-7748876c9b-xfw26",
+          "KubernetesDoc": "",
+          "Sensitive": []
+        }
+      ],
+      "details": "",
+      "parentObject": "Deployment/web"
+    },
+    {
+      "kind": "Deployment",
+      "name": "kd-ruby-not-the-gemfiles/web",
+      "error": [
+        {
+          "Text": "Deployment kd-ruby-not-the-gemfiles/web has 1 replicas but 0 are available with status running",
+          "KubernetesDoc": "",
+          "Sensitive": [
+            {
+              "Unmasked": "kd-ruby-not-the-gemfiles",
+              "Masked": "d1s7UnN2N0UyQXQrZV5BWFRqemoqOzZU"
+            },
+            {
+              "Unmasked": "web",
+              "Masked": "cHZr"
+            }
+          ]
+        }
+      ],
+      "details": "",
+      "parentObject": ""
+    }
+  ]
+}

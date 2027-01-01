@@ -1,0 +1,43 @@
+{
+  "provider": "",
+  "errors": null,
+  "status": "ProblemDetected",
+  "problems": 2,
+  "results": [
+    {
+      "kind": "Deployment",
+      "name": "kd-node-addon-from-macos/api",
+      "error": [
+        {
+          "Text": "Deployment kd-node-addon-from-macos/api has 1 replicas but 0 are available with status running",
+          "KubernetesDoc": "",
+          "Sensitive": [
+            {
+              "Unmasked": "kd-node-addon-from-macos",
+              "Masked": "c2clTkkqRjVQI0EtI3VkQzY/I2goLTBH"
+            },
+            {
+              "Unmasked": "api",
+              "Masked": "I3kj"
+            }
+          ]
+        }
+      ],
+      "details": "",
+      "parentObject": ""
+    },
+    {
+      "kind": "Pod",
+      "name": "kd-node-addon-from-macos/api-7bcbc7c895-xrbmn",
+      "error": [
+        {
+          "Text": "the last termination reason is Error container=api pod=api-7bcbc7c895-xrbmn",
+          "KubernetesDoc": "",
+          "Sensitive": []
+        }
+      ],
+      "details": "",
+      "parentObject": "Deployment/api"
+    }
+  ]
+}

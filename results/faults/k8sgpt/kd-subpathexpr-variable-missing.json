@@ -1,0 +1,57 @@
+{
+  "provider": "",
+  "errors": null,
+  "status": "ProblemDetected",
+  "problems": 3,
+  "results": [
+    {
+      "kind": "Deployment",
+      "name": "kd-subpathexpr-variable-missing/web",
+      "error": [
+        {
+          "Text": "Deployment kd-subpathexpr-variable-missing/web has 1 replicas but 0 are available with status running",
+          "KubernetesDoc": "",
+          "Sensitive": [
+            {
+              "Unmasked": "kd-subpathexpr-variable-missing",
+              "Masked": "cWFNbHUmSkhncClib2U4RXJUJUN5fHljOUhwNS84NA=="
+            },
+            {
+              "Unmasked": "web",
+              "Masked": "Pl5u"
+            }
+          ]
+        },
+        {
+          "Text": "Deployment kd-subpathexpr-variable-missing/web has condition Progressing=False, reason ProgressDeadlineExceeded: ReplicaSet \"web-797956bc9f\" has timed out progressing.",
+          "KubernetesDoc": "",
+          "Sensitive": [
+            {
+              "Unmasked": "kd-subpathexpr-variable-missing",
+              "Masked": "L2lOVSZsLXRDVi40czFJVF4qODtrJklNRDVISW8mTg=="
+            },
+            {
+              "Unmasked": "web",
+              "Masked": "IlZt"
+            }
+          ]
+        }
+      ],
+      "details": "",
+      "parentObject": ""
+    },
+    {
+      "kind": "Pod",
+      "name": "kd-subpathexpr-variable-missing/web-797956bc9f-8gzdg",
+      "error": [
+        {
+          "Text": "missing value for POD_NAME",
+          "KubernetesDoc": "",
+          "Sensitive": []
+        }
+      ],
+      "details": "",
+      "parentObject": "Deployment/web"
+    }
+  ]
+}

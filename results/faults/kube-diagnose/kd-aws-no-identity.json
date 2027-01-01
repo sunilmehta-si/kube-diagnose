@@ -1,0 +1,65 @@
+{
+  "context": "kind-kd-faults",
+  "serverVersion": "v1.37.0",
+  "namespaces": [
+    "kd-aws-no-identity"
+  ],
+  "collectedAt": "2027-01-01 07:15 UTC",
+  "findings": [
+    {
+      "rule": "KD347",
+      "title": "App finds no cloud credentials: the pod is not linked to a cloud identity",
+      "severity": "critical",
+      "object": {
+        "kind": "Deployment",
+        "namespace": "kd-aws-no-identity",
+        "name": "export"
+      },
+      "cause": "container export exits because its cloud SDK finds no credentials: ServiceAccount export, which the pod runs as, names no IAM role (it has no eks.amazonaws.com/role-arn annotation), so nothing gives the pod an AWS identity; its log says: \"botocore.exceptions.NoCredentialsError: Unable to locate credentials\"; Deployment export has 0 of 1 replicas ready",
+      "evidence": [
+        {
+          "object": {
+            "kind": "Pod",
+            "namespace": "kd-aws-no-identity",
+            "name": "export-67cffd58f8-l8nzg"
+          },
+          "what": "container export exited with code 1 (Error), restarted 5 times",
+          "command": "kubectl get pod export-67cffd58f8-l8nzg -n kd-aws-no-identity -o jsonpath='{.status.containerStatuses[?(@.name==\"export\")].lastState.terminated}'"
+        },
+        {
+          "object": {
+            "kind": "Pod",
+            "namespace": "kd-aws-no-identity",
+            "name": "export-67cffd58f8-l8nzg"
+          },
+          "what": "last lines of container export's log (run that exited)",
+          "detail": "  File \"/deps/botocore/signers.py\", line 200, in sign\n    auth.add_auth(request)\n    ~~~~~~~~~~~~~^^^^^^^^^\n  File \"/deps/botocore/auth.py\", line 433, in add_auth\n    raise NoCredentialsError()\nbotocore.exceptions.NoCredentialsError: Unable to locate credentials",
+          "command": "kubectl logs export-67cffd58f8-l8nzg -n kd-aws-no-identity -c export --tail=20 --previous"
+        },
+        {
+          "object": {
+            "kind": "ServiceAccount",
+            "namespace": "kd-aws-no-identity",
+            "name": "export"
+          },
+          "what": "the pod runs as ServiceAccount export; its annotations",
+          "command": "kubectl get serviceaccount export -n kd-aws-no-identity -o jsonpath='{.metadata.annotations}'"
+        }
+      ],
+      "fix": "Annotate ServiceAccount export with eks.amazonaws.com/role-arn: the ARN of a role whose trust policy admits system:serviceaccount:kd-aws-no-identity:export (or make an EKS Pod Identity association for it). Then recreate the pods (kubectl rollout restart): the token and the variables are added when a pod is created, not to one that runs.",
+      "affects": [
+        {
+          "kind": "Pod",
+          "namespace": "kd-aws-no-identity",
+          "name": "export-67cffd58f8-l8nzg"
+        }
+      ]
+    }
+  ],
+  "checked": {
+    "pods": 1,
+    "services": 0,
+    "persistentVolumeClaims": 0,
+    "nodes": 1
+  }
+}

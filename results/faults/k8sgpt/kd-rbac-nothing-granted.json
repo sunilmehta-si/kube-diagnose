@@ -14,11 +14,11 @@
           "Sensitive": [
             {
               "Unmasked": "kd-rbac-nothing-granted",
-              "Masked": "KitEN2h5RkZEVlFPUStSMy0pWFZSdjg="
+              "Masked": "LlF6TlplTHNJV3RkI1ZmVnVYKm8jXjE="
             },
             {
               "Unmasked": "inventory",
-              "Masked": "d1kxOi11J2hR"
+              "Masked": "RXJlLXpMezA+"
             }
           ]
         }
@@ -28,10 +28,10 @@
     },
     {
       "kind": "Pod",
-      "name": "kd-rbac-nothing-granted/inventory-599cf97fcf-fgnp7",
+      "name": "kd-rbac-nothing-granted/inventory-599cf97fcf-hkbk8",
       "error": [
         {
-          "Text": "the last termination reason is Error container=app pod=inventory-599cf97fcf-fgnp7",
+          "Text": "the termination reason is Error exitCode=1 container=app pod=inventory-599cf97fcf-hkbk8",
           "KubernetesDoc": "",
           "Sensitive": []
         }

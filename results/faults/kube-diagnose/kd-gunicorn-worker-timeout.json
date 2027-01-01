@@ -1,0 +1,46 @@
+{
+  "context": "kind-kd-faults",
+  "serverVersion": "v1.37.0",
+  "namespaces": [
+    "kd-gunicorn-worker-timeout"
+  ],
+  "collectedAt": "2027-01-01 07:24 UTC",
+  "findings": [
+    {
+      "rule": "KD449",
+      "title": "Gunicorn kills its workers before they answer",
+      "severity": "critical",
+      "object": {
+        "kind": "Deployment",
+        "namespace": "kd-gunicorn-worker-timeout",
+        "name": "web"
+      },
+      "cause": "gunicorn in container web kills its workers that do not report in within 10 seconds (--timeout): 1 worker(s) killed in the log's last 20 lines. The worker was still at request GET / (at /app/main.py, line 5) when it was killed: a sync worker handles one request at a time and cannot report in meanwhile; its log says: \"[2027-01-01 07:24:27 +0000] [1] [CRITICAL] WORKER TIMEOUT (pid:172)\"; Deployment web has 0 of 1 replicas ready",
+      "evidence": [
+        {
+          "object": {
+            "kind": "Pod",
+            "namespace": "kd-gunicorn-worker-timeout",
+            "name": "web-dd98885d-f598x"
+          },
+          "what": "container web's variables and where they come from",
+          "command": "kubectl get pod web-dd98885d-f598x -n kd-gunicorn-worker-timeout -o jsonpath='{.spec.containers[?(@.name==\"web\")].env}'"
+        }
+      ],
+      "fix": "Find what the request waits for (a query, a call to another service with no timeout of its own) and bound it below gunicorn's --timeout, or raise the timeout above the slowest request; for requests that wait on I/O, a gthread or async worker class (or uvicorn's) keeps the worker reporting in. Keep the probe's path off that work, so it is answered meanwhile.",
+      "affects": [
+        {
+          "kind": "Pod",
+          "namespace": "kd-gunicorn-worker-timeout",
+          "name": "web-dd98885d-f598x"
+        }
+      ]
+    }
+  ],
+  "checked": {
+    "pods": 1,
+    "services": 0,
+    "persistentVolumeClaims": 0,
+    "nodes": 1
+  }
+}

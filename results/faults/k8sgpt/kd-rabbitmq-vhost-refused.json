@@ -1,0 +1,43 @@
+{
+  "provider": "",
+  "errors": null,
+  "status": "ProblemDetected",
+  "problems": 2,
+  "results": [
+    {
+      "kind": "Deployment",
+      "name": "kd-rabbitmq-vhost-refused/worker",
+      "error": [
+        {
+          "Text": "Deployment kd-rabbitmq-vhost-refused/worker has 1 replicas but 0 are available with status running",
+          "KubernetesDoc": "",
+          "Sensitive": [
+            {
+              "Unmasked": "kd-rabbitmq-vhost-refused",
+              "Masked": "SEJRQUdeS1lmalAoaiFUYiw1LCJnSzE2Qg=="
+            },
+            {
+              "Unmasked": "worker",
+              "Masked": "O21sPjVk"
+            }
+          ]
+        }
+      ],
+      "details": "",
+      "parentObject": ""
+    },
+    {
+      "kind": "Pod",
+      "name": "kd-rabbitmq-vhost-refused/worker-9dc47c954-ht8dh",
+      "error": [
+        {
+          "Text": "the termination reason is Error exitCode=1 container=worker pod=worker-9dc47c954-ht8dh",
+          "KubernetesDoc": "",
+          "Sensitive": []
+        }
+      ],
+      "details": "",
+      "parentObject": "Deployment/worker"
+    }
+  ]
+}

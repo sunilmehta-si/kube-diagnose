@@ -87,6 +87,11 @@ type redactor struct {
 	// pod's pseudonym and the entry: such a claim may be named in a message before it exists, or after it is gone.
 	claimPrefixes map[string]string
 	claimRe       *regexp.Regexp
+	// makers are the objects whose controllers name other objects after them: NAME-xxxxx, a pod; NAME-0, a
+	// StatefulSet's; NAME-5478fd465b, its revision. childRe finds such a name, which may be of an object that was
+	// never made (the pod a quota refuses) and so is in no list, only in a message or a status.
+	makers  []string
+	childRe *regexp.Regexp
 	// svcRe finds a name in a cluster DNS name, service.namespace.svc, where a dot comes before it.
 	svcRe *regexp.Regexp
 	// resources are the extended resources that pods ask for and nodes offer (nvidia.com/gpu), longest first.
@@ -197,6 +202,70 @@ var (
 	reGapUser    = regexp.MustCompile(`User "([^"]+)`)
 )
 
+// addPodSpec names what a pod's spec, or a template's, refers to.
+func (r *redactor) addPodSpec(spec kube.PodSpec) {
+	r.addName("node", spec.NodeName)
+	r.addName("sa", spec.ServiceAccountName)
+	for _, c := range append(append([]kubeContainer{}, toContainers(spec.InitContainers)...), toContainers(spec.Containers)...) {
+		r.addName("ctr", c.name)
+		r.addImage(c.image)
+	}
+	// Objects the pod refers to are named even when they do not exist, which is when a diagnosis names them.
+	for _, c := range append(append([]kube.Container{}, spec.InitContainers...), spec.Containers...) {
+		for _, e := range c.EnvFrom {
+			if e.ConfigMapRef != nil {
+				r.addName("cm", e.ConfigMapRef.Name)
+			}
+			if e.SecretRef != nil {
+				r.addName("secret", e.SecretRef.Name)
+			}
+		}
+		// A probe's host may name a machine; an IP address is replaced with the other addresses.
+		for _, pr := range []*kube.Probe{c.LivenessProbe, c.ReadinessProbe, c.StartupProbe} {
+			if pr != nil && pr.HTTPGet != nil && !reIPv4.MatchString(pr.HTTPGet.Host) && pr.HTTPGet.Host != "localhost" {
+				r.addName("host", pr.HTTPGet.Host)
+			}
+			if pr != nil && pr.TCPSocket != nil && !reIPv4.MatchString(pr.TCPSocket.Host) && pr.TCPSocket.Host != "localhost" {
+				r.addName("host", pr.TCPSocket.Host)
+			}
+		}
+		for _, e := range c.Env {
+			if e.ValueFrom != nil && e.ValueFrom.ConfigMapKeyRef != nil {
+				r.addName("cm", e.ValueFrom.ConfigMapKeyRef.Name)
+			}
+			if e.ValueFrom != nil && e.ValueFrom.SecretKeyRef != nil {
+				r.addName("secret", e.ValueFrom.SecretKeyRef.Name)
+			}
+		}
+	}
+	for _, ref := range spec.ImagePullSecrets {
+		r.addName("secret", ref.Name)
+	}
+	r.addName("pc", spec.PriorityClassName)
+	for _, v := range spec.Volumes {
+		r.addName("vol", v.Name)
+		if v.ConfigMap != nil {
+			r.addName("cm", v.ConfigMap.Name)
+		}
+		if v.Secret != nil {
+			r.addName("secret", v.Secret.SecretName)
+		}
+		if v.PersistentVolumeClaim != nil {
+			r.addName("pvc", v.PersistentVolumeClaim.ClaimName)
+		}
+		if v.Projected != nil {
+			for _, src := range v.Projected.Sources {
+				if src.ConfigMap != nil {
+					r.addName("cm", src.ConfigMap.Name)
+				}
+				if src.Secret != nil {
+					r.addName("secret", src.Secret.Name)
+				}
+			}
+		}
+	}
+}
+
 // collect gathers every identifier the snapshot holds, longest pseudonymised first later.
 func (r *redactor) collect(s *Snapshot) {
 	// The context is dropped from its own field, and is named again in the command of every read that failed.
@@ -235,69 +304,20 @@ func (r *redactor) collect(s *Snapshot) {
 	for _, p := range s.Pods {
 		r.addName("ns", p.Metadata.Namespace)
 		r.addName("pod", p.Metadata.Name)
-		r.addName("node", p.Spec.NodeName)
-		r.addName("sa", p.Spec.ServiceAccountName)
 		for _, o := range p.Metadata.OwnerReferences {
 			r.addName("owner", o.Name)
 		}
-		for _, c := range append(append([]kubeContainer{}, toContainers(p.Spec.InitContainers)...), toContainers(p.Spec.Containers)...) {
-			r.addName("ctr", c.name)
-			r.addImage(c.image)
-		}
-		// Objects the pod refers to are named even when they do not exist, which is when a diagnosis names them.
-		for _, c := range append(append([]kube.Container{}, p.Spec.InitContainers...), p.Spec.Containers...) {
-			for _, e := range c.EnvFrom {
-				if e.ConfigMapRef != nil {
-					r.addName("cm", e.ConfigMapRef.Name)
-				}
-				if e.SecretRef != nil {
-					r.addName("secret", e.SecretRef.Name)
-				}
-			}
-			// A probe's host may name a machine; an IP address is replaced with the other addresses.
-			for _, pr := range []*kube.Probe{c.LivenessProbe, c.ReadinessProbe, c.StartupProbe} {
-				if pr != nil && pr.HTTPGet != nil && !reIPv4.MatchString(pr.HTTPGet.Host) && pr.HTTPGet.Host != "localhost" {
-					r.addName("host", pr.HTTPGet.Host)
-				}
-				if pr != nil && pr.TCPSocket != nil && !reIPv4.MatchString(pr.TCPSocket.Host) && pr.TCPSocket.Host != "localhost" {
-					r.addName("host", pr.TCPSocket.Host)
-				}
-			}
-			for _, e := range c.Env {
-				if e.ValueFrom != nil && e.ValueFrom.ConfigMapKeyRef != nil {
-					r.addName("cm", e.ValueFrom.ConfigMapKeyRef.Name)
-				}
-				if e.ValueFrom != nil && e.ValueFrom.SecretKeyRef != nil {
-					r.addName("secret", e.ValueFrom.SecretKeyRef.Name)
-				}
-			}
-		}
-		for _, ref := range p.Spec.ImagePullSecrets {
-			r.addName("secret", ref.Name)
-		}
-		r.addName("pc", p.Spec.PriorityClassName)
-		for _, v := range p.Spec.Volumes {
-			r.addName("vol", v.Name)
-			if v.ConfigMap != nil {
-				r.addName("cm", v.ConfigMap.Name)
-			}
-			if v.Secret != nil {
-				r.addName("secret", v.Secret.SecretName)
-			}
-			if v.PersistentVolumeClaim != nil {
-				r.addName("pvc", v.PersistentVolumeClaim.ClaimName)
-			}
-			if v.Projected != nil {
-				for _, src := range v.Projected.Sources {
-					if src.ConfigMap != nil {
-						r.addName("cm", src.ConfigMap.Name)
-					}
-					if src.Secret != nil {
-						r.addName("secret", src.Secret.Name)
-					}
-				}
-			}
-		}
+		r.addPodSpec(p.Spec)
+	}
+	// And what a template names, which is in no pod when the pods are refused.
+	for _, w := range s.Workloads {
+		r.addPodSpec(w.Spec.Template.Spec)
+	}
+	for _, j := range s.Jobs {
+		r.addPodSpec(j.Spec.Template.Spec)
+	}
+	for _, c := range s.CronJobs {
+		r.addPodSpec(c.Spec.JobTemplate.Spec.Template.Spec)
 	}
 	for _, n := range s.Nodes {
 		r.addName("node", n.Metadata.Name)
@@ -305,16 +325,19 @@ func (r *redactor) collect(s *Snapshot) {
 	for _, w := range s.Workloads {
 		r.addName("ns", w.Metadata.Namespace)
 		r.addName(strings.ToLower(w.Kind), w.Metadata.Name)
+		r.makers = append(r.makers, w.Metadata.Name)
 		r.addName("svc", w.Spec.ServiceName)
 	}
 	for _, c := range s.CronJobs {
 		r.addName("cronjob", c.Metadata.Name)
+		r.makers = append(r.makers, c.Metadata.Name)
 		for _, a := range c.Status.Active {
 			r.addName("job", a.Name)
 		}
 	}
 	for _, j := range s.Jobs {
 		r.addName("job", j.Metadata.Name)
+		r.makers = append(r.makers, j.Metadata.Name)
 		for _, o := range j.Metadata.OwnerReferences {
 			r.addName("owner", o.Name)
 		}
@@ -383,6 +406,7 @@ func (r *redactor) collect(s *Snapshot) {
 	// they name, which may not exist.
 	for _, x := range s.Certificates {
 		r.addName("cert", x.Metadata.Name)
+		r.makers = append(r.makers, x.Metadata.Name) // its CertificateRequest, NAME-1, and its next key's Secret
 		r.addName("secret", x.Spec.SecretName)
 		r.addName("issuer", x.Spec.IssuerRef.Name)
 		for _, h := range x.Spec.DNSNames {
@@ -398,6 +422,9 @@ func (r *redactor) collect(s *Snapshot) {
 		r.addName("es", x.Metadata.Name)
 		r.addName("secret", x.TargetName())
 		r.addName("store", x.Spec.SecretStoreRef.Name)
+		for _, k := range x.RemoteKeys() {
+			r.addName("key", k)
+		}
 	}
 	for _, xs := range [][]kube.Provider{s.SecretStores, s.ClusterSecretStores} {
 		for _, x := range xs {
@@ -888,6 +915,18 @@ func (r *redactor) build() {
 	if len(r.names) == 0 {
 		return
 	}
+	var makers []string
+	for _, m := range r.makers {
+		if _, ok := r.names[m]; ok {
+			makers = append(makers, regexp.QuoteMeta(m))
+		}
+	}
+	if len(makers) > 0 {
+		sort.Slice(makers, func(i, j int) bool {
+			return len(makers[i]) > len(makers[j]) || len(makers[i]) == len(makers[j]) && makers[i] < makers[j]
+		})
+		r.childRe = regexp.MustCompile(`(^|[^A-Za-z0-9.-])(` + strings.Join(makers, "|") + `)-((?:` + generated + `{5,10}|[0-9]{1,10})?(?:-` + generated + `{5})?-?)`)
+	}
 	names := make([]string, 0, len(r.names))
 	for n := range r.names {
 		names = append(names, regexp.QuoteMeta(n))
@@ -899,6 +938,37 @@ func (r *redactor) build() {
 	r.nameRe = regexp.MustCompile(`(^|[^A-Za-z0-9.-])(` + strings.Join(names, "|") + `)($|[^A-Za-z0-9-]|\.[^A-Za-z0-9])`)
 	r.svcRe = regexp.MustCompile(`(\.)(` + strings.Join(names, "|") + `)(\.svc(?:$|[^A-Za-z0-9-]))`)
 }
+
+// generated is the alphabet Kubernetes makes suffixes and hashes of (apimachinery's util/rand): no vowels, so no words.
+const generated = `[bcdfghjklmnpqrstvwxz2456789]`
+
+// children gives each name made from another object's that object's pseudonym and the same suffix, through put, which
+// sets the result aside. A name that is in a list of its own has a pseudonym of its own.
+func (r *redactor) children(s string, put func(string) string) string {
+	if r.childRe == nil {
+		return s
+	}
+	var b strings.Builder
+	at := 0
+	for _, m := range r.childRe.FindAllStringSubmatchIndex(s, -1) {
+		whole, end := s[m[4]:m[7]], m[7]
+		if _, listed := r.names[whole]; listed || end < len(s) && (s[end] == '-' || isAlnum(s[end])) {
+			continue // web-sa, web-serviceaccount: someone's own name, not one made from web
+		}
+		b.WriteString(s[at:m[4]])
+		b.WriteString(put(r.names[s[m[4]:m[5]]] + s[m[5]:m[7]]))
+		at = end
+	}
+	return b.String() + s[at:]
+}
+
+func isAlnum(c byte) bool {
+	return c >= '0' && c <= '9' || c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z'
+}
+
+// reTimestamp is a time as Kubernetes writes one. A label whose value is 30 would take its seconds for the label's, and
+// the snapshot could not be read again.
+var reTimestamp = regexp.MustCompile(`\b\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})`)
 
 var reIPv4 = regexp.MustCompile(`\b(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})\b`)
 
@@ -1224,10 +1294,12 @@ func (r *redactor) text(s string) string {
 	// key or a finalizer such as kueue.x-k8s.io/admission): a workload labelled app.kubernetes.io/name: kueue makes
 	// "kueue" a name to replace, and the gate would no longer be the gate.
 	var own []string
-	s = reProjectName.ReplaceAllStringFunc(s, func(m string) string {
+	put := func(m string) string {
 		own = append(own, m)
 		return ownToken(len(own) - 1)
-	})
+	}
+	s = reTimestamp.ReplaceAllStringFunc(s, put)
+	s = reProjectName.ReplaceAllStringFunc(s, put)
 	// And the keys Kubernetes gives a Secret of its own types: a volume called tls would make tls.crt another key, and
 	// the Secret one without a certificate.
 	// Twice, as a match takes the character after it, which may be the one before the next.
@@ -1245,6 +1317,7 @@ func (r *redactor) text(s string) string {
 			own = append(own, name)
 		}
 	}
+	s = r.children(s, put)
 	// A match consumes its delimiters, so run until nothing changes to catch adjacent names.
 	for i := 0; i < 4; i++ {
 		next := r.nameRe.ReplaceAllStringFunc(s, func(m string) string {

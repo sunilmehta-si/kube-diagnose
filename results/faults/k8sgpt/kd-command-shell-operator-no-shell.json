@@ -2,8 +2,21 @@
   "provider": "",
   "errors": null,
   "status": "ProblemDetected",
-  "problems": 3,
+  "problems": 2,
   "results": [
+    {
+      "kind": "Pod",
+      "name": "kd-command-shell-operator-no-shell/worker-f5859c76d-v9gzv",
+      "error": [
+        {
+          "Text": "the last termination reason is Completed container=worker pod=worker-f5859c76d-v9gzv",
+          "KubernetesDoc": "",
+          "Sensitive": []
+        }
+      ],
+      "details": "",
+      "parentObject": "Deployment/worker"
+    },
     {
       "kind": "Deployment",
       "name": "kd-command-shell-operator-no-shell/worker",
@@ -14,50 +27,11 @@
           "Sensitive": [
             {
               "Unmasked": "kd-command-shell-operator-no-shell",
-              "Masked": "bjBpISg/ZS9qVks0Vml7TktAKH1ed1RvIS4mKUxwcUY3JA=="
+              "Masked": "UUxkZUZfTl8tPFdHViY7VV15and1c09jKkQpYTQ8QV8pKQ=="
             },
             {
               "Unmasked": "worker",
-              "Masked": "SG9PQTRn"
-            }
-          ]
-        }
-      ],
-      "details": "",
-      "parentObject": ""
-    },
-    {
-      "kind": "Pod",
-      "name": "kd-command-shell-operator-no-shell/worker-f5859c76d-nlb5g",
-      "error": [
-        {
-          "Text": "the last termination reason is Completed container=worker pod=worker-f5859c76d-nlb5g",
-          "KubernetesDoc": "",
-          "Sensitive": []
-        }
-      ],
-      "details": "",
-      "parentObject": "Deployment/worker"
-    },
-    {
-      "kind": "ValidatingWebhookConfiguration",
-      "name": "kd-webhook-denies-pods/images.policy.example.com",
-      "error": [
-        {
-          "Text": "Validating Webhook (images.policy.example.com) is pointing to an inactive receiver pod (image-policy-7565c5c79d-tkn6c)",
-          "KubernetesDoc": "",
-          "Sensitive": [
-            {
-              "Unmasked": "",
-              "Masked": ""
-            },
-            {
-              "Unmasked": "images.policy.example.com",
-              "Masked": "VzdaIiN4VVdaITB1Wk0mL0YmRC9HcjhvOA=="
-            },
-            {
-              "Unmasked": "image-policy-7565c5c79d-tkn6c",
-              "Masked": "OkFNUGI5NCJ5LlBlSEZUZX1VaygwLUUlOideJmk="
+              "Masked": "VVJzPS84"
             }
           ]
         }

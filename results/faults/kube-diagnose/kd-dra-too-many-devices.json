@@ -4,7 +4,7 @@
   "namespaces": [
     "kd-dra-too-many-devices"
   ],
-  "collectedAt": "2026-12-25 15:09 UTC",
+  "collectedAt": "2027-01-01 07:21 UTC",
   "findings": [
     {
       "rule": "KD324",
@@ -15,16 +15,16 @@
         "namespace": "kd-dra-too-many-devices",
         "name": "trainer"
       },
-      "cause": "request gpu of ResourceClaim trainer-7845ff4f5b-5n9dm-gpu-r9jcz asks for 4 devices of DeviceClass gpu.example.com, and no node has that many: the most driver gpu.example.com publishes on one node is 2 (2 in all), and a claim's devices must all be usable on the node the pod runs on; Deployment trainer has 0 of 1 replicas ready",
+      "cause": "request gpu of ResourceClaim trainer-7845ff4f5b-tmdv7-gpu-6f5mg asks for 4 devices of DeviceClass gpu.example.com, and no node has that many: the most driver gpu.example.com publishes on one node is 2 (2 in all), and a claim's devices must all be usable on the node the pod runs on; Deployment trainer has 0 of 1 replicas ready",
       "evidence": [
         {
           "object": {
             "kind": "ResourceClaim",
             "namespace": "kd-dra-too-many-devices",
-            "name": "trainer-7845ff4f5b-5n9dm-gpu-r9jcz"
+            "name": "trainer-7845ff4f5b-tmdv7-gpu-6f5mg"
           },
-          "what": "ResourceClaim trainer-7845ff4f5b-5n9dm-gpu-r9jcz's device requests",
-          "command": "kubectl get resourceclaim trainer-7845ff4f5b-5n9dm-gpu-r9jcz -n kd-dra-too-many-devices -o jsonpath='{.spec.devices.requests}'"
+          "what": "ResourceClaim trainer-7845ff4f5b-tmdv7-gpu-6f5mg's device requests",
+          "command": "kubectl get resourceclaim trainer-7845ff4f5b-tmdv7-gpu-6f5mg -n kd-dra-too-many-devices -o jsonpath='{.spec.devices.requests}'"
         },
         {
           "object": {
@@ -38,11 +38,11 @@
           "object": {
             "kind": "Pod",
             "namespace": "kd-dra-too-many-devices",
-            "name": "trainer-7845ff4f5b-5n9dm"
+            "name": "trainer-7845ff4f5b-tmdv7"
           },
-          "what": "event FailedScheduling (3 times)",
+          "what": "event FailedScheduling (4 times)",
           "detail": "0/1 nodes are available: 1 cannot allocate all claims. preemption: 0/1 nodes are available: 1 Preemption is not helpful for scheduling.",
-          "command": "kubectl get events -n kd-dra-too-many-devices --field-selector involvedObject.kind=Pod,involvedObject.name=trainer-7845ff4f5b-5n9dm"
+          "command": "kubectl get events -n kd-dra-too-many-devices --field-selector involvedObject.kind=Pod,involvedObject.name=trainer-7845ff4f5b-tmdv7"
         },
         {
           "object": {
@@ -58,7 +58,7 @@
         {
           "kind": "Pod",
           "namespace": "kd-dra-too-many-devices",
-          "name": "trainer-7845ff4f5b-5n9dm"
+          "name": "trainer-7845ff4f5b-tmdv7"
         }
       ]
     }

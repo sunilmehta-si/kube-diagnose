@@ -4,7 +4,7 @@
   "namespaces": [
     "kd-ingress-class-missing"
   ],
-  "collectedAt": "2026-12-25 15:16 UTC",
+  "collectedAt": "2027-01-01 07:28 UTC",
   "findings": [
     {
       "rule": "KD167",
@@ -15,7 +15,7 @@
         "namespace": "kd-ingress-class-missing",
         "name": "web"
       },
-      "cause": "Ingress web asks for IngressClass nginx-internal, which does not exist (the cluster has kd-faults), so no controller serves it",
+      "cause": "Ingress web asks for IngressClass nginx-internal, which does not exist (the cluster has kd-faults, kd-healthy-certificate), so no controller serves it",
       "evidence": [
         {
           "object": {
@@ -31,7 +31,7 @@
             "kind": "IngressClass",
             "name": "*"
           },
-          "what": "the cluster has kd-faults",
+          "what": "the cluster has kd-faults, kd-healthy-certificate",
           "command": "kubectl get ingressclasses"
         }
       ],

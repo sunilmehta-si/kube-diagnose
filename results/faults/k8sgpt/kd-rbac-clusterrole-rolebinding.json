@@ -5,19 +5,6 @@
   "problems": 2,
   "results": [
     {
-      "kind": "Pod",
-      "name": "kd-rbac-clusterrole-rolebinding/node-inventory-8797b59d-ssm4k",
-      "error": [
-        {
-          "Text": "the last termination reason is Error container=inventory pod=node-inventory-8797b59d-ssm4k",
-          "KubernetesDoc": "",
-          "Sensitive": []
-        }
-      ],
-      "details": "",
-      "parentObject": "Deployment/node-inventory"
-    },
-    {
       "kind": "Deployment",
       "name": "kd-rbac-clusterrole-rolebinding/node-inventory",
       "error": [
@@ -27,17 +14,30 @@
           "Sensitive": [
             {
               "Unmasked": "kd-rbac-clusterrole-rolebinding",
-              "Masked": "eSlAMDkzRCFvV0FBK1lAM11neiNXO2ZDfTZdRy43QQ=="
+              "Masked": "V1dBI096QTZLdnBLNWdBQldqQ0p6RmloeHtLRSxedw=="
             },
             {
               "Unmasked": "node-inventory",
-              "Masked": "ODpWaD0hOTdrMyo4VS0="
+              "Masked": "eVskIkdHMzxANHJUTVc="
             }
           ]
         }
       ],
       "details": "",
       "parentObject": ""
+    },
+    {
+      "kind": "Pod",
+      "name": "kd-rbac-clusterrole-rolebinding/node-inventory-8797b59d-thgbk",
+      "error": [
+        {
+          "Text": "the last termination reason is Error container=inventory pod=node-inventory-8797b59d-thgbk",
+          "KubernetesDoc": "",
+          "Sensitive": []
+        }
+      ],
+      "details": "",
+      "parentObject": "Deployment/node-inventory"
     }
   ]
 }

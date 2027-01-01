@@ -1,0 +1,65 @@
+{
+  "context": "kind-kd-faults",
+  "serverVersion": "v1.37.0",
+  "namespaces": [
+    "kd-dotnet-runtime-too-old"
+  ],
+  "collectedAt": "2027-01-01 07:20 UTC",
+  "findings": [
+    {
+      "rule": "KD451",
+      "title": "Image has no .NET runtime the app targets",
+      "severity": "critical",
+      "object": {
+        "kind": "Deployment",
+        "namespace": "kd-dotnet-runtime-too-old",
+        "name": "api"
+      },
+      "cause": "container api exits at start because the app targets Microsoft.NETCore.App 10.0.0 and the image has no such runtime; it has Microsoft.NETCore.App 8.0.34; the image is mcr.microsoft.com/dotnet/runtime:8.0.34-alpine3.24@sha256:a088dd404d4b1c7f7cad246d665eccfd5c05780a99a237a8643063d72dca2b0f; its log says: \"You must install or update .NET to run this application.\"; Deployment api has 0 of 1 replicas ready",
+      "evidence": [
+        {
+          "object": {
+            "kind": "Pod",
+            "namespace": "kd-dotnet-runtime-too-old",
+            "name": "api-749fc96f7d-sdgnr"
+          },
+          "what": "container api exited with code 150 (Error), restarted 7 times",
+          "command": "kubectl get pod api-749fc96f7d-sdgnr -n kd-dotnet-runtime-too-old -o jsonpath='{.status.containerStatuses[?(@.name==\"api\")].lastState.terminated}'"
+        },
+        {
+          "object": {
+            "kind": "Pod",
+            "namespace": "kd-dotnet-runtime-too-old",
+            "name": "api-749fc96f7d-sdgnr"
+          },
+          "what": "last lines of container api's log (run that exited)",
+          "detail": "The following frameworks were found:\n  8.0.34 at [/usr/share/dotnet/shared/Microsoft.NETCore.App]\nLearn more:\nhttps://aka.ms/dotnet/app-launch-failed\nTo install missing framework, download:\nhttps://aka.ms/dotnet-core-applaunch?framework=Microsoft.NETCore.App\u0026framework_version=10.0.0\u0026arch=x64\u0026rid=linux-musl-x64\u0026os=alpine.3.24",
+          "command": "kubectl logs api-749fc96f7d-sdgnr -n kd-dotnet-runtime-too-old -c api --tail=20 --previous"
+        },
+        {
+          "object": {
+            "kind": "Pod",
+            "namespace": "kd-dotnet-runtime-too-old",
+            "name": "api-749fc96f7d-sdgnr"
+          },
+          "what": "container api's variables and where they come from",
+          "command": "kubectl get pod api-749fc96f7d-sdgnr -n kd-dotnet-runtime-too-old -o jsonpath='{.spec.containers[?(@.name==\"api\")].env}'"
+        }
+      ],
+      "fix": "Run the app on an image with Microsoft.NETCore.App 10 (mcr.microsoft.com/dotnet/runtime:10.0), the release the project's TargetFramework names; or publish it self-contained (dotnet publish --self-contained), which carries its runtime with it.",
+      "affects": [
+        {
+          "kind": "Pod",
+          "namespace": "kd-dotnet-runtime-too-old",
+          "name": "api-749fc96f7d-sdgnr"
+        }
+      ]
+    }
+  ],
+  "checked": {
+    "pods": 1,
+    "services": 0,
+    "persistentVolumeClaims": 0,
+    "nodes": 1
+  }
+}

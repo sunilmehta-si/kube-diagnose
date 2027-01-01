@@ -1,0 +1,65 @@
+{
+  "context": "kind-kd-faults",
+  "serverVersion": "v1.37.0",
+  "namespaces": [
+    "kd-php-database-driver-missing"
+  ],
+  "collectedAt": "2027-01-01 07:39 UTC",
+  "findings": [
+    {
+      "rule": "KD452",
+      "title": "Image's PHP is not what the app's dependencies need",
+      "severity": "critical",
+      "object": {
+        "kind": "Deployment",
+        "namespace": "kd-php-database-driver-missing",
+        "name": "worker"
+      },
+      "cause": "container worker fails because PDO has no driver for the app's database: it opens a pgsql: data source, and the image's PHP lacks pdo_pgsql; the image is docker.io/library/php:8.3.38-cli-alpine@sha256:b81219eb5ea552160b50778b391694647dd49b75436365358052e1cbb01359a6; its log says: \"Fatal error: Uncaught PDOException: could not find driver in /app/..2027_01_01_07_10_07.279952380/worker.php:2\"; Deployment worker has 0 of 1 replicas ready",
+      "evidence": [
+        {
+          "object": {
+            "kind": "Pod",
+            "namespace": "kd-php-database-driver-missing",
+            "name": "worker-84dcf7cd5f-db4gn"
+          },
+          "what": "container worker exited with code 255 (Error), restarted 9 times",
+          "command": "kubectl get pod worker-84dcf7cd5f-db4gn -n kd-php-database-driver-missing -o jsonpath='{.status.containerStatuses[?(@.name==\"worker\")].lastState.terminated}'"
+        },
+        {
+          "object": {
+            "kind": "Pod",
+            "namespace": "kd-php-database-driver-missing",
+            "name": "worker-84dcf7cd5f-db4gn"
+          },
+          "what": "last lines of container worker's log (run that exited)",
+          "detail": "Fatal error: Uncaught PDOException: could not find driver in /app/..2027_01_01_07_10_07.279952380/worker.php:2\nStack trace:\n#0 /app/..2027_01_01_07_10_07.279952380/worker.php(2): PDO-\u003e__construct('pgsql:host=db;d...', 'shop', Object(SensitiveParameterValue))\n#1 {main}\n  thrown in /app/..2027_01_01_07_10_07.279952380/worker.php on line 2",
+          "command": "kubectl logs worker-84dcf7cd5f-db4gn -n kd-php-database-driver-missing -c worker --tail=20 --previous"
+        },
+        {
+          "object": {
+            "kind": "Pod",
+            "namespace": "kd-php-database-driver-missing",
+            "name": "worker-84dcf7cd5f-db4gn"
+          },
+          "what": "container worker's variables and where they come from",
+          "command": "kubectl get pod worker-84dcf7cd5f-db4gn -n kd-php-database-driver-missing -o jsonpath='{.spec.containers[?(@.name==\"worker\")].env}'"
+        }
+      ],
+      "fix": "Install the extension in the image (docker-php-ext-install pdo_pgsql in the php image, pecl install for redis and memcached), and rebuild. It is compiled against PostgreSQL's client library: install postgresql-dev (alpine) or libpq-dev (Debian) first.",
+      "affects": [
+        {
+          "kind": "Pod",
+          "namespace": "kd-php-database-driver-missing",
+          "name": "worker-84dcf7cd5f-db4gn"
+        }
+      ]
+    }
+  ],
+  "checked": {
+    "pods": 1,
+    "services": 0,
+    "persistentVolumeClaims": 0,
+    "nodes": 1
+  }
+}

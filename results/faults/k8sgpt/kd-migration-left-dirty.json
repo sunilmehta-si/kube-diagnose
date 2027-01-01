@@ -1,0 +1,57 @@
+{
+  "provider": "",
+  "errors": null,
+  "status": "ProblemDetected",
+  "problems": 3,
+  "results": [
+    {
+      "kind": "Deployment",
+      "name": "kd-migration-left-dirty/api",
+      "error": [
+        {
+          "Text": "Deployment kd-migration-left-dirty/api has 1 replicas but 0 are available with status running",
+          "KubernetesDoc": "",
+          "Sensitive": [
+            {
+              "Unmasked": "kd-migration-left-dirty",
+              "Masked": "JFY8OlVweVg3PllJTUZZM30wNipeQGU="
+            },
+            {
+              "Unmasked": "api",
+              "Masked": "KTsz"
+            }
+          ]
+        },
+        {
+          "Text": "Deployment kd-migration-left-dirty/api has condition Progressing=False, reason ProgressDeadlineExceeded: ReplicaSet \"api-85dcd7464b\" has timed out progressing.",
+          "KubernetesDoc": "",
+          "Sensitive": [
+            {
+              "Unmasked": "kd-migration-left-dirty",
+              "Masked": "JXFTMz0uRXY5anFNN0NmSW9RKUI5UHk="
+            },
+            {
+              "Unmasked": "api",
+              "Masked": "W28j"
+            }
+          ]
+        }
+      ],
+      "details": "",
+      "parentObject": ""
+    },
+    {
+      "kind": "Pod",
+      "name": "kd-migration-left-dirty/api-85dcd7464b-6c62g",
+      "error": [
+        {
+          "Text": "the last termination reason is Error container=migrate pod=api-85dcd7464b-6c62g",
+          "KubernetesDoc": "",
+          "Sensitive": []
+        }
+      ],
+      "details": "",
+      "parentObject": "Deployment/api"
+    }
+  ]
+}

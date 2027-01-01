@@ -1,0 +1,43 @@
+{
+  "provider": "",
+  "errors": null,
+  "status": "ProblemDetected",
+  "problems": 2,
+  "results": [
+    {
+      "kind": "Pod",
+      "name": "kd-python-older-than-code/api-5f7fb8b5f7-pltnv",
+      "error": [
+        {
+          "Text": "the last termination reason is Error container=api pod=api-5f7fb8b5f7-pltnv",
+          "KubernetesDoc": "",
+          "Sensitive": []
+        }
+      ],
+      "details": "",
+      "parentObject": "Deployment/api"
+    },
+    {
+      "kind": "Deployment",
+      "name": "kd-python-older-than-code/api",
+      "error": [
+        {
+          "Text": "Deployment kd-python-older-than-code/api has 1 replicas but 0 are available with status running",
+          "KubernetesDoc": "",
+          "Sensitive": [
+            {
+              "Unmasked": "kd-python-older-than-code",
+              "Masked": "SEAsSmUlbHR9LkhvMFQmKEosMjRAekcmKQ=="
+            },
+            {
+              "Unmasked": "api",
+              "Masked": "dXFf"
+            }
+          ]
+        }
+      ],
+      "details": "",
+      "parentObject": ""
+    }
+  ]
+}

@@ -101,7 +101,8 @@ func libcMismatch(p kube.Pod, cs kube.ContainerStatus, lines []string, ev []Evid
 // Windows and copied in), sharp's prebuilt binary for another platform, and a 32/64-bit or architecture mismatch.
 var reNativeModule = regexp.MustCompile(`(\S+\.(?:node|so))[:']? invalid ELF header` +
 	`|Could not load the "(sharp)" module using the (\S+) runtime` +
-	`|(\S+\.so): wrong ELF class: (ELFCLASS\d+)`)
+	`|(\S+\.so): wrong ELF class: (ELFCLASS\d+)` +
+	`|Error loading shared library (\S+\.(?:node|so)(?:\.[\d.]+)?): Exec format error`) // musl, on an alpine image
 
 // reNodeABI is Node.js's NODE_MODULE_VERSION mismatch, which it prints over three lines; it is matched on the log's
 // lines joined.
@@ -111,7 +112,7 @@ var reNodeABI = regexp.MustCompile(`The module '([^']+\.node)'\s+was compiled ag
 var reNodeABILine = regexp.MustCompile(`was compiled against a different Node\.js version`)
 
 // nodeOfABI is the Node.js release of a NODE_MODULE_VERSION.
-var nodeOfABI = map[string]string{"83": "14", "88": "15", "93": "16", "102": "17", "108": "18", "111": "19", "115": "20", "120": "21", "127": "22", "131": "23", "137": "24"}
+var nodeOfABI = map[string]string{"83": "14", "88": "15", "93": "16", "102": "17", "108": "18", "111": "19", "115": "20", "120": "21", "127": "22", "131": "23", "137": "24", "141": "25", "147": "26"}
 
 // nativeModule is KD408: a compiled module in the image was built for another platform or Node.js version.
 func nativeModule(p kube.Pod, cs kube.ContainerStatus, lines []string, ev []Evidence) *problem {
@@ -139,9 +140,13 @@ func nativeModule(p kube.Pod, cs kube.ContainerStatus, lines []string, ev []Evid
 			cause += " (Node.js " + runs + ")"
 		}
 		cause += ": it was built with another Node.js than the image's"
-	case m[1] != "":
-		key = "elf|" + m[1]
-		cause = fmt.Sprintf("container %s exits at start because %s is not a Linux binary (invalid ELF header): it was built on another operating system, macOS or Windows, and copied into the image with the app's files", cs.Name, m[1])
+	case m[1] != "" || m[6] != "":
+		key = "elf|" + m[1] + m[6]
+		said := "invalid ELF header"
+		if m[6] != "" {
+			said = "Exec format error, as musl says it"
+		}
+		cause = fmt.Sprintf("container %s exits at start because %s is not a Linux binary (%s): it was built on another operating system, macOS or Windows, and copied into the image with the app's files", cs.Name, m[1]+m[6], said)
 	case m[2] != "":
 		key = "sharp|" + m[3]
 		cause = fmt.Sprintf("container %s exits at start because the sharp module has no binary for the image's platform, %s: the dependencies were installed for another platform and copied into the image", cs.Name, m[3])
@@ -230,6 +235,43 @@ var reWorkerTimeout = regexp.MustCompile(`\[CRITICAL\] WORKER TIMEOUT \(pid:(\d+
 // reGunicornTimeout is a --timeout (or -t) in GUNICORN_CMD_ARGS or one argument.
 var reGunicornTimeout = regexp.MustCompile(`(?:--timeout|-t)[= ](\d+)`)
 
+// What gunicorn's log says of requests: one answered, as its access log or uvicorn's writes it; the one a killed worker
+// was at; and the frames of the traceback that follows, where it was in it.
+var (
+	reRequestAnswered = regexp.MustCompile(`"(?:GET|HEAD|POST|PUT|PATCH|DELETE|OPTIONS) \S+ HTTP/[\d.]+" \d{3}\b`)
+	reRequestAborted  = regexp.MustCompile(`\[ERROR\] Error handling request (\S+ \S+|\S+)`)
+	rePythonFrame     = regexp.MustCompile(`^\s+File "([^"]+)", line (\d+), in `)
+)
+
+// reGunicornStarts is the version gunicorn logs as it starts.
+var reGunicornStarts = regexp.MustCompile(`Starting gunicorn (\d+)\.`)
+
+// gunicornLoading adds to a readiness probe that times out what gunicorn's log says of it: the master takes connections
+// before a worker has loaded the app, so the probe connects and waits, and from 22.0 on gunicorn never kills a worker
+// for loading too long (see gunicornTimeout). The log shows the worker booting and nothing after it. Both are "" when
+// the log says anything else.
+func gunicornLoading(ix *index, p kube.Pod, container string) (note, tip string) {
+	major, booting := 0, false
+	for _, l := range ix.logs[logKey{p.Metadata.Namespace, p.Metadata.Name, container}].Lines {
+		m := reGunicornStarts.FindStringSubmatch(l)
+		switch {
+		case m != nil:
+			major, _ = strconv.Atoi(m[1])
+			booting = false
+		case strings.Contains(l, "[INFO] Booting worker with pid"):
+			booting = true
+		case strings.Contains(l, "[INFO] Listening at") || strings.Contains(l, "[INFO] Using worker") || strings.Contains(l, "[INFO] Control socket"):
+		default:
+			return "", "" // the app, or gunicorn, has said something since
+		}
+	}
+	if major < 22 || !booting {
+		return "", ""
+	}
+	return "; its log ends where gunicorn boots its workers, and gunicorn takes connections before a worker has loaded the app, so the app may still be loading (a model, a large import, a connection that hangs) with each probe waiting for it",
+		"See whether the app has finished loading: run its import by hand in the container (python -c 'import <module>') or read where the worker stands with py-spy dump. If it only takes long, give it a startupProbe whose failureThreshold times periodSeconds covers it; a longer timeoutSeconds does not help there. If it is loaded:"
+}
+
 // gunicornTimeout is KD449: gunicorn kills its workers at its timeout, so the app never answers, or stops answering,
 // and its probes fail or the container exits.
 func gunicornTimeout(ix *index, p kube.Pod, cs kube.ContainerStatus, ev []Evidence) *problem {
@@ -250,18 +292,39 @@ func gunicornTimeout(ix *index, p kube.Pod, cs kube.ContainerStatus, ev []Eviden
 	if m := reGunicornTimeout.FindStringSubmatch(all); m != nil {
 		timeout = m[1] + " seconds (--timeout)"
 	}
-	booted := false
+	// From 22.0 on a worker is held to the timeout only once it has loaded the app and reported in: the heartbeat file
+	// is as old as the wall clock until then, and the master compares it with the monotonic clock
+	// (gunicorn/workers/workertmp.py, Arbiter.murder_workers). Before that, loading counted.
+	booted, major, blockedOn, frame := false, 0, "", ""
 	for _, l := range lines {
-		booted = booted || strings.Contains(l, "Application startup complete") || strings.Contains(l, "GET /") || strings.Contains(l, "POST /")
+		if m := reGunicornStarts.FindStringSubmatch(l); m != nil {
+			major, _ = strconv.Atoi(m[1])
+		}
+		booted = booted || strings.Contains(l, "Application startup complete") || reRequestAnswered.MatchString(l)
+		if m := reRequestAborted.FindStringSubmatch(l); m != nil {
+			blockedOn, frame = m[1], ""
+		} else if m := rePythonFrame.FindStringSubmatch(l); m != nil && blockedOn != "" && !strings.Contains(m[1], "/gunicorn/") {
+			frame = fmt.Sprintf(" (at %s, line %s)", m[1], m[2])
+		}
 	}
 	cause := fmt.Sprintf("gunicorn in container %s kills its workers that do not report in within %s: %d worker(s) killed in the log's last %d lines", cs.Name, timeout, len(pids), len(lines))
-	if booted {
+	fix := "Raise gunicorn's --timeout above how long a worker takes to load the app or answer its slowest request, or load the app once in the master with --preload; for requests that wait on I/O, a gthread or async worker class (or uvicorn's) keeps the worker reporting in. The probe then has a worker to answer it."
+	if booted || blockedOn != "" || major >= 22 {
+		fix = "Find what the request waits for (a query, a call to another service with no timeout of its own) and bound it below gunicorn's --timeout, or raise the timeout above the slowest request; for requests that wait on I/O, a gthread or async worker class (or uvicorn's) keeps the worker reporting in. Keep the probe's path off that work, so it is answered meanwhile."
+	}
+	switch {
+	case blockedOn != "":
+		cause += fmt.Sprintf(". The worker was still at request %s%s when it was killed: a sync worker handles one request at a time and cannot report in meanwhile", blockedOn, frame)
+	case booted:
 		cause += ". The app served requests, so a worker is blocked on a slow request (a sync worker handles one at a time and cannot report in meanwhile)"
-	} else {
+	case major >= 22:
+		cause += fmt.Sprintf(". Gunicorn %d holds a worker to it only once the app has loaded, so each one is blocked on a request (a sync worker handles one at a time and cannot report in meanwhile), and the log shows none answered", major)
+	case major > 0:
 		cause += ". No request was served, so each worker is killed while it loads the app (a model, a large import, a connection at start) before it can answer"
+	default:
+		cause += ". The log shows no request served: a worker is blocked on its first one, or, with a gunicorn older than 22, still loads the app"
 	}
 	cause += fmt.Sprintf("; its log says: %q", clip(line, 160))
-	fix := "Raise gunicorn's --timeout above how long a worker takes to load the app or answer its slowest request, or load the app once in the master with --preload; for requests that wait on I/O, a gthread or async worker class (or uvicorn's) keeps the worker reporting in. The probe then has a worker to answer it."
 	return newProblem(p, cs.Name, "KD449", "Gunicorn kills its workers before they answer", Critical, cause, "gunicorn|"+cs.Name, fix, append(ev, envEvidence(p, cs.Name))...)
 }
 
@@ -417,6 +480,10 @@ func phpExtensionOf(name string) string {
 	return "intl"
 }
 
+// rePDODriver is the driver a PDO data source name asks for, in the stack trace PHP prints (PDO->__construct('pgsql:...)
+// or in Laravel's message (Connection: pgsql, ...).
+var rePDODriver = regexp.MustCompile(`PDO(?:->|::)(?:__construct|connect)\('(mysql|pgsql|sqlite|sqlsrv|dblib|oci|odbc|firebird):|\(Connection: (mysql|pgsql|sqlite|sqlsrv),`)
+
 // phpPlatform is KD452: the image's PHP is not the release, or lacks the extensions, the app needs.
 func phpPlatform(p kube.Pod, cs kube.ContainerStatus, lines []string, ev []Evidence) *problem {
 	c, _ := containerSpec(p, cs.Name)
@@ -447,8 +514,17 @@ func phpPlatform(p kube.Pod, cs kube.ContainerStatus, lines []string, ev []Evide
 		if name == "could not find driver" {
 			cause = fmt.Sprintf("container %s fails because PDO has no driver for the app's database: the image's PHP lacks %s; the image is %s", cs.Name, ext, c.Image)
 			ext = "pdo_mysql (or pdo_pgsql)"
+			if _, d := lastMatch(lines, rePDODriver); d != nil {
+				driver := d[1] + d[2]
+				ext = "pdo_" + driver
+				key = "phpext|" + ext
+				cause = fmt.Sprintf("container %s fails because PDO has no driver for the app's database: it opens a %s: data source, and the image's PHP lacks %s; the image is %s", cs.Name, driver, ext, c.Image)
+			}
 		}
 		fix = fmt.Sprintf("Install the extension in the image (docker-php-ext-install %s in the php image, pecl install for redis and memcached), and rebuild.", ext)
+		if ext == "pdo_pgsql" || ext == "pgsql" {
+			fix += " It is compiled against PostgreSQL's client library: install postgresql-dev (alpine) or libpq-dev (Debian) first."
+		}
 	}
 	return newProblem(p, cs.Name, "KD452", "Image's PHP is not what the app's dependencies need", Critical,
 		fmt.Sprintf("%s%s; its log says: %q", cause, initNote(p, cs.Name), clip(line, 220)), key, fix, append(ev, envEvidence(p, cs.Name))...)

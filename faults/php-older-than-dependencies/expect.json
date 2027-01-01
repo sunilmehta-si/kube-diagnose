@@ -1,0 +1,14 @@
+{
+  "namespace": "kd-php-older-than-dependencies",
+  "description": "The app's Composer dependencies were locked on PHP 8.4 and the image runs PHP 8.3, so the platform check Composer puts in vendor stops the app at its first line.",
+  "rule": "KD452",
+  "object": "Deployment/worker",
+  "keywords": [
+    [
+      "8.4.0"
+    ],
+    [
+      "8.3.38"
+    ]
+  ]
+}

@@ -1,0 +1,81 @@
+# The app lists an S3 bucket with boto3, and the ServiceAccount its pod runs as names no IAM role, so the SDK finds no credentials anywhere and the app exits without having called AWS.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: kd-aws-no-identity
+
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: export
+  namespace: kd-aws-no-identity
+
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: app
+  namespace: kd-aws-no-identity
+data:
+  requirements.txt: |
+    boto3==1.44.19 --hash=sha256:44a0df026f03730a3b075c0aa21262d2d8361d1457d6d9c86a038548f7e4b537
+    botocore==1.44.19 --hash=sha256:9988f00452e58376f2836b27af8572747f14ac00a873b3f4132efeac9c0a12a0
+    s3transfer==0.19.3 --hash=sha256:24eb7535804306355e31c952a90022bf5b2f9d760f9a11062c7493a217c08553
+    jmespath==1.1.0 --hash=sha256:a5663118de4908c91729bea0acadca56526eb2698e83de10cd116ae0f4e97c64
+    python-dateutil==2.9.0.post0 --hash=sha256:a8b2bc7bffae282281c8140a97d3aa9c14da0b136dfe83f850eea9a5f7470427
+    six==1.17.0 --hash=sha256:4721f391ed90541fddacab5acf947aa0d3dc7d27b2e1e8eda2be8970586c3274
+    urllib3==2.8.0 --hash=sha256:0cf3cae568d36aa9576b28dfb35f11328f1cb974ca7647d9475ebb86c75ac6e3
+  main.py: |
+    import boto3
+
+    s3 = boto3.client("s3", region_name="eu-central-1")
+    for item in s3.list_objects_v2(Bucket="shop-exports").get("Contents", []):
+        print(item["Key"])
+
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: export
+  namespace: kd-aws-no-identity
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: export
+  template:
+    metadata:
+      labels:
+        app: export
+    spec:
+      serviceAccountName: export
+      initContainers:
+        # What a Dockerfile's RUN pip install would have put in the image; each wheel is pinned by its hash.
+        - name: dependencies
+          image: docker.io/library/python:3.14.9-slim@sha256:35caba83af2fe6da9a5d922f9b0156f21d1246a48278c58a08bd253303ba42e8
+          command: ["pip", "install", "--no-cache-dir", "--no-deps", "--only-binary", ":all:", "--require-hashes", "--target", "/deps", "-r", "/app/requirements.txt"]
+          volumeMounts:
+            - name: deps
+              mountPath: /deps
+            - name: app
+              mountPath: /app
+      containers:
+        - name: export
+          image: docker.io/library/python:3.14.9-slim@sha256:35caba83af2fe6da9a5d922f9b0156f21d1246a48278c58a08bd253303ba42e8
+          command: ["python3", "/app/main.py"]
+          env:
+            - name: PYTHONPATH
+              value: /deps
+
+          volumeMounts:
+            - name: app
+              mountPath: /app
+            - name: deps
+              mountPath: /deps
+      volumes:
+        - name: app
+          configMap:
+            name: app
+        - name: deps
+          emptyDir: {}

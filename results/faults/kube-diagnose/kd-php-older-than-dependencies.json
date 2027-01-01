@@ -1,0 +1,65 @@
+{
+  "context": "kind-kd-faults",
+  "serverVersion": "v1.37.0",
+  "namespaces": [
+    "kd-php-older-than-dependencies"
+  ],
+  "collectedAt": "2027-01-01 07:40 UTC",
+  "findings": [
+    {
+      "rule": "KD452",
+      "title": "Image's PHP is not what the app's dependencies need",
+      "severity": "critical",
+      "object": {
+        "kind": "Deployment",
+        "namespace": "kd-php-older-than-dependencies",
+        "name": "worker"
+      },
+      "cause": "container worker exits because the app's Composer dependencies require PHP \u003e= 8.4.0 and the image runs PHP 8.3.38; the image is docker.io/library/php:8.3.38-cli-alpine@sha256:b81219eb5ea552160b50778b391694647dd49b75436365358052e1cbb01359a6; its log says: \"Fatal error: Uncaught RuntimeException: Composer detected issues in your platform: Your Composer dependencies require a PHP version \\\"\u003e= 8.4.0\\\". You are running 8.3.38. in /app/..2027_01_01_07_10_08.231607626/platform_che…\"; Deployment worker has 0 of 1 replicas ready",
+      "evidence": [
+        {
+          "object": {
+            "kind": "Pod",
+            "namespace": "kd-php-older-than-dependencies",
+            "name": "worker-84dcf7cd5f-smp6l"
+          },
+          "what": "container worker exited with code 255 (Error), restarted 9 times",
+          "command": "kubectl get pod worker-84dcf7cd5f-smp6l -n kd-php-older-than-dependencies -o jsonpath='{.status.containerStatuses[?(@.name==\"worker\")].lastState.terminated}'"
+        },
+        {
+          "object": {
+            "kind": "Pod",
+            "namespace": "kd-php-older-than-dependencies",
+            "name": "worker-84dcf7cd5f-smp6l"
+          },
+          "what": "last lines of container worker's log (run that exited)",
+          "detail": "Fatal error: Uncaught RuntimeException: Composer detected issues in your platform: Your Composer dependencies require a PHP version \"\u003e= 8.4.0\". You are running 8.3.38. in /app/..2027_01_01_07_10_08.231607626/platform_check.php:22\nStack trace:\n#0 /app/..2027_01_01_07_10_08.231607626/worker.php(2): require()\n#1 {main}\n  thrown in /app/..2027_01_01_07_10_08.231607626/platform_check.php on line 22",
+          "command": "kubectl logs worker-84dcf7cd5f-smp6l -n kd-php-older-than-dependencies -c worker --tail=20 --previous"
+        },
+        {
+          "object": {
+            "kind": "Pod",
+            "namespace": "kd-php-older-than-dependencies",
+            "name": "worker-84dcf7cd5f-smp6l"
+          },
+          "what": "container worker's variables and where they come from",
+          "command": "kubectl get pod worker-84dcf7cd5f-smp6l -n kd-php-older-than-dependencies -o jsonpath='{.spec.containers[?(@.name==\"worker\")].env}'"
+        }
+      ],
+      "fix": "Run the app on a PHP image that meets \u003e= 8.4.0 (the php image's tag names the release), or lock the dependencies for the PHP the image has (config.platform.php in composer.json, then composer update).",
+      "affects": [
+        {
+          "kind": "Pod",
+          "namespace": "kd-php-older-than-dependencies",
+          "name": "worker-84dcf7cd5f-smp6l"
+        }
+      ]
+    }
+  ],
+  "checked": {
+    "pods": 1,
+    "services": 0,
+    "persistentVolumeClaims": 0,
+    "nodes": 1
+  }
+}

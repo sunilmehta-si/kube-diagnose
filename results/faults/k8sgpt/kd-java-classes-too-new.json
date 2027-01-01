@@ -1,0 +1,43 @@
+{
+  "provider": "",
+  "errors": null,
+  "status": "ProblemDetected",
+  "problems": 2,
+  "results": [
+    {
+      "kind": "Deployment",
+      "name": "kd-java-classes-too-new/api",
+      "error": [
+        {
+          "Text": "Deployment kd-java-classes-too-new/api has 1 replicas but 0 are available with status running",
+          "KubernetesDoc": "",
+          "Sensitive": [
+            {
+              "Unmasked": "kd-java-classes-too-new",
+              "Masked": "N3YwNWwzM290LXJ7aU5oQ28sImhVcjU="
+            },
+            {
+              "Unmasked": "api",
+              "Masked": "fUBt"
+            }
+          ]
+        }
+      ],
+      "details": "",
+      "parentObject": ""
+    },
+    {
+      "kind": "Pod",
+      "name": "kd-java-classes-too-new/api-85c9f67589-s5k9m",
+      "error": [
+        {
+          "Text": "the last termination reason is Error container=api pod=api-85c9f67589-s5k9m",
+          "KubernetesDoc": "",
+          "Sensitive": []
+        }
+      ],
+      "details": "",
+      "parentObject": "Deployment/api"
+    }
+  ]
+}

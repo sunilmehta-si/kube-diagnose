@@ -1,0 +1,53 @@
+# The api is published for .NET 10 and its image carries the .NET 8 runtime only, so the dotnet host finds no framework to run it on and exits.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: kd-dotnet-runtime-too-old
+
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: app
+  namespace: kd-dotnet-runtime-too-old
+data:
+  shop.runtimeconfig.json: |
+    {
+      "runtimeOptions": {
+        "tfm": "net10.0",
+        "framework": {
+          "name": "Microsoft.NETCore.App",
+          "version": "10.0.0"
+        }
+      }
+    }
+  shop.dll: |
+    the host looks for a framework before it opens the assembly
+
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: api
+  namespace: kd-dotnet-runtime-too-old
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: api
+  template:
+    metadata:
+      labels:
+        app: api
+    spec:
+      containers:
+        - name: api
+          image: mcr.microsoft.com/dotnet/runtime:8.0.34-alpine3.24@sha256:a088dd404d4b1c7f7cad246d665eccfd5c05780a99a237a8643063d72dca2b0f
+          command: ["dotnet", "/app/shop.dll"]
+          volumeMounts:
+            - name: app
+              mountPath: /app
+      volumes:
+        - name: app
+          configMap:
+            name: app

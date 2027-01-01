@@ -1,0 +1,56 @@
+# Certificate web names issuer kd-internal without a kind, which means an Issuer of its own namespace, and kd-internal is a ClusterIssuer, so cert-manager signs nothing and the Secret the web pods mount is never written.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: kd-certificate-issuer-kind-omitted
+
+---
+apiVersion: cert-manager.io/v1
+kind: ClusterIssuer
+metadata:
+  name: kd-internal
+spec:
+  selfSigned: {}
+
+---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: web
+  namespace: kd-certificate-issuer-kind-omitted
+spec:
+  secretName: web-tls
+  dnsNames:
+    - shop.example.com
+  issuerRef:
+    name: kd-internal
+
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: web
+  namespace: kd-certificate-issuer-kind-omitted
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: web
+  template:
+    metadata:
+      labels:
+        app: web
+    spec:
+      containers:
+        - name: web
+          image: docker.io/library/busybox:1.37.0@sha256:a7dbc319b1438115a207e11930dc4bb3e643dcb3ec0bdd694bb36cd8fad289ec
+          command: ["sh", "-c", "mkdir -p /www && echo ok > /www/index.html && exec httpd -f -p 8080 -h /www"]
+          ports:
+            - containerPort: 8080
+          volumeMounts:
+            - name: tls
+              mountPath: /tls
+      volumes:
+        - name: tls
+          secret:
+            secretName: web-tls

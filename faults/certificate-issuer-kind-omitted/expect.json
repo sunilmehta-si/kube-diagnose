@@ -1,0 +1,14 @@
+{
+  "namespace": "kd-certificate-issuer-kind-omitted",
+  "description": "Certificate web names issuer kd-internal without a kind, which means an Issuer of its own namespace, and kd-internal is a ClusterIssuer, so cert-manager signs nothing and the Secret the web pods mount is never written.",
+  "rule": "KD420",
+  "object": "Deployment/web",
+  "keywords": [
+    [
+      "kd-internal"
+    ],
+    [
+      "ClusterIssuer"
+    ]
+  ]
+}

@@ -4,7 +4,7 @@
   "namespaces": [
     "kd-cronjob-replace-never-finishes"
   ],
-  "collectedAt": "2026-12-25 15:05 UTC",
+  "collectedAt": "2027-01-01 07:18 UTC",
   "findings": [
     {
       "rule": "KD280",
@@ -15,7 +15,7 @@
         "namespace": "kd-cronjob-replace-never-finishes",
         "name": "sync"
       },
-      "cause": "CronJob sync has concurrencyPolicy Replace and schedule \"* * * * *\", and its runs take longer than that: each new run deletes the one still going, so none finishes; it deleted 9 Jobs (sync-29970176, sync-29970177, sync-29970178, sync-29970179, sync-29970180, sync-29970181, sync-29970182, sync-29970183, sync-29970184), and it has never completed a run",
+      "cause": "CronJob sync has concurrencyPolicy Replace and schedule \"* * * * *\", and its runs take longer than that: each new run deletes the one still going, so none finishes; it deleted 10 Jobs (sync-29979788, sync-29979789, sync-29979790, sync-29979791, sync-29979792, sync-29979793, sync-29979794, sync-29979795, sync-29979796, sync-29979797), and it has never completed a run",
       "evidence": [
         {
           "object": {
@@ -24,7 +24,7 @@
             "name": "sync"
           },
           "what": "event SuccessfulDelete",
-          "detail": "Deleted job sync-29970184",
+          "detail": "Deleted job sync-29979797",
           "command": "kubectl get events -n kd-cronjob-replace-never-finishes --field-selector involvedObject.kind=CronJob,involvedObject.name=sync"
         },
         {
@@ -33,7 +33,7 @@
             "namespace": "kd-cronjob-replace-never-finishes",
             "name": "sync"
           },
-          "what": "CronJob sync has concurrencyPolicy Replace and schedule \"* * * * *\", and Job sync-29970185 is active",
+          "what": "CronJob sync has concurrencyPolicy Replace and schedule \"* * * * *\", and Job sync-29979798 is active",
           "command": "kubectl get cronjob sync -n kd-cronjob-replace-never-finishes -o jsonpath='{.spec.schedule}{\" \"}{.spec.concurrencyPolicy}{\" \"}{.status}'"
         }
       ],

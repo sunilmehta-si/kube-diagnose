@@ -4,7 +4,7 @@
   "namespaces": [
     "kd-gateway-parent-missing"
   ],
-  "collectedAt": "2026-12-25 15:11 UTC",
+  "collectedAt": "2027-01-01 07:23 UTC",
   "findings": [
     {
       "rule": "KD364",

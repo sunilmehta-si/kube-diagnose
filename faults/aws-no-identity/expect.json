@@ -1,0 +1,17 @@
+{
+  "namespace": "kd-aws-no-identity",
+  "description": "The app lists an S3 bucket with boto3, and the ServiceAccount its pod runs as names no IAM role, so the SDK finds no credentials anywhere and the app exits without having called AWS.",
+  "rule": "KD347",
+  "object": "Deployment/export",
+  "keywords": [
+    [
+      "credentials"
+    ],
+    [
+      "export"
+    ],
+    [
+      "IAM role"
+    ]
+  ]
+}

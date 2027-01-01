@@ -1,0 +1,14 @@
+{
+  "namespace": "kd-app-server-module-missing",
+  "description": "Gunicorn is told to serve main:app and the container has no workingDir, so it looks for main.py in the image's root directory, and the app's is in /app; its worker cannot import the module and gunicorn exits.",
+  "rule": "KD458",
+  "object": "Deployment/web",
+  "keywords": [
+    [
+      "main"
+    ],
+    [
+      "import"
+    ]
+  ]
+}

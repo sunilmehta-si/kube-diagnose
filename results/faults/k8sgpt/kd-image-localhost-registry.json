@@ -14,11 +14,11 @@
           "Sensitive": [
             {
               "Unmasked": "kd-image-localhost-registry",
-              "Masked": "Tm03KW41e0pydFkuW3pEWUhzRTxjSVgrVU9j"
+              "Masked": "OVoxJiEoSmcoUzMpODFVMzEiJVclejkhIVRX"
             },
             {
               "Unmasked": "web",
-              "Masked": "LGwq"
+              "Masked": "UF5I"
             }
           ]
         },
@@ -28,11 +28,11 @@
           "Sensitive": [
             {
               "Unmasked": "kd-image-localhost-registry",
-              "Masked": "RXFmSmNAL3UwVFJAWlMmIzRwcmldNnhQTyRk"
+              "Masked": "RzRicChrS1okIUVFa3hbXzVsNG8kfCFzdy1Q"
             },
             {
               "Unmasked": "web",
-              "Masked": "VnpC"
+              "Masked": "VCg+"
             }
           ]
         }
@@ -42,7 +42,7 @@
     },
     {
       "kind": "Pod",
-      "name": "kd-image-localhost-registry/web-74f5b6db6d-snqxn",
+      "name": "kd-image-localhost-registry/web-74f5b6db6d-c429l",
       "error": [
         {
           "Text": "Back-off pulling image \"localhost/kube-diagnose-missing/web:dev\": ErrImagePull: failed to pull and unpack image \"localhost/kube-diagnose-missing/web:dev\": failed to resolve reference \"localhost/kube-diagnose-missing/web:dev\": failed to do request: Head \"https://localhost/v2/kube-diagnose-missing/web/manifests/dev\": dial tcp [::1]:443: connect: connection refused",

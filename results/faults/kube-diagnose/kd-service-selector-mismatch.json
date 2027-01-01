@@ -4,7 +4,7 @@
   "namespaces": [
     "kd-service-selector-mismatch"
   ],
-  "collectedAt": "2026-12-25 15:41 UTC",
+  "collectedAt": "2027-01-01 07:51 UTC",
   "findings": [
     {
       "rule": "KD160",

@@ -60,7 +60,7 @@ func TestTheSuiteLoadsAndEveryScenarioIsWellFormed(t *testing.T) {
 	}
 	for _, k := range []string{"Deployment", "StatefulSet", "DaemonSet", "Job", "CronJob", "Service", "Ingress", "Gateway", "HTTPRoute", "NetworkPolicy",
 		"ConfigMap", "Secret", "Role", "RoleBinding", "ServiceAccount", "PersistentVolumeClaim", "PodDisruptionBudget", "ResourceQuota", "LimitRange",
-		"ScaledObject", "ServiceMonitor", "PrometheusRule", "LocalQueue", "ValidatingWebhookConfiguration"} {
+		"ScaledObject", "ServiceMonitor", "PrometheusRule", "LocalQueue", "ValidatingWebhookConfiguration", "Certificate", "ExternalSecret"} {
 		if !kinds[k] {
 			t.Errorf("no healthy control has a %s", k)
 		}
@@ -108,26 +108,28 @@ func TestPick(t *testing.T) {
 	}
 }
 
-// TestManifestsUseThePinnedImages holds every working image in the scenarios to the digests in faults/versions.env.
+// clusterImage is a pin in versions.env of what the suite's cluster runs, which no scenario's manifest names.
+var clusterImage = regexp.MustCompile(`^(?:KIND|KUEUE|KEDA|PROMETHEUS_OPERATOR|PROMETHEUS_CONFIG_RELOADER|CERT_MANAGER|EXTERNAL_SECRETS)_`)
+
+// TestManifestsUseThePinnedImages holds every working image in the scenarios to the digests in faults/versions.env, and
+// every digest there to a scenario that runs it.
 func TestManifestsUseThePinnedImages(t *testing.T) {
 	env, err := os.ReadFile("../../faults/versions.env")
 	if err != nil {
 		t.Fatal(err)
 	}
-	pins := map[string]bool{}
+	pins := map[string]bool{} // and whether a scenario uses it
 	promVersion := ""
 	for _, line := range strings.Split(string(env), "\n") {
-		// The kind node's image, Kueue's, KEDA's and the Prometheus Operator's are the cluster's, not a scenario's.
-		// Prometheus's own is both: the suite runs one, and a scenario may ask the operator for another.
-		if k, v, ok := strings.Cut(line, "="); ok && strings.HasSuffix(k, "_IMAGE") && !strings.HasPrefix(k, "KIND") && !strings.HasPrefix(k, "KUEUE") && !strings.HasPrefix(k, "KEDA") &&
-			!strings.HasPrefix(k, "PROMETHEUS_OPERATOR") && !strings.HasPrefix(k, "PROMETHEUS_CONFIG_RELOADER") {
-			pins[v] = true
+		// Prometheus's own image is the cluster's and a scenario's: the suite runs one, and a scenario may ask the operator for another.
+		if k, v, ok := strings.Cut(line, "="); ok && strings.HasSuffix(k, "_IMAGE") && !clusterImage.MatchString(k) {
+			pins[v] = false
 		}
 		if k, v, ok := strings.Cut(line, "="); ok && k == "PROMETHEUS_VERSION" {
 			promVersion = v
 		}
 	}
-	if len(pins) != 11 || promVersion == "" {
+	if len(pins) == 0 || promVersion == "" {
 		t.Fatalf("versions.env image pins: %v, Prometheus %q", pins, promVersion)
 	}
 	paths, _ := filepath.Glob("../../faults/*/manifest.yaml")
@@ -135,9 +137,11 @@ func TestManifestsUseThePinnedImages(t *testing.T) {
 	for _, p := range paths {
 		b, _ := os.ReadFile(p)
 		for _, m := range re.FindAllStringSubmatch(string(b), -1) {
-			if !pins[m[1]] {
+			if _, ok := pins[m[1]]; !ok {
 				t.Errorf("%s: image %s is not one of the pinned images", p, m[1])
+				continue
 			}
+			pins[m[1]] = true
 		}
 		// A Prometheus object tells the operator its version beside the image, and the two must agree.
 		for _, doc := range strings.Split(string(b), "\n---") {
@@ -147,6 +151,11 @@ func TestManifestsUseThePinnedImages(t *testing.T) {
 			if !strings.Contains(doc, "\n  version: "+promVersion+"\n") || !regexp.MustCompile(`\n  image: \S+/prometheus:`+regexp.QuoteMeta(promVersion)+`@sha256:`).MatchString(doc) {
 				t.Errorf("%s: its Prometheus should run the pinned image and name version %s", p, promVersion)
 			}
+		}
+	}
+	for image, used := range pins {
+		if !used {
+			t.Errorf("versions.env pins %s, and no scenario runs it", image)
 		}
 	}
 }
@@ -189,6 +198,80 @@ func TestTheSuitesPrometheusIsPinned(t *testing.T) {
 	}
 }
 
+// TestTheSuitesSecretWritersArePinned holds the operators that write Secrets to faults/versions.env: each image by
+// digest and of the version beside it, the manifest by checksum, and hack/faults.sh reading them from there.
+func TestTheSuitesSecretWritersArePinned(t *testing.T) {
+	env, _ := os.ReadFile("../../faults/versions.env")
+	script, _ := os.ReadFile("../../hack/faults.sh")
+	for _, op := range []struct {
+		prefix, image string
+		images        int
+	}{{"CERT_MANAGER", `quay\.io/jetstack/cert-manager-[a-z]+`, 4},
+		{"EXTERNAL_SECRETS", `ghcr\.io/external-secrets/external-secrets`, 1}} {
+		pin := map[string]string{}
+		for _, line := range strings.Split(string(env), "\n") {
+			if k, v, ok := strings.Cut(line, "="); ok && strings.HasPrefix(k, op.prefix+"_") {
+				pin[k] = v
+			}
+		}
+		version, images := pin[op.prefix+"_VERSION"], 0
+		for k, v := range pin {
+			if !strings.Contains(string(script), "$"+k) {
+				t.Errorf("hack/faults.sh does not use %s", k)
+			}
+			if strings.HasSuffix(k, "_IMAGE") {
+				images++
+				if !regexp.MustCompile(`^` + op.image + `:` + regexp.QuoteMeta(version) + `@sha256:[0-9a-f]{64}$`).MatchString(v) {
+					t.Errorf("%s=%s is not version %s by digest", k, v, version)
+				}
+			}
+		}
+		if images != op.images || len(pin) != op.images+2 || len(pin[op.prefix+"_SHA256"]) != 64 {
+			t.Errorf("versions.env: %v", pin)
+		}
+	}
+}
+
+// TestPackagesAScenarioInstallsAreHashed: an app that needs a package fetches it as the scenario starts, from an index
+// that could serve another file tomorrow. Each is one version and one hash, a wheel, and brings nothing else with it.
+func TestPackagesAScenarioInstallsAreHashed(t *testing.T) {
+	paths, _ := filepath.Glob("../../faults/*/manifest.yaml")
+	install := regexp.MustCompile(`"pip", "install".*`)
+	list := regexp.MustCompile(`(?m)^  requirements\.txt: \|\n((?:    .*\n)+)`)
+	pinned := regexp.MustCompile(`^    [a-z0-9-]+==[0-9][0-9a-z.]* --hash=sha256:[0-9a-f]{64}$`)
+	for _, p := range paths {
+		b, err := os.ReadFile(p)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if strings.Contains(string(b), "npm install") || strings.Contains(string(b), "gem install") || strings.Contains(string(b), "pip3 install") {
+			t.Errorf("%s installs a package this test does not hold to a hash", p)
+		}
+		commands := install.FindAllString(string(b), -1)
+		if strings.Count(string(b), "pip install") > strings.Count(string(b), "RUN pip install") {
+			t.Errorf("%s runs pip install in a shell; write it as a list", p)
+		}
+		for _, c := range commands {
+			for _, flag := range []string{`"--no-deps"`, `"--only-binary", ":all:"`, `"--require-hashes"`} {
+				if !strings.Contains(c, flag) {
+					t.Errorf("%s: %s lacks %s", p, c, flag)
+				}
+			}
+		}
+		lists := list.FindAllStringSubmatch(string(b), -1)
+		if len(lists) != len(commands) {
+			t.Errorf("%s has %d pip installs and %d lists of requirements", p, len(commands), len(lists))
+		}
+		for _, l := range lists {
+			for _, line := range strings.Split(strings.TrimSuffix(l[1], "\n"), "\n") {
+				if !pinned.MatchString(line) {
+					t.Errorf("%s: %q is not one version by hash", p, strings.TrimSpace(line))
+				}
+			}
+		}
+	}
+}
+
 // TestReadmeNamesThePinnedVersions holds the versions the README gives for the committed run to faults/versions.env:
 // the run is of what the file pins, and a pin that moves without a new run leaves the README wrong.
 func TestReadmeNamesThePinnedVersions(t *testing.T) {
@@ -206,8 +289,8 @@ func TestReadmeNamesThePinnedVersions(t *testing.T) {
 	if node == nil || pin["KIND_VERSION"] == "" || pin["KUEUE_VERSION"] == "" || pin["KEDA_VERSION"] == "" || pin["PROMETHEUS_OPERATOR_VERSION"] == "" || pin["PROMETHEUS_VERSION"] == "" || pin["K8SGPT_VERSION"] == "" {
 		t.Fatalf("versions.env lacks a pin the README names: %v", pin)
 	}
-	want := fmt.Sprintf("Kubernetes %s on kind %s with Kueue %s, KEDA v%s and the Prometheus Operator %s (Prometheus %s), k8sgpt %s)",
-		node[1], pin["KIND_VERSION"], pin["KUEUE_VERSION"], pin["KEDA_VERSION"], pin["PROMETHEUS_OPERATOR_VERSION"], pin["PROMETHEUS_VERSION"], pin["K8SGPT_VERSION"])
+	want := fmt.Sprintf("Kubernetes %s on kind %s with Kueue %s, KEDA v%s, the Prometheus Operator %s (Prometheus %s), cert-manager %s and External Secrets Operator %s, k8sgpt %s)",
+		node[1], pin["KIND_VERSION"], pin["KUEUE_VERSION"], pin["KEDA_VERSION"], pin["PROMETHEUS_OPERATOR_VERSION"], pin["PROMETHEUS_VERSION"], pin["CERT_MANAGER_VERSION"], pin["EXTERNAL_SECRETS_VERSION"], pin["K8SGPT_VERSION"])
 	readme, _ := os.ReadFile("../../README.md")
 	if !strings.Contains(strings.Join(strings.Fields(string(readme)), " "), want) {
 		t.Errorf("README's committed run should say %q", want)
@@ -360,7 +443,8 @@ func TestReadmeDescribesTheSuite(t *testing.T) {
 	readme, _ := os.ReadFile("../../README.md")
 	for _, want := range []string{fmt.Sprintf("breaks a kind cluster in %d ways", broken), fmt.Sprintf("holds %d broken namespaces and %d healthy ones", broken, healthy),
 		fmt.Sprintf("%d of the %d rules are the answer to at least one of them", len(covered), len(diagnose.Rules)),
-		"lets them run for two and a half\nminutes", "the Prometheus Operator with one Prometheus\nfor those about scraping and alerts"} {
+		"lets them run for two and a half\nminutes", "the Prometheus Operator with one Prometheus\nfor those about scraping and alerts",
+		"cert-manager and External Secrets Operator for those whose Secret they write"} {
 		if !strings.Contains(string(readme), want) {
 			t.Errorf("README lacks %q", want)
 		}
@@ -415,14 +499,14 @@ func TestAWebhooksServiceIsInItsManifest(t *testing.T) {
 
 func TestNoScenarioCountsOnANamespaceTheSuiteMakes(t *testing.T) {
 	// What the cluster has before any scenario: Kubernetes's and kind's own, those of the manifests faults.sh
-	// installs (it waits on Kueue in kueue-system and on KEDA in keda), and those of the suite's own manifests.
-	made := map[string]bool{"default": true, "kube-system": true, "kube-public": true, "kube-node-lease": true, "local-path-storage": true, "kueue-system": true, "keda": true}
+	// installs (it waits on Kueue in kueue-system, on KEDA in keda and on cert-manager in its own), and those of the suite's own manifests.
+	made := map[string]bool{"default": true, "kube-system": true, "kube-public": true, "kube-node-lease": true, "local-path-storage": true, "kueue-system": true, "keda": true, "cert-manager": true}
 	script, err := os.ReadFile("../../hack/faults.sh")
 	if err != nil {
 		t.Fatal(err)
 	}
 	for ns := range made {
-		if ns == "kueue-system" || ns == "keda" {
+		if ns == "kueue-system" || ns == "keda" || ns == "cert-manager" {
 			if !strings.Contains(string(script), "-n "+ns+" ") {
 				t.Errorf("faults.sh no longer waits on anything in %s: is it still a namespace of the suite's cluster?", ns)
 			}

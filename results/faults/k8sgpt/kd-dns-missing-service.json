@@ -5,19 +5,6 @@
   "problems": 2,
   "results": [
     {
-      "kind": "Pod",
-      "name": "kd-dns-missing-service/web-9969d4d5c-gwg9m",
-      "error": [
-        {
-          "Text": "the termination reason is Error exitCode=1 container=web pod=web-9969d4d5c-gwg9m",
-          "KubernetesDoc": "",
-          "Sensitive": []
-        }
-      ],
-      "details": "",
-      "parentObject": "Deployment/web"
-    },
-    {
       "kind": "Deployment",
       "name": "kd-dns-missing-service/web",
       "error": [
@@ -27,17 +14,30 @@
           "Sensitive": [
             {
               "Unmasked": "kd-dns-missing-service",
-              "Masked": "YmFUbmMsaGtaZ1Rhd21scFp8VXJyRQ=="
+              "Masked": "ZjFATmZOM3ElfW5DRGZtXXF8KlkqTQ=="
             },
             {
               "Unmasked": "web",
-              "Masked": "PkV4"
+              "Masked": "MGpR"
             }
           ]
         }
       ],
       "details": "",
       "parentObject": ""
+    },
+    {
+      "kind": "Pod",
+      "name": "kd-dns-missing-service/web-9969d4d5c-28f9b",
+      "error": [
+        {
+          "Text": "the termination reason is Error exitCode=1 container=web pod=web-9969d4d5c-28f9b",
+          "KubernetesDoc": "",
+          "Sensitive": []
+        }
+      ],
+      "details": "",
+      "parentObject": "Deployment/web"
     }
   ]
 }

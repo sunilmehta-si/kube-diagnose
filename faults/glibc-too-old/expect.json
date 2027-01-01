@@ -1,0 +1,14 @@
+{
+  "namespace": "kd-glibc-too-old",
+  "description": "A program built on Debian trixie, whose glibc is 2.41, runs on an image based on Debian bookworm, whose glibc is 2.36 and lacks a version the program needs, so the loader refuses to start it.",
+  "rule": "KD407",
+  "object": "Deployment/report",
+  "keywords": [
+    [
+      "GLIBC"
+    ],
+    [
+      "glibc"
+    ]
+  ]
+}

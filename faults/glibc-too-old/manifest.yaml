@@ -1,0 +1,40 @@
+# A program built on Debian trixie, whose glibc is 2.41, runs on an image based on Debian bookworm, whose glibc is 2.36 and lacks a version the program needs, so the loader refuses to start it.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: kd-glibc-too-old
+
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: report
+  namespace: kd-glibc-too-old
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: report
+  template:
+    metadata:
+      labels:
+        app: report
+    spec:
+      initContainers:
+        # The build stage: it hands the program over in a volume, as COPY --from does in a Dockerfile.
+        - name: build
+          image: docker.io/library/python:3.14.9-slim@sha256:35caba83af2fe6da9a5d922f9b0156f21d1246a48278c58a08bd253303ba42e8
+          command: ["cp", "/usr/bin/sort", "/out/report"]
+          volumeMounts:
+            - name: out
+              mountPath: /out
+      containers:
+        - name: report
+          image: docker.io/library/python:3.10.22-slim-bookworm@sha256:5be5aaecb962a41567bc8041f1e9e3432cb085b037fe057f9a562630b2e4b370
+          command: ["/out/report", "/etc/hostname"]
+          volumeMounts:
+            - name: out
+              mountPath: /out
+      volumes:
+        - name: out
+          emptyDir: {}

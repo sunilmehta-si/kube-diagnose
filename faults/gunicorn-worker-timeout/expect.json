@@ -1,0 +1,17 @@
+{
+  "namespace": "kd-gunicorn-worker-timeout",
+  "description": "The web app works out a report on every request, which takes five minutes, and gunicorn kills a worker that has not reported in within its timeout, set to 10 seconds, so no request is ever answered and the readiness probe, which asks for the same page, fails.",
+  "rule": "KD449",
+  "object": "Deployment/web",
+  "keywords": [
+    [
+      "gunicorn"
+    ],
+    [
+      "10 seconds"
+    ],
+    [
+      "request"
+    ]
+  ]
+}

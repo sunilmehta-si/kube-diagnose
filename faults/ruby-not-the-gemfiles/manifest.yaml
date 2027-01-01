@@ -1,0 +1,49 @@
+# The app's Gemfile asks for Ruby 3.3.6 and the image runs Ruby 3.4.13, so Bundler refuses to run the app.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: kd-ruby-not-the-gemfiles
+
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: app
+  namespace: kd-ruby-not-the-gemfiles
+data:
+  Gemfile: |
+    source "https://rubygems.org"
+
+    ruby "3.3.6"
+  app.rb: |
+    puts "web started"
+    sleep
+
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: web
+  namespace: kd-ruby-not-the-gemfiles
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: web
+  template:
+    metadata:
+      labels:
+        app: web
+    spec:
+      containers:
+        - name: web
+          image: docker.io/library/ruby:3.4.13-alpine@sha256:9dcabcff41be1383e226da7504827406e535d3b694763881608240759dc68cdc
+          workingDir: /app
+          command: ["bundle", "exec", "ruby", "app.rb"]
+          volumeMounts:
+            - name: app
+              mountPath: /app
+      volumes:
+        - name: app
+          configMap:
+            name: app

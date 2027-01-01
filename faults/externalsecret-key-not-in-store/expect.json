@@ -1,0 +1,17 @@
+{
+  "namespace": "kd-externalsecret-key-not-in-store",
+  "description": "ExternalSecret db asks its store for /shop/database, and the store has /shop/db, so External Secrets Operator never writes Secret db-credentials and the api container, which takes its password from it, is never created.",
+  "rule": "KD421",
+  "object": "Deployment/api",
+  "keywords": [
+    [
+      "db-credentials"
+    ],
+    [
+      "ExternalSecret db"
+    ],
+    [
+      "/shop/database"
+    ]
+  ]
+}

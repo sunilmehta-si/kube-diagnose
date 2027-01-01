@@ -45,6 +45,58 @@ func providerState(read bool, have []kube.Provider, kind, name string) string {
 	return why
 }
 
+// otherKind says that what an object names by the wrong kind exists as the other one: the kind left out of an issuerRef
+// or a secretStoreRef means the one that serves only its own namespace. It is "" when there is no such object, or the
+// list of them was not read.
+func otherKind(read bool, have []kube.Provider, kind, name string) string {
+	for _, x := range have {
+		if read && x.Metadata.Name == name {
+			return fmt.Sprintf("; there is a %s %s, and a reference that does not say kind: %s is not to it", kind, name, kind)
+		}
+	}
+	return ""
+}
+
+// fixProvider is the fix for an issuer or store in the state providerState gives: one that exists is to be made ready,
+// one that does not is to be created, or another named (point).
+func fixProvider(bad, kind, ns, name, point string) string {
+	describe := fmt.Sprintf("kubectl describe %s %s", strings.ToLower(kind), word(name))
+	if !strings.HasPrefix(kind, "Cluster") {
+		describe += " -n " + word(ns)
+	}
+	if strings.Contains(bad, "is not ready") {
+		return fmt.Sprintf("Fix %s %s, which exists and is not ready: its condition says what it lacks (%s).", kind, name, describe)
+	}
+	return fmt.Sprintf("%s at one that exists and is ready, or create %s %s and see that it becomes ready (%s).", point, kind, name, describe)
+}
+
+// issuerTrouble is why the issuer a Certificate names cannot sign for it: it does not exist, or is not ready; with the
+// fix. Both are "" when it is fine, belongs to another API group, or was not read.
+func issuerTrouble(ix *index, c kube.Certificate) (bad, fix string) {
+	ns, kind, issuer := c.Metadata.Namespace, c.IssuerKind(), c.Spec.IssuerRef.Name
+	if g := c.Spec.IssuerRef.Group; g != "" && g != "cert-manager.io" {
+		return "", ""
+	}
+	if kind == "ClusterIssuer" {
+		bad = providerState(ix.read("clusterissuers.cert-manager.io"), ix.s.ClusterIssuers, kind, issuer)
+	} else {
+		bad = providerState(ix.read("issuers.cert-manager.io") && ix.nsRead(ns), issuersIn(ix.s.Issuers, ns), kind, issuer)
+	}
+	if bad == "" {
+		return "", ""
+	}
+	if kind == "Issuer" && strings.Contains(bad, "does not exist") {
+		if other := otherKind(ix.read("clusterissuers.cert-manager.io"), ix.s.ClusterIssuers, "ClusterIssuer", issuer); other != "" {
+			return bad + other, fmt.Sprintf("Set kind: ClusterIssuer in Certificate %s's issuerRef: without a kind it means an Issuer of the Certificate's own namespace.", c.Metadata.Name)
+		}
+	}
+	fix = fixProvider(bad, kind, ns, issuer, "Point the Certificate's issuerRef")
+	if kind == "Issuer" {
+		fix += " An Issuer serves only its own namespace; a ClusterIssuer serves all."
+	}
+	return bad, fix
+}
+
 // unreadyState is an object's Ready condition when it is False, or, when it has no conditions at all, a note that its
 // controller has not acted on it.
 func unreadyState(conds []kube.Condition, controller string) (string, bool) {
@@ -74,21 +126,9 @@ func secretUnwritten(ix *index, ns, name string) *unwritten {
 				Command: cmdGet("certificate", ns, c.Metadata.Name, `{.spec.issuerRef}{"\n"}{range .status.conditions[*]}{.type}={.status} {.reason}: {.message}{"\n"}{end}`)}}}
 		u.why = fmt.Sprintf("cert-manager's Certificate %s writes it once its issuer signs the certificate, and %s", c.Metadata.Name, state)
 		u.fix = fmt.Sprintf("kubectl describe certificate %s -n %s shows where issuance stands, and its CertificateRequest and, for ACME, its Order and Challenges why it stops.", word(c.Metadata.Name), word(ns))
-		kind, issuer := c.IssuerKind(), c.Spec.IssuerRef.Name
-		if g := c.Spec.IssuerRef.Group; g == "" || g == "cert-manager.io" {
-			var bad string
-			if kind == "ClusterIssuer" {
-				bad = providerState(ix.read("clusterissuers.cert-manager.io"), ix.s.ClusterIssuers, kind, issuer)
-			} else {
-				bad = providerState(ix.read("issuers.cert-manager.io") && ix.nsRead(ns), issuersIn(ix.s.Issuers, ns), kind, issuer)
-			}
-			if bad != "" {
-				u.why += "; the issuer it names is the cause: " + bad
-				u.fix = fmt.Sprintf("Fix the issuer: point the Certificate's issuerRef at an %s that exists and is ready, or create %s %s and see that it becomes ready (kubectl describe %s %s).", kind, kind, issuer, strings.ToLower(kind), word(issuer))
-				if kind == "Issuer" {
-					u.fix += " An Issuer serves only its own namespace; a ClusterIssuer serves all."
-				}
-			}
+		if bad, fix := issuerTrouble(ix, c); bad != "" {
+			u.why += "; the issuer it names is the cause: " + bad
+			u.fix = fix
 		}
 		if strings.Contains(state, "no status") {
 			u.fix = "Check that cert-manager runs (kubectl get pods -n cert-manager) and that its controller's log names this Certificate; a cert-manager limited to some namespaces (--namespace) does not see others."
@@ -107,7 +147,10 @@ func secretUnwritten(ix *index, ns, name string) *unwritten {
 			ev: []Evidence{{Object: e.Ref(), What: fmt.Sprintf("ExternalSecret %s writes Secret %s, and %s", e.Metadata.Name, name, state),
 				Command: cmdGet("externalsecret", ns, e.Metadata.Name, `{.spec.secretStoreRef}{"\n"}{range .status.conditions[*]}{.type}={.status} {.reason}: {.message}{"\n"}{end}`)}}}
 		u.why = fmt.Sprintf("ExternalSecret %s writes it from %s %s, and %s", e.Metadata.Name, e.StoreKind(), e.Spec.SecretStoreRef.Name, state)
-		u.fix = fmt.Sprintf("kubectl describe externalsecret %s -n %s shows the provider's error: a key that does not exist there (remoteRef), or a store whose credentials may not read it.", word(e.Metadata.Name), word(ns))
+		if keys := e.RemoteKeys(); len(keys) > 0 && strings.Contains(state, "from provider") {
+			u.why += "; it asks the store for " + clip(strings.Join(keys, ", "), 200)
+		}
+		u.fix = "See that the store has each key the ExternalSecret asks for (remoteRef), spelled the same, and that the store's credentials may read it. " + providersError(e)
 		kind, store := e.StoreKind(), e.Spec.SecretStoreRef.Name
 		var storeBad string
 		if kind == "ClusterSecretStore" {
@@ -115,9 +158,16 @@ func secretUnwritten(ix *index, ns, name string) *unwritten {
 		} else {
 			storeBad = providerState(ix.read("secretstores.external-secrets.io") && ix.nsRead(ns), issuersIn(ix.s.SecretStores, ns), kind, store)
 		}
-		if storeBad != "" {
+		other := ""
+		if kind == "SecretStore" && strings.Contains(storeBad, "does not exist") {
+			other = otherKind(ix.read("clustersecretstores.external-secrets.io"), ix.s.ClusterSecretStores, "ClusterSecretStore", store)
+		}
+		if other != "" {
+			u.why += "; the store it reads through is the cause: " + storeBad + other
+			u.fix = fmt.Sprintf("Set kind: ClusterSecretStore in ExternalSecret %s's secretStoreRef: without a kind it means a SecretStore of the ExternalSecret's own namespace.", e.Metadata.Name)
+		} else if storeBad != "" {
 			u.why += "; the store it reads through is the cause: " + storeBad
-			u.fix = fmt.Sprintf("Fix the store: point secretStoreRef at a %s that exists and is ready, or create %s %s and see that it becomes ready (kubectl describe %s %s): its provider address and the credentials it reads with.", kind, kind, store, strings.ToLower(kind), word(store))
+			u.fix = fixProvider(storeBad, kind, ns, store, "Point secretStoreRef") + " A store needs its provider's address and credentials that may read."
 		}
 		if strings.Contains(state, "no status") {
 			u.fix = "Check that External Secrets Operator runs (kubectl get pods -n external-secrets) and that its log names this ExternalSecret."
@@ -180,6 +230,14 @@ func certificateConsumers(ix *index, ns, secret string) []string {
 	return out
 }
 
+// providersError says where External Secrets Operator writes what the provider answered. Its condition says only that it
+// could not get the data, and so does the event of a 2.x release: the answer may carry the secret (markAsFailed in
+// pkg/controllers/externalsecret). An older release wrote it in the event, which is not quoted here for that reason.
+func providersError(e kube.ExternalSecret) string {
+	return fmt.Sprintf("The provider's own error is in the operator's log (kubectl logs -n external-secrets deployment/external-secrets, by the names its Helm chart gives); an older release also writes it in an event: kubectl describe externalsecret %s -n %s.",
+		word(e.Metadata.Name), word(e.Metadata.Namespace))
+}
+
 // certificateNotRenewed is KD422: a Certificate whose certificate has expired, or is past the time cert-manager meant
 // to renew it, and whose renewal fails. The Secret still holds the old certificate, so nothing else notices until it
 // expires: then every client that checks certificates refuses the servers that serve it.
@@ -204,17 +262,28 @@ func certificateNotRenewed(ix *index) []Finding {
 		}
 		why := "cert-manager has not renewed it"
 		if cond, ok := kube.FindCondition(st.Conditions, "Issuing"); ok && cond.Message != "" {
+			// True while cert-manager is at it, for as long as the issuer does not sign; False once an attempt has failed.
 			why = fmt.Sprintf("its renewal fails (%s): %q", cond.Reason, clipStart(cond.Message, 240))
+			if cond.Status == "True" {
+				why = fmt.Sprintf("its renewal has started and does not finish (%s): %q", cond.Reason, clipStart(cond.Message, 240))
+			}
 		} else if cond, ok := kube.FindCondition(st.Conditions, "Ready"); ok && cond.Status == "False" {
 			why = fmt.Sprintf("it is not ready (%s): %q", cond.Reason, clip(cond.Message, 200))
 		}
 		if st.FailedIssuanceAttempts > 0 {
 			why += fmt.Sprintf("; %d issuance attempts have failed, and cert-manager waits longer before each retry", st.FailedIssuanceAttempts)
 		}
+		issuerBad, issuerFix := issuerTrouble(ix, c)
+		if issuerBad != "" {
+			why += "; the issuer it names is the cause: " + issuerBad
+		}
 		f := Finding{Rule: "KD422", Title: "Certificate is not renewed", Severity: Warning, Object: c.Ref(),
 			Evidence: []Evidence{{Object: c.Ref(), What: fmt.Sprintf("Certificate %s writes Secret %s, and %s", c.Metadata.Name, c.Spec.SecretName, why),
 				Command: cmdGet("certificate", ns, c.Metadata.Name, `{.status.notAfter} {.status.renewalTime} {.status.failedIssuanceAttempts}{"\n"}{range .status.conditions[*]}{.type}={.status} {.reason}: {.message}{"\n"}{end}`)}},
 			Fix: fmt.Sprintf("kubectl describe certificate %s -n %s and its latest CertificateRequest (and, for ACME, Order and Challenges) say why issuance fails; fix that, then kubectl cert-manager renew %s -n %s (or delete the failed CertificateRequest) to retry at once.", word(c.Metadata.Name), word(ns), word(c.Metadata.Name), word(ns))}
+		if issuerBad != "" {
+			f.Fix = issuerFix + fmt.Sprintf(" cert-manager then renews the certificate; kubectl cert-manager renew %s -n %s has it try at once.", word(c.Metadata.Name), word(ns))
+		}
 		if expired {
 			f.Cause = fmt.Sprintf("the certificate in Secret %s expired at %s, and %s, so clients that check certificates refuse it; %s", c.Spec.SecretName, st.NotAfter.UTC().Format(time.RFC3339), why, served)
 			if len(users) > 0 {
@@ -243,8 +312,11 @@ func clipStart(s string, n int) string {
 	return s
 }
 
-// inDays says a duration of two days or more in days, a shorter one in hours.
+// inDays says a duration of two days or more in days, a shorter one in hours, and one under two hours in minutes.
 func inDays(d time.Duration) string {
+	if d < 2*time.Hour {
+		return fmt.Sprintf("%d minutes", int(d.Minutes()))
+	}
 	if d >= 48*time.Hour {
 		return fmt.Sprintf("%d days", int(d.Hours()/24))
 	}
@@ -271,6 +343,9 @@ func externalSecretStale(ix *index) []Finding {
 		}
 		cause := fmt.Sprintf("ExternalSecret %s no longer syncs Secret %s from %s %s (%s): %q; %s, so a value changed in the provider since, a rotated password for one, has not reached the cluster",
 			e.Metadata.Name, name, e.StoreKind(), e.Spec.SecretStoreRef.Name, cond.Reason, clipStart(cond.Message, 200), since)
+		if keys := e.RemoteKeys(); len(keys) > 0 && strings.Contains(cond.Message, "from provider") {
+			cause += "; it asks the store for " + clip(strings.Join(keys, ", "), 200)
+		}
 		kind, store := e.StoreKind(), e.Spec.SecretStoreRef.Name
 		var bad string
 		if kind == "ClusterSecretStore" {
@@ -284,7 +359,7 @@ func externalSecretStale(ix *index) []Finding {
 		out = append(out, Finding{Rule: "KD423", Title: "ExternalSecret no longer syncs its Secret", Severity: Warning, Object: e.Ref(), Cause: cause,
 			Evidence: []Evidence{{Object: e.Ref(), What: fmt.Sprintf("ExternalSecret %s's Ready condition and last refresh", e.Metadata.Name),
 				Command: cmdGet("externalsecret", ns, e.Metadata.Name, `{.status.refreshTime}{"\n"}{range .status.conditions[*]}{.type}={.status} {.reason}: {.message}{"\n"}{end}`)}},
-			Fix: fmt.Sprintf("kubectl describe externalsecret %s -n %s shows the provider's error; fix the store's credentials or the key the ExternalSecret reads, and the operator writes the Secret again at its next refresh, or at once after kubectl annotate externalsecret %s -n %s force-sync=$(date +%%s) --overwrite. Pods read env only when they start: restart those that take it as env.", word(e.Metadata.Name), word(ns), word(e.Metadata.Name), word(ns))})
+			Fix: fmt.Sprintf("Fix the store's credentials or the key the ExternalSecret reads, and the operator writes the Secret again at its next refresh, or at once after kubectl annotate externalsecret %s -n %s force-sync=$(date +%%s) --overwrite. Pods read env only when they start: restart those that take it as env. %s", word(e.Metadata.Name), word(ns), providersError(e))})
 	}
 	return out
 }

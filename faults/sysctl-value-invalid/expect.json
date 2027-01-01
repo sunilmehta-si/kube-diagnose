@@ -1,0 +1,14 @@
+{
+  "namespace": "kd-sysctl-value-invalid",
+  "description": "The web Deployment sets the safe sysctl net.ipv4.ip_local_port_range to 1024-65535, with a hyphen where the kernel wants a space, so the kernel refuses the value and the pod's sandbox is never created.",
+  "rule": "KD134",
+  "object": "Deployment/web",
+  "keywords": [
+    [
+      "net.ipv4.ip_local_port_range"
+    ],
+    [
+      "1024-65535"
+    ]
+  ]
+}

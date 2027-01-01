@@ -32,6 +32,10 @@ func TestUnsettled(t *testing.T) {
 		{"an unbound claim", `{"persistentVolumeClaims":[{"metadata":{"name":"v"},"status":{"phase":"Pending"}}]}`, "PersistentVolumeClaim v is Pending"},
 		{"an HPA without its metric", `{"horizontalPodAutoscalers":[{"metadata":{"name":"h"},"status":{"conditions":[{"type":"AbleToScale","status":"True"},{"type":"ScalingActive","status":"False"}]}}]}`, "is not ScalingActive"},
 		{"a ScaledObject KEDA cannot use", `{"scaledObjects":[{"metadata":{"name":"s"}}]}`, "ScaledObject s is not Ready"},
+		{"a Certificate that is issued", `{"certificates":[{"metadata":{"name":"c"},"status":{` + ready + `}}]}`, ""},
+		{"a Certificate that is not", `{"certificates":[{"metadata":{"name":"c"},"status":{"conditions":[{"type":"Ready","status":"False"}]}}]}`, "Certificate c is not Ready"},
+		{"an ExternalSecret that has synced", `{"externalSecrets":[{"metadata":{"name":"e"},"status":{` + ready + `}}]}`, ""},
+		{"an ExternalSecret that has not", `{"externalSecrets":[{"metadata":{"name":"e"}}]}`, "ExternalSecret e is not Ready"},
 		{"a budget that blocks a drain", `{"podDisruptionBudgets":[{"metadata":{"name":"b"},"status":{"expectedPods":1}}]}`, "allows no disruptions"},
 		{"a budget over no pods", `{"podDisruptionBudgets":[{"metadata":{"name":"b"}}]}`, ""},
 	} {

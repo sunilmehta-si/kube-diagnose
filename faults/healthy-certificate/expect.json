@@ -1,0 +1,7 @@
+{
+  "namespace": "kd-healthy-certificate",
+  "description": "Control: a Certificate that cert-manager has issued from an Issuer of its namespace, whose Secret the web pods mount and an Ingress serves.",
+  "rule": "",
+  "object": "",
+  "keywords": []
+}

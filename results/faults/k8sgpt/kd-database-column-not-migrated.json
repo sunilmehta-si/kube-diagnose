@@ -14,11 +14,11 @@
           "Sensitive": [
             {
               "Unmasked": "kd-database-column-not-migrated",
-              "Masked": "SU04WSl2aDRoQnU9Z21DSEd7eDonZ3NHUT8qZ3RSYQ=="
+              "Masked": "RCpuXTRiQnVaZ2d5TXc5UG94eGluOlRCPkwhQiNXVw=="
             },
             {
               "Unmasked": "api",
-              "Masked": "QlU0"
+              "Masked": "IWp0"
             }
           ]
         }
@@ -28,10 +28,10 @@
     },
     {
       "kind": "Pod",
-      "name": "kd-database-column-not-migrated/api-776dd4f4-vz28h",
+      "name": "kd-database-column-not-migrated/api-776dd4f4-vdvzl",
       "error": [
         {
-          "Text": "the last termination reason is Error container=api pod=api-776dd4f4-vz28h",
+          "Text": "the last termination reason is Error container=api pod=api-776dd4f4-vdvzl",
           "KubernetesDoc": "",
           "Sensitive": []
         }

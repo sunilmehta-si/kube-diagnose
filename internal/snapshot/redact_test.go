@@ -59,6 +59,13 @@ func TestRedactRemovesIdentifiersAndKeepsShape(t *testing.T) {
 					t.Errorf("%s: redacted snapshot still contains %q", name, sec)
 				}
 			}
+			// What a controller names after a workload: a pod, made or refused, and a revision.
+			for _, w := range s.Workloads {
+				made := regexp.MustCompile(`(?:^|[^A-Za-z0-9.-])` + regexp.QuoteMeta(w.Metadata.Name) + `-(?:[bcdfghjklmnpqrstvwxz2456789]{5,10}|[0-9])(?:-|[^A-Za-z0-9-])`)
+				if m := made.FindString(text); m != "" {
+					t.Errorf("%s: redacted snapshot still contains a name made from %s's: %q", name, w.Metadata.Name, m)
+				}
+			}
 			if !red.Redacted || red.Context != "" || len(red.Logs) != 0 || len(red.Pods) != len(s.Pods) || len(red.Events) != len(s.Events) {
 				t.Errorf("%s: shape changed: redacted=%v context=%q logs=%d pods %d/%d", name, red.Redacted, red.Context, len(red.Logs), len(red.Pods), len(s.Pods))
 			}
@@ -361,6 +368,9 @@ func TestRedactRenamesCertificatesAndExternalSecrets(t *testing.T) {
 	var es kube.ExternalSecret
 	es.Metadata = kube.ObjectMeta{Name: "acme-db", Namespace: "shop"}
 	es.Spec.SecretStoreRef.Name, es.Spec.Target.Name = "acme-vault", "acme-db-credentials"
+	if err := json.Unmarshal([]byte(`{"data": [{"remoteRef": {"key": "/acme/prod/database", "property": "acme-password"}}], "dataFrom": [{"extract": {"key": "acme-api"}}]}`), &es.Spec); err != nil {
+		t.Fatal(err)
+	}
 	s := &Snapshot{SchemaVersion: SchemaVersion, Namespaces: []string{"shop"}, Certificates: []kube.Certificate{c},
 		ClusterIssuers: []kube.Provider{issuer}, ExternalSecrets: []kube.ExternalSecret{es}}
 	red, err := redactWithKey(s, []byte("k"))
@@ -1261,5 +1271,88 @@ func TestRedactReplacesWhatPeopleWriteUnderKubernetesDomains(t *testing.T) {
 	if len(sa) != 4 || len(ia) != 4 || sa["service.beta.kubernetes.io/aws-load-balancer-internal"] != "true" ||
 		ia["kubernetes.io/ingress.class"] != red.IngressClasses[0].Metadata.Name {
 		t.Errorf("annotations %v %v in %s", sa, ia, b)
+	}
+}
+
+// TestRedactReplacesWhatOnlyATemplateNames: a Deployment whose ServiceAccount does not exist has no pod, so what its
+// pods would name is in the template and in the event, and was left as it was.
+func TestRedactReplacesWhatOnlyATemplateNames(t *testing.T) {
+	spec := kube.PodSpec{ServiceAccountName: "acme-billing", PriorityClassName: "acme-gold",
+		Containers: []kube.Container{{Name: "ledger", Image: "registry.acme.example/ledger:1", EnvFrom: []kube.EnvFromSource{{SecretRef: &kube.NameRef{Name: "acme-keys"}}}}}}
+	s := &Snapshot{SchemaVersion: SchemaVersion, Namespaces: []string{"shop"},
+		Workloads: make([]kube.Workload, 1), Jobs: make([]kube.Job, 1), CronJobs: make([]kube.CronJob, 1),
+		Events: []kube.Event{{Message: `pods "x" is forbidden: error looking up service account shop/acme-billing: serviceaccount "acme-billing" not found`}}}
+	s.Workloads[0].Kind, s.Workloads[0].Spec.Template.Spec = "Deployment", spec
+	s.Jobs[0].Spec.Template.Spec.ServiceAccountName = "acme-import"
+	s.CronJobs[0].Spec.JobTemplate.Spec.Template.Spec.ServiceAccountName = "acme-nightly"
+	red, err := redactWithKey(s, []byte("k"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, _ := json.Marshal(red)
+	for _, own := range []string{"acme", "ledger"} {
+		if strings.Contains(string(b), own) {
+			t.Errorf("%s is left: %s", own, b)
+		}
+	}
+	if sa := red.Workloads[0].Spec.Template.Spec.ServiceAccountName; !strings.Contains(red.Events[0].Message, `serviceaccount "`+sa+`"`) {
+		t.Errorf("template says %s, event %q", sa, red.Events[0].Message)
+	}
+}
+
+// TestRedactLeavesTimesAlone: Kueue's max-exec-time-seconds label was 30 in the fault suite, 30 became a name to
+// replace, and a time of 07:09:30.02 became one that could not be read: --redact failed.
+func TestRedactLeavesTimesAlone(t *testing.T) {
+	at := time.Date(2027, 1, 1, 7, 9, 30, 23202000, time.UTC)
+	s := &Snapshot{SchemaVersion: SchemaVersion, Namespaces: []string{"shop"}, CollectedAt: at,
+		Jobs:   []kube.Job{{Metadata: kube.ObjectMeta{Name: "import", Labels: map[string]string{"kueue.x-k8s.io/max-exec-time-seconds": "30"}}}},
+		Events: []kube.Event{{Message: "exceeded at 2027-01-01T07:09:30.5+05:30 after 30 seconds"}}}
+	red, err := redactWithKey(s, []byte("k"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !red.CollectedAt.Equal(at) {
+		t.Errorf("taken at %s", red.CollectedAt)
+	}
+	if m := red.Events[0].Message; !strings.Contains(m, "2027-01-01T07:09:30.5+05:30") || strings.Contains(m, "after 30 ") {
+		t.Errorf("message %q", m)
+	}
+}
+
+// TestRedactReplacesNamesMadeFromAnothersName: a pod a quota refuses is never made, and a StatefulSet's revision is no
+// object in the snapshot, so their names were in no list and stayed, with the workload's name in them.
+func TestRedactReplacesNamesMadeFromAnothersName(t *testing.T) {
+	s := &Snapshot{SchemaVersion: SchemaVersion, Namespaces: []string{"shop"}, Workloads: make([]kube.Workload, 3),
+		Pods: []kube.Pod{{Metadata: kube.ObjectMeta{Name: "ledger-1"}}}}
+	for i, n := range []string{"ledger", "billing", "billing-5478fd465b"} {
+		s.Workloads[i].Kind, s.Workloads[i].Metadata.Name = []string{"StatefulSet", "Deployment", "ReplicaSet"}[i], n
+	}
+	msgs := []string{
+		`pods "billing-5478fd465b-2mmbf" is forbidden: exceeded quota`,
+		`pods "billing-5478fd465b-" is forbidden`,
+		`Create Pod ledger-0 in StatefulSet ledger failed`,
+		`Invalid value: "ledger-86c879d756": must be no more than 63 bytes`,
+		`ledger-1 is ready`,
+		`billing-export and billing-2mmbf-old are someone's`,
+	}
+	for _, m := range msgs {
+		s.Events = append(s.Events, kube.Event{Message: m})
+	}
+	red, err := redactWithKey(s, []byte("k"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	sts, rs, pod := red.Workloads[0].Metadata.Name, red.Workloads[2].Metadata.Name, red.Pods[0].Metadata.Name
+	for i, want := range []string{
+		`pods "` + rs + `-2mmbf" is forbidden: exceeded quota`,
+		`pods "` + rs + `-" is forbidden`,
+		`Create Pod ` + sts + `-0 in StatefulSet ` + sts + ` failed`,
+		`Invalid value: "` + sts + `-86c879d756": must be no more than 63 bytes`,
+		pod + ` is ready`, // in the list: its own pseudonym, as before
+		msgs[5],           // not names a controller makes, and "billing" in them is not the whole name
+	} {
+		if got := red.Events[i].Message; got != want {
+			t.Errorf("%q became %q, want %q", msgs[i], got, want)
+		}
 	}
 }

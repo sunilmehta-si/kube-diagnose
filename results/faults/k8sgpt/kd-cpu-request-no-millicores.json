@@ -5,44 +5,8 @@
   "problems": 3,
   "results": [
     {
-      "kind": "Deployment",
-      "name": "kd-cpu-request-no-millicores/api",
-      "error": [
-        {
-          "Text": "Deployment kd-cpu-request-no-millicores/api has 1 replicas but 0 are available with status running",
-          "KubernetesDoc": "",
-          "Sensitive": [
-            {
-              "Unmasked": "kd-cpu-request-no-millicores",
-              "Masked": "Mm4pMmk8WXc3RWdfb3NtekM4KlY2SWlXeldvSQ=="
-            },
-            {
-              "Unmasked": "api",
-              "Masked": "MUVA"
-            }
-          ]
-        },
-        {
-          "Text": "Deployment kd-cpu-request-no-millicores/api has condition Progressing=False, reason ProgressDeadlineExceeded: ReplicaSet \"api-99c956787\" has timed out progressing.",
-          "KubernetesDoc": "",
-          "Sensitive": [
-            {
-              "Unmasked": "kd-cpu-request-no-millicores",
-              "Masked": "Omo/JWlCRyc3LGg3eVlWTjoiO1YmI200RSw5dQ=="
-            },
-            {
-              "Unmasked": "api",
-              "Masked": "fCUu"
-            }
-          ]
-        }
-      ],
-      "details": "",
-      "parentObject": ""
-    },
-    {
       "kind": "Pod",
-      "name": "kd-cpu-request-no-millicores/api-99c956787-jk89w",
+      "name": "kd-cpu-request-no-millicores/api-99c956787-rhzrn",
       "error": [
         {
           "Text": "0/1 nodes are available: 1 Insufficient cpu. preemption: 0/1 nodes are available: 1 Preemption is not helpful for scheduling.",
@@ -52,6 +16,42 @@
       ],
       "details": "",
       "parentObject": "Deployment/api"
+    },
+    {
+      "kind": "Deployment",
+      "name": "kd-cpu-request-no-millicores/api",
+      "error": [
+        {
+          "Text": "Deployment kd-cpu-request-no-millicores/api has 1 replicas but 0 are available with status running",
+          "KubernetesDoc": "",
+          "Sensitive": [
+            {
+              "Unmasked": "kd-cpu-request-no-millicores",
+              "Masked": "bFdWX05DTGkjcWdpb2xQOUtAR0Z2anRTd0IyWQ=="
+            },
+            {
+              "Unmasked": "api",
+              "Masked": "eTJu"
+            }
+          ]
+        },
+        {
+          "Text": "Deployment kd-cpu-request-no-millicores/api has condition Progressing=False, reason ProgressDeadlineExceeded: ReplicaSet \"api-99c956787\" has timed out progressing.",
+          "KubernetesDoc": "",
+          "Sensitive": [
+            {
+              "Unmasked": "kd-cpu-request-no-millicores",
+              "Masked": "MC9OI0lVKkxzSXtAYVJMcEYofXpNRHRmeEJ9cw=="
+            },
+            {
+              "Unmasked": "api",
+              "Masked": "ZHYs"
+            }
+          ]
+        }
+      ],
+      "details": "",
+      "parentObject": ""
     }
   ]
 }

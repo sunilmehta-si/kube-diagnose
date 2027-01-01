@@ -4,7 +4,7 @@
   "namespaces": [
     "kd-kueue-pod-exceeds-quota"
   ],
-  "collectedAt": "2026-12-25 15:22 UTC",
+  "collectedAt": "2027-01-01 07:34 UTC",
   "findings": [
     {
       "rule": "KD146",
@@ -30,11 +30,11 @@
           "object": {
             "kind": "Workload",
             "namespace": "kd-kueue-pod-exceeds-quota",
-            "name": "pod-solver-2680d"
+            "name": "pod-solver-30da3"
           },
           "what": "Kueue's Workload for the pod has no quota reserved",
           "detail": "couldn't assign flavors to pod set main: insufficient quota for cpu in flavor kd-tiny-nodes, previously considered podsets requests (0) + current podset request (3) \u003e maximum capacity (2)",
-          "command": "kubectl get workloads.kueue.x-k8s.io pod-solver-2680d -n kd-kueue-pod-exceeds-quota -o jsonpath='{.status.conditions[?(@.type==\"QuotaReserved\")]}'"
+          "command": "kubectl get workloads.kueue.x-k8s.io pod-solver-30da3 -n kd-kueue-pod-exceeds-quota -o jsonpath='{.status.conditions[?(@.type==\"QuotaReserved\")]}'"
         },
         {
           "object": {

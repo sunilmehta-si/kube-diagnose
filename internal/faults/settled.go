@@ -70,6 +70,16 @@ func Unsettled(s *snapshot.Snapshot) []string {
 			bad(o.Ref(), "is not Ready")
 		}
 	}
+	for _, c := range s.Certificates {
+		if !isTrue(c.Status.Conditions, "Ready") {
+			bad(c.Ref(), "is not Ready")
+		}
+	}
+	for _, e := range s.ExternalSecrets {
+		if !isTrue(e.Status.Conditions, "Ready") {
+			bad(e.Ref(), "is not Ready")
+		}
+	}
 	for _, b := range s.PDBs {
 		if b.Status.ExpectedPods > 0 && b.Status.DisruptionsAllowed == 0 {
 			bad(b.Ref(), "allows no disruptions")

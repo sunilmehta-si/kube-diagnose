@@ -14,11 +14,11 @@
           "Sensitive": [
             {
               "Unmasked": "kd-tls-certificate-other-name",
-              "Masked": "bmwtXUwpcmQ1XiFqNWE8RE5OeSVneSlWVEh6V1I="
+              "Masked": "RiMpenIkVzVyQ3ciT2pTVzRXbTVXZy9DXzMiRjU="
             },
             {
               "Unmasked": "web",
-              "Masked": "MkVO"
+              "Masked": "XjFZ"
             }
           ]
         }
@@ -28,10 +28,10 @@
     },
     {
       "kind": "Pod",
-      "name": "kd-tls-certificate-other-name/web-5bf4b7445c-vs2nc",
+      "name": "kd-tls-certificate-other-name/web-5bf4b7445c-7c7gx",
       "error": [
         {
-          "Text": "the termination reason is Error exitCode=1 container=web pod=web-5bf4b7445c-vs2nc",
+          "Text": "the termination reason is Error exitCode=1 container=web pod=web-5bf4b7445c-7c7gx",
           "KubernetesDoc": "",
           "Sensitive": []
         }
