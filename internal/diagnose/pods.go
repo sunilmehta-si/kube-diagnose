@@ -1430,7 +1430,8 @@ func crash(ix *index, p kube.Pod, cs kube.ContainerStatus) *problem {
 		}
 	}
 	for _, l := range log.Lines {
-		if reExecFormat.MatchString(l) {
+		// musl says it of a library too, which is another fault than the image's own binary (KD408).
+		if reExecFormat.MatchString(l) && !strings.Contains(l, "Error loading shared library ") {
 			return execFormat(p, cs, append([]Evidence{terminatedEvidence(p, cs, t)}, logEvidence(p, cs.Name, log)))
 		}
 	}

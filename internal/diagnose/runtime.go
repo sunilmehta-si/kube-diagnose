@@ -101,7 +101,8 @@ func libcMismatch(p kube.Pod, cs kube.ContainerStatus, lines []string, ev []Evid
 // Windows and copied in), sharp's prebuilt binary for another platform, and a 32/64-bit or architecture mismatch.
 var reNativeModule = regexp.MustCompile(`(\S+\.(?:node|so))[:']? invalid ELF header` +
 	`|Could not load the "(sharp)" module using the (\S+) runtime` +
-	`|(\S+\.so): wrong ELF class: (ELFCLASS\d+)`)
+	`|(\S+\.so): wrong ELF class: (ELFCLASS\d+)` +
+	`|Error loading shared library (\S+\.(?:node|so)(?:\.[\d.]+)?): Exec format error`) // musl, on an alpine image
 
 // reNodeABI is Node.js's NODE_MODULE_VERSION mismatch, which it prints over three lines; it is matched on the log's
 // lines joined.
@@ -139,9 +140,13 @@ func nativeModule(p kube.Pod, cs kube.ContainerStatus, lines []string, ev []Evid
 			cause += " (Node.js " + runs + ")"
 		}
 		cause += ": it was built with another Node.js than the image's"
-	case m[1] != "":
-		key = "elf|" + m[1]
-		cause = fmt.Sprintf("container %s exits at start because %s is not a Linux binary (invalid ELF header): it was built on another operating system, macOS or Windows, and copied into the image with the app's files", cs.Name, m[1])
+	case m[1] != "" || m[6] != "":
+		key = "elf|" + m[1] + m[6]
+		said := "invalid ELF header"
+		if m[6] != "" {
+			said = "Exec format error, as musl says it"
+		}
+		cause = fmt.Sprintf("container %s exits at start because %s is not a Linux binary (%s): it was built on another operating system, macOS or Windows, and copied into the image with the app's files", cs.Name, m[1]+m[6], said)
 	case m[2] != "":
 		key = "sharp|" + m[3]
 		cause = fmt.Sprintf("container %s exits at start because the sharp module has no binary for the image's platform, %s: the dependencies were installed for another platform and copied into the image", cs.Name, m[3])

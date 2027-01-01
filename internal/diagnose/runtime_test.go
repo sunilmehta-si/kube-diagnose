@@ -68,6 +68,7 @@ func TestCompiledModuleBuiltForAnotherPlatform(t *testing.T) {
 	}
 	for _, tc := range []struct{ line, has string }{
 		{"Error: /app/node_modules/bcrypt/lib/binding/napi-v3/bcrypt_lib.node: invalid ELF header", "is not a Linux binary (invalid ELF header)"},
+		{"Error: Error loading shared library /app/node_modules/bcrypt/lib/binding/napi-v3/bcrypt_lib.node: Exec format error", "bcrypt_lib.node is not a Linux binary (Exec format error, as musl says it)"},
 		{`Error: Could not load the "sharp" module using the linux-x64 runtime`, "the sharp module has no binary for the image's platform, linux-x64"},
 		{"ImportError: /app/.venv/lib/python3.12/site-packages/_cffi_backend.so: wrong ELF class: ELFCLASS32", "built for another word size (ELFCLASS32)"},
 	} {
