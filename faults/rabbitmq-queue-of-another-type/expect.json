@@ -1,0 +1,17 @@
+{
+  "namespace": "kd-rabbitmq-queue-of-another-type",
+  "description": "Queue incoming exists in RabbitMQ as a classic queue, and the worker declares it as a quorum queue, which the broker refuses, since a declaration must match the queue it names; the worker exits.",
+  "rule": "KD444",
+  "object": "Deployment/worker",
+  "keywords": [
+    [
+      "incoming"
+    ],
+    [
+      "quorum"
+    ],
+    [
+      "classic"
+    ]
+  ]
+}
