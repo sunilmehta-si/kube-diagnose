@@ -1,0 +1,14 @@
+{
+  "namespace": "kd-database-still-starting",
+  "description": "The namespace's PostgreSQL is being restored from an archive that takes its time, and answers every client that it is starting up; the api tries once, takes that for an answer and exits.",
+  "rule": "KD442",
+  "object": "Deployment/api",
+  "keywords": [
+    [
+      "starting up"
+    ],
+    [
+      "PostgreSQL"
+    ]
+  ]
+}
