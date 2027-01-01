@@ -129,7 +129,7 @@ func TestGunicornKillsItsWorkersBeforeTheyAnswer(t *testing.T) {
 	s.Events = []kube.Event{event("Pod", p.Metadata.Name, "Unhealthy", "Liveness probe failed: Get \"http://10.244.0.9:8000/healthz\": context deadline exceeded", time.Minute),
 		event("Pod", p.Metadata.Name, "Killing", "Container web failed liveness probe, will be restarted", time.Minute)}
 	s.Logs = []snapshot.Log{{Pod: p.Ref(), Container: "web", Previous: true, Lines: []string{
-		"[2026-12-06 08:00:00 +0000] [1] [INFO] Starting gunicorn 25.1.0",
+		"[2026-12-06 08:00:00 +0000] [1] [INFO] Starting gunicorn 21.2.0",
 		"[2026-12-06 08:00:00 +0000] [7] [INFO] Booting worker with pid: 7",
 		"[2026-12-06 08:00:00 +0000] [8] [INFO] Booting worker with pid: 8",
 		"[2026-12-06 08:00:31 +0000] [1] [CRITICAL] WORKER TIMEOUT (pid:7)",
@@ -141,6 +141,15 @@ func TestGunicornKillsItsWorkersBeforeTheyAnswer(t *testing.T) {
 	if !strings.Contains(f.Fix, "--preload") {
 		t.Errorf("fix %q", f.Fix)
 	}
+	// From 22.0 on a worker that still loads is not held to the timeout, so the same log is of a blocked request.
+	starts := s.Logs[0].Lines[0]
+	s.Logs[0].Lines[0] = strings.Replace(starts, "21.2.0", "27.0.1", 1)
+	f = only(t, Diagnose(s))
+	expect(t, f, "KD449", "Deployment shop/api", "Gunicorn 27 holds a worker to it only once the app has loaded, so each one is blocked on a request")
+	if strings.Contains(f.Cause, "while it loads") || strings.Contains(f.Fix, "--preload") || !strings.Contains(f.Fix, "Find what the request waits for") {
+		t.Errorf("cause %q, fix %q", f.Cause, f.Fix)
+	}
+	s.Logs[0].Lines[0] = starts
 	// A set timeout, and a worker that served requests before: a slow request.
 	s.Pods[0].Spec.Containers[0].Env = []kube.EnvVar{{Name: "GUNICORN_CMD_ARGS", Value: "--timeout 60 --workers 2"}}
 	s.Logs[0].Lines = append(s.Logs[0].Lines, `10.244.0.1 - - [06/Dec/2026:08:01:00 +0000] "GET /orders HTTP/1.1" 200 512`, "[2026-12-06 08:02:01 +0000] [1] [CRITICAL] WORKER TIMEOUT (pid:9)")
@@ -153,7 +162,7 @@ func TestGunicornKillsItsWorkersBeforeTheyAnswer(t *testing.T) {
 	s.Pods = []kube.Pod{q}
 	s.Events = []kube.Event{event("Pod", q.Metadata.Name, "Unhealthy", "Readiness probe failed: Get \"http://10.244.0.9:8000/ready\": context deadline exceeded", time.Minute)}
 	s.Logs = []snapshot.Log{{Pod: q.Ref(), Container: "web", Lines: []string{"[2026-12-06 08:00:31 +0000] [1] [CRITICAL] WORKER TIMEOUT (pid:7)"}}}
-	expect(t, only(t, Diagnose(s)), "KD449", "Deployment shop/api", "1 worker(s) killed")
+	expect(t, only(t, Diagnose(s)), "KD449", "Deployment shop/api", "1 worker(s) killed", "blocked on its first one, or, with a gunicorn older than 22, still loads the app")
 }
 
 func TestAppImportsAModuleItsPythonReleaseRemoved(t *testing.T) {
