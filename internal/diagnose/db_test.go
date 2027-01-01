@@ -487,6 +487,15 @@ func TestAppGivesUpOnADatabaseThatIsStillStarting(t *testing.T) {
 		s.Logs[0].Lines = []string{tc.line}
 		expect(t, only(t, Diagnose(s)), "KD442", "Deployment shop/web", tc.has)
 	}
+
+	// Not "not yet": a standby with hot_standby off never takes a connection, so waiting is no advice
+	// (src/backend/tcop/backend_startup.c, CAC_NOTHOTSTANDBY).
+	s.Logs[0].Lines = []string{`psql: error: connection to server at "db" (10.96.0.40), port 5432 failed: FATAL:  the database system is not accepting connections`, `DETAIL:  Hot standby mode is disabled.`}
+	f = only(t, Diagnose(s))
+	expect(t, f, "KD442", "Deployment shop/web", "is a standby with hot_standby off")
+	if f.Severity != Critical || strings.Contains(f.Cause, "trying again") || !strings.Contains(f.Fix, "Point the app at the primary") {
+		t.Errorf("severity %s, cause %q, fix %q", f.Severity, f.Cause, f.Fix)
+	}
 }
 
 func TestDatabaseHasNoRoleByTheNameAClientUses(t *testing.T) {

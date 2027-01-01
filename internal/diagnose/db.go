@@ -825,7 +825,7 @@ func dbClientOld(ix *index, p kube.Pod, cs kube.ContainerStatus, lines []string,
 
 // reDBStarting is a database that answers and is not ready to serve: PostgreSQL starting up, in recovery or shutting
 // down (57P03); Redis loading its dataset into memory.
-var reDBStarting = regexp.MustCompile(`the database system is (starting up|in recovery mode|not yet accepting connections|shutting down)` +
+var reDBStarting = regexp.MustCompile(`the database system is (starting up|in recovery mode|not yet accepting connections|not accepting connections|shutting down)` +
 	`|(LOADING) (?:Redis|Valkey) is loading the dataset in memory`)
 
 // dbStarting is KD442: the app reached its database while the server was starting or stopping, and exits on that
@@ -842,6 +842,13 @@ func dbStarting(ix *index, p kube.Pod, cs kube.ContainerStatus, lines []string, 
 	cause := fmt.Sprintf("container %s exits because %s answered that it is %s and the app gives up on that one refusal instead of trying again", cs.Name, kind, state)
 	fix := "Have the app retry its first connection with backoff (most pools and ORMs have a setting for it), or hold it back with an init container that waits for the server (pg_isready -h <host>, redis-cli -h <host> ping until PONG); the database's readinessProbe does not delay other pods."
 	key := "dbstarting|" + kind
+	if state == "not accepting connections" {
+		// The one state that no wait ends: PostgreSQL says it of a standby with hot_standby off, and only of that.
+		cause = fmt.Sprintf("container %s exits because the PostgreSQL server it reaches is a standby with hot_standby off, which takes no connections at all while it is a standby", cs.Name)
+		fix = "Point the app at the primary (its Service, or the operator's read-write one); or, to read from this server, set hot_standby = on, the default, in its configuration and restart it. Trying again does not help."
+		return newProblem(p, cs.Name, "KD442", "Database is a standby that takes no connections", Critical,
+			fmt.Sprintf("%s%s; its log says: %q", cause, initNote(p, cs.Name), clip(line, 200)), key+"|standby", fix, append(ev, envEvidence(p, cs.Name))...)
+	}
 	if dp, dc, ok := dbPod(ix, p, line, kind); ok {
 		e := Evidence{Object: dp.Ref(), What: "the database pod's restarts and readiness", Command: cmdGet("pod", dp.Metadata.Namespace, dp.Metadata.Name, "{.status.containerStatuses}")}
 		for _, ds := range dp.Status.ContainerStatuses {
