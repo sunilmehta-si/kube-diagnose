@@ -1,0 +1,17 @@
+{
+  "namespace": "kd-python-older-than-code",
+  "description": "The app imports StrEnum, which Python 3.11 added to enum, and its image runs Python 3.10, so the import fails and the app exits.",
+  "rule": "KD465",
+  "object": "Deployment/api",
+  "keywords": [
+    [
+      "StrEnum"
+    ],
+    [
+      "3.11"
+    ],
+    [
+      "3.10"
+    ]
+  ]
+}
