@@ -57,6 +57,19 @@ func otherKind(read bool, have []kube.Provider, kind, name string) string {
 	return ""
 }
 
+// fixProvider is the fix for an issuer or store in the state providerState gives: one that exists is to be made ready,
+// one that does not is to be created, or another named (point).
+func fixProvider(bad, kind, ns, name, point string) string {
+	describe := fmt.Sprintf("kubectl describe %s %s", strings.ToLower(kind), word(name))
+	if !strings.HasPrefix(kind, "Cluster") {
+		describe += " -n " + word(ns)
+	}
+	if strings.Contains(bad, "is not ready") {
+		return fmt.Sprintf("Fix %s %s, which exists and is not ready: its condition says what it lacks (%s).", kind, name, describe)
+	}
+	return fmt.Sprintf("%s at one that exists and is ready, or create %s %s and see that it becomes ready (%s).", point, kind, name, describe)
+}
+
 // issuerTrouble is why the issuer a Certificate names cannot sign for it: it does not exist, or is not ready; with the
 // fix. Both are "" when it is fine, belongs to another API group, or was not read.
 func issuerTrouble(ix *index, c kube.Certificate) (bad, fix string) {
@@ -77,7 +90,7 @@ func issuerTrouble(ix *index, c kube.Certificate) (bad, fix string) {
 			return bad + other, fmt.Sprintf("Set kind: ClusterIssuer in Certificate %s's issuerRef: without a kind it means an Issuer of the Certificate's own namespace.", c.Metadata.Name)
 		}
 	}
-	fix = fmt.Sprintf("Fix the issuer: point the Certificate's issuerRef at an %s that exists and is ready, or create %s %s and see that it becomes ready (kubectl describe %s %s).", kind, kind, issuer, strings.ToLower(kind), word(issuer))
+	fix = fixProvider(bad, kind, ns, issuer, "Point the Certificate's issuerRef")
 	if kind == "Issuer" {
 		fix += " An Issuer serves only its own namespace; a ClusterIssuer serves all."
 	}
@@ -154,7 +167,7 @@ func secretUnwritten(ix *index, ns, name string) *unwritten {
 			u.fix = fmt.Sprintf("Set kind: ClusterSecretStore in ExternalSecret %s's secretStoreRef: without a kind it means a SecretStore of the ExternalSecret's own namespace.", e.Metadata.Name)
 		} else if storeBad != "" {
 			u.why += "; the store it reads through is the cause: " + storeBad
-			u.fix = fmt.Sprintf("Fix the store: point secretStoreRef at a %s that exists and is ready, or create %s %s and see that it becomes ready (kubectl describe %s %s): its provider address and the credentials it reads with.", kind, kind, store, strings.ToLower(kind), word(store))
+			u.fix = fixProvider(storeBad, kind, ns, store, "Point secretStoreRef") + " A store needs its provider's address and credentials that may read."
 		}
 		if strings.Contains(state, "no status") {
 			u.fix = "Check that External Secrets Operator runs (kubectl get pods -n external-secrets) and that its log names this ExternalSecret."

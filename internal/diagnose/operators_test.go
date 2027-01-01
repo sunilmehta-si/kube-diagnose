@@ -183,7 +183,7 @@ func TestSecretMissingBecauseExternalSecretDoesNotSync(t *testing.T) {
 	s.SecretStores[0].Status.Conditions = []kube.Condition{{Type: "Ready", Status: "False", Reason: "InvalidProviderConfig", Message: "unable to log in with Kubernetes auth: permission denied"}}
 	f = only(t, Diagnose(s))
 	expect(t, f, "KD421", "Deployment shop/api", `the store it reads through is the cause: SecretStore vault is not ready (InvalidProviderConfig): "unable to log in with Kubernetes auth: permission denied"`)
-	if !strings.Contains(f.Fix, "create SecretStore vault") {
+	if !strings.Contains(f.Fix, "Fix SecretStore vault, which exists and is not ready") || strings.Contains(f.Fix, "create") {
 		t.Errorf("fix %q", f.Fix)
 	}
 	// The store is a ClusterSecretStore, and the secretStoreRef left the kind out, which means SecretStore.
@@ -257,7 +257,7 @@ func TestCertificateIsNotRenewed(t *testing.T) {
 	s.Issuers = []kube.Provider{provider("shop", "internal", kube.Condition{Type: "Ready", Status: "False", Reason: "ErrGetKeyPair", Message: `Error getting keypair for CA issuer: secrets "internal-ca" not found`})}
 	f = only(t, Diagnose(s))
 	expect(t, f, "KD422", "Certificate shop/shop-tls", "its renewal has started and does not finish (Expired)", `the issuer it names is the cause: Issuer internal is not ready (ErrGetKeyPair)`, "internal-ca")
-	if !strings.HasPrefix(f.Fix, "Fix the issuer") || !strings.Contains(f.Fix, "kubectl cert-manager renew shop-tls -n shop") {
+	if !strings.HasPrefix(f.Fix, "Fix Issuer internal, which exists and is not ready: its condition says what it lacks (kubectl describe issuer internal -n shop)") || !strings.Contains(f.Fix, "kubectl cert-manager renew shop-tls -n shop") {
 		t.Errorf("fix %q", f.Fix)
 	}
 	s.Certificates[0].Status.Conditions, s.Certificates[0].Spec.IssuerRef, s.Issuers = conds, ref, nil
