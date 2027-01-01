@@ -403,7 +403,8 @@ func TestReadmeDescribesTheSuite(t *testing.T) {
 	readme, _ := os.ReadFile("../../README.md")
 	for _, want := range []string{fmt.Sprintf("breaks a kind cluster in %d ways", broken), fmt.Sprintf("holds %d broken namespaces and %d healthy ones", broken, healthy),
 		fmt.Sprintf("%d of the %d rules are the answer to at least one of them", len(covered), len(diagnose.Rules)),
-		"lets them run for two and a half\nminutes", "the Prometheus Operator with one Prometheus\nfor those about scraping and alerts"} {
+		"lets them run for two and a half\nminutes", "the Prometheus Operator with one Prometheus\nfor those about scraping and alerts",
+		"cert-manager and External Secrets Operator for those whose Secret they write"} {
 		if !strings.Contains(string(readme), want) {
 			t.Errorf("README lacks %q", want)
 		}
