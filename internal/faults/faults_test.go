@@ -109,7 +109,7 @@ func TestPick(t *testing.T) {
 }
 
 // clusterImage is a pin in versions.env of what the suite's cluster runs, which no scenario's manifest names.
-var clusterImage = regexp.MustCompile(`^(?:KIND|KUEUE|KEDA|PROMETHEUS_OPERATOR|PROMETHEUS_CONFIG_RELOADER)_`)
+var clusterImage = regexp.MustCompile(`^(?:KIND|KUEUE|KEDA|PROMETHEUS_OPERATOR|PROMETHEUS_CONFIG_RELOADER|CERT_MANAGER)_`)
 
 // TestManifestsUseThePinnedImages holds every working image in the scenarios to the digests in faults/versions.env, and
 // every digest there to a scenario that runs it.
@@ -195,6 +195,39 @@ func TestTheSuitesPrometheusIsPinned(t *testing.T) {
 	}
 	if strings.Contains(string(manifest), "quay.io") || regexp.MustCompile(`@sha256:[0-9a-f]{8}`).Match(script) {
 		t.Error("an image is written outside faults/versions.env")
+	}
+}
+
+// TestTheSuitesSecretWritersArePinned holds the operators that write Secrets to faults/versions.env: each image by
+// digest and of the version beside it, the manifest by checksum, and hack/faults.sh reading them from there.
+func TestTheSuitesSecretWritersArePinned(t *testing.T) {
+	env, _ := os.ReadFile("../../faults/versions.env")
+	script, _ := os.ReadFile("../../hack/faults.sh")
+	for _, op := range []struct {
+		prefix, image string
+		images        int
+	}{{"CERT_MANAGER", `quay\.io/jetstack/cert-manager-[a-z]+`, 4}} {
+		pin := map[string]string{}
+		for _, line := range strings.Split(string(env), "\n") {
+			if k, v, ok := strings.Cut(line, "="); ok && strings.HasPrefix(k, op.prefix+"_") {
+				pin[k] = v
+			}
+		}
+		version, images := pin[op.prefix+"_VERSION"], 0
+		for k, v := range pin {
+			if !strings.Contains(string(script), "$"+k) {
+				t.Errorf("hack/faults.sh does not use %s", k)
+			}
+			if strings.HasSuffix(k, "_IMAGE") {
+				images++
+				if !regexp.MustCompile(`^` + op.image + `:` + regexp.QuoteMeta(version) + `@sha256:[0-9a-f]{64}$`).MatchString(v) {
+					t.Errorf("%s=%s is not version %s by digest", k, v, version)
+				}
+			}
+		}
+		if images != op.images || len(pin) != op.images+2 || len(pin[op.prefix+"_SHA256"]) != 64 {
+			t.Errorf("versions.env: %v", pin)
+		}
 	}
 }
 
@@ -424,14 +457,14 @@ func TestAWebhooksServiceIsInItsManifest(t *testing.T) {
 
 func TestNoScenarioCountsOnANamespaceTheSuiteMakes(t *testing.T) {
 	// What the cluster has before any scenario: Kubernetes's and kind's own, those of the manifests faults.sh
-	// installs (it waits on Kueue in kueue-system and on KEDA in keda), and those of the suite's own manifests.
-	made := map[string]bool{"default": true, "kube-system": true, "kube-public": true, "kube-node-lease": true, "local-path-storage": true, "kueue-system": true, "keda": true}
+	// installs (it waits on Kueue in kueue-system, on KEDA in keda and on cert-manager in its own), and those of the suite's own manifests.
+	made := map[string]bool{"default": true, "kube-system": true, "kube-public": true, "kube-node-lease": true, "local-path-storage": true, "kueue-system": true, "keda": true, "cert-manager": true}
 	script, err := os.ReadFile("../../hack/faults.sh")
 	if err != nil {
 		t.Fatal(err)
 	}
 	for ns := range made {
-		if ns == "kueue-system" || ns == "keda" {
+		if ns == "kueue-system" || ns == "keda" || ns == "cert-manager" {
 			if !strings.Contains(string(script), "-n "+ns+" ") {
 				t.Errorf("faults.sh no longer waits on anything in %s: is it still a namespace of the suite's cluster?", ns)
 			}
