@@ -859,6 +859,14 @@ func dbStarting(ix *index, p kube.Pod, cs kube.ContainerStatus, lines []string, 
 				key += "|restarts"
 			case !ds.Ready:
 				cause += fmt.Sprintf("; the database pod %s is not ready yet", dp.Metadata.Name)
+			case dc.ReadinessProbe == nil:
+				// Without a probe a container is ready the moment it runs, whatever the server in it says.
+				probe := "pg_isready"
+				if kind == "Redis" {
+					probe = "redis-cli ping"
+				}
+				cause += fmt.Sprintf("; the database pod %s has not restarted, and it has no readiness probe, so Kubernetes calls it ready whether or not the server takes connections yet", dp.Metadata.Name)
+				fix += fmt.Sprintf(" Give the database pod a readinessProbe (%s), so its state says when it can be used; its log says what it is still doing.", probe)
 			default:
 				cause += fmt.Sprintf("; the database pod %s is ready now and has not restarted, so the app started before it was", dp.Metadata.Name)
 			}
