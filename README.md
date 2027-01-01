@@ -54,7 +54,7 @@ wrong port, on kind ([`testdata/faults`](testdata/faults)). A test keeps this bl
   tool prints as evidence to the same allowlist. Secrets are read as key names only, through a kubectl template, so
   their values never reach the process.
 - **Measured against real broken clusters, and healthy ones.** The [fault suite](#the-fault-suite)
-  breaks a kind cluster in 420 ways on every push and scores kube-diagnose, k8sgpt and HolmesGPT by the same test.
+  breaks a kind cluster in 421 ways on every push and scores kube-diagnose, k8sgpt and HolmesGPT by the same test.
   Beside the broken namespaces it runs 30 healthy ones that look like trouble (a finished Job, a Deployment kept at 0
   replicas, a default-deny NetworkPolicy), where the right answer is no finding, and one false alarm there fails the
   build.
@@ -321,7 +321,7 @@ shows are lost with the logs).
 
 ## The fault suite
 
-[`faults/`](faults) holds 420 broken namespaces and 30 healthy ones. 327 of the 395 rules are the answer to at least one of them. Each broken one is a manifest that breaks it in a
+[`faults/`](faults) holds 421 broken namespaces and 30 healthy ones. 328 of the 395 rules are the answer to at least one of them. Each broken one is a manifest that breaks it in a
 known way (an image tag that does not exist, a liveness probe on the wrong port, a Service selector that matches no
 pod, a claim for a StorageClass that does not exist, a quota that is used up, an image built for another CPU
 architecture, and more) and an `expect.json` with the words that name its root cause. On every push,

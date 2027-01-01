@@ -1,0 +1,85 @@
+# Django's settings read SECRET_KEY from DJANGO_SECRET_KEY, which Secret web-keys holds and the Deployment does not load, so the key is empty and Django refuses to sign anything with it.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: kd-django-secret-key-empty
+
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: web-keys
+  namespace: kd-django-secret-key-empty
+stringData:
+  DJANGO_SECRET_KEY: kd-not-a-real-key-7f3a
+
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: app
+  namespace: kd-django-secret-key-empty
+data:
+  requirements.txt: |
+    django==5.2.20 --hash=sha256:3b06f7a4843dea6bc14e33daf2044a40dc6df8c2105765ea03a29c64b61be0e0
+    asgiref==3.13.0 --hash=sha256:f9596a2434512686473d50f96ff6207fbba49ae1a785dfac614df4aeb085674d
+    sqlparse==0.6.1 --hash=sha256:3be5a72d04c873d690d7c6dedd33d6fae2ef82759881ceec02fc2efd0cba564f
+  settings.py: |
+    import os
+
+    SECRET_KEY = os.environ.get("DJANGO_SECRET_KEY", "")
+    USE_TZ = True
+  main.py: |
+    import django
+    from django.core import signing
+
+    django.setup()
+    print("session cookie:", signing.dumps({"user": 1}), flush=True)
+
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: web
+  namespace: kd-django-secret-key-empty
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: web
+  template:
+    metadata:
+      labels:
+        app: web
+    spec:
+      initContainers:
+        # What a Dockerfile's RUN pip install would have put in the image; each wheel is pinned by its hash.
+        - name: dependencies
+          image: docker.io/library/python:3.14.9-slim@sha256:35caba83af2fe6da9a5d922f9b0156f21d1246a48278c58a08bd253303ba42e8
+          command: ["pip", "install", "--no-cache-dir", "--no-deps", "--only-binary", ":all:", "--require-hashes", "--target", "/deps", "-r", "/app/requirements.txt"]
+          volumeMounts:
+            - name: deps
+              mountPath: /deps
+            - name: app
+              mountPath: /app
+      containers:
+        - name: web
+          image: docker.io/library/python:3.14.9-slim@sha256:35caba83af2fe6da9a5d922f9b0156f21d1246a48278c58a08bd253303ba42e8
+          command: ["python3", "/app/main.py"]
+          env:
+            - name: PYTHONPATH
+              value: /deps
+            - name: DJANGO_SETTINGS_MODULE
+              value: settings
+
+          volumeMounts:
+            - name: app
+              mountPath: /app
+            - name: deps
+              mountPath: /deps
+      volumes:
+        - name: app
+          configMap:
+            name: app
+        - name: deps
+          emptyDir: {}
