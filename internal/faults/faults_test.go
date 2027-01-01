@@ -108,26 +108,28 @@ func TestPick(t *testing.T) {
 	}
 }
 
-// TestManifestsUseThePinnedImages holds every working image in the scenarios to the digests in faults/versions.env.
+// clusterImage is a pin in versions.env of what the suite's cluster runs, which no scenario's manifest names.
+var clusterImage = regexp.MustCompile(`^(?:KIND|KUEUE|KEDA|PROMETHEUS_OPERATOR|PROMETHEUS_CONFIG_RELOADER)_`)
+
+// TestManifestsUseThePinnedImages holds every working image in the scenarios to the digests in faults/versions.env, and
+// every digest there to a scenario that runs it.
 func TestManifestsUseThePinnedImages(t *testing.T) {
 	env, err := os.ReadFile("../../faults/versions.env")
 	if err != nil {
 		t.Fatal(err)
 	}
-	pins := map[string]bool{}
+	pins := map[string]bool{} // and whether a scenario uses it
 	promVersion := ""
 	for _, line := range strings.Split(string(env), "\n") {
-		// The kind node's image, Kueue's, KEDA's and the Prometheus Operator's are the cluster's, not a scenario's.
-		// Prometheus's own is both: the suite runs one, and a scenario may ask the operator for another.
-		if k, v, ok := strings.Cut(line, "="); ok && strings.HasSuffix(k, "_IMAGE") && !strings.HasPrefix(k, "KIND") && !strings.HasPrefix(k, "KUEUE") && !strings.HasPrefix(k, "KEDA") &&
-			!strings.HasPrefix(k, "PROMETHEUS_OPERATOR") && !strings.HasPrefix(k, "PROMETHEUS_CONFIG_RELOADER") {
-			pins[v] = true
+		// Prometheus's own image is the cluster's and a scenario's: the suite runs one, and a scenario may ask the operator for another.
+		if k, v, ok := strings.Cut(line, "="); ok && strings.HasSuffix(k, "_IMAGE") && !clusterImage.MatchString(k) {
+			pins[v] = false
 		}
 		if k, v, ok := strings.Cut(line, "="); ok && k == "PROMETHEUS_VERSION" {
 			promVersion = v
 		}
 	}
-	if len(pins) != 11 || promVersion == "" {
+	if len(pins) == 0 || promVersion == "" {
 		t.Fatalf("versions.env image pins: %v, Prometheus %q", pins, promVersion)
 	}
 	paths, _ := filepath.Glob("../../faults/*/manifest.yaml")
@@ -135,9 +137,11 @@ func TestManifestsUseThePinnedImages(t *testing.T) {
 	for _, p := range paths {
 		b, _ := os.ReadFile(p)
 		for _, m := range re.FindAllStringSubmatch(string(b), -1) {
-			if !pins[m[1]] {
+			if _, ok := pins[m[1]]; !ok {
 				t.Errorf("%s: image %s is not one of the pinned images", p, m[1])
+				continue
 			}
+			pins[m[1]] = true
 		}
 		// A Prometheus object tells the operator its version beside the image, and the two must agree.
 		for _, doc := range strings.Split(string(b), "\n---") {
@@ -147,6 +151,11 @@ func TestManifestsUseThePinnedImages(t *testing.T) {
 			if !strings.Contains(doc, "\n  version: "+promVersion+"\n") || !regexp.MustCompile(`\n  image: \S+/prometheus:`+regexp.QuoteMeta(promVersion)+`@sha256:`).MatchString(doc) {
 				t.Errorf("%s: its Prometheus should run the pinned image and name version %s", p, promVersion)
 			}
+		}
+	}
+	for image, used := range pins {
+		if !used {
+			t.Errorf("versions.env pins %s, and no scenario runs it", image)
 		}
 	}
 }
