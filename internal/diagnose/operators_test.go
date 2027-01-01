@@ -72,6 +72,14 @@ func TestSecretMissingBecauseCertificateIsNotIssued(t *testing.T) {
 	}
 	s.Issuers[0].Metadata.Namespace = "certs"
 	expect(t, only(t, Diagnose(s)), "KD420", "Pod shop/webhook", "Issuer ca does not exist")
+	// The name is a ClusterIssuer's, and the issuerRef left the kind out, which means Issuer.
+	s.ClusterIssuers = append(s.ClusterIssuers, provider("", "ca", kube.Condition{Type: "Ready", Status: "True"}))
+	f = only(t, Diagnose(s))
+	expect(t, f, "KD420", "Pod shop/webhook", "Issuer ca does not exist; there is a ClusterIssuer ca, and a reference that does not say kind: ClusterIssuer is not to it")
+	if !strings.Contains(f.Fix, "Set kind: ClusterIssuer in Certificate shop-tls's issuerRef") {
+		t.Errorf("fix %q", f.Fix)
+	}
+	s.ClusterIssuers = s.ClusterIssuers[:len(s.ClusterIssuers)-1]
 	// Issuers not read: nothing said of the issuer.
 	s.Gaps = []snapshot.Gap{{Resource: "issuers.cert-manager.io"}}
 	if f = only(t, Diagnose(s)); f.Rule != "KD420" || strings.Contains(f.Cause, "issuer it names") {
@@ -170,6 +178,13 @@ func TestSecretMissingBecauseExternalSecretDoesNotSync(t *testing.T) {
 	f = only(t, Diagnose(s))
 	expect(t, f, "KD421", "Deployment shop/api", `the store it reads through is the cause: SecretStore vault is not ready (InvalidProviderConfig): "unable to log in with Kubernetes auth: permission denied"`)
 	if !strings.Contains(f.Fix, "create SecretStore vault") {
+		t.Errorf("fix %q", f.Fix)
+	}
+	// The store is a ClusterSecretStore, and the secretStoreRef left the kind out, which means SecretStore.
+	s.SecretStores, s.ClusterSecretStores = nil, []kube.Provider{provider("", "vault", kube.Condition{Type: "Ready", Status: "True"})}
+	f = only(t, Diagnose(s))
+	expect(t, f, "KD421", "Deployment shop/api", "SecretStore vault does not exist; there is a ClusterSecretStore vault")
+	if !strings.Contains(f.Fix, "Set kind: ClusterSecretStore in ExternalSecret db's secretStoreRef") {
 		t.Errorf("fix %q", f.Fix)
 	}
 	// A ClusterSecretStore that does not exist, with a near one.

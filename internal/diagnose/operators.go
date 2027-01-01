@@ -45,6 +45,18 @@ func providerState(read bool, have []kube.Provider, kind, name string) string {
 	return why
 }
 
+// otherKind says that what an object names by the wrong kind exists as the other one: the kind left out of an issuerRef
+// or a secretStoreRef means the one that serves only its own namespace. It is "" when there is no such object, or the
+// list of them was not read.
+func otherKind(read bool, have []kube.Provider, kind, name string) string {
+	for _, x := range have {
+		if read && x.Metadata.Name == name {
+			return fmt.Sprintf("; there is a %s %s, and a reference that does not say kind: %s is not to it", kind, name, kind)
+		}
+	}
+	return ""
+}
+
 // unreadyState is an object's Ready condition when it is False, or, when it has no conditions at all, a note that its
 // controller has not acted on it.
 func unreadyState(conds []kube.Condition, controller string) (string, bool) {
@@ -82,7 +94,14 @@ func secretUnwritten(ix *index, ns, name string) *unwritten {
 			} else {
 				bad = providerState(ix.read("issuers.cert-manager.io") && ix.nsRead(ns), issuersIn(ix.s.Issuers, ns), kind, issuer)
 			}
-			if bad != "" {
+			other := ""
+			if kind == "Issuer" && strings.Contains(bad, "does not exist") {
+				other = otherKind(ix.read("clusterissuers.cert-manager.io"), ix.s.ClusterIssuers, "ClusterIssuer", issuer)
+			}
+			if other != "" {
+				u.why += "; the issuer it names is the cause: " + bad + other
+				u.fix = fmt.Sprintf("Set kind: ClusterIssuer in Certificate %s's issuerRef: without a kind it means an Issuer of the Certificate's own namespace.", c.Metadata.Name)
+			} else if bad != "" {
 				u.why += "; the issuer it names is the cause: " + bad
 				u.fix = fmt.Sprintf("Fix the issuer: point the Certificate's issuerRef at an %s that exists and is ready, or create %s %s and see that it becomes ready (kubectl describe %s %s).", kind, kind, issuer, strings.ToLower(kind), word(issuer))
 				if kind == "Issuer" {
@@ -115,7 +134,14 @@ func secretUnwritten(ix *index, ns, name string) *unwritten {
 		} else {
 			storeBad = providerState(ix.read("secretstores.external-secrets.io") && ix.nsRead(ns), issuersIn(ix.s.SecretStores, ns), kind, store)
 		}
-		if storeBad != "" {
+		other := ""
+		if kind == "SecretStore" && strings.Contains(storeBad, "does not exist") {
+			other = otherKind(ix.read("clustersecretstores.external-secrets.io"), ix.s.ClusterSecretStores, "ClusterSecretStore", store)
+		}
+		if other != "" {
+			u.why += "; the store it reads through is the cause: " + storeBad + other
+			u.fix = fmt.Sprintf("Set kind: ClusterSecretStore in ExternalSecret %s's secretStoreRef: without a kind it means a SecretStore of the ExternalSecret's own namespace.", e.Metadata.Name)
+		} else if storeBad != "" {
 			u.why += "; the store it reads through is the cause: " + storeBad
 			u.fix = fmt.Sprintf("Fix the store: point secretStoreRef at a %s that exists and is ready, or create %s %s and see that it becomes ready (kubectl describe %s %s): its provider address and the credentials it reads with.", kind, kind, store, strings.ToLower(kind), word(store))
 		}
