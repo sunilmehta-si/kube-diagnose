@@ -8118,3 +8118,25 @@ func TestSubPathExprUsesAVariableTheEnvDoesNotDefine(t *testing.T) {
 	c.VolumeMounts = nil
 	expect(t, only(t, Diagnose(s)), "KD139", "Deployment shop/web", "container web cannot be created: missing value for NS, POD_NAME")
 }
+
+// TestStatefulSetNameTooLongForItsPodsLabel: the StatefulSet itself is accepted, and no pod of it ever is. The event
+// is that of Kubernetes v1.37.0.
+func TestStatefulSetNameTooLongForItsPodsLabel(t *testing.T) {
+	name := "recommendations-feature-store-online-serving-cache-replica"
+	s := snap()
+	w := kube.Workload{Kind: "StatefulSet", Metadata: kube.ObjectMeta{Name: name, Namespace: "shop"}}
+	w.Spec.Replicas = new(int32)
+	*w.Spec.Replicas = 1
+	s.Workloads = []kube.Workload{w}
+	s.Events = []kube.Event{event("StatefulSet", name, "FailedCreate", `Create Pod `+name+`-0 in StatefulSet `+name+` failed error: Pod "`+name+`-0" is invalid: metadata.labels: Invalid value: "`+name+`-86c879d756": must be no more than 63 bytes`, time.Minute)}
+	f := only(t, Diagnose(s))
+	expect(t, f, "KD179", "StatefulSet shop/"+name, "its name is too long, at 58 characters", name+"-86c879d756 (69 characters), a label's value may have 63")
+	if !strings.Contains(f.Fix, "52 characters or fewer") {
+		t.Errorf("fix: %s", f.Fix)
+	}
+	// A label of the template's own that is too long is another fault, and the API server's words are all there is.
+	s.Events[0].Message = strings.Replace(s.Events[0].Message, `"`+name+`-86c879d756"`, `"team-`+strings.Repeat("x", 60)+`"`, 1)
+	if f = only(t, Diagnose(s)); f.Rule != "KD179" || strings.Contains(f.Cause, "its name is too long") {
+		t.Errorf("%s: %s", f.Rule, f.Cause)
+	}
+}

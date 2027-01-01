@@ -16,6 +16,8 @@ var (
 	reQuotaM        = regexp.MustCompile(`must specify ([^ ]+)`)
 	reQuotaMust     = regexp.MustCompile(`failed quota: ([^:]+): must specify (.+)$`)
 	reReqAboveLimit = regexp.MustCompile(`spec\.(initContainers|containers)\[(\d+)\]\.resources\.requests: Invalid value: "([^"]+)": must be less than or equal to (\S+) limit of (\S+)`)
+	// The API server, of the pod label controller-revision-hash, whose value is the StatefulSet's name and a hash.
+	reLabelTooLong  = regexp.MustCompile(`metadata\.labels: Invalid value: "([^"]+)": must be no more than 63`)
 	reCreateClaim   = regexp.MustCompile(`^[Cc]reate Claim (\S+) for Pod \S+ in StatefulSet \S+ failed`)
 	reLimitRange    = regexp.MustCompile(`(?:maximum|minimum) (?:cpu|memory|ephemeral-storage|storage) usage per (?:Container|Pod|PersistentVolumeClaim) is [^,\]]+, but (?:limit|request) is [^,\]]+|(?:cpu|memory|ephemeral-storage) max limit to request ratio per Container is [^,\]]+, but provided ratio is [^,\]]+`)
 	rePriorityClass = regexp.MustCompile(`no PriorityClass with name (\S+) was found`)
@@ -226,6 +228,13 @@ func failedCreate(ix *index, src, owner kube.Ref, e kube.Event) Finding {
 		f.Evidence = append(f.Evidence, Evidence{Object: kube.Ref{Kind: "ValidatingWebhookConfiguration", Name: "*"},
 			What: "admission webhooks", Command: "kubectl get validatingwebhookconfigurations,mutatingwebhookconfigurations"})
 		f.Fix = "Change the pod spec to satisfy the webhook's policy, or have its owner exempt this workload."
+	case owner.Kind == "StatefulSet" && reLabelTooLong.MatchString(msg) && strings.HasPrefix(reLabelTooLong.FindStringSubmatch(msg)[1], owner.Name+"-"):
+		label, name := reLabelTooLong.FindStringSubmatch(msg)[1], owner.Name
+		f.Rule, f.Title = "KD179", "Controller cannot create pods"
+		f.Cause = fmt.Sprintf("%s cannot create pods: its name is too long, at %d characters. The controller labels each pod with the name and a revision hash, %s (%d characters), a label's value may have 63, and so the API server refuses every pod", owner, len(name), label, len(label))
+		f.Evidence = append(f.Evidence, Evidence{Object: owner, What: fmt.Sprintf("the StatefulSet's name has %d characters, and its revision's %d", len(name), len(label)),
+			Command: cmdGet("statefulset", ns, name, `{.metadata.name}{" "}{.status.updateRevision}`)})
+		f.Fix = "Give the StatefulSet a name of 52 characters or fewer (a hash of up to 10 and a hyphen follow it). A name cannot be changed: create it under the new one, and mind that its claims are named after it too, so data it already holds has to be moved. A Helm chart builds the name from the release's, which fullnameOverride shortens."
 	default:
 		f.Rule, f.Title = "KD179", "Controller cannot create pods"
 		f.Cause = fmt.Sprintf("%s cannot create pods: %s", owner, clip(msg, 240))
