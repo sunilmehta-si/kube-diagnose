@@ -361,6 +361,9 @@ func TestRedactRenamesCertificatesAndExternalSecrets(t *testing.T) {
 	var es kube.ExternalSecret
 	es.Metadata = kube.ObjectMeta{Name: "acme-db", Namespace: "shop"}
 	es.Spec.SecretStoreRef.Name, es.Spec.Target.Name = "acme-vault", "acme-db-credentials"
+	if err := json.Unmarshal([]byte(`{"data": [{"remoteRef": {"key": "/acme/prod/database", "property": "acme-password"}}], "dataFrom": [{"extract": {"key": "acme-api"}}]}`), &es.Spec); err != nil {
+		t.Fatal(err)
+	}
 	s := &Snapshot{SchemaVersion: SchemaVersion, Namespaces: []string{"shop"}, Certificates: []kube.Certificate{c},
 		ClusterIssuers: []kube.Provider{issuer}, ExternalSecrets: []kube.ExternalSecret{es}}
 	red, err := redactWithKey(s, []byte("k"))

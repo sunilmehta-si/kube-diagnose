@@ -398,6 +398,9 @@ func (r *redactor) collect(s *Snapshot) {
 		r.addName("es", x.Metadata.Name)
 		r.addName("secret", x.TargetName())
 		r.addName("store", x.Spec.SecretStoreRef.Name)
+		for _, k := range x.RemoteKeys() {
+			r.addName("key", k)
+		}
 	}
 	for _, xs := range [][]kube.Provider{s.SecretStores, s.ClusterSecretStores} {
 		for _, x := range xs {

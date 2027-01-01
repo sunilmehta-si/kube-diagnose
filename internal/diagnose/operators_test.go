@@ -1,6 +1,7 @@
 package diagnose
 
 import (
+	"encoding/json"
 	"strings"
 	"testing"
 	"time"
@@ -169,9 +170,14 @@ func TestSecretMissingBecauseExternalSecretDoesNotSync(t *testing.T) {
 	f := only(t, Diagnose(s))
 	expect(t, f, "KD421", "Deployment shop/api", "container web needs Secret db-credentials, which does not exist in namespace shop: ExternalSecret db writes it from SecretStore vault",
 		`it is not ready (SecretSyncedError): "could not get secret data from provider"`)
-	if strings.Contains(f.Cause, "store it reads through") || !strings.Contains(f.Fix, "kubectl describe externalsecret db -n shop") {
+	if strings.Contains(f.Cause, "store it reads through") || !strings.Contains(f.Fix, "kubectl describe externalsecret db -n shop") || !strings.Contains(f.Fix, "is in the operator's log") {
 		t.Errorf("cause %q fix %q", f.Cause, f.Fix)
 	}
+	// Neither the condition nor the event of a 2.x release says which key: the spec does.
+	if err := json.Unmarshal([]byte(`{"data": [{"remoteRef": {"key": "/shop/database", "property": "user"}}, {"remoteRef": {"key": "/shop/database", "property": "password"}}], "dataFrom": [{"extract": {"key": "/shop/api"}}]}`), &s.ExternalSecrets[0].Spec); err != nil {
+		t.Fatal(err)
+	}
+	expect(t, only(t, Diagnose(s)), "KD421", "Deployment shop/api", "it asks the store for /shop/database, /shop/api")
 
 	// The store is not ready: its own message is the cause.
 	s.SecretStores[0].Status.Conditions = []kube.Condition{{Type: "Ready", Status: "False", Reason: "InvalidProviderConfig", Message: "unable to log in with Kubernetes auth: permission denied"}}

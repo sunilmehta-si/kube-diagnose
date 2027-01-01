@@ -126,7 +126,10 @@ func secretUnwritten(ix *index, ns, name string) *unwritten {
 			ev: []Evidence{{Object: e.Ref(), What: fmt.Sprintf("ExternalSecret %s writes Secret %s, and %s", e.Metadata.Name, name, state),
 				Command: cmdGet("externalsecret", ns, e.Metadata.Name, `{.spec.secretStoreRef}{"\n"}{range .status.conditions[*]}{.type}={.status} {.reason}: {.message}{"\n"}{end}`)}}}
 		u.why = fmt.Sprintf("ExternalSecret %s writes it from %s %s, and %s", e.Metadata.Name, e.StoreKind(), e.Spec.SecretStoreRef.Name, state)
-		u.fix = fmt.Sprintf("kubectl describe externalsecret %s -n %s shows the provider's error: a key that does not exist there (remoteRef), or a store whose credentials may not read it.", word(e.Metadata.Name), word(ns))
+		if keys := e.RemoteKeys(); len(keys) > 0 && strings.Contains(state, "from provider") {
+			u.why += "; it asks the store for " + clip(strings.Join(keys, ", "), 200)
+		}
+		u.fix = "See that the store has each key the ExternalSecret asks for (remoteRef), spelled the same, and that the store's credentials may read it. " + providersError(e)
 		kind, store := e.StoreKind(), e.Spec.SecretStoreRef.Name
 		var storeBad string
 		if kind == "ClusterSecretStore" {
@@ -204,6 +207,14 @@ func certificateConsumers(ix *index, ns, secret string) []string {
 		}
 	}
 	return out
+}
+
+// providersError says where External Secrets Operator writes what the provider answered. Its condition says only that it
+// could not get the data, and so does the event of a 2.x release: the answer may carry the secret (markAsFailed in
+// pkg/controllers/externalsecret). An older release wrote it in the event, which is not quoted here for that reason.
+func providersError(e kube.ExternalSecret) string {
+	return fmt.Sprintf("The provider's own error is in the operator's log (kubectl logs -n external-secrets deployment/external-secrets, by the names its Helm chart gives); an older release also writes it in an event: kubectl describe externalsecret %s -n %s.",
+		word(e.Metadata.Name), word(e.Metadata.Namespace))
 }
 
 // certificateNotRenewed is KD422: a Certificate whose certificate has expired, or is past the time cert-manager meant
@@ -297,6 +308,9 @@ func externalSecretStale(ix *index) []Finding {
 		}
 		cause := fmt.Sprintf("ExternalSecret %s no longer syncs Secret %s from %s %s (%s): %q; %s, so a value changed in the provider since, a rotated password for one, has not reached the cluster",
 			e.Metadata.Name, name, e.StoreKind(), e.Spec.SecretStoreRef.Name, cond.Reason, clipStart(cond.Message, 200), since)
+		if keys := e.RemoteKeys(); len(keys) > 0 && strings.Contains(cond.Message, "from provider") {
+			cause += "; it asks the store for " + clip(strings.Join(keys, ", "), 200)
+		}
 		kind, store := e.StoreKind(), e.Spec.SecretStoreRef.Name
 		var bad string
 		if kind == "ClusterSecretStore" {
@@ -310,7 +324,7 @@ func externalSecretStale(ix *index) []Finding {
 		out = append(out, Finding{Rule: "KD423", Title: "ExternalSecret no longer syncs its Secret", Severity: Warning, Object: e.Ref(), Cause: cause,
 			Evidence: []Evidence{{Object: e.Ref(), What: fmt.Sprintf("ExternalSecret %s's Ready condition and last refresh", e.Metadata.Name),
 				Command: cmdGet("externalsecret", ns, e.Metadata.Name, `{.status.refreshTime}{"\n"}{range .status.conditions[*]}{.type}={.status} {.reason}: {.message}{"\n"}{end}`)}},
-			Fix: fmt.Sprintf("kubectl describe externalsecret %s -n %s shows the provider's error; fix the store's credentials or the key the ExternalSecret reads, and the operator writes the Secret again at its next refresh, or at once after kubectl annotate externalsecret %s -n %s force-sync=$(date +%%s) --overwrite. Pods read env only when they start: restart those that take it as env.", word(e.Metadata.Name), word(ns), word(e.Metadata.Name), word(ns))})
+			Fix: fmt.Sprintf("Fix the store's credentials or the key the ExternalSecret reads, and the operator writes the Secret again at its next refresh, or at once after kubectl annotate externalsecret %s -n %s force-sync=$(date +%%s) --overwrite. Pods read env only when they start: restart those that take it as env. %s", word(e.Metadata.Name), word(ns), providersError(e))})
 	}
 	return out
 }
