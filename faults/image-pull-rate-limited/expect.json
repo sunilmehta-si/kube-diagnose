@@ -1,0 +1,14 @@
+{
+  "namespace": "kd-image-pull-rate-limited",
+  "description": "The registry answers the pull of the web Deployment's image with 429 Too Many Requests, as Docker Hub does once an address has used up its anonymous pulls, so the image, which exists, never arrives.",
+  "rule": "KD105",
+  "object": "Deployment/web",
+  "keywords": [
+    [
+      "rate-limit"
+    ],
+    [
+      "429"
+    ]
+  ]
+}

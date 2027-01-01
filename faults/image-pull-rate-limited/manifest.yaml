@@ -1,0 +1,89 @@
+# The registry answers the pull of the web Deployment's image with 429 Too Many Requests, as Docker Hub does once an address has used up its anonymous pulls, so the image, which exists, never arrives.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: kd-image-pull-rate-limited
+
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: registry
+  namespace: kd-image-pull-rate-limited
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: registry
+  template:
+    metadata:
+      labels:
+        app: registry
+    spec:
+      containers:
+        # A registry that is up and answers every manifest it is asked for with 429, in the registry API's own form.
+        - name: registry
+          image: docker.io/library/python:3.14.9-slim@sha256:35caba83af2fe6da9a5d922f9b0156f21d1246a48278c58a08bd253303ba42e8
+          command:
+            - python3
+            - -u
+            - -c
+            - |-
+              import http.server, json
+              BODY = json.dumps({"errors": [{"code": "TOOMANYREQUESTS", "message": "You have reached your unauthenticated pull rate limit."}]}).encode()
+              class Registry(http.server.BaseHTTPRequestHandler):
+                  protocol_version = "HTTP/1.1"
+                  def answer(self, status, body):
+                      self.send_response(status)
+                      self.send_header("Content-Type", "application/json")
+                      self.send_header("Content-Length", str(len(body)))
+                      self.end_headers()
+                      if self.command != "HEAD":
+                          self.wfile.write(body)
+                  def do_GET(self):
+                      self.answer(*((200, b"{}") if self.path == "/v2/" else (429, BODY)))
+                  do_HEAD = do_GET
+              http.server.ThreadingHTTPServer(("", 5000), Registry).serve_forever()
+          ports:
+            - containerPort: 5000
+          readinessProbe:
+            httpGet:
+              path: /v2/
+              port: 5000
+            periodSeconds: 3
+
+---
+# A node reaches a registry inside its cluster at a node port; for localhost the runtime speaks plain HTTP.
+apiVersion: v1
+kind: Service
+metadata:
+  name: registry
+  namespace: kd-image-pull-rate-limited
+spec:
+  type: NodePort
+  selector:
+    app: registry
+  ports:
+    - port: 5000
+      targetPort: 5000
+      nodePort: 30429
+
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: web
+  namespace: kd-image-pull-rate-limited
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: web
+  template:
+    metadata:
+      labels:
+        app: web
+    spec:
+      containers:
+        - name: web
+          image: localhost:30429/kube-diagnose-missing/web:1.4.0
