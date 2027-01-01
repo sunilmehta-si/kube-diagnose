@@ -1,0 +1,95 @@
+# The api's image carries psql and libpq 9.6, which cannot do SCRAM, and the namespace's PostgreSQL 18 stores passwords as SCRAM-SHA-256, so every login fails though the password is right.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: kd-database-client-too-old
+
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: db-admin
+  namespace: kd-database-client-too-old
+stringData:
+  password: kd-admin-1
+
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: db
+  namespace: kd-database-client-too-old
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: db
+  template:
+    metadata:
+      labels:
+        app: db
+    spec:
+      containers:
+        - name: postgres
+          image: docker.io/library/postgres:18.6-alpine@sha256:9ba53c7d41ea093baf5c1ba635ba5434c4f979880527d49bb7d9237d3193085b
+          env:
+            - name: POSTGRES_USER
+              value: shop
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: db-admin
+                  key: password
+          ports:
+            - containerPort: 5432
+          readinessProbe:
+            exec:
+              command: ["pg_isready", "-U", "shop"]
+            periodSeconds: 5
+
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: db
+  namespace: kd-database-client-too-old
+spec:
+  selector:
+    app: db
+  ports:
+    - port: 5432
+      targetPort: 5432
+
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: api
+  namespace: kd-database-client-too-old
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: api
+  template:
+    metadata:
+      labels:
+        app: api
+    spec:
+      containers:
+        - name: api
+          image: docker.io/library/postgres:9.6.24-alpine@sha256:8342bcb43446694428ec6594e72e4299692854f0fc3aca090b0ab46f4c7f32a1
+          # psql as the app: it waits for the server, then calls it once and exits with psql's error.
+          command: ["sh", "-c", "until pg_isready -q; do sleep 1; done; exec psql -c 'select 1'"]
+          env:
+            - name: PGHOST
+              value: db
+            - name: PGUSER
+              value: shop
+            - name: PGDATABASE
+              value: shop
+            - name: PGPASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: db-admin
+                  key: password
