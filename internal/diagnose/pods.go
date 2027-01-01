@@ -647,11 +647,19 @@ func imagePull(ix *index, p kube.Pod, cs kube.ContainerStatus) *problem {
 		return newProblem(p, cs.Name, "KD101", "Image does not exist", Critical,
 			fmt.Sprintf("image %s does not exist in its registry (the tag or digest is not there)", image), "notfound|"+image,
 			"Correct the image tag or digest, or push that tag to the registry.", ev...)
+	case reRegistryFails.MatchString(msg):
+		host, status := registry(image), reRegistryFails.FindStringSubmatch(msg)[1]
+		return newProblem(p, cs.Name, "KD100", "Image cannot be pulled", Critical,
+			fmt.Sprintf("registry %s answers the pull of image %s with %s: the node reaches it, and the registry, or a proxy in front of it, fails on its own side, so whether the image exists is not known", host, image, status), "registry5xx|"+host,
+			fmt.Sprintf("Look at registry %s itself: its status page or its own logs, its storage, and what is behind the proxy that answers for it. The kubelet tries again by itself, up to five minutes apart, so the pods start once it serves; until then a mirror of the image, or a node that has it, works.", host), ev...)
 	}
 	return newProblem(p, cs.Name, "KD100", "Image cannot be pulled", Critical,
 		fmt.Sprintf("image %s cannot be pulled", image), "pull|"+image,
 		"Read the pull error in the evidence; the node's container runtime reported it.", ev...)
 }
+
+// reRegistryFails is a registry that answers a pull with a failure of its own (HTTP 5xx), as containerd and CRI-O say it.
+var reRegistryFails = regexp.MustCompile(`(?i:unexpected (?:http )?status)[^\n]*?: (5\d\d(?: [A-Z][A-Za-z]+)*)`)
 
 // pullSaid is a pull error without the image's own name in it, so that a tag or repository that reads like a
 // registry's answer (web:1.403.0, a build numbered 401) is not taken for one. The tag goes from the manifest's URL too.

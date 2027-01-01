@@ -949,6 +949,26 @@ func TestRegistryRateLimit(t *testing.T) {
 	}
 }
 
+// TestRegistryFailsOnItsOwnSide: a 5xx says nothing of the image, and trying another tag or adding credentials is no fix.
+func TestRegistryFailsOnItsOwnSide(t *testing.T) {
+	s := snap()
+	p := pod("web", "")
+	p.Spec.Containers[0].Image = "registry.corp.example:5000/shop/web:1.4.0"
+	waiting(&p, "ErrImagePull", "")
+	s.Pods = []kube.Pod{p}
+	for _, tc := range []struct{ said, status string }{
+		{`failed to pull and unpack image "registry.corp.example:5000/shop/web:1.4.0": failed to resolve reference "registry.corp.example:5000/shop/web:1.4.0": unexpected status from HEAD request to https://registry.corp.example:5000/v2/shop/web/manifests/1.4.0: 503 Service Unavailable`, "503 Service Unavailable"},
+		{`reading manifest 1.4.0 in registry.corp.example:5000/shop/web: received unexpected HTTP status: 502 Bad Gateway`, "502 Bad Gateway"},
+	} {
+		s.Events = []kube.Event{event("Pod", "web", "Failed", `Failed to pull image "registry.corp.example:5000/shop/web:1.4.0": `+tc.said, 0)}
+		f := only(t, Diagnose(s))
+		expect(t, f, "KD100", "Pod shop/web", "registry registry.corp.example:5000 answers the pull of image registry.corp.example:5000/shop/web:1.4.0 with "+tc.status+": the node reaches it")
+		if !strings.Contains(f.Fix, "Look at registry registry.corp.example:5000 itself") {
+			t.Errorf("fix: %s", f.Fix)
+		}
+	}
+}
+
 func TestImagePullSecretMissing(t *testing.T) {
 	s := snap()
 	p := pod("web", "")
