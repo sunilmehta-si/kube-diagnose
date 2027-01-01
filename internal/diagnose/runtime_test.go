@@ -165,6 +165,35 @@ func TestGunicornKillsItsWorkersBeforeTheyAnswer(t *testing.T) {
 	expect(t, only(t, Diagnose(s)), "KD449", "Deployment shop/api", "1 worker(s) killed", "blocked on its first one, or, with a gunicorn older than 22, still loads the app")
 }
 
+// TestGunicornStillLoadsTheApp is the log of a kind node's gunicorn 27.0.1 with --timeout 10 whose app sleeps as it is
+// imported: two and a half minutes on, no worker has been killed, and every readiness probe connected and timed out.
+func TestGunicornStillLoadsTheApp(t *testing.T) {
+	s := snap()
+	deployment(s, "web", 1, 0)
+	p := pod("web-rs-a", "web")
+	notReady(&p)
+	p.Spec.Containers[0].ReadinessProbe = &kube.Probe{HTTPGet: &kube.HTTPGetAction{Path: "/", Port: port(8000)}}
+	s.Pods = []kube.Pod{p}
+	s.Events = []kube.Event{event("Pod", p.Metadata.Name, "Unhealthy", "Readiness probe failed: Get \"http://10.244.0.30:8000/\": context deadline exceeded (Client.Timeout exceeded while awaiting headers)", time.Minute)}
+	s.Logs = []snapshot.Log{{Pod: p.Ref(), Container: "web", Lines: []string{
+		"[2027-01-01 06:43:28 +0000] [1] [INFO] Starting gunicorn 27.0.1",
+		"[2027-01-01 06:43:28 +0000] [1] [INFO] Listening at: http://0.0.0.0:8000 (1)",
+		"[2027-01-01 06:43:28 +0000] [1] [INFO] Using worker: sync",
+		"[2027-01-01 06:43:28 +0000] [14] [INFO] Booting worker with pid: 14",
+		"[2027-01-01 06:43:29 +0000] [1] [INFO] Control socket listening at /root/.gunicorn/gunicorn.ctl",
+	}}}
+	f := only(t, Diagnose(s))
+	expect(t, f, "KD120", "Deployment shop/web", "readiness probe times out", "its log ends where gunicorn boots its workers", "may still be loading")
+	if !strings.HasPrefix(f.Fix, "See whether the app has finished loading") || !strings.Contains(f.Fix, "startupProbe") {
+		t.Errorf("fix %q", f.Fix)
+	}
+	// The app has logged since, so it has loaded, or says itself what it is at.
+	s.Logs[0].Lines = append(s.Logs[0].Lines, "INFO:shop:connected to the database")
+	if f = only(t, Diagnose(s)); f.Rule != "KD120" || strings.Contains(f.Cause, "gunicorn") {
+		t.Errorf("%s: %s", f.Rule, f.Cause)
+	}
+}
+
 func TestAppImportsAModuleItsPythonReleaseRemoved(t *testing.T) {
 	s := limitApp("Traceback (most recent call last):",
 		`  File "/app/main.py", line 3, in <module>`,

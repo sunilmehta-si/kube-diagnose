@@ -238,6 +238,32 @@ var reGunicornTimeout = regexp.MustCompile(`(?:--timeout|-t)[= ](\d+)`)
 // reGunicornStarts is the version gunicorn logs as it starts.
 var reGunicornStarts = regexp.MustCompile(`Starting gunicorn (\d+)\.`)
 
+// gunicornLoading adds to a readiness probe that times out what gunicorn's log says of it: the master takes connections
+// before a worker has loaded the app, so the probe connects and waits, and from 22.0 on gunicorn never kills a worker
+// for loading too long (see gunicornTimeout). The log shows the worker booting and nothing after it. Both are "" when
+// the log says anything else.
+func gunicornLoading(ix *index, p kube.Pod, container string) (note, tip string) {
+	major, booting := 0, false
+	for _, l := range ix.logs[logKey{p.Metadata.Namespace, p.Metadata.Name, container}].Lines {
+		m := reGunicornStarts.FindStringSubmatch(l)
+		switch {
+		case m != nil:
+			major, _ = strconv.Atoi(m[1])
+			booting = false
+		case strings.Contains(l, "[INFO] Booting worker with pid"):
+			booting = true
+		case strings.Contains(l, "[INFO] Listening at") || strings.Contains(l, "[INFO] Using worker") || strings.Contains(l, "[INFO] Control socket"):
+		default:
+			return "", "" // the app, or gunicorn, has said something since
+		}
+	}
+	if major < 22 || !booting {
+		return "", ""
+	}
+	return "; its log ends where gunicorn boots its workers, and gunicorn takes connections before a worker has loaded the app, so the app may still be loading (a model, a large import, a connection that hangs) with each probe waiting for it",
+		"See whether the app has finished loading: run its import by hand in the container (python -c 'import <module>') or read where the worker stands with py-spy dump. If it only takes long, give it a startupProbe whose failureThreshold times periodSeconds covers it; a longer timeoutSeconds does not help there. If it is loaded:"
+}
+
 // gunicornTimeout is KD449: gunicorn kills its workers at its timeout, so the app never answers, or stops answering,
 // and its probes fail or the container exits.
 func gunicornTimeout(ix *index, p kube.Pod, cs kube.ContainerStatus, ev []Evidence) *problem {

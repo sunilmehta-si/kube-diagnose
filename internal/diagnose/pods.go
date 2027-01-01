@@ -2581,6 +2581,10 @@ func probeProblem(ix *index, p kube.Pod, cs kube.ContainerStatus) *problem {
 			}
 			cause = fmt.Sprintf("container %s runs but its readiness probe times out: the app does not answer within the probe's %ds timeoutSeconds, so it gets no traffic", cs.Name, limit)
 			fix = fmt.Sprintf("Raise the readiness probe's timeoutSeconds above how long the check takes (it is %ds), or make the health check cheaper: one that waits on a database or another service is slow whenever they are.", limit)
+			if note, tip := gunicornLoading(ix, p, cs.Name); note != "" {
+				cause += note
+				fix = tip + " " + strings.ToLower(fix[:1]) + fix[1:]
+			}
 			if note, tip := cpuThrottled(c); note != "" {
 				cause += note
 				fix = tip + " " + fix
