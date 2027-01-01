@@ -1292,3 +1292,22 @@ func TestRedactReplacesWhatOnlyATemplateNames(t *testing.T) {
 		t.Errorf("template says %s, event %q", sa, red.Events[0].Message)
 	}
 }
+
+// TestRedactLeavesTimesAlone: Kueue's max-exec-time-seconds label was 30 in the fault suite, 30 became a name to
+// replace, and a time of 07:09:30.02 became one that could not be read: --redact failed.
+func TestRedactLeavesTimesAlone(t *testing.T) {
+	at := time.Date(2027, 1, 1, 7, 9, 30, 23202000, time.UTC)
+	s := &Snapshot{SchemaVersion: SchemaVersion, Namespaces: []string{"shop"}, CollectedAt: at,
+		Jobs:   []kube.Job{{Metadata: kube.ObjectMeta{Name: "import", Labels: map[string]string{"kueue.x-k8s.io/max-exec-time-seconds": "30"}}}},
+		Events: []kube.Event{{Message: "exceeded at 2027-01-01T07:09:30.5+05:30 after 30 seconds"}}}
+	red, err := redactWithKey(s, []byte("k"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !red.CollectedAt.Equal(at) {
+		t.Errorf("taken at %s", red.CollectedAt)
+	}
+	if m := red.Events[0].Message; !strings.Contains(m, "2027-01-01T07:09:30.5+05:30") || strings.Contains(m, "after 30 ") {
+		t.Errorf("message %q", m)
+	}
+}

@@ -39,6 +39,8 @@
   - annotations people write under `kubernetes.io`: an ingress controller's, a cloud load balancer's and
     external-dns's settings, and `kubernetes.io/description`. They hold ARNs with account numbers and host names.
   - what only a workload's template names, when no pod could be made from it: its ServiceAccount, Secrets, images;
+- `--redact` leaves times alone. With a label whose value is a number such as 30, it replaced the seconds of a time that
+  ended in 30 and failed, as the snapshot could no longer be read. A recording of the fault suite found it.
 - `--redact` keeps the keys of Kubernetes' own Secret types (`tls.crt`, `tls.key`, `ca.crt`, `.dockerconfigjson`). A pod
   with a volume called `tls` turned `tls.crt` into another key, and the redacted snapshot said the Ingress's Secret has
   no certificate (KD169). A healthy control of the fault suite found it.

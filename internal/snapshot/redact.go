@@ -918,6 +918,10 @@ func (r *redactor) build() {
 	r.svcRe = regexp.MustCompile(`(\.)(` + strings.Join(names, "|") + `)(\.svc(?:$|[^A-Za-z0-9-]))`)
 }
 
+// reTimestamp is a time as Kubernetes writes one. A label whose value is 30 would take its seconds for the label's, and
+// the snapshot could not be read again.
+var reTimestamp = regexp.MustCompile(`\b\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})`)
+
 var reIPv4 = regexp.MustCompile(`\b(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})\b`)
 
 // reIPv6 is a run of hex digits and at least two colons, which may be an IPv6 address (fd00:10:244::5); ipv6 parses
@@ -1242,10 +1246,12 @@ func (r *redactor) text(s string) string {
 	// key or a finalizer such as kueue.x-k8s.io/admission): a workload labelled app.kubernetes.io/name: kueue makes
 	// "kueue" a name to replace, and the gate would no longer be the gate.
 	var own []string
-	s = reProjectName.ReplaceAllStringFunc(s, func(m string) string {
+	put := func(m string) string {
 		own = append(own, m)
 		return ownToken(len(own) - 1)
-	})
+	}
+	s = reTimestamp.ReplaceAllStringFunc(s, put)
+	s = reProjectName.ReplaceAllStringFunc(s, put)
 	// And the keys Kubernetes gives a Secret of its own types: a volume called tls would make tls.crt another key, and
 	// the Secret one without a certificate.
 	// Twice, as a match takes the character after it, which may be the one before the next.
