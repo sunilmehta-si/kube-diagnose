@@ -1,0 +1,14 @@
+{
+  "namespace": "kd-statefulset-name-too-long",
+  "description": "StatefulSet recommendations-feature-store-online-serving-cache-replica has a name of 58 characters; the controller adds a revision hash to it for a label on each pod, and a label may have 63, so the API server refuses every pod it creates.",
+  "rule": "KD179",
+  "object": "StatefulSet/recommendations-feature-store-online-serving-cache-replica",
+  "keywords": [
+    [
+      "63"
+    ],
+    [
+      "name"
+    ]
+  ]
+}
