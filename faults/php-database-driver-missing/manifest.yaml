@@ -1,0 +1,45 @@
+# The worker opens its PostgreSQL database through PDO, and the image is the stock PHP image, which has PDO's SQLite driver and not pdo_pgsql, so PHP finds no driver and the app exits.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: kd-php-database-driver-missing
+
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: app
+  namespace: kd-php-database-driver-missing
+data:
+  worker.php: |
+    <?php
+    $db = new PDO('pgsql:host=db;dbname=shop', 'shop', getenv('DB_PASSWORD') ?: '');
+    foreach ($db->query('select id from orders') as $row) { echo $row['id'], "\n"; }
+
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: worker
+  namespace: kd-php-database-driver-missing
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: worker
+  template:
+    metadata:
+      labels:
+        app: worker
+    spec:
+      containers:
+        - name: worker
+          image: docker.io/library/php:8.3.38-cli-alpine@sha256:b81219eb5ea552160b50778b391694647dd49b75436365358052e1cbb01359a6
+          command: ["php", "/app/worker.php"]
+          volumeMounts:
+            - name: app
+              mountPath: /app
+      volumes:
+        - name: app
+          configMap:
+            name: app
