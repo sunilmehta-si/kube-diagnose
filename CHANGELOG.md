@@ -16,9 +16,20 @@
   Python that meet code built for another release, gunicorn and Django, RabbitMQ with a pika worker, golang-migrate, a
   registry that answers 429 and 503, a sysctl the kernel refuses. Its cluster also runs cert-manager v1.21.3 and
   External Secrets Operator v2.15.0, for the rules about Secrets they write (KD420 to KD423).
+- Three rules, 398 in all:
+  - KD427, an object store that refuses the app's access key: one it does not know, or a secret key that is not its own;
+  - KD428, a request longer than the context of the model the app calls, with the limit, what was asked for, and the
+    model server's `--max-model-len`;
+  - KD429, a model API called at a path it does not have, most often for a base URL without `/v1`.
+- The fault suite breaks its cluster in 16 further ways around a model server and an object store, with a simulator of
+  vLLM's API, an S3 gateway and the openai, boto3, huggingface_hub, safetensors and transformers packages, and has four
+  more healthy controls, for 37.
 - `plugins/diagnose.yaml`, a Krew manifest, so `kubectl krew install --manifest-url` installs the released binaries.
 
 ### Changed
+- A namespace is read with about half the kubectl processes: resource types are asked for in groups (`kubectl get a,b,c`).
+  A group that fails, as where one of its types may not be read, is read one type at a time as before.
+- The fault suite reads two namespaces at once (`faultsuite run --parallel`).
 - The fault suite's results list each fault kube-diagnose did not name, with what it reported instead, and its workflow
   fails when a full run misses more than four. Only a false alarm failed it before, so a rule that had stopped working
   would have passed.
@@ -72,6 +83,18 @@
   - KD421 and KD423 name the keys an ExternalSecret asks its store for, and send the reader to the operator's log for the
     provider's error. They said `kubectl describe` shows it, and a current release keeps it out on purpose;
   - KD422 names an issuer that is not ready as the cause, and does not call a renewal that is under way a failed one.
+- The log of a container that fails and starts again while the cluster is read is no longer empty: the run that failed is
+  the previous one by then, and its log is read. The crash was reported without its reason.
+- CronJobs, where a slow node confused three findings: failed runs that are deleted (KD297) are named before runs that
+  pile up; one run that hangs while later ones end is said to be that, not a job that outlasts its schedule (KD286);
+  and a pod slow to stop (KD194) no longer hides that every run is replaced (KD280).
+- KD432 no longer takes a Kafka client that got no metadata for a missing topic, and KD431 reads a broker whose default
+  listener advertises localhost.
+- KD463 reads the words safetensors has used since 0.6 (`incomplete metadata, file not fully covered`); it knew only the
+  older names. A Git LFS pointer in place of the weights was called a cut-off download.
+- KD355 reads `exec ...: argument list too long` from the container's log, where newer releases of runc leave it.
+- KD345 says when the mirror in `HF_ENDPOINT` is a Service that does not exist, KD437 names a model server that is not
+  vLLM, and KD502 a RabbitMQ queue that nobody declared.
 - Rules that gave the message and not the cause: KD100 names a registry's own failure (502, 503), KD134 the sysctl and the
   value the kernel refuses, KD139 the variable a `subPathExpr` uses and the env lacks, KD179 a StatefulSet name too long
   for its pods' label, KD420 and KD421 an issuer or store that exists as the cluster's when the reference leaves out its
