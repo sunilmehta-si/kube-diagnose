@@ -375,6 +375,16 @@ func modelHubUnreachable(ix *index, p kube.Pod, cs kube.ContainerStatus, lines [
 	case envValue(c, "HF_ENDPOINT") != "":
 		cause += fmt.Sprintf("; the container is told to use the mirror HF_ENDPOINT=%s, which is what does not answer", envValue(c, "HF_ENDPOINT"))
 		fix = "Check the mirror's address in HF_ENDPOINT and that the pod can reach it; or mount a volume that already holds the model."
+		ns, svc, isSvc := serviceName(p.Metadata.Namespace, hostOf(envValue(c, "HF_ENDPOINT")))
+		if exists, known := ix.serviceExists(ns, svc); isSvc && known && !exists {
+			cause = fmt.Sprintf("container %s exits because it cannot download %s: it is told to use the mirror HF_ENDPOINT=%s, and there is no Service %s in namespace %s; %s", cs.Name, what, envValue(c, "HF_ENDPOINT"), svc, ns, cacheNote)
+			fix = fmt.Sprintf("Bring the mirror up as Service %s in namespace %s, or correct HF_ENDPOINT; without the variable the server downloads from huggingface.co. Or mount a volume that already holds the model.", svc, ns)
+			if meant := nearestName(svc, ix.serviceNames(ns)); meant != "" {
+				cause += fmt.Sprintf("; the namespace has Service %s, which differs by a letter or its spelling", meant)
+				fix = fmt.Sprintf("Set HF_ENDPOINT to Service %s's address.", meant)
+			}
+			ev = append(ev, Evidence{Object: kube.Ref{Kind: "Service", Namespace: ns, Name: svc}, What: fmt.Sprintf("there is no Service %s in namespace %s", svc, ns), Command: cmdGet("service", ns, svc, "")})
+		}
 	case proxy != "":
 		cause += fmt.Sprintf("; its traffic goes through the proxy %s", proxy)
 		fix = "Check that the proxy answers and lets huggingface.co and its CDN through; or serve the model from a volume or an in-cluster mirror (HF_ENDPOINT)."
