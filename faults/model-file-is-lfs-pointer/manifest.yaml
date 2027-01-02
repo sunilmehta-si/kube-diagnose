@@ -1,0 +1,75 @@
+# The model's repository was cloned without Git LFS, so its safetensors file is the pointer git keeps, three lines of text, and the model server cannot load it and exits at start.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: kd-model-file-is-lfs-pointer
+
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: app
+  namespace: kd-model-file-is-lfs-pointer
+data:
+  requirements.txt: |
+    safetensors==0.8.0 --hash=sha256:fd6f3f93c9a0a7cc2788ee63fb763353d4bd2e89b0751bc78fcf7dda00bea774 --hash=sha256:7a46e5ff292c356d6991e60942ba7f79817682d3a2cef0702136448cb9c4d235
+    numpy==2.5.5 --hash=sha256:c48960d420e90cf305cb1fde0d4e6082cc90512cda87a9acf0b6e04e91cf4abe --hash=sha256:cc6eb7502facce90349b4097a26821af224aaa0ab36e78304711cdb544352882
+  main.py: |
+    import time
+    import numpy as np
+    from safetensors import safe_open
+    from safetensors.numpy import save_file
+
+    # What git clone leaves in place of the weights when git lfs is not installed.
+    with open("/tmp/model.safetensors", "w") as pointer:
+        pointer.write("version https://git-lfs.github.com/spec/v1\n"
+                      "oid sha256:4f5c2b0e7f1d9c3a8b6e5d4c3b2a19087f6e5d4c3b2a19087f6e5d4c3b2a1908\n"
+                      "size 4967215360\n")
+    with safe_open("/tmp/model.safetensors", framework="np") as weights:
+        print("serving", len(weights.keys()), "tensors", flush=True)
+    time.sleep(3600)
+
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: server
+  namespace: kd-model-file-is-lfs-pointer
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: server
+  template:
+    metadata:
+      labels:
+        app: server
+    spec:
+      initContainers:
+        # What a Dockerfile's RUN pip install would have put in the image; each wheel is pinned by its hash.
+        - name: dependencies
+          image: docker.io/library/python:3.14.9-slim@sha256:35caba83af2fe6da9a5d922f9b0156f21d1246a48278c58a08bd253303ba42e8
+          command: ["pip", "install", "--no-cache-dir", "--no-deps", "--only-binary", ":all:", "--require-hashes", "--target", "/deps", "-r", "/app/requirements.txt"]
+          volumeMounts:
+            - name: deps
+              mountPath: /deps
+            - name: app
+              mountPath: /app
+      containers:
+        - name: server
+          image: docker.io/library/python:3.14.9-slim@sha256:35caba83af2fe6da9a5d922f9b0156f21d1246a48278c58a08bd253303ba42e8
+          command: ["python3", "-u", "/app/main.py"]
+          env:
+            - name: PYTHONPATH
+              value: /deps
+          volumeMounts:
+            - name: app
+              mountPath: /app
+            - name: deps
+              mountPath: /deps
+      volumes:
+        - name: app
+          configMap:
+            name: app
+        - name: deps
+          emptyDir: {}
