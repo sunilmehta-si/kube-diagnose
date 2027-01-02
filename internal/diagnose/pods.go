@@ -1467,6 +1467,13 @@ func crash(ix *index, p kube.Pod, cs kube.ContainerStatus) *problem {
 			return pr
 		}
 	}
+	// runc now makes the last step itself, and its error is the container's only line: no start error, exit code 255.
+	if line, m := lastMatch(log.Lines, reExecTooLarge); m != nil {
+		c, _ := containerSpec(p, cs.Name)
+		if pr := envTooLarge(ix, p, cs, c, line, []Evidence{terminatedEvidence(p, cs, t), logEvidence(p, cs.Name, log)}); pr != nil {
+			return pr
+		}
+	}
 	for _, l := range log.Lines {
 		// musl says it of a library too, which is another fault than the image's own binary (KD408).
 		if reExecFormat.MatchString(l) && !strings.Contains(l, "Error loading shared library ") {

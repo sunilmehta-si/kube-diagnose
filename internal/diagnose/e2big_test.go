@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/sunilmehta-si/kube-diagnose/internal/kube"
+	"github.com/sunilmehta-si/kube-diagnose/internal/snapshot"
 )
 
 func TestEnvironmentTooLargeToStart(t *testing.T) {
@@ -25,6 +26,18 @@ func TestEnvironmentTooLargeToStart(t *testing.T) {
 	f := only(t, Diagnose(s))
 	expect(t, f, "KD355", "Deployment shop/web", "exec refused its environment and arguments as too large",
 		"the values it takes from every key of ConfigMap feature-flags")
+
+	// Newer releases of runc leave the message in the log, and the container exits with 255.
+	last := p.Status.ContainerStatuses[0].LastTerminationState.Terminated
+	last.ExitCode, last.Reason, last.Message = 255, "Error", ""
+	s.Pods = []kube.Pod{*p}
+	s.Logs = []snapshot.Log{{Pod: p.Ref(), Container: "web", Previous: true, Lines: []string{"exec /app/server: argument list too long"}}}
+	expect(t, only(t, Diagnose(s)), "KD355", "Deployment shop/web", "every key of ConfigMap feature-flags")
+	s.Logs[0].Lines = []string{"sh: rm: Argument list too long"} // a command of the script's
+	if f := only(t, Diagnose(s)); f.Rule == "KD355" {
+		t.Errorf("a shell's command: %s", f.Cause)
+	}
+	s.Logs = nil
 
 	// A long literal value is named; so are hundreds of Services with service links on.
 	p = build()
