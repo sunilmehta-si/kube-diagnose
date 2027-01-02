@@ -707,6 +707,28 @@ func TestQuotaThatHeldUpAJobWhichHasSinceRun(t *testing.T) {
 	}
 }
 
+func TestWebhookThatRefusedAJobOnlyAtFirst(t *testing.T) {
+	// Two scenarios of the recorded run: the Job's controller was faster than the webhook's cache.
+	s := snap()
+	var j kube.Job
+	j.Metadata = kube.ObjectMeta{Name: "train", Namespace: "shop", CreationTimestamp: t0.Add(-10 * time.Minute)}
+	j.Status.Failed = 1
+	j.Status.Conditions = []kube.Condition{{Type: "Failed", Status: "True", Reason: "BackoffLimitExceeded"}}
+	s.Jobs = []kube.Job{j}
+	refused := event("Job", "train", "FailedCreate", `Error creating: admission webhook "mpod.kb.io" denied the request: Job.batch "train" not found`, 10*time.Minute)
+	s.Events = []kube.Event{refused}
+	byRule(t, Diagnose(s), "KD173") // it never got a pod
+	s.Events = append(s.Events, event("Job", "train", "SuccessfulCreate", "Created pod: train-kkvld", 10*time.Minute-time.Second))
+	for _, f := range Diagnose(s).Findings {
+		if f.Rule == "KD173" {
+			t.Errorf("a refusal the Job has got past: %s", f.Cause)
+		}
+	}
+	// Refused again since: that is what it waits for.
+	s.Events = append(s.Events, event("Job", "train", "FailedCreate", refused.Message, time.Minute))
+	byRule(t, Diagnose(s), "KD173")
+}
+
 func TestQuotaStopsAStatefulSetsClaim(t *testing.T) {
 	s := snap()
 	var replicas int32 = 1
