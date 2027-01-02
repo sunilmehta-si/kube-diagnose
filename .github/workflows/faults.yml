@@ -3,7 +3,7 @@ name: faults
 # Breaks a kind cluster in every way faults/ describes, runs kube-diagnose and k8sgpt on each broken namespace, and
 # scores whether each named the root cause. It runs them on the healthy namespaces of faults/healthy* too, where every
 # finding is a false alarm. It fails if kube-diagnose has one, or misses more than four faults (any, when only some
-# scenarios run). HolmesGPT needs a model and a key, so it runs only when started by hand with a model, and only if the repository has that provider's key as a secret.
+# scenarios run). Two machines run half of the scenarios each, and the job faults scores both halves as one run. HolmesGPT needs a model and a key, so it runs only when started by hand with a model, and only if the repository has that provider's key as a secret.
 on:
   push:
     branches: [main]
@@ -33,11 +33,17 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  faults:
+  # Each part is a kind cluster on a machine of its own with about half of the scenarios: all 489 at once left one
+  # machine no time to spare, and programs that fail in a second ran for minutes without failing (run 53291816820).
+  # faultsuite deals them out from the manifests alone, and keeps together those that share a cluster-wide object.
+  part:
+    name: part ${{ matrix.part }} of 2
     runs-on: ubuntu-24.04
-    # A full run of 489 scenarios takes 33 minutes (run 53278952028), with two namespaces read at a time. On a slow
-    # runner every read of the cluster takes twice as long (run 48242383268). The limit leaves that case room as scenarios are added.
-    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2]
+    timeout-minutes: 75
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -46,18 +52,60 @@ jobs:
         with:
           go-version-file: go.mod
           check-latest: false
-      - name: Break a kind cluster and score each tool
+      - name: Break a kind cluster and run each tool
         env:
+          FAULTS_PART: ${{ matrix.part }}/2
           HOLMES_MODEL: ${{ inputs.holmes_model }}
           FAULTS_ONLY: ${{ inputs.only }}
           ANTHROPIC_API_KEY: ${{ inputs.holmes_model != '' && secrets.ANTHROPIC_API_KEY || '' }}
           OPENAI_API_KEY: ${{ inputs.holmes_model != '' && secrets.OPENAI_API_KEY || '' }}
         run: hack/faults.sh
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: faults-part-${{ matrix.part }}
+          path: |
+            .faults/part.json
+            .faults/results
+            .faults/snapshots
+          if-no-files-found: ignore
+          overwrite: true
+          retention-days: 7
+
+  # The check to read: it fails when a part failed or is missing, and otherwise scores the two as one run.
+  faults:
+    needs: part
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Both parts ran
+        env:
+          PARTS: ${{ needs.part.result }}
+        run: |
+          [ "$PARTS" = success ] || { echo "::error::a part of the fault suite did not finish ($PARTS), so the run is not scored"; exit 1; }
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          check-latest: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: faults-part-*
+          path: .faults/parts
+      - name: Join the parts and score each tool
+        env:
+          FAULTS_ONLY: ${{ inputs.only }}
+        run: |
+          go run ./cmd/faultsuite join --only "$FAULTS_ONLY" --out .faults .faults/parts/faults-part-1 .faults/parts/faults-part-2 | tee .faults/parts.md
+          hack/score-faults.sh
       - name: Results
         if: always()
         run: |
           if [ -f .faults/results.md ]; then
-            { echo "## Fault suite"; echo; cat .faults/results.md; } >> "$GITHUB_STEP_SUMMARY"
+            { echo "## Fault suite"; echo; cat .faults/results.md; echo; cat .faults/parts.md; } >> "$GITHUB_STEP_SUMMARY"
           fi
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
@@ -69,4 +117,34 @@ jobs:
             .faults/results.json
             .faults/snapshots
           if-no-files-found: ignore
+          overwrite: true
           retention-days: 90
+
+  # How long each part waited for its turn and then ran, so that a slow run is seen though it passes. It warns and
+  # never fails the run.
+  timing:
+    needs: [part, faults]
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    continue-on-error: true
+    permissions:
+      actions: read # the run and its jobs; the repository is public, so the checkout needs no permission
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          check-latest: false
+      - name: Wait and run time of each part
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN: repos/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          { gh api "$RUN" > run.json &&
+            gh api "$RUN/attempts/$GITHUB_RUN_ATTEMPT/jobs?per_page=100" > jobs.json &&
+            go run ./cmd/faultsuite timing --run run.json --jobs jobs.json --job 'part ' \
+              --max-wait 10m --max-run 60m --summary "$GITHUB_STEP_SUMMARY"; } ||
+            echo "::warning title=Fault suite timing::how long this run waited and ran could not be read"

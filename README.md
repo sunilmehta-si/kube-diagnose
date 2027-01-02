@@ -327,11 +327,16 @@ shows are lost with the logs).
 known way (an image tag that does not exist, a liveness probe on the wrong port, a Service selector that matches no
 pod, a claim for a StorageClass that does not exist, a quota that is used up, an image built for another CPU
 architecture, and more) and an `expect.json` with the words that name its root cause. On every push,
-[`faults.yml`](.github/workflows/faults.yml) applies them all to a kind cluster, which also runs Kueue for the
-scenarios that queue their work with it, KEDA for those it scales, the Prometheus Operator with one Prometheus
-for those about scraping and alerts, and cert-manager and External Secrets Operator for those whose Secret they write,
-lets them run for two and a half
-minutes, and runs each tool on each namespace:
+[`faults.yml`](.github/workflows/faults.yml) deals them out over two machines, each with a kind cluster and about half
+of the scenarios; those that share a cluster-wide object, such as a GatewayClass, stay together. Each cluster also runs
+Kueue for the scenarios that queue their work with it, KEDA for those it scales, the Prometheus Operator with one Prometheus
+for those about scraping and alerts, and cert-manager and External Secrets Operator for those whose Secret they write.
+
+No tool looks before the cluster has settled. The suite waits until every healthy namespace is healthy and nothing new has
+happened in any broken one for 90 seconds, and at most 15 minutes. Time in which the machine had no processor to spare
+does not count, since a program that fails in a second may then run for minutes before it does. The wait goes by what the cluster
+says of its objects, never by what `expect.json` expects, and the log names each scenario that had not settled by the
+maximum. Then each tool runs on each namespace:
 
 - **kube-diagnose**, which reads each namespace once into a snapshot (`record`) and diagnoses the snapshot, so the
   committed result is of the committed recording;
@@ -357,7 +362,9 @@ the model it serves, one that writes to an object store's bucket, one that runs 
 worker KEDA scales on a RabbitMQ queue. Whatever a tool reports there is a false alarm, a namespace counts as clean only when
 it reports nothing at all, and a run that failed on one is not clean either. The suite checks from the objects' own
 status that each of them was healthy when it was read, and the workflow fails if kube-diagnose reports anything on any. It also fails if kube-diagnose misses more than four
-of the faults; a run that misses fewer lists each one, with what was reported instead.
+of the faults; a run that misses fewer lists each one, with what was reported instead. The two halves are joined first
+and scored as one run, and a half that failed or is missing fails it. The workflow's summary also shows how long each
+half waited for its turn and how long it ran, with a warning, which fails nothing, when either was long.
 The cluster has no metrics server, which one of the faults needs, so the healthy HPA scales on a metric KEDA serves;
 and no controller serves its Ingress and Gateway, so those two are healthy in what they name.
 

@@ -11,8 +11,9 @@
 #   KEEP_CLUSTER=1 hack/faults.sh           # leave the cluster up afterwards (kind delete cluster --name kd-faults)
 #   FAULTS_ONLY=crashloop,oom hack/faults.sh  # only these scenarios (a partial run: not one to commit as results)
 #   FAULTS_ONLY='healthy*' hack/faults.sh      # only the healthy controls
+#   FAULTS_PART=1/2 hack/faults.sh          # the first half of the scenarios, run and not scored (faults.yml joins both)
 #
-# It fails when kube-diagnose reports anything on a healthy control, or when a control was not healthy itself.
+# hack/score-faults.sh scores the run, and says what fails it.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 while IFS='=' read -r key value; do
@@ -22,6 +23,20 @@ done < faults/versions.env
 
 work=.faults
 mkdir -p "$work/bin"
+
+# The ${a[@]+"${a[@]}"} form expands an empty array under set -u on every bash, including macOS's 3.2.
+only_args=()
+[ -n "${FAULTS_ONLY:-}" ] && only_args=(--only "$FAULTS_ONLY")
+part_args=()
+if [ -n "${FAULTS_PART:-}" ]; then
+  part_args=(--part "$FAULTS_PART")
+  # A few scenarios dealt out over two clusters may leave one with none: that part is done before it starts.
+  names="$(go run ./cmd/faultsuite list --out "$work" "${part_args[@]}" ${only_args[@]+"${only_args[@]}"})"
+  if [ -z "$names" ]; then
+    echo "faults.sh: part $FAULTS_PART has no scenario to run" >&2
+    exit 0
+  fi
+fi
 platform="$(uname -s | tr '[:upper:]' '[:lower:]')-$(uname -m)"
 
 fetch() { # url sha256 dest
@@ -208,17 +223,9 @@ done
 make build
 gpt_args=()
 [ -n "$k8sgpt" ] && gpt_args=(--k8sgpt "$k8sgpt")
-# The ${a[@]+"${a[@]}"} form expands an empty array under set -u on every bash, including macOS's 3.2.
-only_args=()
-[ -n "${FAULTS_ONLY:-}" ] && only_args=(--only "$FAULTS_ONLY")
-go run ./cmd/faultsuite run --kubeconfig "$work/kubeconfig" --out "$work" ${only_args[@]+"${only_args[@]}"} ${gpt_args[@]+"${gpt_args[@]}"} ${holmes_args[@]+"${holmes_args[@]}"}
+go run ./cmd/faultsuite run --kubeconfig "$work/kubeconfig" --out "$work" ${part_args[@]+"${part_args[@]}"} ${only_args[@]+"${only_args[@]}"} ${gpt_args[@]+"${gpt_args[@]}"} ${holmes_args[@]+"${holmes_args[@]}"}
 scored=0
-# A few faults show themselves late or not at all on a slow runner, so a run may miss some and pass; the results list
-# each one. More than that is a rule that has stopped working.
-max_missed=4
-[ -n "${FAULTS_ONLY:-}" ] && max_missed=0
-go run ./cmd/faultsuite score --results "$work/results" --markdown "$work/results.md" --json "$work/results.json" \
-  --snapshots "$work/snapshots" --require-clean --max-missed "$max_missed" ${only_args[@]+"${only_args[@]}"} || scored=$?
+[ -n "${FAULTS_PART:-}" ] || hack/score-faults.sh || scored=$?
 
 if [ -z "${KEEP_CLUSTER:-}" ]; then
   "$kind" delete cluster --name kd-faults

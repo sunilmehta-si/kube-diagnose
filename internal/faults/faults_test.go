@@ -444,15 +444,26 @@ func TestReadmeDescribesTheSuite(t *testing.T) {
 	readme, _ := os.ReadFile("../../README.md")
 	for _, want := range []string{fmt.Sprintf("breaks a kind cluster in %d ways", broken), fmt.Sprintf("holds %d broken namespaces and %d healthy ones", broken, healthy),
 		fmt.Sprintf("%d of the %d rules are the answer to at least one of them", len(covered), len(diagnose.Rules)),
-		"lets them run for two and a half\nminutes", "the Prometheus Operator with one Prometheus\nfor those about scraping and alerts",
+		"deals them out over two machines", "happened in any broken one for 90 seconds, and at most 15 minutes", "the Prometheus Operator with one Prometheus\nfor those about scraping and alerts",
 		"cert-manager and External Secrets Operator for those whose Secret they write"} {
 		if !strings.Contains(string(readme), want) {
 			t.Errorf("README lacks %q", want)
 		}
 	}
 	runner, _ := os.ReadFile("../../cmd/faultsuite/main.go")
-	if !strings.Contains(string(runner), `fs.Duration("settle", 150*time.Second`) {
-		t.Error("the README's two and a half minutes is faultsuite's default settle time")
+	if !strings.Contains(string(runner), `fs.Duration("quiet", 90*time.Second`) || !strings.Contains(string(runner), `fs.Duration("max-wait", 15*time.Minute`) {
+		t.Error("the README's 90 seconds and 15 minutes are faultsuite's defaults")
+	}
+	workflow, _ := os.ReadFile("../../.github/workflows/faults.yml")
+	for _, want := range []string{"part: [1, 2]", "FAULTS_PART: ${{ matrix.part }}/2", ".faults/parts/faults-part-1 .faults/parts/faults-part-2", "--max-wait 10m"} {
+		if !strings.Contains(string(workflow), want) {
+			t.Errorf("faults.yml runs the suite in two parts, and joins both: it lacks %q", want)
+		}
+	}
+	// The README's limit on misses, and that nothing but a healthy control's silence is clean, are the scorer's.
+	scorer, _ := os.ReadFile("../../hack/score-faults.sh")
+	if !strings.Contains(string(readme), "misses more than four\nof the faults") || !strings.Contains(string(scorer), "max_missed=4\n") || !strings.Contains(string(scorer), "--require-clean") {
+		t.Error("the README says the suite fails on more than four missed faults and on any false alarm, and score-faults.sh should")
 	}
 	// The README says kube-diagnose's result is of the recording: the runner records, then diagnoses the snapshot.
 	rec, diag := strings.Index(string(runner), `*kd, "record", "-n", ns, "-o", snap)`), strings.Index(string(runner), `*kd, "--snapshot", snap, "-o", "json")`)
