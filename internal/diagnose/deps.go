@@ -156,6 +156,51 @@ func bucketMissing(p kube.Pod, cs kube.ContainerStatus, lines []string, ev []Evi
 		append(ev, envEvidence(p, cs.Name))...)
 }
 
+// reStoreRefuses is an object store that refuses the credentials a request is signed with: an access key it does not
+// know, a signature made with another secret key, or a key it knows that may not do this.
+var reStoreRefuses = regexp.MustCompile(`\((InvalidAccessKeyId|SignatureDoesNotMatch)\)|\b(InvalidAccessKeyId|SignatureDoesNotMatch)\b`)
+
+// storeRefusesKey is KD427: the object store does not accept the access key or the secret key the app signs with.
+func storeRefusesKey(p kube.Pod, cs kube.ContainerStatus, lines []string, ev []Evidence) *problem {
+	line, m := lastMatch(lines, reStoreRefuses)
+	if m == nil {
+		return nil
+	}
+	c, _ := containerSpec(p, cs.Name)
+	code := m[1] + m[2]
+	half, what := "AWS_ACCESS_KEY_ID", "does not know the access key the app signs its requests with: it is a key of another account or store, or one that was deleted"
+	if code == "SignatureDoesNotMatch" {
+		half, what = "AWS_SECRET_ACCESS_KEY", "knows the app's access key, and the signature was made with another secret key than the one that belongs to it"
+	}
+	cause := fmt.Sprintf("container %s exits because the object store %s", cs.Name, what)
+	if from := varSource(c, half); from != "" {
+		cause += fmt.Sprintf("; the container takes %s from %s", half, from)
+	}
+	if name, v := envNamed(c, "ENDPOINT", "S3_URL", "MINIO"); name != "" {
+		cause += fmt.Sprintf("; it calls the store at %s (%s)", v, name)
+	}
+	fix := "Put the access key and the secret key the store issued together in the Secret, without a trailing newline (kubectl create secret generic --from-literal), and restart the pods: env is read only when a container starts. Check the endpoint too: a key of one store means nothing to another."
+	return newProblem(p, cs.Name, "KD427", "Object store refuses the app's access key", Critical, fmt.Sprintf("%s%s; its log says: %q", cause, initNote(p, cs.Name), clip(line, 200)), "s3key|"+code, fix,
+		append(ev, envEvidence(p, cs.Name))...)
+}
+
+// varSource says where a container takes a variable from: a Secret's or a ConfigMap's key, or the pod spec. The
+// Secrets and ConfigMaps it takes whole are not looked into here.
+func varSource(c kube.Container, name string) string {
+	for _, e := range c.Env {
+		switch {
+		case e.Name != name:
+		case e.ValueFrom != nil && e.ValueFrom.SecretKeyRef != nil:
+			return fmt.Sprintf("Secret %s key %s", e.ValueFrom.SecretKeyRef.Name, e.ValueFrom.SecretKeyRef.Key)
+		case e.ValueFrom != nil && e.ValueFrom.ConfigMapKeyRef != nil:
+			return fmt.Sprintf("ConfigMap %s key %s", e.ValueFrom.ConfigMapKeyRef.Name, e.ValueFrom.ConfigMapKeyRef.Key)
+		case e.Value != "":
+			return "a literal value in the pod spec"
+		}
+	}
+	return ""
+}
+
 // Kafka (KD431, KD432). A client asks a bootstrap server for the cluster's brokers, then connects to each at the
 // address the broker advertises (advertised.listeners): an address that answers from the broker's own host, and
 // from nowhere else, makes a client that reached the bootstrap server fail at once.

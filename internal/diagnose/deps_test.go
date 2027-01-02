@@ -346,3 +346,22 @@ func TestAppDeclaresARabbitMQQueueWithOtherSettings(t *testing.T) {
 		}
 	}
 }
+
+func TestObjectStoreRefusesTheAccessKey(t *testing.T) {
+	s := limitApp("botocore.exceptions.ClientError: An error occurred (InvalidAccessKeyId) when calling the PutObject operation: The AWS Access Key Id you provided does not exist in our records.")
+	from := func(name, key string) kube.EnvVar {
+		return kube.EnvVar{Name: name, ValueFrom: &kube.EnvVarSource{SecretKeyRef: &kube.KeyRef{Name: "s3", Key: key}}}
+	}
+	s.Secrets = []kube.KeySet{keys("shop", "s3", "id", "secret")}
+	s.Pods[0].Spec.Containers[0].Env = []kube.EnvVar{from("AWS_ACCESS_KEY_ID", "id"), from("AWS_SECRET_ACCESS_KEY", "secret"), {Name: "AWS_ENDPOINT_URL", Value: "http://store:7070"}}
+	f := only(t, Diagnose(s))
+	expect(t, f, "KD427", "Deployment shop/web", "does not know the access key", "takes AWS_ACCESS_KEY_ID from Secret s3 key id", "calls the store at http://store:7070")
+	s.Logs[0].Lines = []string{"SignatureDoesNotMatch: The request signature we calculated does not match the signature you provided. Check your key and signing method."}
+	f = only(t, Diagnose(s))
+	expect(t, f, "KD427", "Deployment shop/web", "knows the app's access key", "takes AWS_SECRET_ACCESS_KEY from Secret s3 key secret")
+	// A key that may not do something is a policy's matter, and its code another one.
+	s.Logs[0].Lines = []string{"botocore.exceptions.ClientError: An error occurred (AccessDenied) when calling the PutObject operation: Access Denied."}
+	if f := only(t, Diagnose(s)); f.Rule == "KD427" {
+		t.Errorf("AccessDenied: %s", f.Cause)
+	}
+}

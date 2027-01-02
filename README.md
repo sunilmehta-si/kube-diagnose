@@ -59,7 +59,7 @@ wrong port, on kind ([`testdata/faults`](testdata/faults)). A test keeps this bl
   replicas, a default-deny NetworkPolicy), where the right answer is no finding, and one false alarm there fails the
   build.
 
-It knows 395 rules ([docs/rules.md](docs/rules.md)): images that do not exist, cannot be pulled, are rate-limited, have
+It knows 396 rules ([docs/rules.md](docs/rules.md)): images that do not exist, cannot be pulled, are rate-limited, have
 no build for the node's platform or are not on the node with pull policy Never, pull secrets that are missing (one a ServiceAccount adds to every pod among them) or of
 the wrong type, images named for registry localhost, which on a node is the node itself, commands written as one string, a flag and its value written as one argument, flags written under command
 where args is meant, scripts whose interpreter the image does not have or that were saved with Windows line endings,
@@ -321,7 +321,7 @@ shows are lost with the logs).
 
 ## The fault suite
 
-[`faults/`](faults) holds 435 broken namespaces and 33 healthy ones. 341 of the 395 rules are the answer to at least one of them. Each broken one is a manifest that breaks it in a
+[`faults/`](faults) holds 435 broken namespaces and 33 healthy ones. 341 of the 396 rules are the answer to at least one of them. Each broken one is a manifest that breaks it in a
 known way (an image tag that does not exist, a liveness probe on the wrong port, a Service selector that matches no
 pod, a claim for a StorageClass that does not exist, a quota that is used up, an image built for another CPU
 architecture, and more) and an `expect.json` with the words that name its root cause. On every push,

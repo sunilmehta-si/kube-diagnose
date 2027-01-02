@@ -1623,6 +1623,9 @@ func crash(ix *index, p kube.Pod, cs kube.ContainerStatus) *problem {
 	if pr := bucketMissing(p, cs, log.Lines, ev); pr != nil {
 		return pr
 	}
+	if pr := storeRefusesKey(p, cs, log.Lines, ev); pr != nil {
+		return pr
+	}
 	if pr := kafkaAdvertised(ix, p, cs, log.Lines, ev); pr != nil {
 		return pr
 	}
