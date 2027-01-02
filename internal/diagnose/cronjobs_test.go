@@ -133,7 +133,7 @@ func TestCronJobReplacesEachRunBeforeItFinishes(t *testing.T) {
 	for _, f := range Diagnose(s).Findings {
 		rules = append(rules, f.Rule)
 	}
-	if !slices.Contains(rules, "KD280") || !slices.Contains(rules, "KD194") {
+	if !slices.Equal(rules, []string{"KD280", "KD194"}) { // what replaces the runs, then the pod it left
 		t.Errorf("with a pod stuck terminating: %v", rules)
 	}
 	s.Pods = nil
