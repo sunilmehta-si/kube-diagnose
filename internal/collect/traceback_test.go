@@ -76,6 +76,7 @@ func TestLogThatStartsInATraceback(t *testing.T) {
 		"the whole second traceback":  {chained, "", 7, "huggingface_hub.errors.HfHubHTTPError: Client error '429 Too Many Requests'", 5 + 7, 2},
 		"started again in between":    {chained, "starting", 5, `  File "/deps/huggingface_hub/file_download.py", line 2029, in _raise_on_head_call_error`, 0, 2},
 		"a traceback with none above": {strings.Repeat("loading\n", 9) + chained[strings.LastIndex(chained, "Traceback"):], "", 5, `    path = hf_hub_download("acme/llm", "config.json")`, 5, 2},
+		"all of a short log":          {"Traceback (most recent call last):\n  File \"/app/main.py\", line 1, in <module>\nKeyError: 'PORT'", "", 5, "Traceback (most recent call last):", 3, 1},
 		"no traceback":                {strings.Repeat("loading\n", 30) + "  File is missing", "", 5, "loading", 5, 1},
 	} {
 		c := &tailing{fake: fake{answers: map[string]string{"get pods": pods}}, log: tc.log, restart: tc.restart}

@@ -688,7 +688,7 @@ func logs(ctx context.Context, r Runner, s *snapshot.Snapshot, lines, max int) {
 				return
 			}
 			l := &snapshot.Log{Pod: w.pod.Ref(), Container: w.container, Previous: previous, Lines: logLines(b)}
-			if startsInTraceback(l.Lines) {
+			if bytes.Count(b, []byte("\n")) >= lines && startsInTraceback(l.Lines) { // a shorter tail is the whole log
 				args[len(args)-1] = fmt.Sprintf("--tail=%d", 6*lines)
 				if more, e := readLog(ctx, r, args, previous); e == nil {
 					l.Lines = append(causeAbove(logLines(more), l.Lines), l.Lines...)
