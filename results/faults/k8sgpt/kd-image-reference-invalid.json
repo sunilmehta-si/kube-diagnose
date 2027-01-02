@@ -14,11 +14,11 @@
           "Sensitive": [
             {
               "Unmasked": "kd-image-reference-invalid",
-              "Masked": "QXQ/YjlYX3R5bzRdZmk4IkFQQD5fcVhGOnQ="
+              "Masked": "cHE5TW5RUm4oVlZzJ3oyel1DWWFPTDkySWs="
             },
             {
               "Unmasked": "web",
-              "Masked": "e3gy"
+              "Masked": "N3Zy"
             }
           ]
         },
@@ -28,11 +28,11 @@
           "Sensitive": [
             {
               "Unmasked": "kd-image-reference-invalid",
-              "Masked": "QkdoPUBDMFFRTkUiQUYjbkFfYkAlT3BSUm0="
+              "Masked": "aHgnY0JuO2FuZ0guTkBmaydFa2JAKHkwQWo="
             },
             {
               "Unmasked": "web",
-              "Masked": "cElF"
+              "Masked": "QHp1"
             }
           ]
         }
@@ -42,7 +42,7 @@
     },
     {
       "kind": "Pod",
-      "name": "kd-image-reference-invalid/web-77456fd757-28p4r",
+      "name": "kd-image-reference-invalid/web-77456fd757-zrgp7",
       "error": [
         {
           "Text": "Failed to apply default image tag \"docker.io/kube-diagnose-missing/busybox:1.37.0:stable\": couldn't parse image name \"docker.io/kube-diagnose-missing/busybox:1.37.0:stable\": invalid reference format",

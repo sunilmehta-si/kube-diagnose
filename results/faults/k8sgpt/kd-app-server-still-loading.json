@@ -5,19 +5,6 @@
   "problems": 2,
   "results": [
     {
-      "kind": "Pod",
-      "name": "kd-app-server-still-loading/web-78dff54c68-4zq69",
-      "error": [
-        {
-          "Text": "Readiness probe failed: Get \"http://10.244.0.20:8000/\": context deadline exceeded (Client.Timeout exceeded while awaiting headers)",
-          "KubernetesDoc": "",
-          "Sensitive": []
-        }
-      ],
-      "details": "",
-      "parentObject": "Deployment/web"
-    },
-    {
       "kind": "Deployment",
       "name": "kd-app-server-still-loading/web",
       "error": [
@@ -27,17 +14,30 @@
           "Sensitive": [
             {
               "Unmasked": "kd-app-server-still-loading",
-              "Masked": "ZVF0UURkSFNIKVJxJCRIR1hYYylvTE1bYzZ9"
+              "Masked": "aWU3SGEkM3cwQDxXS2s+IXk0K2hCbztROXNh"
             },
             {
               "Unmasked": "web",
-              "Masked": "b0U9"
+              "Masked": "cCp1"
             }
           ]
         }
       ],
       "details": "",
       "parentObject": ""
+    },
+    {
+      "kind": "Pod",
+      "name": "kd-app-server-still-loading/web-78dff54c68-2gkzr",
+      "error": [
+        {
+          "Text": "Readiness probe failed: Get \"http://10.244.0.20:8000/\": context deadline exceeded (Client.Timeout exceeded while awaiting headers)",
+          "KubernetesDoc": "",
+          "Sensitive": []
+        }
+      ],
+      "details": "",
+      "parentObject": "Deployment/web"
     }
   ]
 }

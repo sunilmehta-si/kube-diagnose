@@ -4,7 +4,7 @@
   "namespaces": [
     "kd-kueue-flavor-taint-untolerated"
   ],
-  "collectedAt": "2027-01-01 07:33 UTC",
+  "collectedAt": "2027-01-02 09:52 UTC",
   "findings": [
     {
       "rule": "KD478",
@@ -15,7 +15,7 @@
         "namespace": "kd-kueue-flavor-taint-untolerated",
         "name": "train"
       },
-      "cause": "Job train has waited 24m0s for Kueue to admit it from LocalQueue gpu, and no flavor of ClusterQueue kd-gpu-pool takes its pods, whatever quota is free: flavor kd-a100 has taint kd-dedicated=gpu:NoSchedule, which the pods do not tolerate",
+      "cause": "Job train has waited 15m0s for Kueue to admit it from LocalQueue gpu, and no flavor of ClusterQueue kd-gpu-pool takes its pods, whatever quota is free: flavor kd-a100 has taint kd-dedicated=gpu:NoSchedule, which the pods do not tolerate",
       "evidence": [
         {
           "object": {
@@ -30,11 +30,11 @@
           "object": {
             "kind": "Workload",
             "namespace": "kd-kueue-flavor-taint-untolerated",
-            "name": "job-train-9fcbb"
+            "name": "job-train-26ce6"
           },
           "what": "Kueue's Workload for the Job has no quota reserved",
           "detail": "couldn't assign flavors to pod set main: untolerated taint {kd-dedicated gpu NoSchedule \u003cnil\u003e} in flavor kd-a100",
-          "command": "kubectl get workloads.kueue.x-k8s.io job-train-9fcbb -n kd-kueue-flavor-taint-untolerated -o jsonpath='{.status.conditions[?(@.type==\"QuotaReserved\")]}'"
+          "command": "kubectl get workloads.kueue.x-k8s.io job-train-26ce6 -n kd-kueue-flavor-taint-untolerated -o jsonpath='{.status.conditions[?(@.type==\"QuotaReserved\")]}'"
         },
         {
           "object": {

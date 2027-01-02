@@ -4,7 +4,7 @@
   "namespaces": [
     "kd-apparmor-profile-missing"
   ],
-  "collectedAt": "2027-01-01 07:15 UTC",
+  "collectedAt": "2027-01-02 09:42 UTC",
   "findings": [
     {
       "rule": "KD314",

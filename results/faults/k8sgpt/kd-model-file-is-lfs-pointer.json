@@ -1,0 +1,43 @@
+{
+  "provider": "",
+  "errors": null,
+  "status": "ProblemDetected",
+  "problems": 2,
+  "results": [
+    {
+      "kind": "Deployment",
+      "name": "kd-model-file-is-lfs-pointer/server",
+      "error": [
+        {
+          "Text": "Deployment kd-model-file-is-lfs-pointer/server has 1 replicas but 0 are available with status running",
+          "KubernetesDoc": "",
+          "Sensitive": [
+            {
+              "Unmasked": "kd-model-file-is-lfs-pointer",
+              "Masked": "IilIL1k3ZHF8aCRZRFZEb0s8VFlDemc4Vjp4Mw=="
+            },
+            {
+              "Unmasked": "server",
+              "Masked": "Mk1SRjQ5"
+            }
+          ]
+        }
+      ],
+      "details": "",
+      "parentObject": ""
+    },
+    {
+      "kind": "Pod",
+      "name": "kd-model-file-is-lfs-pointer/server-84cbbbfd58-tmq6h",
+      "error": [
+        {
+          "Text": "the last termination reason is Error container=server pod=server-84cbbbfd58-tmq6h",
+          "KubernetesDoc": "",
+          "Sensitive": []
+        }
+      ],
+      "details": "",
+      "parentObject": "Deployment/server"
+    }
+  ]
+}

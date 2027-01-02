@@ -4,7 +4,7 @@
   "namespaces": [
     "kd-subpath-onto-file"
   ],
-  "collectedAt": "2027-01-01 07:53 UTC",
+  "collectedAt": "2027-01-02 10:04 UTC",
   "findings": [
     {
       "rule": "KD234",
@@ -21,11 +21,11 @@
           "object": {
             "kind": "Pod",
             "namespace": "kd-subpath-onto-file",
-            "name": "app-56875bc89d-8rn56"
+            "name": "app-56875bc89d-qlhgz"
           },
           "what": "container app did not start",
-          "detail": "failed to create containerd task: failed to create shim task: OCI runtime create failed: runc create failed: unable to start container process: error during container init: error mounting \"/var/lib/kubelet/pods/8d4a7d02-2298-4e24-a0ca-d9d851622713/volume-subpaths/config/app/0\" to rootfs at \"/etc/group\": mount src=/var/lib/kubelet/pods/8d4a7d02-2298-4e24-a0ca-d9d851622713/volume-subpaths/config/app/0, dst=/etc/group, dstFd=/proc/thread-self/fd/14, flags=MS_RDONLY|MS_BIND|MS_REC: not a directory",
-          "command": "kubectl get pod app-56875bc89d-8rn56 -n kd-subpath-onto-file -o jsonpath='{.status.containerStatuses[?(@.name==\"app\")].state}'"
+          "detail": "failed to create containerd task: failed to create shim task: OCI runtime create failed: runc create failed: unable to start container process: error during container init: error mounting \"/var/lib/kubelet/pods/21ac60f8-f4b4-4f76-aac0-797dfebc5142/volume-subpaths/config/app/0\" to rootfs at \"/etc/group\": mount src=/var/lib/kubelet/pods/21ac60f8-f4b4-4f76-aac0-797dfebc5142/volume-subpaths/config/app/0, dst=/etc/group, dstFd=/proc/thread-self/fd/14, flags=MS_RDONLY|MS_BIND|MS_REC: not a directory",
+          "command": "kubectl get pod app-56875bc89d-qlhgz -n kd-subpath-onto-file -o jsonpath='{.status.containerStatuses[?(@.name==\"app\")].state}'"
         },
         {
           "object": {
@@ -40,10 +40,10 @@
           "object": {
             "kind": "Pod",
             "namespace": "kd-subpath-onto-file",
-            "name": "app-56875bc89d-8rn56"
+            "name": "app-56875bc89d-qlhgz"
           },
           "what": "container app mounts volume config at /etc/group with subPath groups",
-          "command": "kubectl get pod app-56875bc89d-8rn56 -n kd-subpath-onto-file -o jsonpath='{.spec.containers[?(@.name==\"app\")].volumeMounts}'"
+          "command": "kubectl get pod app-56875bc89d-qlhgz -n kd-subpath-onto-file -o jsonpath='{.spec.containers[?(@.name==\"app\")].volumeMounts}'"
         }
       ],
       "fix": "Make subPath name a key ConfigMap app-config has, or add key groups to it; then delete the pod, because the directory the kubelet made stays until the pod is replaced (and a subPath mount never sees later updates to the ConfigMap).",
@@ -51,7 +51,7 @@
         {
           "kind": "Pod",
           "namespace": "kd-subpath-onto-file",
-          "name": "app-56875bc89d-8rn56"
+          "name": "app-56875bc89d-qlhgz"
         }
       ]
     }

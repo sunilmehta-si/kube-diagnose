@@ -14,11 +14,11 @@
           "Sensitive": [
             {
               "Unmasked": "kd-webhook-denies-pods",
-              "Masked": "e0E3UClwQTtZdSFJenNSVmMwUHsiSg=="
+              "Masked": "bClbdWZvaW4hcEF2anRRInVXQFAjXw=="
             },
             {
               "Unmasked": "web",
-              "Masked": "anRM"
+              "Masked": "Mjlj"
             }
           ]
         },
@@ -28,11 +28,11 @@
           "Sensitive": [
             {
               "Unmasked": "kd-webhook-denies-pods",
-              "Masked": "SjgvclsiaU49UVM0Uz9nPS4/T0BqRQ=="
+              "Masked": "LkBQT2sqYSwmSjxMOlBnWW5BJ2xqZQ=="
             },
             {
               "Unmasked": "web",
-              "Masked": "QkI3"
+              "Masked": "Z3I8"
             }
           ]
         }
@@ -45,7 +45,7 @@
       "name": "kd-webhook-denies-pods/web-5c6d455c9d",
       "error": [
         {
-          "Text": "Internal error occurred: failed calling webhook \"images.policy.example.com\": failed to call webhook: Post \"https://image-policy.kd-webhook-denies-pods.svc:443/validate?timeout=5s\": dial tcp 10.96.17.184:443: connect: connection refused",
+          "Text": "Internal error occurred: failed calling webhook \"images.policy.example.com\": failed to call webhook: Post \"https://image-policy.kd-webhook-denies-pods.svc:443/validate?timeout=5s\": context deadline exceeded",
           "KubernetesDoc": "",
           "Sensitive": []
         }

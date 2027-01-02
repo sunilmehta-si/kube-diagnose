@@ -14,11 +14,11 @@
           "Sensitive": [
             {
               "Unmasked": "kd-volume-filesystem-as-device",
-              "Masked": "LCtiTCpENkxEN0A+Sn0vVUU+LXFdQGFia2w3T2F4"
+              "Masked": "STJmbD1GR2FWeT4wNj9aZWRjNC07RC1wMzMhX2hQ"
             },
             {
               "Unmasked": "indexer",
-              "Masked": "cD9nTEd0Tg=="
+              "Masked": "PUsrSUldMA=="
             }
           ]
         },
@@ -28,11 +28,11 @@
           "Sensitive": [
             {
               "Unmasked": "kd-volume-filesystem-as-device",
-              "Masked": "cjxZbm9DKVolR3N1SHJ5d2FKPkIvJ1AlUDJ6cV9A"
+              "Masked": "KHI1IlI6O0pmK0diciVYenZjViV2TEtjI1AhSyRM"
             },
             {
               "Unmasked": "indexer",
-              "Masked": "eU49QEpGaQ=="
+              "Masked": "RFFELXlvaA=="
             }
           ]
         }
@@ -42,7 +42,7 @@
     },
     {
       "kind": "Pod",
-      "name": "kd-volume-filesystem-as-device/indexer-75b56dd4dc-c4w2r",
+      "name": "kd-volume-filesystem-as-device/indexer-75b56dd4dc-pfrb2",
       "error": [
         {
           "Text": "Unable to attach or mount volumes: unmounted volumes=[data], unattached volumes=[], failed to process volumes=[data]: volume data has volumeMode Filesystem, but is specified in volumeDevices",

@@ -14,11 +14,11 @@
           "Sensitive": [
             {
               "Unmasked": "kd-node-addon-from-macos",
-              "Masked": "c2clTkkqRjVQI0EtI3VkQzY/I2goLTBH"
+              "Masked": "I2ZPbVUsR0NIOk8+UlAiNWJBb3hZcjVa"
             },
             {
               "Unmasked": "api",
-              "Masked": "I3kj"
+              "Masked": "Z2c9"
             }
           ]
         }
@@ -28,10 +28,10 @@
     },
     {
       "kind": "Pod",
-      "name": "kd-node-addon-from-macos/api-7bcbc7c895-xrbmn",
+      "name": "kd-node-addon-from-macos/api-7bcbc7c895-g9958",
       "error": [
         {
-          "Text": "the last termination reason is Error container=api pod=api-7bcbc7c895-xrbmn",
+          "Text": "the last termination reason is Error container=api pod=api-7bcbc7c895-g9958",
           "KubernetesDoc": "",
           "Sensitive": []
         }

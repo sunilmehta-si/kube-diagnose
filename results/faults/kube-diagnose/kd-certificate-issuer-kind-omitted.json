@@ -4,7 +4,7 @@
   "namespaces": [
     "kd-certificate-issuer-kind-omitted"
   ],
-  "collectedAt": "2027-01-01 07:16 UTC",
+  "collectedAt": "2027-01-02 09:43 UTC",
   "findings": [
     {
       "rule": "KD420",
@@ -21,11 +21,11 @@
           "object": {
             "kind": "Pod",
             "namespace": "kd-certificate-issuer-kind-omitted",
-            "name": "web-8bb45dd8-tlrpt"
+            "name": "web-8bb45dd8-m97vh"
           },
-          "what": "event FailedMount (12 times)",
+          "what": "event FailedMount (11 times)",
           "detail": "MountVolume.SetUp failed for volume \"tls\" : secret \"web-tls\" not found",
-          "command": "kubectl get events -n kd-certificate-issuer-kind-omitted --field-selector involvedObject.kind=Pod,involvedObject.name=web-8bb45dd8-tlrpt"
+          "command": "kubectl get events -n kd-certificate-issuer-kind-omitted --field-selector involvedObject.kind=Pod,involvedObject.name=web-8bb45dd8-m97vh"
         },
         {
           "object": {
@@ -51,7 +51,7 @@
         {
           "kind": "Pod",
           "namespace": "kd-certificate-issuer-kind-omitted",
-          "name": "web-8bb45dd8-tlrpt"
+          "name": "web-8bb45dd8-m97vh"
         }
       ]
     }

@@ -4,7 +4,7 @@
   "namespaces": [
     "kd-keda-metrics-api-not-found"
   ],
-  "collectedAt": "2027-01-01 07:32 UTC",
+  "collectedAt": "2027-01-02 09:51 UTC",
   "findings": [
     {
       "rule": "KD498",

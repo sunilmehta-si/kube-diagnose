@@ -14,11 +14,11 @@
           "Sensitive": [
             {
               "Unmasked": "kd-script-not-found",
-              "Masked": "VDojKS5AazUyVF9weEFjeUV8Qg=="
+              "Masked": "Jit3Y1JJNTpbbVZ7RV58Um1AOA=="
             },
             {
               "Unmasked": "web",
-              "Masked": "OHpO"
+              "Masked": "M0tx"
             }
           ]
         }
@@ -28,10 +28,10 @@
     },
     {
       "kind": "Pod",
-      "name": "kd-script-not-found/web-5954db987d-9jtqp",
+      "name": "kd-script-not-found/web-5954db987d-v5qsj",
       "error": [
         {
-          "Text": "the last termination reason is Error container=web pod=web-5954db987d-9jtqp",
+          "Text": "the termination reason is Error exitCode=2 container=web pod=web-5954db987d-v5qsj",
           "KubernetesDoc": "",
           "Sensitive": []
         }

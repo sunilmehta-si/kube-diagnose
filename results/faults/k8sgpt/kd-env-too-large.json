@@ -1,0 +1,43 @@
+{
+  "provider": "",
+  "errors": null,
+  "status": "ProblemDetected",
+  "problems": 2,
+  "results": [
+    {
+      "kind": "Deployment",
+      "name": "kd-env-too-large/web",
+      "error": [
+        {
+          "Text": "Deployment kd-env-too-large/web has 1 replicas but 0 are available with status running",
+          "KubernetesDoc": "",
+          "Sensitive": [
+            {
+              "Unmasked": "kd-env-too-large",
+              "Masked": "QXsvfDYqKVdZciZzbSNYUw=="
+            },
+            {
+              "Unmasked": "web",
+              "Masked": "bi1Y"
+            }
+          ]
+        }
+      ],
+      "details": "",
+      "parentObject": ""
+    },
+    {
+      "kind": "Pod",
+      "name": "kd-env-too-large/web-5d88895d88-jtljc",
+      "error": [
+        {
+          "Text": "the last termination reason is Error container=web pod=web-5d88895d88-jtljc",
+          "KubernetesDoc": "",
+          "Sensitive": []
+        }
+      ],
+      "details": "",
+      "parentObject": "Deployment/web"
+    }
+  ]
+}

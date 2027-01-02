@@ -14,11 +14,11 @@
           "Sensitive": [
             {
               "Unmasked": "kd-certificate-issuer-kind-omitted",
-              "Masked": "NTtCNWkiM0hQVTZnRDZmJENtQX02czxGNmh1LEdibit2bQ=="
+              "Masked": "IW5WdUhjJ25nXSMtKmhUKG8seGNpaGYqUnF2d2l3MjhQLQ=="
             },
             {
               "Unmasked": "web",
-              "Masked": "S2la"
+              "Masked": "LlEu"
             }
           ]
         }
@@ -28,7 +28,7 @@
     },
     {
       "kind": "Pod",
-      "name": "kd-certificate-issuer-kind-omitted/web-8bb45dd8-tlrpt",
+      "name": "kd-certificate-issuer-kind-omitted/web-8bb45dd8-m97vh",
       "error": [
         {
           "Text": "MountVolume.SetUp failed for volume \"tls\" : secret \"web-tls\" not found",

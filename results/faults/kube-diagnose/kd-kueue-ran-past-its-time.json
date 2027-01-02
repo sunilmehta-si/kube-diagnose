@@ -4,7 +4,7 @@
   "namespaces": [
     "kd-kueue-ran-past-its-time"
   ],
-  "collectedAt": "2027-01-01 07:34 UTC",
+  "collectedAt": "2027-01-02 09:53 UTC",
   "findings": [
     {
       "rule": "KD479",
@@ -15,7 +15,7 @@
         "namespace": "kd-kueue-ran-past-its-time",
         "name": "simulate"
       },
-      "cause": "Job simulate is suspended and will stay so: Kueue's Workload for it, job-simulate-999f2, is deactivated (spec.active: false), and Kueue admits no deactivated Workload; it ran past its maximum execution time (the Job's kueue.x-k8s.io/max-exec-time-seconds label), so Kueue stopped it. Kueue says: The workload is deactivated due to exceeding the maximum execution time",
+      "cause": "Job simulate is suspended and will stay so: Kueue's Workload for it, job-simulate-dc8a6, is deactivated (spec.active: false), and Kueue admits no deactivated Workload; it ran past its maximum execution time (the Job's kueue.x-k8s.io/max-exec-time-seconds label), so Kueue stopped it. Kueue says: The workload is deactivated due to exceeding the maximum execution time",
       "evidence": [
         {
           "object": {
@@ -30,14 +30,14 @@
           "object": {
             "kind": "Workload",
             "namespace": "kd-kueue-ran-past-its-time",
-            "name": "job-simulate-999f2"
+            "name": "job-simulate-dc8a6"
           },
-          "what": "Workload job-simulate-999f2 has spec.active: false",
+          "what": "Workload job-simulate-dc8a6 has spec.active: false",
           "detail": "The workload is deactivated due to exceeding the maximum execution time",
-          "command": "kubectl get workloads.kueue.x-k8s.io job-simulate-999f2 -n kd-kueue-ran-past-its-time -o jsonpath='{.spec.active}{\" \"}{.status.conditions[?(@.type==\"Evicted\")]}'"
+          "command": "kubectl get workloads.kueue.x-k8s.io job-simulate-dc8a6 -n kd-kueue-ran-past-its-time -o jsonpath='{.spec.active}{\" \"}{.status.conditions[?(@.type==\"Evicted\")]}'"
         }
       ],
-      "fix": "Raise the label's value on a new Job if the work needs longer, or find why it ran long. To let this one queue again, activate the Workload: kubectl patch workloads.kueue.x-k8s.io job-simulate-999f2 -n kd-kueue-ran-past-its-time --type=merge -p '{\"spec\":{\"active\":true}}'."
+      "fix": "Raise the label's value on a new Job if the work needs longer, or find why it ran long. To let this one queue again, activate the Workload: kubectl patch workloads.kueue.x-k8s.io job-simulate-dc8a6 -n kd-kueue-ran-past-its-time --type=merge -p '{\"spec\":{\"active\":true}}'."
     }
   ],
   "checked": {

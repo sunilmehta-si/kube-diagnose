@@ -14,11 +14,11 @@
           "Sensitive": [
             {
               "Unmasked": "kd-networkpolicy-blocks-api-server",
-              "Masked": "OyF3XiF0IjI5U1cmW0pUSVFLRUIvUjZLSC9xaCUwfDA1Xw=="
+              "Masked": "T2E0UTlwaS1lWVZ3VylxJmZhOTl5bic3VUErI2V6PDhpSA=="
             },
             {
               "Unmasked": "leader",
-              "Masked": "c3s0Vzta"
+              "Masked": "NGxyYS5l"
             }
           ]
         }
@@ -28,10 +28,10 @@
     },
     {
       "kind": "Pod",
-      "name": "kd-networkpolicy-blocks-api-server/leader-789ff49445-zbnm9",
+      "name": "kd-networkpolicy-blocks-api-server/leader-789ff49445-vqvx5",
       "error": [
         {
-          "Text": "the last termination reason is Error container=app pod=leader-789ff49445-zbnm9",
+          "Text": "the last termination reason is Error container=app pod=leader-789ff49445-vqvx5",
           "KubernetesDoc": "",
           "Sensitive": []
         }

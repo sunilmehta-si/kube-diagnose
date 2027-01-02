@@ -2,21 +2,8 @@
   "provider": "",
   "errors": null,
   "status": "ProblemDetected",
-  "problems": 2,
+  "problems": 1,
   "results": [
-    {
-      "kind": "Pod",
-      "name": "kd-command-shell-operator-no-shell/worker-f5859c76d-v9gzv",
-      "error": [
-        {
-          "Text": "the last termination reason is Completed container=worker pod=worker-f5859c76d-v9gzv",
-          "KubernetesDoc": "",
-          "Sensitive": []
-        }
-      ],
-      "details": "",
-      "parentObject": "Deployment/worker"
-    },
     {
       "kind": "Deployment",
       "name": "kd-command-shell-operator-no-shell/worker",
@@ -27,11 +14,11 @@
           "Sensitive": [
             {
               "Unmasked": "kd-command-shell-operator-no-shell",
-              "Masked": "UUxkZUZfTl8tPFdHViY7VV15and1c09jKkQpYTQ8QV8pKQ=="
+              "Masked": "J2Rhdkw8QkVnR0RXMSxuRGdGUEhtY3xRTXB0UCxlS2Mzaw=="
             },
             {
               "Unmasked": "worker",
-              "Masked": "VVJzPS84"
+              "Masked": "elRrQE9P"
             }
           ]
         }

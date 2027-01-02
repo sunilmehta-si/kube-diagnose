@@ -5,19 +5,6 @@
   "problems": 3,
   "results": [
     {
-      "kind": "Pod",
-      "name": "kd-image-never-pull/web-7859f6669f-85kkb",
-      "error": [
-        {
-          "Text": "Container image \"ghcr.io/sunilmehta-si/kube-diagnose-missing:1.0.0\" is not present with pull policy of Never",
-          "KubernetesDoc": "",
-          "Sensitive": []
-        }
-      ],
-      "details": "",
-      "parentObject": "Deployment/web"
-    },
-    {
       "kind": "Deployment",
       "name": "kd-image-never-pull/web",
       "error": [
@@ -27,11 +14,11 @@
           "Sensitive": [
             {
               "Unmasked": "kd-image-never-pull",
-              "Masked": "Nik1SEw5fEVAL08mTCE4VDNsdg=="
+              "Masked": "SjFOZlNFJjNlJmV2ZHsyRW9aUA=="
             },
             {
               "Unmasked": "web",
-              "Masked": "YnpY"
+              "Masked": "TF5F"
             }
           ]
         },
@@ -41,17 +28,30 @@
           "Sensitive": [
             {
               "Unmasked": "kd-image-never-pull",
-              "Masked": "bjhXVUJRaSRyOmE9bmo4WiR4Mw=="
+              "Masked": "JGZFclh7QCJVSCd2JGFfZDIsdA=="
             },
             {
               "Unmasked": "web",
-              "Masked": "T1Y8"
+              "Masked": "PHNf"
             }
           ]
         }
       ],
       "details": "",
       "parentObject": ""
+    },
+    {
+      "kind": "Pod",
+      "name": "kd-image-never-pull/web-7859f6669f-g722k",
+      "error": [
+        {
+          "Text": "Container image \"ghcr.io/sunilmehta-si/kube-diagnose-missing:1.0.0\" is not present with pull policy of Never",
+          "KubernetesDoc": "",
+          "Sensitive": []
+        }
+      ],
+      "details": "",
+      "parentObject": "Deployment/web"
     }
   ]
 }

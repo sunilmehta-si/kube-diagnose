@@ -4,7 +4,7 @@
   "namespaces": [
     "kd-volume-pinned-to-a-gone-node"
   ],
-  "collectedAt": "2027-01-01 07:54 UTC",
+  "collectedAt": "2027-01-02 10:05 UTC",
   "findings": [
     {
       "rule": "KD154",
@@ -21,11 +21,11 @@
           "object": {
             "kind": "Pod",
             "namespace": "kd-volume-pinned-to-a-gone-node",
-            "name": "ledger-6b65f9fb7-rd25j"
+            "name": "ledger-6b65f9fb7-dw99t"
           },
           "what": "pod is not scheduled: Unschedulable",
           "detail": "0/1 nodes are available: 1 node(s) didn't match PersistentVolume's node affinity. preemption: 0/1 nodes are available: 1 Preemption is not helpful for scheduling.",
-          "command": "kubectl get pod ledger-6b65f9fb7-rd25j -n kd-volume-pinned-to-a-gone-node -o jsonpath='{.status.conditions[?(@.type==\"PodScheduled\")].message}'"
+          "command": "kubectl get pod ledger-6b65f9fb7-dw99t -n kd-volume-pinned-to-a-gone-node -o jsonpath='{.status.conditions[?(@.type==\"PodScheduled\")].message}'"
         },
         {
           "object": {
@@ -41,7 +41,7 @@
         {
           "kind": "Pod",
           "namespace": "kd-volume-pinned-to-a-gone-node",
-          "name": "ledger-6b65f9fb7-rd25j"
+          "name": "ledger-6b65f9fb7-dw99t"
         }
       ]
     }

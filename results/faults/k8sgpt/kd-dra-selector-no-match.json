@@ -2,7 +2,7 @@
   "provider": "",
   "errors": null,
   "status": "ProblemDetected",
-  "problems": 3,
+  "problems": 2,
   "results": [
     {
       "kind": "Deployment",
@@ -14,25 +14,11 @@
           "Sensitive": [
             {
               "Unmasked": "kd-dra-selector-no-match",
-              "Masked": "MzxZZT0tS1NvV2hQck1DSlZ5PzIsVVB6"
+              "Masked": "WFFNczsqbnQme0dLalV1ck9vJCFbdCtS"
             },
             {
               "Unmasked": "trainer",
-              "Masked": "UkB9QFFydQ=="
-            }
-          ]
-        },
-        {
-          "Text": "Deployment kd-dra-selector-no-match/trainer has condition Progressing=False, reason ProgressDeadlineExceeded: ReplicaSet \"trainer-7845ff4f5b\" has timed out progressing.",
-          "KubernetesDoc": "",
-          "Sensitive": [
-            {
-              "Unmasked": "kd-dra-selector-no-match",
-              "Masked": "TkJLKixfN21qUXpbN2ZpUGpsUiswWWh6"
-            },
-            {
-              "Unmasked": "trainer",
-              "Masked": "NTY4PGI+PQ=="
+              "Masked": "NzB5UWtSLw=="
             }
           ]
         }
@@ -42,7 +28,7 @@
     },
     {
       "kind": "Pod",
-      "name": "kd-dra-selector-no-match/trainer-7845ff4f5b-fwxgr",
+      "name": "kd-dra-selector-no-match/trainer-7845ff4f5b-wzcpq",
       "error": [
         {
           "Text": "0/1 nodes are available: 1 cannot allocate all claims. preemption: 0/1 nodes are available: 1 Preemption is not helpful for scheduling.",

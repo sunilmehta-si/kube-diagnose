@@ -1,0 +1,56 @@
+{
+  "context": "kind-kd-faults",
+  "serverVersion": "v1.37.0",
+  "namespaces": [
+    "kd-model-architecture-unknown"
+  ],
+  "collectedAt": "2027-01-02 09:54 UTC",
+  "findings": [
+    {
+      "rule": "KD464",
+      "title": "Model server's release does not know the model's architecture",
+      "severity": "critical",
+      "object": {
+        "kind": "Deployment",
+        "namespace": "kd-model-architecture-unknown",
+        "name": "server"
+      },
+      "cause": "container server exits because the Transformers library in the image does not know the model's architecture, kdnova: the model is newer than the release; the image is docker.io/library/python:3.14.9-slim@sha256:35caba83af2fe6da9a5d922f9b0156f21d1246a48278c58a08bd253303ba42e8; its log says: \"ValueError: The checkpoint you are trying to load has model type `kdnova` but Transformers does not recognize this architecture. This could be because of an issue with the checkpoint, or because your …\"; Deployment server has 0 of 1 replicas ready",
+      "evidence": [
+        {
+          "object": {
+            "kind": "Pod",
+            "namespace": "kd-model-architecture-unknown",
+            "name": "server-84cbbbfd58-6k9sp"
+          },
+          "what": "container server exited with code 1 (Error), restarted 5 times",
+          "command": "kubectl get pod server-84cbbbfd58-6k9sp -n kd-model-architecture-unknown -o jsonpath='{.status.containerStatuses[?(@.name==\"server\")].state.terminated}'"
+        },
+        {
+          "object": {
+            "kind": "Pod",
+            "namespace": "kd-model-architecture-unknown",
+            "name": "server-84cbbbfd58-6k9sp"
+          },
+          "what": "last lines of container server's log (current run)",
+          "detail": "  File \"/deps/transformers/models/auto/configuration_auto.py\", line 440, in from_pretrained\n    raise ValueError(\n    ...\u003c8 lines\u003e...\n    )\nValueError: The checkpoint you are trying to load has model type `kdnova` but Transformers does not recognize this architecture. This could be because of an issue with the checkpoint, or because your version of Transformers is out of date.\nYou can update Transformers with the command `pip install --upgrade transformers`. If this does not work, and the checkpoint is very new, then there may not be a release version that supports this model yet. In this case, you can get the most up-to-date code by installing Transformers from source with the command `pip install git+https://github.com/huggingface/transformers.git`",
+          "command": "kubectl logs server-84cbbbfd58-6k9sp -n kd-model-architecture-unknown -c server --tail=20"
+        }
+      ],
+      "fix": "Run a release of the server that supports kdnova (its release notes and supported-models list name the version), or serve a model of an architecture this release knows.",
+      "affects": [
+        {
+          "kind": "Pod",
+          "namespace": "kd-model-architecture-unknown",
+          "name": "server-84cbbbfd58-6k9sp"
+        }
+      ]
+    }
+  ],
+  "checked": {
+    "pods": 1,
+    "services": 0,
+    "persistentVolumeClaims": 0,
+    "nodes": 1
+  }
+}

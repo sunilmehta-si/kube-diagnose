@@ -4,7 +4,7 @@
   "namespaces": [
     "kd-pvc-lost"
   ],
-  "collectedAt": "2027-01-01 07:45 UTC",
+  "collectedAt": "2027-01-02 09:59 UTC",
   "findings": [
     {
       "rule": "KD252",
@@ -50,7 +50,7 @@
         {
           "kind": "Pod",
           "namespace": "kd-pvc-lost",
-          "name": "db-56f8666648-44bcw"
+          "name": "db-56f8666648-wzh4n"
         }
       ]
     }

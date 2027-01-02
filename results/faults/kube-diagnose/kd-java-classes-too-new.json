@@ -4,7 +4,7 @@
   "namespaces": [
     "kd-java-classes-too-new"
   ],
-  "collectedAt": "2027-01-01 07:30 UTC",
+  "collectedAt": "2027-01-02 09:50 UTC",
   "findings": [
     {
       "rule": "KD406",
@@ -21,29 +21,29 @@
           "object": {
             "kind": "Pod",
             "namespace": "kd-java-classes-too-new",
-            "name": "api-85c9f67589-s5k9m"
+            "name": "api-85c9f67589-d4tg7"
           },
-          "what": "container api exited with code 1 (Error), restarted 8 times",
-          "command": "kubectl get pod api-85c9f67589-s5k9m -n kd-java-classes-too-new -o jsonpath='{.status.containerStatuses[?(@.name==\"api\")].lastState.terminated}'"
+          "what": "container api exited with code 1 (Error), restarted 6 times",
+          "command": "kubectl get pod api-85c9f67589-d4tg7 -n kd-java-classes-too-new -o jsonpath='{.status.containerStatuses[?(@.name==\"api\")].lastState.terminated}'"
         },
         {
           "object": {
             "kind": "Pod",
             "namespace": "kd-java-classes-too-new",
-            "name": "api-85c9f67589-s5k9m"
+            "name": "api-85c9f67589-d4tg7"
           },
           "what": "last lines of container api's log (run that exited)",
           "detail": "Error: LinkageError occurred while loading main class Shop\n\tjava.lang.UnsupportedClassVersionError: Shop has been compiled by a more recent version of the Java Runtime (class file version 69.0), this version of the Java Runtime only recognizes class file versions up to 65.0",
-          "command": "kubectl logs api-85c9f67589-s5k9m -n kd-java-classes-too-new -c api --tail=20 --previous"
+          "command": "kubectl logs api-85c9f67589-d4tg7 -n kd-java-classes-too-new -c api --tail=20 --previous"
         },
         {
           "object": {
             "kind": "Pod",
             "namespace": "kd-java-classes-too-new",
-            "name": "api-85c9f67589-s5k9m"
+            "name": "api-85c9f67589-d4tg7"
           },
           "what": "container api's variables and where they come from",
-          "command": "kubectl get pod api-85c9f67589-s5k9m -n kd-java-classes-too-new -o jsonpath='{.spec.containers[?(@.name==\"api\")].env}'"
+          "command": "kubectl get pod api-85c9f67589-d4tg7 -n kd-java-classes-too-new -o jsonpath='{.spec.containers[?(@.name==\"api\")].env}'"
         }
       ],
       "fix": "Run the app on a Java 25 runtime (for example an eclipse-temurin:25-jre base image), or compile it for Java 21 (javac --release 21, or the build tool's release setting).",
@@ -51,7 +51,7 @@
         {
           "kind": "Pod",
           "namespace": "kd-java-classes-too-new",
-          "name": "api-85c9f67589-s5k9m"
+          "name": "api-85c9f67589-d4tg7"
         }
       ]
     }

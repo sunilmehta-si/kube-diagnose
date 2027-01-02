@@ -14,11 +14,11 @@
           "Sensitive": [
             {
               "Unmasked": "kd-app-listens-on-localhost",
-              "Masked": "aD4+YnppclVwOHpCbVRrOSFNUlknNHVvJyFQ"
+              "Masked": "NURHayJ6TC05UE9Ta2M4QkdvY14lMXZTaFQ3"
             },
             {
               "Unmasked": "web",
-              "Masked": "el5Z"
+              "Masked": "P1BD"
             }
           ]
         }
@@ -28,7 +28,7 @@
     },
     {
       "kind": "Pod",
-      "name": "kd-app-listens-on-localhost/web-966bc545f-7jsf6",
+      "name": "kd-app-listens-on-localhost/web-966bc545f-cgmnr",
       "error": [
         {
           "Text": "Readiness probe failed: Get \"http://10.244.0.18:8080/\": dial tcp 10.244.0.18:8080: connect: connection refused",

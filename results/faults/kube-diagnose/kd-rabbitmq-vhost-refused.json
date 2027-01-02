@@ -4,7 +4,7 @@
   "namespaces": [
     "kd-rabbitmq-vhost-refused"
   ],
-  "collectedAt": "2027-01-01 07:46 UTC",
+  "collectedAt": "2027-01-02 10:00 UTC",
   "findings": [
     {
       "rule": "KD435",
@@ -21,29 +21,29 @@
           "object": {
             "kind": "Pod",
             "namespace": "kd-rabbitmq-vhost-refused",
-            "name": "worker-9dc47c954-ht8dh"
+            "name": "worker-9dc47c954-d2gk7"
           },
-          "what": "container worker exited with code 1 (Error), restarted 10 times",
-          "command": "kubectl get pod worker-9dc47c954-ht8dh -n kd-rabbitmq-vhost-refused -o jsonpath='{.status.containerStatuses[?(@.name==\"worker\")].state.terminated}'"
+          "what": "container worker exited with code 1 (Error), restarted 7 times",
+          "command": "kubectl get pod worker-9dc47c954-d2gk7 -n kd-rabbitmq-vhost-refused -o jsonpath='{.status.containerStatuses[?(@.name==\"worker\")].state.terminated}'"
         },
         {
           "object": {
             "kind": "Pod",
             "namespace": "kd-rabbitmq-vhost-refused",
-            "name": "worker-9dc47c954-ht8dh"
+            "name": "worker-9dc47c954-d2gk7"
           },
           "what": "last lines of container worker's log (current run)",
           "detail": "  File \"/deps/pika/adapters/blocking_connection.py\", line 429, in __init__\n    self._impl = self._create_connection(parameters, _impl_class)\n                 ~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/deps/pika/adapters/blocking_connection.py\", line 527, in _create_connection\n    raise self._reap_last_connection_workflow_error(result)\npika.exceptions.ProbableAccessDeniedError: ConnectionClosedByBroker: (530) \"NOT_ALLOWED - access to vhost 'billing' refused for user 'shop'\" (host='rabbitmq', port=5672)",
-          "command": "kubectl logs worker-9dc47c954-ht8dh -n kd-rabbitmq-vhost-refused -c worker --tail=20"
+          "command": "kubectl logs worker-9dc47c954-d2gk7 -n kd-rabbitmq-vhost-refused -c worker --tail=20"
         },
         {
           "object": {
             "kind": "Pod",
             "namespace": "kd-rabbitmq-vhost-refused",
-            "name": "worker-9dc47c954-ht8dh"
+            "name": "worker-9dc47c954-d2gk7"
           },
           "what": "container worker's variables and where they come from",
-          "command": "kubectl get pod worker-9dc47c954-ht8dh -n kd-rabbitmq-vhost-refused -o jsonpath='{.spec.containers[?(@.name==\"worker\")].env}'"
+          "command": "kubectl get pod worker-9dc47c954-d2gk7 -n kd-rabbitmq-vhost-refused -o jsonpath='{.spec.containers[?(@.name==\"worker\")].env}'"
         }
       ],
       "fix": "rabbitmqctl set_permissions -p billing shop \".*\" \".*\" \".*\" (or the configure, write and read patterns the app needs); a user has permissions per vhost, and a new user has none.",
@@ -51,7 +51,7 @@
         {
           "kind": "Pod",
           "namespace": "kd-rabbitmq-vhost-refused",
-          "name": "worker-9dc47c954-ht8dh"
+          "name": "worker-9dc47c954-d2gk7"
         }
       ]
     }

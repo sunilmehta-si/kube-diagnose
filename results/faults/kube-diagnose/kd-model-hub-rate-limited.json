@@ -1,0 +1,65 @@
+{
+  "context": "kind-kd-faults",
+  "serverVersion": "v1.37.0",
+  "namespaces": [
+    "kd-model-hub-rate-limited"
+  ],
+  "collectedAt": "2027-01-02 09:54 UTC",
+  "findings": [
+    {
+      "rule": "KD528",
+      "title": "Model hub rate-limits the download",
+      "severity": "critical",
+      "object": {
+        "kind": "Deployment",
+        "namespace": "kd-model-hub-rate-limited",
+        "name": "server"
+      },
+      "cause": "container server exits because the model hub it is told to use (HF_ENDPOINT=http://hub:8080) rate-limits its download of the model it serves (429 Too Many Requests): it allows 3000 requests in 300 seconds. The container has no token, so the Hub counts its requests with all others from the same address, which a cluster behind one NAT gateway shares; its log says: \"huggingface_hub.errors.HfHubHTTPError: 429 Too Many Requests: you have reached your 'resolvers' rate limit.\"; Deployment server has 0 of 1 replicas ready",
+      "evidence": [
+        {
+          "object": {
+            "kind": "Pod",
+            "namespace": "kd-model-hub-rate-limited",
+            "name": "server-6bbc958cd4-lgvjp"
+          },
+          "what": "container server exited with code 1 (Error), restarted 6 times",
+          "command": "kubectl get pod server-6bbc958cd4-lgvjp -n kd-model-hub-rate-limited -o jsonpath='{.status.containerStatuses[?(@.name==\"server\")].state.terminated}'"
+        },
+        {
+          "object": {
+            "kind": "Pod",
+            "namespace": "kd-model-hub-rate-limited",
+            "name": "server-6bbc958cd4-lgvjp"
+          },
+          "what": "last lines of container server's log (current run)",
+          "detail": "    ~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/deps/huggingface_hub/file_download.py\", line 2029, in _raise_on_head_call_error\n    raise LocalEntryNotFoundError(\n    ...\u003c3 lines\u003e...\n    ) from head_call_error\nhuggingface_hub.errors.LocalEntryNotFoundError: An error happened while trying to locate the file on the Hub and we cannot find the requested files in the local cache. Please check your connection and try again or make sure your Internet connection is on.",
+          "command": "kubectl logs server-6bbc958cd4-lgvjp -n kd-model-hub-rate-limited -c server --tail=20"
+        },
+        {
+          "object": {
+            "kind": "Pod",
+            "namespace": "kd-model-hub-rate-limited",
+            "name": "server-6bbc958cd4-lgvjp"
+          },
+          "what": "container server's variables and where they come from",
+          "command": "kubectl get pod server-6bbc958cd4-lgvjp -n kd-model-hub-rate-limited -o jsonpath='{.spec.containers[?(@.name==\"server\")].env}'"
+        }
+      ],
+      "fix": "Set HF_TOKEN from a Secret: an account has a limit of its own, and a higher one. Keep the model on a volume mounted at the cache directory (HF_HOME) too, so that a restart or a new replica downloads nothing.",
+      "affects": [
+        {
+          "kind": "Pod",
+          "namespace": "kd-model-hub-rate-limited",
+          "name": "server-6bbc958cd4-lgvjp"
+        }
+      ]
+    }
+  ],
+  "checked": {
+    "pods": 2,
+    "services": 1,
+    "persistentVolumeClaims": 0,
+    "nodes": 1
+  }
+}

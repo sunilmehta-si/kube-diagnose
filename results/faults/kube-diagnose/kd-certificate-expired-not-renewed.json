@@ -4,7 +4,7 @@
   "namespaces": [
     "kd-certificate-expired-not-renewed"
   ],
-  "collectedAt": "2027-01-01 07:16 UTC",
+  "collectedAt": "2027-01-02 09:43 UTC",
   "findings": [
     {
       "rule": "KD422",

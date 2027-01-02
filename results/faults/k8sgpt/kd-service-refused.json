@@ -14,17 +14,30 @@
           "Sensitive": [
             {
               "Unmasked": "kd-service-refused",
-              "Masked": "TVVuUnBpIlR3W0B3LlgoJip0"
+              "Masked": "PVlRZWVaMzY3Yjc9KyRFQzld"
             },
             {
               "Unmasked": "web",
-              "Masked": "bSE2"
+              "Masked": "Iml5"
             }
           ]
         }
       ],
       "details": "",
       "parentObject": ""
+    },
+    {
+      "kind": "Pod",
+      "name": "kd-service-refused/web-bc988964d-jpr7x",
+      "error": [
+        {
+          "Text": "the termination reason is Error exitCode=1 container=web pod=web-bc988964d-jpr7x",
+          "KubernetesDoc": "",
+          "Sensitive": []
+        }
+      ],
+      "details": "",
+      "parentObject": "Deployment/web"
     },
     {
       "kind": "Service",
@@ -36,30 +49,17 @@
           "Sensitive": [
             {
               "Unmasked": "app",
-              "Masked": "dD9d"
+              "Masked": "I0p1"
             },
             {
               "Unmasked": "db",
-              "Masked": "eiE="
+              "Masked": "dDY="
             }
           ]
         }
       ],
       "details": "",
       "parentObject": ""
-    },
-    {
-      "kind": "Pod",
-      "name": "kd-service-refused/web-bc988964d-45gms",
-      "error": [
-        {
-          "Text": "the last termination reason is Error container=web pod=web-bc988964d-45gms",
-          "KubernetesDoc": "",
-          "Sensitive": []
-        }
-      ],
-      "details": "",
-      "parentObject": "Deployment/web"
     }
   ]
 }

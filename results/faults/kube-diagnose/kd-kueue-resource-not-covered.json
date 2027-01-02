@@ -4,7 +4,7 @@
   "namespaces": [
     "kd-kueue-resource-not-covered"
   ],
-  "collectedAt": "2027-01-01 07:34 UTC",
+  "collectedAt": "2027-01-02 09:53 UTC",
   "findings": [
     {
       "rule": "KD475",
@@ -15,7 +15,7 @@
         "namespace": "kd-kueue-resource-not-covered",
         "name": "train"
       },
-      "cause": "Job train has waited 25m0s for Kueue to admit it from LocalQueue cpu-only, and its pods request memory, which ClusterQueue kd-cpu-only has no quota for: Kueue counts every resource a pod requests, and admits a workload only when each is covered; the queue covers cpu",
+      "cause": "Job train has waited 16m0s for Kueue to admit it from LocalQueue cpu-only, and its pods request memory, which ClusterQueue kd-cpu-only has no quota for: Kueue counts every resource a pod requests, and admits a workload only when each is covered; the queue covers cpu",
       "evidence": [
         {
           "object": {
@@ -30,11 +30,11 @@
           "object": {
             "kind": "Workload",
             "namespace": "kd-kueue-resource-not-covered",
-            "name": "job-train-dc4db"
+            "name": "job-train-47e14"
           },
           "what": "Kueue's Workload for the Job has no quota reserved",
           "detail": "couldn't assign flavors to pod set main: resource memory unavailable in ClusterQueue",
-          "command": "kubectl get workloads.kueue.x-k8s.io job-train-dc4db -n kd-kueue-resource-not-covered -o jsonpath='{.status.conditions[?(@.type==\"QuotaReserved\")]}'"
+          "command": "kubectl get workloads.kueue.x-k8s.io job-train-47e14 -n kd-kueue-resource-not-covered -o jsonpath='{.status.conditions[?(@.type==\"QuotaReserved\")]}'"
         },
         {
           "object": {

@@ -1,43 +1,7 @@
 {
   "provider": "",
   "errors": null,
-  "status": "ProblemDetected",
-  "problems": 2,
-  "results": [
-    {
-      "kind": "Deployment",
-      "name": "kd-downward-label-missing/api",
-      "error": [
-        {
-          "Text": "Deployment kd-downward-label-missing/api has 1 replicas but 0 are available with status running",
-          "KubernetesDoc": "",
-          "Sensitive": [
-            {
-              "Unmasked": "kd-downward-label-missing",
-              "Masked": "QC59ZDxLRF0oaVFBJV0lYTQkQXsmREI4IQ=="
-            },
-            {
-              "Unmasked": "api",
-              "Masked": "e0xN"
-            }
-          ]
-        }
-      ],
-      "details": "",
-      "parentObject": ""
-    },
-    {
-      "kind": "Pod",
-      "name": "kd-downward-label-missing/api-8668bb5f87-gqrvm",
-      "error": [
-        {
-          "Text": "the last termination reason is Error container=api pod=api-8668bb5f87-gqrvm",
-          "KubernetesDoc": "",
-          "Sensitive": []
-        }
-      ],
-      "details": "",
-      "parentObject": "Deployment/api"
-    }
-  ]
+  "status": "OK",
+  "problems": 0,
+  "results": null
 }

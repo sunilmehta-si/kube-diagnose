@@ -1,43 +1,7 @@
 {
   "provider": "",
   "errors": null,
-  "status": "ProblemDetected",
-  "problems": 2,
-  "results": [
-    {
-      "kind": "Deployment",
-      "name": "kd-arg-trailing-newline/web",
-      "error": [
-        {
-          "Text": "Deployment kd-arg-trailing-newline/web has 1 replicas but 0 are available with status running",
-          "KubernetesDoc": "",
-          "Sensitive": [
-            {
-              "Unmasked": "kd-arg-trailing-newline",
-              "Masked": "WyFvbSEzS0pnKVZHPiooVDFYYj9fazI="
-            },
-            {
-              "Unmasked": "web",
-              "Masked": "Zmkp"
-            }
-          ]
-        }
-      ],
-      "details": "",
-      "parentObject": ""
-    },
-    {
-      "kind": "Pod",
-      "name": "kd-arg-trailing-newline/web-d76f578b5-sxfkm",
-      "error": [
-        {
-          "Text": "the last termination reason is Error container=web pod=web-d76f578b5-sxfkm",
-          "KubernetesDoc": "",
-          "Sensitive": []
-        }
-      ],
-      "details": "",
-      "parentObject": "Deployment/web"
-    }
-  ]
+  "status": "OK",
+  "problems": 0,
+  "results": null
 }

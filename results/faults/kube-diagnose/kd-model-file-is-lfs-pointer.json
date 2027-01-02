@@ -1,0 +1,56 @@
+{
+  "context": "kind-kd-faults",
+  "serverVersion": "v1.37.0",
+  "namespaces": [
+    "kd-model-file-is-lfs-pointer"
+  ],
+  "collectedAt": "2027-01-02 09:54 UTC",
+  "findings": [
+    {
+      "rule": "KD463",
+      "title": "Model's files on disk are incomplete",
+      "severity": "critical",
+      "object": {
+        "kind": "Deployment",
+        "namespace": "kd-model-file-is-lfs-pointer",
+        "name": "server"
+      },
+      "cause": "container server exits because a model file it loads is not a safetensors file (header too large): its first bytes are no header length. Git LFS leaves such a file, a pointer of three lines of text in place of the weights, when a model repository is cloned without it, and a saved error page is another; its log says: \"safetensors._safetensors_rust.SafetensorError: Error while deserializing header: header too large\"; Deployment server has 0 of 1 replicas ready",
+      "evidence": [
+        {
+          "object": {
+            "kind": "Pod",
+            "namespace": "kd-model-file-is-lfs-pointer",
+            "name": "server-84cbbbfd58-tmq6h"
+          },
+          "what": "container server exited with code 1 (Error), restarted 6 times",
+          "command": "kubectl get pod server-84cbbbfd58-tmq6h -n kd-model-file-is-lfs-pointer -o jsonpath='{.status.containerStatuses[?(@.name==\"server\")].lastState.terminated}'"
+        },
+        {
+          "object": {
+            "kind": "Pod",
+            "namespace": "kd-model-file-is-lfs-pointer",
+            "name": "server-84cbbbfd58-tmq6h"
+          },
+          "what": "last lines of container server's log (run that exited)",
+          "detail": "Traceback (most recent call last):\n  File \"/app/main.py\", line 11, in \u003cmodule\u003e\n    with safe_open(\"/tmp/model.safetensors\", framework=\"np\") as weights:\n         ~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nsafetensors._safetensors_rust.SafetensorError: Error while deserializing header: header too large",
+          "command": "kubectl logs server-84cbbbfd58-tmq6h -n kd-model-file-is-lfs-pointer -c server --tail=20 --previous"
+        }
+      ],
+      "fix": "Look at the file's size and its first line (head -c 200): one that starts \"version https://git-lfs.github.com/spec/v1\" is a pointer. Run git lfs install and git lfs pull in the clone where the model is fetched, or download it with hf download instead of git clone; then replace the copy on the volume or in the image.",
+      "affects": [
+        {
+          "kind": "Pod",
+          "namespace": "kd-model-file-is-lfs-pointer",
+          "name": "server-84cbbbfd58-tmq6h"
+        }
+      ]
+    }
+  ],
+  "checked": {
+    "pods": 1,
+    "services": 0,
+    "persistentVolumeClaims": 0,
+    "nodes": 1
+  }
+}

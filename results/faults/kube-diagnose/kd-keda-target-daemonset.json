@@ -4,7 +4,7 @@
   "namespaces": [
     "kd-keda-target-daemonset"
   ],
-  "collectedAt": "2027-01-01 07:32 UTC",
+  "collectedAt": "2027-01-02 09:52 UTC",
   "findings": [
     {
       "rule": "KD491",

@@ -1,0 +1,126 @@
+{
+  "context": "kind-kd-faults",
+  "serverVersion": "v1.37.0",
+  "namespaces": [
+    "kd-dra-devices-all-in-use"
+  ],
+  "collectedAt": "2027-01-02 09:45 UTC",
+  "findings": [
+    {
+      "rule": "KD326",
+      "title": "Node's kubelet has no plugin for the claim's driver",
+      "severity": "critical",
+      "object": {
+        "kind": "Deployment",
+        "namespace": "kd-dra-devices-all-in-use",
+        "name": "trainer"
+      },
+      "cause": "the pod is on node kd-faults-control-plane and ResourceClaim trainer-7df84c4f95-bn6tn-accelerator-j529f is allocated devices from DRA driver npu.example.com, but the node's kubelet has no plugin for that driver registered, so it cannot prepare them and the containers never start; Deployment trainer has 0 of 3 replicas ready",
+      "evidence": [
+        {
+          "object": {
+            "kind": "Pod",
+            "namespace": "kd-dra-devices-all-in-use",
+            "name": "trainer-7df84c4f95-bn6tn"
+          },
+          "what": "event FailedPrepareDynamicResources (8 times)",
+          "detail": "Failed to prepare dynamic resources: prepare dynamic resources: DRA driver npu.example.com is not registered",
+          "command": "kubectl get events -n kd-dra-devices-all-in-use --field-selector involvedObject.kind=Pod,involvedObject.name=trainer-7df84c4f95-bn6tn"
+        },
+        {
+          "object": {
+            "kind": "ResourceClaim",
+            "namespace": "kd-dra-devices-all-in-use",
+            "name": "trainer-7df84c4f95-bn6tn-accelerator-j529f"
+          },
+          "what": "ResourceClaim trainer-7df84c4f95-bn6tn-accelerator-j529f is allocated device npu-1 of pool shared from driver npu.example.com",
+          "command": "kubectl get resourceclaim trainer-7df84c4f95-bn6tn-accelerator-j529f -n kd-dra-devices-all-in-use -o jsonpath='{.status.allocation.devices.results}'"
+        },
+        {
+          "object": {
+            "kind": "ResourceSlice",
+            "name": "*"
+          },
+          "what": "driver npu.example.com's slices, which offered the devices",
+          "command": "kubectl get resourceslices --field-selector spec.driver=npu.example.com"
+        }
+      ],
+      "fix": "Run driver npu.example.com's kubelet plugin on node kd-faults-control-plane (it is usually a DaemonSet: check that it has a pod there, and its logs for why it did not register). A ResourceSlice that offers devices on nodes without the plugin (allNodes, or a node selector) lets the scheduler place pods where nothing can prepare them.",
+      "affects": [
+        {
+          "kind": "Pod",
+          "namespace": "kd-dra-devices-all-in-use",
+          "name": "trainer-7df84c4f95-bn6tn"
+        },
+        {
+          "kind": "Pod",
+          "namespace": "kd-dra-devices-all-in-use",
+          "name": "trainer-7df84c4f95-qc89j"
+        }
+      ]
+    },
+    {
+      "rule": "KD327",
+      "title": "Every device of the class is allocated to other claims",
+      "severity": "warning",
+      "object": {
+        "kind": "Deployment",
+        "namespace": "kd-dra-devices-all-in-use",
+        "name": "trainer"
+      },
+      "cause": "request accelerator of ResourceClaim trainer-7df84c4f95-g97dk-accelerator-pcdt4 asks for 1 device of DeviceClass npu.example.com, and 2 of the 2 on offer are allocated to other claims (kd-dra-devices-all-in-use/trainer-7df84c4f95-bn6tn-accelerator-j529f, kd-dra-devices-all-in-use/trainer-7df84c4f95-qc89j-accelerator-c9sl7), so the scheduler cannot allocate it until they are released; Deployment trainer has 0 of 3 replicas ready",
+      "evidence": [
+        {
+          "object": {
+            "kind": "ResourceClaim",
+            "namespace": "kd-dra-devices-all-in-use",
+            "name": "trainer-7df84c4f95-g97dk-accelerator-pcdt4"
+          },
+          "what": "ResourceClaim trainer-7df84c4f95-g97dk-accelerator-pcdt4's device requests",
+          "command": "kubectl get resourceclaim trainer-7df84c4f95-g97dk-accelerator-pcdt4 -n kd-dra-devices-all-in-use -o jsonpath='{.spec.devices.requests}'"
+        },
+        {
+          "object": {
+            "kind": "DeviceClass",
+            "name": "npu.example.com"
+          },
+          "what": "DeviceClass npu.example.com's selectors",
+          "command": "kubectl get deviceclass npu.example.com -o jsonpath='{.spec.selectors}'"
+        },
+        {
+          "object": {
+            "kind": "Pod",
+            "namespace": "kd-dra-devices-all-in-use",
+            "name": "trainer-7df84c4f95-g97dk"
+          },
+          "what": "event FailedScheduling (3 times)",
+          "detail": "0/1 nodes are available: 1 cannot allocate all claims. preemption: 0/1 nodes are available: 1 Preemption is not helpful for scheduling.",
+          "command": "kubectl get events -n kd-dra-devices-all-in-use --field-selector involvedObject.kind=Pod,involvedObject.name=trainer-7df84c4f95-g97dk"
+        },
+        {
+          "object": {
+            "kind": "ResourceClaim",
+            "namespace": "kd-dra-devices-all-in-use",
+            "name": "*"
+          },
+          "what": "the claims and the devices allocated to them",
+          "command": "kubectl get resourceclaims -A -o custom-columns=NAMESPACE:.metadata.namespace,NAME:.metadata.name,DEVICES:.status.allocation.devices.results[*].device,USERS:.status.reservedFor[*].name"
+        }
+      ],
+      "fix": "Wait for the pods holding the devices to finish (a claim made from a template is released with its pod), delete a claim nothing needs any more (an allocated claim keeps its devices while it exists), or add capacity.",
+      "affects": [
+        {
+          "kind": "Pod",
+          "namespace": "kd-dra-devices-all-in-use",
+          "name": "trainer-7df84c4f95-g97dk"
+        }
+      ]
+    }
+  ],
+  "checked": {
+    "pods": 3,
+    "services": 0,
+    "persistentVolumeClaims": 0,
+    "nodes": 1
+  }
+}

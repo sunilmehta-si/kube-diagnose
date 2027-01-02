@@ -4,46 +4,46 @@
   "namespaces": [
     "kd-rabbitmq-queue-missing"
   ],
-  "collectedAt": "2027-01-01 07:46 UTC",
+  "collectedAt": "2027-01-02 10:00 UTC",
   "findings": [
     {
       "rule": "KD434",
       "title": "RabbitMQ has no queue, exchange or vhost the app uses",
-      "severity": "warning",
+      "severity": "critical",
       "object": {
         "kind": "Deployment",
         "namespace": "kd-rabbitmq-queue-missing",
         "name": "worker"
       },
-      "cause": "container worker exits because RabbitMQ has no queue incoming in vhost orders: the app uses it passively (it checks for it and does not declare it), and nothing made it; its log says: \"pika.exceptions.ChannelClosedByBroker: (404, \\\"NOT_FOUND - no queue 'incoming' in vhost 'orders'\\\")\"; Deployment worker has 1 of 1 replicas ready",
+      "cause": "container worker exits because RabbitMQ has no queue incoming in vhost orders: the app uses it passively (it checks for it and does not declare it), and nothing made it; its log says: \"pika.exceptions.ChannelClosedByBroker: (404, \\\"NOT_FOUND - no queue 'incoming' in vhost 'orders'\\\")\"; Deployment worker has 0 of 1 replicas ready",
       "evidence": [
         {
           "object": {
             "kind": "Pod",
             "namespace": "kd-rabbitmq-queue-missing",
-            "name": "worker-9dc47c954-4st6f"
+            "name": "worker-9dc47c954-8fcdx"
           },
-          "what": "container worker exited with code 1 (Error), restarted 10 times",
-          "command": "kubectl get pod worker-9dc47c954-4st6f -n kd-rabbitmq-queue-missing -o jsonpath='{.status.containerStatuses[?(@.name==\"worker\")].lastState.terminated}'"
+          "what": "container worker exited with code 1 (Error), restarted 7 times",
+          "command": "kubectl get pod worker-9dc47c954-8fcdx -n kd-rabbitmq-queue-missing -o jsonpath='{.status.containerStatuses[?(@.name==\"worker\")].lastState.terminated}'"
         },
         {
           "object": {
             "kind": "Pod",
             "namespace": "kd-rabbitmq-queue-missing",
-            "name": "worker-9dc47c954-4st6f"
+            "name": "worker-9dc47c954-8fcdx"
           },
           "what": "last lines of container worker's log (run that exited)",
           "detail": "  File \"/deps/pika/adapters/blocking_connection.py\", line 2687, in queue_declare\n    self._flush_output(declare_ok_result.is_ready)\n    ~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/deps/pika/adapters/blocking_connection.py\", line 1452, in _flush_output\n    raise self._closing_reason\npika.exceptions.ChannelClosedByBroker: (404, \"NOT_FOUND - no queue 'incoming' in vhost 'orders'\")",
-          "command": "kubectl logs worker-9dc47c954-4st6f -n kd-rabbitmq-queue-missing -c worker --tail=20 --previous"
+          "command": "kubectl logs worker-9dc47c954-8fcdx -n kd-rabbitmq-queue-missing -c worker --tail=20 --previous"
         },
         {
           "object": {
             "kind": "Pod",
             "namespace": "kd-rabbitmq-queue-missing",
-            "name": "worker-9dc47c954-4st6f"
+            "name": "worker-9dc47c954-8fcdx"
           },
           "what": "container worker's variables and where they come from",
-          "command": "kubectl get pod worker-9dc47c954-4st6f -n kd-rabbitmq-queue-missing -o jsonpath='{.spec.containers[?(@.name==\"worker\")].env}'"
+          "command": "kubectl get pod worker-9dc47c954-8fcdx -n kd-rabbitmq-queue-missing -o jsonpath='{.spec.containers[?(@.name==\"worker\")].env}'"
         }
       ],
       "fix": "Have whatever owns the queue declare it before the app uses it (the consumer or the publisher declaring it at start, durable so a broker restart keeps it, or a definitions file the broker loads), or point the app at the queue's real name.",
@@ -51,7 +51,7 @@
         {
           "kind": "Pod",
           "namespace": "kd-rabbitmq-queue-missing",
-          "name": "worker-9dc47c954-4st6f"
+          "name": "worker-9dc47c954-8fcdx"
         }
       ]
     }

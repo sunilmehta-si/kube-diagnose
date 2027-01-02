@@ -4,7 +4,7 @@
   "namespaces": [
     "kd-pod-pids-limit"
   ],
-  "collectedAt": "2027-01-01 07:40 UTC",
+  "collectedAt": "2027-01-02 09:57 UTC",
   "findings": [
     {
       "rule": "KD350",
@@ -21,20 +21,20 @@
           "object": {
             "kind": "Pod",
             "namespace": "kd-pod-pids-limit",
-            "name": "crawler-867b6976b6-n588x"
+            "name": "crawler-867b6976b6-7j9v2"
           },
-          "what": "container crawler exited with code 1 (Error), restarted 9 times",
-          "command": "kubectl get pod crawler-867b6976b6-n588x -n kd-pod-pids-limit -o jsonpath='{.status.containerStatuses[?(@.name==\"crawler\")].lastState.terminated}'"
+          "what": "container crawler exited with code 1 (Error), restarted 7 times",
+          "command": "kubectl get pod crawler-867b6976b6-7j9v2 -n kd-pod-pids-limit -o jsonpath='{.status.containerStatuses[?(@.name==\"crawler\")].lastState.terminated}'"
         },
         {
           "object": {
             "kind": "Pod",
             "namespace": "kd-pod-pids-limit",
-            "name": "crawler-867b6976b6-n588x"
+            "name": "crawler-867b6976b6-7j9v2"
           },
           "what": "last lines of container crawler's log (run that exited)",
           "detail": "  File \"/usr/local/lib/python3.14/threading.py\", line 1005, in start\n    _start_joinable_thread(self._bootstrap, handle=self._os_thread_handle,\n    ~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n                           daemon=self.daemon)\n                           ^^^^^^^^^^^^^^^^^^^\nRuntimeError: can't start new thread",
-          "command": "kubectl logs crawler-867b6976b6-n588x -n kd-pod-pids-limit -c crawler --tail=20 --previous"
+          "command": "kubectl logs crawler-867b6976b6-7j9v2 -n kd-pod-pids-limit -c crawler --tail=20 --previous"
         }
       ],
       "fix": "Compare what the pod runs (threads count too: a JVM or a worker pool has hundreds) with the kubelet's podPidsLimit on its node (kubectl get --raw /api/v1/nodes/kd-faults-control-plane/proxy/configz). Lower the app's thread and worker counts, or fix a leak of child processes it never reaps; or have the limit raised in the kubelet's configuration, since no field of the pod sets it.",
@@ -42,7 +42,7 @@
         {
           "kind": "Pod",
           "namespace": "kd-pod-pids-limit",
-          "name": "crawler-867b6976b6-n588x"
+          "name": "crawler-867b6976b6-7j9v2"
         }
       ]
     }

@@ -4,7 +4,7 @@
   "namespaces": [
     "kd-job-parallelism-zero"
   ],
-  "collectedAt": "2027-01-01 07:30 UTC",
+  "collectedAt": "2027-01-02 09:51 UTC",
   "findings": [
     {
       "rule": "KD283",
@@ -15,7 +15,7 @@
         "namespace": "kd-job-parallelism-zero",
         "name": "migrate"
       },
-      "cause": "Job migrate has parallelism 0, so it starts no pods: it has run none in 22m0s and will never complete (0 succeeded, 0 failed)",
+      "cause": "Job migrate has parallelism 0, so it starts no pods: it has run none in 14m0s and will never complete (0 succeeded, 0 failed)",
       "evidence": [
         {
           "object": {

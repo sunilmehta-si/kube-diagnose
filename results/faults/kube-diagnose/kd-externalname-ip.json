@@ -4,7 +4,7 @@
   "namespaces": [
     "kd-externalname-ip"
   ],
-  "collectedAt": "2027-01-01 07:22 UTC",
+  "collectedAt": "2027-01-02 09:46 UTC",
   "findings": [
     {
       "rule": "KD260",

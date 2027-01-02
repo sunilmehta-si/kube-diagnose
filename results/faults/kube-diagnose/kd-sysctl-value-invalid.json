@@ -4,7 +4,7 @@
   "namespaces": [
     "kd-sysctl-value-invalid"
   ],
-  "collectedAt": "2027-01-01 07:53 UTC",
+  "collectedAt": "2027-01-02 10:04 UTC",
   "findings": [
     {
       "rule": "KD134",
@@ -21,20 +21,20 @@
           "object": {
             "kind": "Pod",
             "namespace": "kd-sysctl-value-invalid",
-            "name": "web-5c5bb8b6bb-bdwtm"
+            "name": "web-5c5bb8b6bb-gf2t5"
           },
-          "what": "event FailedCreatePodSandBox (141 times)",
-          "detail": "Failed to create pod sandbox: rpc error: code = Unknown desc = failed to start sandbox \"3eedcfed7a5c0f3fbd7eaab8493042f80221834101f9682058edf2866767a00d\": failed to create containerd task: failed to create shim task: OCI runtime create failed: runc create failed: unable to start container process: error during container init: failed to write sysctl net.ipv4.ip_local_port_range = \"1024-65535\": write fsmount:fscontext:proc/./sys/net/ipv4/ip_local_port_range: invalid argument",
-          "command": "kubectl get events -n kd-sysctl-value-invalid --field-selector involvedObject.kind=Pod,involvedObject.name=web-5c5bb8b6bb-bdwtm"
+          "what": "event FailedCreatePodSandBox (67 times)",
+          "detail": "Failed to create pod sandbox: rpc error: code = Unknown desc = failed to start sandbox \"1028888d8539bf05247c0af954eb73a06fb09289b101e1fb754918ab3242d7b6\": failed to create containerd task: failed to create shim task: OCI runtime create failed: runc create failed: unable to start container process: error during container init: failed to write sysctl net.ipv4.ip_local_port_range = \"1024-65535\": write fsmount:fscontext:proc/./sys/net/ipv4/ip_local_port_range: invalid argument",
+          "command": "kubectl get events -n kd-sysctl-value-invalid --field-selector involvedObject.kind=Pod,involvedObject.name=web-5c5bb8b6bb-gf2t5"
         },
         {
           "object": {
             "kind": "Pod",
             "namespace": "kd-sysctl-value-invalid",
-            "name": "web-5c5bb8b6bb-bdwtm"
+            "name": "web-5c5bb8b6bb-gf2t5"
           },
           "what": "the pod sets sysctl net.ipv4.ip_local_port_range to \"1024-65535\"",
-          "command": "kubectl get pod web-5c5bb8b6bb-bdwtm -n kd-sysctl-value-invalid -o jsonpath='{.spec.securityContext.sysctls}'"
+          "command": "kubectl get pod web-5c5bb8b6bb-gf2t5 -n kd-sysctl-value-invalid -o jsonpath='{.spec.securityContext.sysctls}'"
         }
       ],
       "fix": "Write the value of net.ipv4.ip_local_port_range in securityContext.sysctls as the kernel reads it: what cat /proc/sys/net/ipv4/ip_local_port_range prints in a running pod shows the form, and a list or a range is numbers with a space between.",
@@ -42,7 +42,7 @@
         {
           "kind": "Pod",
           "namespace": "kd-sysctl-value-invalid",
-          "name": "web-5c5bb8b6bb-bdwtm"
+          "name": "web-5c5bb8b6bb-gf2t5"
         }
       ]
     }

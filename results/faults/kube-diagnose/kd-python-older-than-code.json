@@ -4,7 +4,7 @@
   "namespaces": [
     "kd-python-older-than-code"
   ],
-  "collectedAt": "2027-01-01 07:46 UTC",
+  "collectedAt": "2027-01-02 10:00 UTC",
   "findings": [
     {
       "rule": "KD465",
@@ -21,29 +21,29 @@
           "object": {
             "kind": "Pod",
             "namespace": "kd-python-older-than-code",
-            "name": "api-5f7fb8b5f7-pltnv"
+            "name": "api-5f7fb8b5f7-pxq9m"
           },
-          "what": "container api exited with code 1 (Error), restarted 10 times",
-          "command": "kubectl get pod api-5f7fb8b5f7-pltnv -n kd-python-older-than-code -o jsonpath='{.status.containerStatuses[?(@.name==\"api\")].lastState.terminated}'"
+          "what": "container api exited with code 1 (Error), restarted 7 times",
+          "command": "kubectl get pod api-5f7fb8b5f7-pxq9m -n kd-python-older-than-code -o jsonpath='{.status.containerStatuses[?(@.name==\"api\")].lastState.terminated}'"
         },
         {
           "object": {
             "kind": "Pod",
             "namespace": "kd-python-older-than-code",
-            "name": "api-5f7fb8b5f7-pltnv"
+            "name": "api-5f7fb8b5f7-pxq9m"
           },
           "what": "last lines of container api's log (run that exited)",
           "detail": "Traceback (most recent call last):\n  File \"/app/main.py\", line 1, in \u003cmodule\u003e\n    from enum import StrEnum\nImportError: cannot import name 'StrEnum' from 'enum' (/usr/local/lib/python3.10/enum.py)",
-          "command": "kubectl logs api-5f7fb8b5f7-pltnv -n kd-python-older-than-code -c api --tail=20 --previous"
+          "command": "kubectl logs api-5f7fb8b5f7-pxq9m -n kd-python-older-than-code -c api --tail=20 --previous"
         },
         {
           "object": {
             "kind": "Pod",
             "namespace": "kd-python-older-than-code",
-            "name": "api-5f7fb8b5f7-pltnv"
+            "name": "api-5f7fb8b5f7-pxq9m"
           },
           "what": "container api's variables and where they come from",
-          "command": "kubectl get pod api-5f7fb8b5f7-pltnv -n kd-python-older-than-code -o jsonpath='{.spec.containers[?(@.name==\"api\")].env}'"
+          "command": "kubectl get pod api-5f7fb8b5f7-pxq9m -n kd-python-older-than-code -o jsonpath='{.spec.containers[?(@.name==\"api\")].env}'"
         }
       ],
       "fix": "Run the app on Python 3.11 or newer (pin it in the image's tag: python:3.11-slim), or keep the code and its dependencies to what the image's Python has (typing_extensions and tomli backport most of it).",
@@ -51,7 +51,7 @@
         {
           "kind": "Pod",
           "namespace": "kd-python-older-than-code",
-          "name": "api-5f7fb8b5f7-pltnv"
+          "name": "api-5f7fb8b5f7-pxq9m"
         }
       ]
     }

@@ -93,6 +93,9 @@
 - CronJobs, where a slow node confused three findings: failed runs that are deleted (KD297) are named before runs that
   pile up; one run that hangs while later ones end is said to be that, not a job that outlasts its schedule (KD286);
   and a pod slow to stop (KD194) no longer hides that every run is replaced (KD280).
+- A Job that was refused a pod and got one later is no longer reported as refused (KD170 to KD179 and the like). Kueue's
+  webhook turns the first pod of a new Job away now and then, and it came before what was wrong with the Job.
+- A CronJob that replaces its own runs (KD280) comes before the pod a replaced run left terminating (KD194).
 - KD432 no longer takes a Kafka client that got no metadata for a missing topic, and KD431 reads a broker whose default
   listener advertises localhost.
 - KD463 reads the words safetensors has used since 0.6 (`incomplete metadata, file not fully covered`); it knew only the

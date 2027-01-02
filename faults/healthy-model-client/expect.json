@@ -1,0 +1,7 @@
+{
+  "namespace": "kd-healthy-model-client",
+  "description": "Control: an app that asks a model server for the model by the name it answers to, gets an answer and waits for more work.",
+  "rule": "",
+  "object": "",
+  "keywords": []
+}

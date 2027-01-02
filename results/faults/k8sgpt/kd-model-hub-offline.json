@@ -1,0 +1,43 @@
+{
+  "provider": "",
+  "errors": null,
+  "status": "ProblemDetected",
+  "problems": 2,
+  "results": [
+    {
+      "kind": "Deployment",
+      "name": "kd-model-hub-offline/server",
+      "error": [
+        {
+          "Text": "Deployment kd-model-hub-offline/server has 1 replicas but 0 are available with status running",
+          "KubernetesDoc": "",
+          "Sensitive": [
+            {
+              "Unmasked": "kd-model-hub-offline",
+              "Masked": "PXhGamktfGdjSiZNbFk9YnokXno="
+            },
+            {
+              "Unmasked": "server",
+              "Masked": "Ml9jPEMo"
+            }
+          ]
+        }
+      ],
+      "details": "",
+      "parentObject": ""
+    },
+    {
+      "kind": "Pod",
+      "name": "kd-model-hub-offline/server-74d5494558-jchfk",
+      "error": [
+        {
+          "Text": "the last termination reason is Error container=server pod=server-74d5494558-jchfk",
+          "KubernetesDoc": "",
+          "Sensitive": []
+        }
+      ],
+      "details": "",
+      "parentObject": "Deployment/server"
+    }
+  ]
+}

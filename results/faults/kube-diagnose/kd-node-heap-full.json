@@ -4,7 +4,7 @@
   "namespaces": [
     "kd-node-heap-full"
   ],
-  "collectedAt": "2027-01-01 07:37 UTC",
+  "collectedAt": "2027-01-02 09:55 UTC",
   "findings": [
     {
       "rule": "KD319",
@@ -21,29 +21,29 @@
           "object": {
             "kind": "Pod",
             "namespace": "kd-node-heap-full",
-            "name": "export-f5bb75c44-tm5dh"
+            "name": "export-f5bb75c44-smjg6"
           },
-          "what": "container export exited with code 139 (Error), restarted 10 times",
-          "command": "kubectl get pod export-f5bb75c44-tm5dh -n kd-node-heap-full -o jsonpath='{.status.containerStatuses[?(@.name==\"export\")].state.terminated}'"
+          "what": "container export exited with code 139 (Error), restarted 7 times",
+          "command": "kubectl get pod export-f5bb75c44-smjg6 -n kd-node-heap-full -o jsonpath='{.status.containerStatuses[?(@.name==\"export\")].lastState.terminated}'"
         },
         {
           "object": {
             "kind": "Pod",
             "namespace": "kd-node-heap-full",
-            "name": "export-f5bb75c44-tm5dh"
+            "name": "export-f5bb75c44-smjg6"
           },
-          "what": "last lines of container export's log (current run)",
-          "detail": "\u003c--- Last few GCs ---\u003e\n[1:0x7f29e22ea000]     1512 ms: Mark-Compact (reduce) 44.7 (47.0) -\u003e 44.7 (46.3) MB, pooled: 0 MB, 140.82 / 0.00 ms  (+ 0.3 ms in 10 steps since start of marking, biggest step 0.2 ms, walltime since start of marking 163 ms) (average mu = 0.637, current mu[1:0x7f29e22ea000]     1681 ms: Mark-Compact (reduce) 47.4 (48.0) -\u003e 47.4 (49.0) MB, pooled: 0 MB, 65.05 / 0.00 ms  (+ 24.8 ms in 10 steps since …\nFATAL ERROR: Reached heap limit Allocation failed - JavaScript heap out of memory\n----- Native stack trace -----",
-          "command": "kubectl logs export-f5bb75c44-tm5dh -n kd-node-heap-full -c export --tail=20"
+          "what": "last lines of container export's log (run that exited)",
+          "detail": "\u003c--- Last few GCs ---\u003e\n= [1:0x7f7ca874e000]     1071 ms: Mark-Compact (reduce) 47.2 (48.0) -\u003e 47.2 (48.8) MB, pooled: 0 MB, 28.82 / 0.00 ms  (+ 0.3 ms in 10 steps since start of marking, biggest step 0.0 ms, walltime since start of marking 36 ms) (average mu = 0.608, current mu =[1:0x7f7ca874e000]     1143 ms: Mark-Compact (reduce) 47.3 (48.8) -\u003e 46.6 (49.0) MB, pooled: 0 MB, 53.29 / 0.00 ms  (+ 0.0 ms in 0 steps since …\nFATAL ERROR: Reached heap limit Allocation failed - JavaScript heap out of memory\n----- Native stack trace -----",
+          "command": "kubectl logs export-f5bb75c44-smjg6 -n kd-node-heap-full -c export --tail=20 --previous"
         },
         {
           "object": {
             "kind": "Pod",
             "namespace": "kd-node-heap-full",
-            "name": "export-f5bb75c44-tm5dh"
+            "name": "export-f5bb75c44-smjg6"
           },
           "what": "container export's memory limit, command and options",
-          "command": "kubectl get pod export-f5bb75c44-tm5dh -n kd-node-heap-full -o jsonpath='{.spec.containers[?(@.name==\"export\")]['\\''resources'\\'','\\''command'\\'','\\''args'\\'','\\''env'\\'']}'"
+          "command": "kubectl get pod export-f5bb75c44-smjg6 -n kd-node-heap-full -o jsonpath='{.spec.containers[?(@.name==\"export\")]['\\''resources'\\'','\\''command'\\'','\\''args'\\'','\\''env'\\'']}'"
         }
       ],
       "fix": "Raise --max-old-space-size=48 if the app needs the heap, keeping it to about three quarters of the memory limit; otherwise find what fills the heap (node --heapsnapshot-near-heap-limit=1).",
@@ -51,7 +51,7 @@
         {
           "kind": "Pod",
           "namespace": "kd-node-heap-full",
-          "name": "export-f5bb75c44-tm5dh"
+          "name": "export-f5bb75c44-smjg6"
         }
       ]
     }

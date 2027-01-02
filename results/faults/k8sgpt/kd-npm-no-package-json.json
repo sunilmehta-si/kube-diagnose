@@ -14,11 +14,11 @@
           "Sensitive": [
             {
               "Unmasked": "kd-npm-no-package-json",
-              "Masked": "JFQiQXpHWCVaJ3EsSWY5W09DdSJfOA=="
+              "Masked": "RXk0I0J2S1VCLTQ+PU9DbjJQRD94SQ=="
             },
             {
               "Unmasked": "web",
-              "Masked": "Q3gm"
+              "Masked": "JlZF"
             }
           ]
         }
@@ -28,10 +28,10 @@
     },
     {
       "kind": "Pod",
-      "name": "kd-npm-no-package-json/web-664cc94fd5-cl5n5",
+      "name": "kd-npm-no-package-json/web-664cc94fd5-bx7xp",
       "error": [
         {
-          "Text": "the last termination reason is Error container=web pod=web-664cc94fd5-cl5n5",
+          "Text": "the last termination reason is Error container=web pod=web-664cc94fd5-bx7xp",
           "KubernetesDoc": "",
           "Sensitive": []
         }

@@ -2,7 +2,7 @@
   "provider": "",
   "errors": null,
   "status": "ProblemDetected",
-  "problems": 2,
+  "problems": 1,
   "results": [
     {
       "kind": "Deployment",
@@ -14,25 +14,11 @@
           "Sensitive": [
             {
               "Unmasked": "kd-dra-driver-not-registered",
-              "Masked": "ZW0/Yi50KFJQenV9cEg1XkRncmpTfFk1WVVDSQ=="
+              "Masked": "RUpQRXBpVGhzbjImcik5cWpRWHxVZDRzdm53Xg=="
             },
             {
               "Unmasked": "trainer",
-              "Masked": "UjMiXnI4eQ=="
-            }
-          ]
-        },
-        {
-          "Text": "Deployment kd-dra-driver-not-registered/trainer has condition Progressing=False, reason ProgressDeadlineExceeded: ReplicaSet \"trainer-7845ff4f5b\" has timed out progressing.",
-          "KubernetesDoc": "",
-          "Sensitive": [
-            {
-              "Unmasked": "kd-dra-driver-not-registered",
-              "Masked": "bUN1MWNjdSk7d3ptLCZBeVM6azwhJnB6ekE0Kg=="
-            },
-            {
-              "Unmasked": "trainer",
-              "Masked": "RXQlOylscQ=="
+              "Masked": "ZV5oL25NSg=="
             }
           ]
         }

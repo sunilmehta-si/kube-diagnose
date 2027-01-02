@@ -14,11 +14,11 @@
           "Sensitive": [
             {
               "Unmasked": "kd-glibc-too-old",
-              "Masked": "dTgrbmFDRWozKktUW3ROWQ=="
+              "Masked": "TDkxJyxzUndAYTp1NUt0aw=="
             },
             {
               "Unmasked": "report",
-              "Masked": "VFRVbz0j"
+              "Masked": "dmkkSHxH"
             }
           ]
         }
@@ -28,10 +28,10 @@
     },
     {
       "kind": "Pod",
-      "name": "kd-glibc-too-old/report-84785c9646-jxnr4",
+      "name": "kd-glibc-too-old/report-84785c9646-kf2d7",
       "error": [
         {
-          "Text": "the last termination reason is Error container=report pod=report-84785c9646-jxnr4",
+          "Text": "the last termination reason is Error container=report pod=report-84785c9646-kf2d7",
           "KubernetesDoc": "",
           "Sensitive": []
         }

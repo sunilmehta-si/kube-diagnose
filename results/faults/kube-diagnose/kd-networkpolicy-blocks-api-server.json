@@ -4,7 +4,7 @@
   "namespaces": [
     "kd-networkpolicy-blocks-api-server"
   ],
-  "collectedAt": "2027-01-01 07:37 UTC",
+  "collectedAt": "2027-01-02 09:55 UTC",
   "findings": [
     {
       "rule": "KD267",
@@ -21,20 +21,20 @@
           "object": {
             "kind": "Pod",
             "namespace": "kd-networkpolicy-blocks-api-server",
-            "name": "leader-789ff49445-zbnm9"
+            "name": "leader-789ff49445-vqvx5"
           },
-          "what": "container app exited with code 1 (Error), restarted 9 times",
-          "command": "kubectl get pod leader-789ff49445-zbnm9 -n kd-networkpolicy-blocks-api-server -o jsonpath='{.status.containerStatuses[?(@.name==\"app\")].lastState.terminated}'"
+          "what": "container app exited with code 1 (Error), restarted 7 times",
+          "command": "kubectl get pod leader-789ff49445-vqvx5 -n kd-networkpolicy-blocks-api-server -o jsonpath='{.status.containerStatuses[?(@.name==\"app\")].lastState.terminated}'"
         },
         {
           "object": {
             "kind": "Pod",
             "namespace": "kd-networkpolicy-blocks-api-server",
-            "name": "leader-789ff49445-zbnm9"
+            "name": "leader-789ff49445-vqvx5"
           },
           "what": "last lines of container app's log (run that exited)",
           "detail": "      at Immediate._onImmediate (node:internal/deps/undici/undici:1987:11)\n      at process.processImmediate (node:internal/timers:574:21) {\n    code: 'UND_ERR_CONNECT_TIMEOUT'\n  }\n}\nNode.js v24.22.3",
-          "command": "kubectl logs leader-789ff49445-zbnm9 -n kd-networkpolicy-blocks-api-server -c app --tail=20 --previous"
+          "command": "kubectl logs leader-789ff49445-vqvx5 -n kd-networkpolicy-blocks-api-server -c app --tail=20 --previous"
         },
         {
           "object": {
@@ -60,7 +60,7 @@
         {
           "kind": "Pod",
           "namespace": "kd-networkpolicy-blocks-api-server",
-          "name": "leader-789ff49445-zbnm9"
+          "name": "leader-789ff49445-vqvx5"
         }
       ]
     }

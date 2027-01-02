@@ -5,19 +5,6 @@
   "problems": 2,
   "results": [
     {
-      "kind": "Pod",
-      "name": "kd-emptydir-memory-oom/cache-888b88f6f-fgggp",
-      "error": [
-        {
-          "Text": "the last termination reason is OOMKilled container=warm pod=cache-888b88f6f-fgggp",
-          "KubernetesDoc": "",
-          "Sensitive": []
-        }
-      ],
-      "details": "",
-      "parentObject": "Deployment/cache"
-    },
-    {
       "kind": "Deployment",
       "name": "kd-emptydir-memory-oom/cache",
       "error": [
@@ -27,17 +14,30 @@
           "Sensitive": [
             {
               "Unmasked": "kd-emptydir-memory-oom",
-              "Masked": "Wi5XNmg5d0BnIXI+KWEzSDpnS3hxOw=="
+              "Masked": "VHtbamRIUmkrTzdHQWp4OXUqe3RYMQ=="
             },
             {
               "Unmasked": "cache",
-              "Masked": "eTcteys="
+              "Masked": "dVc9YW0="
             }
           ]
         }
       ],
       "details": "",
       "parentObject": ""
+    },
+    {
+      "kind": "Pod",
+      "name": "kd-emptydir-memory-oom/cache-888b88f6f-jcwx6",
+      "error": [
+        {
+          "Text": "the termination reason is OOMKilled exitCode=137 container=warm pod=cache-888b88f6f-jcwx6",
+          "KubernetesDoc": "",
+          "Sensitive": []
+        }
+      ],
+      "details": "",
+      "parentObject": "Deployment/cache"
     }
   ]
 }

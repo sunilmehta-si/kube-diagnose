@@ -1,0 +1,74 @@
+{
+  "context": "kind-kd-faults",
+  "serverVersion": "v1.37.0",
+  "namespaces": [
+    "kd-model-name-not-served"
+  ],
+  "collectedAt": "2027-01-02 09:54 UTC",
+  "findings": [
+    {
+      "rule": "KD437",
+      "title": "Model server does not serve the model the app asks for",
+      "severity": "critical",
+      "object": {
+        "kind": "Deployment",
+        "namespace": "kd-model-name-not-served",
+        "name": "chat"
+      },
+      "cause": "container chat exits because the model server it calls has no model meta-llama/Llama-3.1-8B-Instruct: the server answers, and serves the model under another name or not at all; the model server pod llm-5868cd45cc-jklpl answers to llama-3.1-8b-instruct; its log says: \"openai.NotFoundError: Error code: 404 - The model `meta-llama/Llama-3.1-8B-Instruct` does not exist.\"; Deployment chat has 0 of 1 replicas ready",
+      "evidence": [
+        {
+          "object": {
+            "kind": "Pod",
+            "namespace": "kd-model-name-not-served",
+            "name": "chat-56558d9f48-v64gg"
+          },
+          "what": "container chat exited with code 1 (Error), restarted 5 times",
+          "command": "kubectl get pod chat-56558d9f48-v64gg -n kd-model-name-not-served -o jsonpath='{.status.containerStatuses[?(@.name==\"chat\")].lastState.terminated}'"
+        },
+        {
+          "object": {
+            "kind": "Pod",
+            "namespace": "kd-model-name-not-served",
+            "name": "chat-56558d9f48-v64gg"
+          },
+          "what": "last lines of container chat's log (run that exited)",
+          "detail": "        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n    )\n    ^\n  File \"/deps/openai/_base_client.py\", line 1399, in _request_with_retries\n    raise self._make_status_error_from_response(err.response) from None\nopenai.NotFoundError: Error code: 404 - The model `meta-llama/Llama-3.1-8B-Instruct` does not exist.",
+          "command": "kubectl logs chat-56558d9f48-v64gg -n kd-model-name-not-served -c chat --tail=20 --previous"
+        },
+        {
+          "object": {
+            "kind": "Pod",
+            "namespace": "kd-model-name-not-served",
+            "name": "llm-5868cd45cc-jklpl"
+          },
+          "what": "the model server pod llm-5868cd45cc-jklpl's arguments",
+          "command": "kubectl get pod llm-5868cd45cc-jklpl -n kd-model-name-not-served -o jsonpath='{.spec.containers[?(@.name==\"llm\")].args}'"
+        },
+        {
+          "object": {
+            "kind": "Pod",
+            "namespace": "kd-model-name-not-served",
+            "name": "chat-56558d9f48-v64gg"
+          },
+          "what": "container chat's variables and where they come from",
+          "command": "kubectl get pod chat-56558d9f48-v64gg -n kd-model-name-not-served -o jsonpath='{.spec.containers[?(@.name==\"chat\")].env}'"
+        }
+      ],
+      "fix": "Set the app's model to llama-3.1-8b-instruct, the name model server pod llm-5868cd45cc-jklpl answers to, or add meta-llama/Llama-3.1-8B-Instruct to its --served-model-name.",
+      "affects": [
+        {
+          "kind": "Pod",
+          "namespace": "kd-model-name-not-served",
+          "name": "chat-56558d9f48-v64gg"
+        }
+      ]
+    }
+  ],
+  "checked": {
+    "pods": 2,
+    "services": 1,
+    "persistentVolumeClaims": 0,
+    "nodes": 1
+  }
+}

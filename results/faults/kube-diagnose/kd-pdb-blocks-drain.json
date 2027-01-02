@@ -4,7 +4,7 @@
   "namespaces": [
     "kd-pdb-blocks-drain"
   ],
-  "collectedAt": "2027-01-01 07:39 UTC",
+  "collectedAt": "2027-01-02 09:56 UTC",
   "findings": [
     {
       "rule": "KD185",

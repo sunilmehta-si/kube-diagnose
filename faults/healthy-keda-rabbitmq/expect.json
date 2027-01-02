@@ -1,0 +1,7 @@
+{
+  "namespace": "kd-healthy-keda-rabbitmq",
+  "description": "Control: a worker that KEDA scales on the length of a RabbitMQ queue, which the broker's definitions declare. The queue is empty and the worker stays at its minimum of one replica.",
+  "rule": "",
+  "object": "",
+  "keywords": []
+}

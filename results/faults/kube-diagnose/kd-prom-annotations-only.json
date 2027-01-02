@@ -4,7 +4,7 @@
   "namespaces": [
     "kd-prom-annotations-only"
   ],
-  "collectedAt": "2027-01-01 07:42 UTC",
+  "collectedAt": "2027-01-02 09:58 UTC",
   "findings": [
     {
       "rule": "KD526",
@@ -21,10 +21,10 @@
           "object": {
             "kind": "Pod",
             "namespace": "kd-prom-annotations-only",
-            "name": "web-85566cdd57-q5x6b"
+            "name": "web-85566cdd57-ngxhh"
           },
-          "what": "pod web-85566cdd57-q5x6b is annotated prometheus.io/scrape: \"true\", port 8080",
-          "command": "kubectl get pod web-85566cdd57-q5x6b -n kd-prom-annotations-only -o jsonpath='{.metadata.annotations}'"
+          "what": "pod web-85566cdd57-ngxhh is annotated prometheus.io/scrape: \"true\", port 8080",
+          "command": "kubectl get pod web-85566cdd57-ngxhh -n kd-prom-annotations-only -o jsonpath='{.metadata.annotations}'"
         },
         {
           "object": {

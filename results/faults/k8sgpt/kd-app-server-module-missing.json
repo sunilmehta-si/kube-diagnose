@@ -1,7 +1,43 @@
 {
   "provider": "",
   "errors": null,
-  "status": "OK",
-  "problems": 0,
-  "results": null
+  "status": "ProblemDetected",
+  "problems": 2,
+  "results": [
+    {
+      "kind": "Pod",
+      "name": "kd-app-server-module-missing/web-bd9f6875-v2tsx",
+      "error": [
+        {
+          "Text": "the termination reason is Error exitCode=3 container=web pod=web-bd9f6875-v2tsx",
+          "KubernetesDoc": "",
+          "Sensitive": []
+        }
+      ],
+      "details": "",
+      "parentObject": "Deployment/web"
+    },
+    {
+      "kind": "Deployment",
+      "name": "kd-app-server-module-missing/web",
+      "error": [
+        {
+          "Text": "Deployment kd-app-server-module-missing/web has 1 replicas but 0 are available with status running",
+          "KubernetesDoc": "",
+          "Sensitive": [
+            {
+              "Unmasked": "kd-app-server-module-missing",
+              "Masked": "VDRzPihBbW52ZFpEU0xEUGlhayMtImhfRzM5Mg=="
+            },
+            {
+              "Unmasked": "web",
+              "Masked": "SVJH"
+            }
+          ]
+        }
+      ],
+      "details": "",
+      "parentObject": ""
+    }
+  ]
 }

@@ -14,11 +14,11 @@
           "Sensitive": [
             {
               "Unmasked": "kd-limitrange-default-memory-oom",
-              "Masked": "YUI3dDcxb3QwZkIoNHNPVCNLUTheTng5cHolQzpVJGg="
+              "Masked": "TnJlU2YnMDtManJoJi8iPSVEZD5meUhjMD0lI2tBPWo="
             },
             {
               "Unmasked": "worker",
-              "Masked": "NXhjcVYj"
+              "Masked": "fV56JHpq"
             }
           ]
         }
@@ -28,10 +28,10 @@
     },
     {
       "kind": "Pod",
-      "name": "kd-limitrange-default-memory-oom/worker-66df59b77f-xdghj",
+      "name": "kd-limitrange-default-memory-oom/worker-66df59b77f-dfs8d",
       "error": [
         {
-          "Text": "the last termination reason is OOMKilled container=worker pod=worker-66df59b77f-xdghj",
+          "Text": "the last termination reason is OOMKilled container=worker pod=worker-66df59b77f-dfs8d",
           "KubernetesDoc": "",
           "Sensitive": []
         }

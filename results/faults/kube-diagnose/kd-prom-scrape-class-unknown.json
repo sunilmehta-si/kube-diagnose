@@ -4,7 +4,7 @@
   "namespaces": [
     "kd-prom-scrape-class-unknown"
   ],
-  "collectedAt": "2027-01-01 07:44 UTC",
+  "collectedAt": "2027-01-02 09:59 UTC",
   "findings": [
     {
       "rule": "KD525",

@@ -4,7 +4,7 @@
   "namespaces": [
     "kd-pvc-local-path-bound-at-once"
   ],
-  "collectedAt": "2027-01-01 07:45 UTC",
+  "collectedAt": "2027-01-02 09:59 UTC",
   "findings": [
     {
       "rule": "KD152",
@@ -32,7 +32,7 @@
             "namespace": "kd-pvc-local-path-bound-at-once",
             "name": "media"
           },
-          "what": "event ProvisioningFailed (10 times)",
+          "what": "event ProvisioningFailed (7 times)",
           "detail": "failed to provision volume with StorageClass \"kd-local-now\": configuration error, no node was specified",
           "command": "kubectl get events -n kd-pvc-local-path-bound-at-once --field-selector involvedObject.kind=PersistentVolumeClaim,involvedObject.name=media"
         }
@@ -42,7 +42,7 @@
         {
           "kind": "Pod",
           "namespace": "kd-pvc-local-path-bound-at-once",
-          "name": "gallery-7ddbf57664-72vnm"
+          "name": "gallery-7ddbf57664-5flrq"
         }
       ]
     }

@@ -4,7 +4,7 @@
   "namespaces": [
     "kd-open-files-limit"
   ],
-  "collectedAt": "2027-01-01 07:39 UTC",
+  "collectedAt": "2027-01-02 09:56 UTC",
   "findings": [
     {
       "rule": "KD352",
@@ -21,20 +21,20 @@
           "object": {
             "kind": "Pod",
             "namespace": "kd-open-files-limit",
-            "name": "merge-5ddc666f64-r4p67"
+            "name": "merge-5ddc666f64-ggqhn"
           },
-          "what": "container merge exited with code 1 (Error), restarted 9 times",
-          "command": "kubectl get pod merge-5ddc666f64-r4p67 -n kd-open-files-limit -o jsonpath='{.status.containerStatuses[?(@.name==\"merge\")].lastState.terminated}'"
+          "what": "container merge exited with code 1 (Error), restarted 7 times",
+          "command": "kubectl get pod merge-5ddc666f64-ggqhn -n kd-open-files-limit -o jsonpath='{.status.containerStatuses[?(@.name==\"merge\")].lastState.terminated}'"
         },
         {
           "object": {
             "kind": "Pod",
             "namespace": "kd-open-files-limit",
-            "name": "merge-5ddc666f64-r4p67"
+            "name": "merge-5ddc666f64-ggqhn"
           },
           "what": "last lines of container merge's log (run that exited)",
           "detail": "Traceback (most recent call last):\n  File \"\u003cstring\u003e\", line 1, in \u003cmodule\u003e\n    parts = [open(\"/tmp/parts/%d\" % n) for n in range(1, 201)]; print(\"merging\", len(parts))\n             ~~~~^^^^^^^^^^^^^^^^^^^^^\nOSError: [Errno 24] Too many open files: '/tmp/parts/62'",
-          "command": "kubectl logs merge-5ddc666f64-r4p67 -n kd-open-files-limit -c merge --tail=20 --previous"
+          "command": "kubectl logs merge-5ddc666f64-ggqhn -n kd-open-files-limit -c merge --tail=20 --previous"
         }
       ],
       "fix": "Have the app raise its own soft limit to the hard one when it starts (most servers have a setting: worker_rlimit_nofile for nginx; ulimit -n in an entrypoint script works too), and look for a leak if the count only ever grows (connections or files never closed). A higher hard limit is the container runtime's configuration on the node (LimitNOFILE of containerd).",
@@ -42,7 +42,7 @@
         {
           "kind": "Pod",
           "namespace": "kd-open-files-limit",
-          "name": "merge-5ddc666f64-r4p67"
+          "name": "merge-5ddc666f64-ggqhn"
         }
       ]
     }

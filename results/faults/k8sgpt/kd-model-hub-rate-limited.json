@@ -1,0 +1,43 @@
+{
+  "provider": "",
+  "errors": null,
+  "status": "ProblemDetected",
+  "problems": 2,
+  "results": [
+    {
+      "kind": "Deployment",
+      "name": "kd-model-hub-rate-limited/server",
+      "error": [
+        {
+          "Text": "Deployment kd-model-hub-rate-limited/server has 1 replicas but 0 are available with status running",
+          "KubernetesDoc": "",
+          "Sensitive": [
+            {
+              "Unmasked": "kd-model-hub-rate-limited",
+              "Masked": "b14ndU9CbXRYMVR8bG1URzNaVFhwWjkmag=="
+            },
+            {
+              "Unmasked": "server",
+              "Masked": "JGtDcEZZ"
+            }
+          ]
+        }
+      ],
+      "details": "",
+      "parentObject": ""
+    },
+    {
+      "kind": "Pod",
+      "name": "kd-model-hub-rate-limited/server-6bbc958cd4-lgvjp",
+      "error": [
+        {
+          "Text": "the termination reason is Error exitCode=1 container=server pod=server-6bbc958cd4-lgvjp",
+          "KubernetesDoc": "",
+          "Sensitive": []
+        }
+      ],
+      "details": "",
+      "parentObject": "Deployment/server"
+    }
+  ]
+}

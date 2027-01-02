@@ -2,7 +2,7 @@
   "provider": "",
   "errors": null,
   "status": "ProblemDetected",
-  "problems": 4,
+  "problems": 3,
   "results": [
     {
       "kind": "Deployment",
@@ -14,25 +14,11 @@
           "Sensitive": [
             {
               "Unmasked": "kd-configmap-name-plural",
-              "Masked": "TFgyWU5sR0gpOUQ1azMtWlM0bzxPfEFX"
+              "Masked": "YlBLTnRHKXdxZElfIV95UURRJWUpW1k8"
             },
             {
               "Unmasked": "api",
-              "Masked": "LT0k"
-            }
-          ]
-        },
-        {
-          "Text": "Deployment kd-configmap-name-plural/api has condition Progressing=False, reason ProgressDeadlineExceeded: ReplicaSet \"api-6d5d5b47b9\" has timed out progressing.",
-          "KubernetesDoc": "",
-          "Sensitive": [
-            {
-              "Unmasked": "kd-configmap-name-plural",
-              "Masked": "QS5ALCtfIUgzS24yYntVNEtWQGhecDMp"
-            },
-            {
-              "Unmasked": "api",
-              "Masked": "UHRM"
+              "Masked": "NSRS"
             }
           ]
         }
@@ -55,7 +41,7 @@
     },
     {
       "kind": "Pod",
-      "name": "kd-configmap-name-plural/api-6d5d5b47b9-vxmvb",
+      "name": "kd-configmap-name-plural/api-6d5d5b47b9-22l5s",
       "error": [
         {
           "Text": "configmap \"api-configs\" not found",

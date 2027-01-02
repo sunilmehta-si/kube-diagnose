@@ -4,7 +4,7 @@
   "namespaces": [
     "kd-database-client-too-old"
   ],
-  "collectedAt": "2027-01-01 07:18 UTC",
+  "collectedAt": "2027-01-02 09:44 UTC",
   "findings": [
     {
       "rule": "KD440",
@@ -15,44 +15,44 @@
         "namespace": "kd-database-client-too-old",
         "name": "api"
       },
-      "cause": "container api exits because the server stores the password as SCRAM-SHA-256, the default since PostgreSQL 14, and the libpq in the app's image is older than 10, which cannot do SCRAM; the server is pod db-dc5b4c74b-7dxx2, image docker.io/library/postgres:18.6-alpine@sha256:9ba53c7d41ea093baf5c1ba635ba5434c4f979880527d49bb7d9237d3193085b: the PostgreSQL server answers, so it is not the network or, as far as it got, the credentials; its log says: \"psql: SCRAM authentication requires libpq version 10 or above\"; Deployment api has 0 of 1 replicas ready",
+      "cause": "container api exits because the server stores the password as SCRAM-SHA-256, the default since PostgreSQL 14, and the libpq in the app's image is older than 10, which cannot do SCRAM; the server is pod db-dc5b4c74b-k956r, image docker.io/library/postgres:18.6-alpine@sha256:9ba53c7d41ea093baf5c1ba635ba5434c4f979880527d49bb7d9237d3193085b: the PostgreSQL server answers, so it is not the network or, as far as it got, the credentials; its log says: \"psql: SCRAM authentication requires libpq version 10 or above\"; Deployment api has 0 of 1 replicas ready",
       "evidence": [
         {
           "object": {
             "kind": "Pod",
             "namespace": "kd-database-client-too-old",
-            "name": "api-75ccc4f585-z5zdg"
+            "name": "api-75ccc4f585-hlhk4"
           },
           "what": "container api exited with code 2 (Error), restarted 6 times",
-          "command": "kubectl get pod api-75ccc4f585-z5zdg -n kd-database-client-too-old -o jsonpath='{.status.containerStatuses[?(@.name==\"api\")].lastState.terminated}'"
+          "command": "kubectl get pod api-75ccc4f585-hlhk4 -n kd-database-client-too-old -o jsonpath='{.status.containerStatuses[?(@.name==\"api\")].state.terminated}'"
         },
         {
           "object": {
             "kind": "Pod",
             "namespace": "kd-database-client-too-old",
-            "name": "api-75ccc4f585-z5zdg"
+            "name": "api-75ccc4f585-hlhk4"
           },
-          "what": "last lines of container api's log (run that exited)",
+          "what": "last lines of container api's log (current run)",
           "detail": "psql: SCRAM authentication requires libpq version 10 or above",
-          "command": "kubectl logs api-75ccc4f585-z5zdg -n kd-database-client-too-old -c api --tail=20 --previous"
+          "command": "kubectl logs api-75ccc4f585-hlhk4 -n kd-database-client-too-old -c api --tail=20"
         },
         {
           "object": {
             "kind": "Pod",
             "namespace": "kd-database-client-too-old",
-            "name": "db-dc5b4c74b-7dxx2"
+            "name": "db-dc5b4c74b-k956r"
           },
           "what": "the database's image",
-          "command": "kubectl get pod db-dc5b4c74b-7dxx2 -n kd-database-client-too-old -o jsonpath='{.spec.containers[*].image}'"
+          "command": "kubectl get pod db-dc5b4c74b-k956r -n kd-database-client-too-old -o jsonpath='{.spec.containers[*].image}'"
         },
         {
           "object": {
             "kind": "Pod",
             "namespace": "kd-database-client-too-old",
-            "name": "api-75ccc4f585-z5zdg"
+            "name": "api-75ccc4f585-hlhk4"
           },
           "what": "container api's variables and where they come from",
-          "command": "kubectl get pod api-75ccc4f585-z5zdg -n kd-database-client-too-old -o jsonpath='{.spec.containers[?(@.name==\"api\")].env}'"
+          "command": "kubectl get pod api-75ccc4f585-hlhk4 -n kd-database-client-too-old -o jsonpath='{.spec.containers[?(@.name==\"api\")].env}'"
         }
       ],
       "fix": "Upgrade libpq in the image (or the driver that bundles it, such as psycopg2-binary) to 10 or later; setting the server's password_encryption to md5 and the password again is a stopgap that PostgreSQL 18 deprecates.",
@@ -60,7 +60,7 @@
         {
           "kind": "Pod",
           "namespace": "kd-database-client-too-old",
-          "name": "api-75ccc4f585-z5zdg"
+          "name": "api-75ccc4f585-hlhk4"
         }
       ]
     }

@@ -14,11 +14,11 @@
           "Sensitive": [
             {
               "Unmasked": "kd-ingress-service-name-near",
-              "Masked": "SXR9e2hpM1QzMmMxKGtHbSU5ZjRWXUhrTjE1KQ=="
+              "Masked": "OWIvWEE4NHE4aC12MSZOVVR0e1tmTzZwb0VYdA=="
             },
             {
               "Unmasked": "payment",
-              "Masked": "O0cwVlJJMQ=="
+              "Masked": "amozS2lSVQ=="
             }
           ]
         }

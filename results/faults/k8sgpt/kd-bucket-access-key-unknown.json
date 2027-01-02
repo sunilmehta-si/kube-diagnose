@@ -1,0 +1,43 @@
+{
+  "provider": "",
+  "errors": null,
+  "status": "ProblemDetected",
+  "problems": 2,
+  "results": [
+    {
+      "kind": "Deployment",
+      "name": "kd-bucket-access-key-unknown/uploader",
+      "error": [
+        {
+          "Text": "Deployment kd-bucket-access-key-unknown/uploader has 1 replicas but 0 are available with status running",
+          "KubernetesDoc": "",
+          "Sensitive": [
+            {
+              "Unmasked": "kd-bucket-access-key-unknown",
+              "Masked": "cS40eXlraDckQSR7dVhLOmQ1bjlsa1J6WzpeSg=="
+            },
+            {
+              "Unmasked": "uploader",
+              "Masked": "PDJJLmtSe2M="
+            }
+          ]
+        }
+      ],
+      "details": "",
+      "parentObject": ""
+    },
+    {
+      "kind": "Pod",
+      "name": "kd-bucket-access-key-unknown/uploader-77cb5c44c-wvqvl",
+      "error": [
+        {
+          "Text": "the termination reason is Error exitCode=1 container=uploader pod=uploader-77cb5c44c-wvqvl",
+          "KubernetesDoc": "",
+          "Sensitive": []
+        }
+      ],
+      "details": "",
+      "parentObject": "Deployment/uploader"
+    }
+  ]
+}

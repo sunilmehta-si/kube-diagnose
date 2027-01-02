@@ -4,7 +4,7 @@
   "namespaces": [
     "kd-csi-driver-missing"
   ],
-  "collectedAt": "2027-01-01 07:18 UTC",
+  "collectedAt": "2027-01-02 09:44 UTC",
   "findings": [
     {
       "rule": "KD136",
@@ -21,11 +21,11 @@
           "object": {
             "kind": "Pod",
             "namespace": "kd-csi-driver-missing",
-            "name": "db-56f8666648-z4g52"
+            "name": "db-56f8666648-p2hsv"
           },
-          "what": "event FailedMount (13 times)",
+          "what": "event FailedMount (11 times)",
           "detail": "MountVolume.MountDevice failed for volume \"kd-csi-driver-missing\" : kubernetes.io/csi: attacher.MountDevice failed to create newCsiDriverClient: driver name csi.kd-faults.example.com not found in the list of registered CSI drivers",
-          "command": "kubectl get events -n kd-csi-driver-missing --field-selector involvedObject.kind=Pod,involvedObject.name=db-56f8666648-z4g52"
+          "command": "kubectl get events -n kd-csi-driver-missing --field-selector involvedObject.kind=Pod,involvedObject.name=db-56f8666648-p2hsv"
         },
         {
           "object": {
@@ -41,7 +41,7 @@
         {
           "kind": "Pod",
           "namespace": "kd-csi-driver-missing",
-          "name": "db-56f8666648-z4g52"
+          "name": "db-56f8666648-p2hsv"
         }
       ]
     }

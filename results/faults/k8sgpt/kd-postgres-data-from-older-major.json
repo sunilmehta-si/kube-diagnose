@@ -5,19 +5,6 @@
   "problems": 2,
   "results": [
     {
-      "kind": "Pod",
-      "name": "kd-postgres-data-from-older-major/db-7dfb489d95-nf6kx",
-      "error": [
-        {
-          "Text": "the last termination reason is Error container=postgres pod=db-7dfb489d95-nf6kx",
-          "KubernetesDoc": "",
-          "Sensitive": []
-        }
-      ],
-      "details": "",
-      "parentObject": "Deployment/db"
-    },
-    {
       "kind": "Deployment",
       "name": "kd-postgres-data-from-older-major/db",
       "error": [
@@ -27,17 +14,30 @@
           "Sensitive": [
             {
               "Unmasked": "kd-postgres-data-from-older-major",
-              "Masked": "IVRpcjVydlEweDgyal1JR1pSZGNwQ2dYaD9xZy4tdStB"
+              "Masked": "YVpbXiN5R0hSVjE/UiFidXpeI3dwe2ojVDIyKXhUcjki"
             },
             {
               "Unmasked": "db",
-              "Masked": "YiM="
+              "Masked": "TyU="
             }
           ]
         }
       ],
       "details": "",
       "parentObject": ""
+    },
+    {
+      "kind": "Pod",
+      "name": "kd-postgres-data-from-older-major/db-7dfb489d95-nxwdh",
+      "error": [
+        {
+          "Text": "the last termination reason is Error container=postgres pod=db-7dfb489d95-nxwdh",
+          "KubernetesDoc": "",
+          "Sensitive": []
+        }
+      ],
+      "details": "",
+      "parentObject": "Deployment/db"
     }
   ]
 }

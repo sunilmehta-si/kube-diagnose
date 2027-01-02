@@ -4,7 +4,7 @@
   "namespaces": [
     "kd-glibc-too-old"
   ],
-  "collectedAt": "2027-01-01 07:24 UTC",
+  "collectedAt": "2027-01-02 09:47 UTC",
   "findings": [
     {
       "rule": "KD407",
@@ -21,29 +21,29 @@
           "object": {
             "kind": "Pod",
             "namespace": "kd-glibc-too-old",
-            "name": "report-84785c9646-jxnr4"
+            "name": "report-84785c9646-kf2d7"
           },
-          "what": "container report exited with code 1 (Error), restarted 7 times",
-          "command": "kubectl get pod report-84785c9646-jxnr4 -n kd-glibc-too-old -o jsonpath='{.status.containerStatuses[?(@.name==\"report\")].lastState.terminated}'"
+          "what": "container report exited with code 1 (Error), restarted 6 times",
+          "command": "kubectl get pod report-84785c9646-kf2d7 -n kd-glibc-too-old -o jsonpath='{.status.containerStatuses[?(@.name==\"report\")].lastState.terminated}'"
         },
         {
           "object": {
             "kind": "Pod",
             "namespace": "kd-glibc-too-old",
-            "name": "report-84785c9646-jxnr4"
+            "name": "report-84785c9646-kf2d7"
           },
           "what": "last lines of container report's log (run that exited)",
           "detail": "/out/report: /lib/x86_64-linux-gnu/libc.so.6: version `GLIBC_2.38' not found (required by /out/report)",
-          "command": "kubectl logs report-84785c9646-jxnr4 -n kd-glibc-too-old -c report --tail=20 --previous"
+          "command": "kubectl logs report-84785c9646-kf2d7 -n kd-glibc-too-old -c report --tail=20 --previous"
         },
         {
           "object": {
             "kind": "Pod",
             "namespace": "kd-glibc-too-old",
-            "name": "report-84785c9646-jxnr4"
+            "name": "report-84785c9646-kf2d7"
           },
           "what": "container report's variables and where they come from",
-          "command": "kubectl get pod report-84785c9646-jxnr4 -n kd-glibc-too-old -o jsonpath='{.spec.containers[?(@.name==\"report\")].env}'"
+          "command": "kubectl get pod report-84785c9646-kf2d7 -n kd-glibc-too-old -o jsonpath='{.spec.containers[?(@.name==\"report\")].env}'"
         }
       ],
       "fix": "Build the program in a stage on the same base image it runs on (a multi-stage Dockerfile whose build and runtime stages share a release), or run it on a base image whose glibc is at least the one it needs; a Go program built with CGO_ENABLED=0 needs no C library at all.",
@@ -51,7 +51,7 @@
         {
           "kind": "Pod",
           "namespace": "kd-glibc-too-old",
-          "name": "report-84785c9646-jxnr4"
+          "name": "report-84785c9646-kf2d7"
         }
       ]
     }

@@ -4,7 +4,7 @@
   "namespaces": [
     "kd-rbac-nothing-granted"
   ],
-  "collectedAt": "2027-01-01 07:46 UTC",
+  "collectedAt": "2027-01-02 10:00 UTC",
   "findings": [
     {
       "rule": "KD126",
@@ -21,20 +21,20 @@
           "object": {
             "kind": "Pod",
             "namespace": "kd-rbac-nothing-granted",
-            "name": "inventory-599cf97fcf-hkbk8"
+            "name": "inventory-599cf97fcf-qjp9z"
           },
-          "what": "container app exited with code 1 (Error), restarted 11 times",
-          "command": "kubectl get pod inventory-599cf97fcf-hkbk8 -n kd-rbac-nothing-granted -o jsonpath='{.status.containerStatuses[?(@.name==\"app\")].state.terminated}'"
+          "what": "container app exited with code 1 (Error), restarted 7 times",
+          "command": "kubectl get pod inventory-599cf97fcf-qjp9z -n kd-rbac-nothing-granted -o jsonpath='{.status.containerStatuses[?(@.name==\"app\")].lastState.terminated}'"
         },
         {
           "object": {
             "kind": "Pod",
             "namespace": "kd-rbac-nothing-granted",
-            "name": "inventory-599cf97fcf-hkbk8"
+            "name": "inventory-599cf97fcf-qjp9z"
           },
-          "what": "last lines of container app's log (current run)",
+          "what": "last lines of container app's log (run that exited)",
           "detail": "Error from server (Forbidden): pods is forbidden: User \"system:serviceaccount:kd-rbac-nothing-granted:inventory\" cannot list resource \"pods\" in API group \"\" in the namespace \"kd-rbac-nothing-granted\"",
-          "command": "kubectl logs inventory-599cf97fcf-hkbk8 -n kd-rbac-nothing-granted -c app --tail=20"
+          "command": "kubectl logs inventory-599cf97fcf-qjp9z -n kd-rbac-nothing-granted -c app --tail=20 --previous"
         },
         {
           "object": {
@@ -51,7 +51,7 @@
         {
           "kind": "Pod",
           "namespace": "kd-rbac-nothing-granted",
-          "name": "inventory-599cf97fcf-hkbk8"
+          "name": "inventory-599cf97fcf-qjp9z"
         }
       ]
     }

@@ -14,11 +14,11 @@
           "Sensitive": [
             {
               "Unmasked": "kd-webhook-certificate-untrusted",
-              "Masked": "aTVIL0ptQnsmbD14Wl0xe1E4dTtBJjwkQCk4KU8xNz0="
+              "Masked": "OWJjUVhIbzozUGtzLkp1aTNeY0Yse2pUQnp8JFdiPFY="
             },
             {
               "Unmasked": "web",
-              "Masked": "e2I8"
+              "Masked": "MGsw"
             }
           ]
         },
@@ -28,11 +28,11 @@
           "Sensitive": [
             {
               "Unmasked": "kd-webhook-certificate-untrusted",
-              "Masked": "SjdyOFFyb2EqKjZjbEgzNWwtJU9XZ3Z4bytZPHBoTGc="
+              "Masked": "THohTnJaXUVDNWJYeUQobUhRaUZzQzUxJSkwWHFjNWQ="
             },
             {
               "Unmasked": "web",
-              "Masked": "JERR"
+              "Masked": "OWtW"
             }
           ]
         }
@@ -45,7 +45,7 @@
       "name": "kd-webhook-certificate-untrusted/web-5c6d455c9d",
       "error": [
         {
-          "Text": "Internal error occurred: failed calling webhook \"images.policy.example.com\": failed to call webhook: Post \"https://image-policy.kd-webhook-certificate-untrusted.svc:443/validate?timeout=5s\": dial tcp 10.96.222.57:443: connect: connection refused",
+          "Text": "Internal error occurred: failed calling webhook \"images.policy.example.com\": failed to call webhook: Post \"https://image-policy.kd-webhook-certificate-untrusted.svc:443/validate?timeout=5s\": context deadline exceeded",
           "KubernetesDoc": "",
           "Sensitive": []
         }

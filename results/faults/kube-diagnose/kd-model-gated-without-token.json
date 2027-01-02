@@ -1,0 +1,56 @@
+{
+  "context": "kind-kd-faults",
+  "serverVersion": "v1.37.0",
+  "namespaces": [
+    "kd-model-gated-without-token"
+  ],
+  "collectedAt": "2027-01-02 09:54 UTC",
+  "findings": [
+    {
+      "rule": "KD344",
+      "title": "Model hub refuses the download: no token, or no access to a gated model",
+      "severity": "critical",
+      "object": {
+        "kind": "Deployment",
+        "namespace": "kd-model-gated-without-token",
+        "name": "server"
+      },
+      "cause": "container server exits because the Hugging Face Hub refuses the download of model meta-llama/Llama-3.1-8B-Instruct: the repository is gated or private, and the container has no token (none of HF_TOKEN, HUGGING_FACE_HUB_TOKEN is set); its log says: \"Access to model meta-llama/Llama-3.1-8B-Instruct is restricted. You must have access to it and be authenticated to access it. Please log in.\"; Deployment server has 0 of 1 replicas ready",
+      "evidence": [
+        {
+          "object": {
+            "kind": "Pod",
+            "namespace": "kd-model-gated-without-token",
+            "name": "server-84cbbbfd58-s6m4l"
+          },
+          "what": "container server exited with code 1 (Error), restarted 6 times",
+          "command": "kubectl get pod server-84cbbbfd58-s6m4l -n kd-model-gated-without-token -o jsonpath='{.status.containerStatuses[?(@.name==\"server\")].lastState.terminated}'"
+        },
+        {
+          "object": {
+            "kind": "Pod",
+            "namespace": "kd-model-gated-without-token",
+            "name": "server-84cbbbfd58-s6m4l"
+          },
+          "what": "last lines of container server's log (run that exited)",
+          "detail": "    ~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/deps/huggingface_hub/file_download.py\", line 2021, in _raise_on_head_call_error\n    raise head_call_error\nhuggingface_hub.errors.GatedRepoError: 401 Client Error. (Request ID: Root=1-6b38c8c9-2561fef900a4647d79480fa2;f8fa93b0-1578-49b4-a0f8-db862845791f)\nCannot access gated repo for url https://huggingface.co/meta-llama/Llama-3.1-8B-Instruct/resolve/main/config.json.\nAccess to model meta-llama/Llama-3.1-8B-Instruct is restricted. You must have access to it and be authenticated to access it. Please log in.",
+          "command": "kubectl logs server-84cbbbfd58-s6m4l -n kd-model-gated-without-token -c server --tail=20 --previous"
+        }
+      ],
+      "fix": "Create a Secret with a Hugging Face access token and set HF_TOKEN from it in container server (env with valueFrom.secretKeyRef). For a gated model, the token's account must first accept the model's terms on its page.",
+      "affects": [
+        {
+          "kind": "Pod",
+          "namespace": "kd-model-gated-without-token",
+          "name": "server-84cbbbfd58-s6m4l"
+        }
+      ]
+    }
+  ],
+  "checked": {
+    "pods": 1,
+    "services": 0,
+    "persistentVolumeClaims": 0,
+    "nodes": 1
+  }
+}

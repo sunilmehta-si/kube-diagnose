@@ -1,0 +1,65 @@
+{
+  "context": "kind-kd-faults",
+  "serverVersion": "v1.37.0",
+  "namespaces": [
+    "kd-model-hub-mirror-gone"
+  ],
+  "collectedAt": "2027-01-02 09:54 UTC",
+  "findings": [
+    {
+      "rule": "KD345",
+      "title": "Model server cannot reach the model hub",
+      "severity": "warning",
+      "object": {
+        "kind": "Deployment",
+        "namespace": "kd-model-hub-mirror-gone",
+        "name": "server"
+      },
+      "cause": "container server exits because it cannot download the model it serves: it is told to use the mirror HF_ENDPOINT=http://hub-mirror:8080, and there is no Service hub-mirror in namespace kd-model-hub-mirror-gone; nothing is mounted at its cache directory /root/.cache/huggingface, so every new pod starts with an empty cache; its log says: \"huggingface_hub.errors.LocalEntryNotFoundError: An error happened while trying to locate the file on the Hub and we cannot find the requested files in the local cache. Please check your connection and try again or make s…\"; Deployment server has 1 of 1 replicas ready",
+      "evidence": [
+        {
+          "object": {
+            "kind": "Pod",
+            "namespace": "kd-model-hub-mirror-gone",
+            "name": "server-9595dd8b-xvxzb"
+          },
+          "what": "container server exited with code 1 (Error), restarted 6 times",
+          "command": "kubectl get pod server-9595dd8b-xvxzb -n kd-model-hub-mirror-gone -o jsonpath='{.status.containerStatuses[?(@.name==\"server\")].lastState.terminated}'"
+        },
+        {
+          "object": {
+            "kind": "Pod",
+            "namespace": "kd-model-hub-mirror-gone",
+            "name": "server-9595dd8b-xvxzb"
+          },
+          "what": "last lines of container server's log (run that exited)",
+          "detail": "    ~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/deps/huggingface_hub/file_download.py\", line 2029, in _raise_on_head_call_error\n    raise LocalEntryNotFoundError(\n    ...\u003c3 lines\u003e...\n    ) from head_call_error\nhuggingface_hub.errors.LocalEntryNotFoundError: An error happened while trying to locate the file on the Hub and we cannot find the requested files in the local cache. Please check your connection and try again or make sure your Internet connection is on.",
+          "command": "kubectl logs server-9595dd8b-xvxzb -n kd-model-hub-mirror-gone -c server --tail=20 --previous"
+        },
+        {
+          "object": {
+            "kind": "Service",
+            "namespace": "kd-model-hub-mirror-gone",
+            "name": "hub-mirror"
+          },
+          "what": "there is no Service hub-mirror in namespace kd-model-hub-mirror-gone",
+          "command": "kubectl get service hub-mirror -n kd-model-hub-mirror-gone"
+        }
+      ],
+      "fix": "Bring the mirror up as Service hub-mirror in namespace kd-model-hub-mirror-gone, or correct HF_ENDPOINT; without the variable the server downloads from huggingface.co. Or mount a volume that already holds the model.",
+      "affects": [
+        {
+          "kind": "Pod",
+          "namespace": "kd-model-hub-mirror-gone",
+          "name": "server-9595dd8b-xvxzb"
+        }
+      ]
+    }
+  ],
+  "checked": {
+    "pods": 1,
+    "services": 0,
+    "persistentVolumeClaims": 0,
+    "nodes": 1
+  }
+}

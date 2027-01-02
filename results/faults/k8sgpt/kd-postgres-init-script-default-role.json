@@ -5,6 +5,19 @@
   "problems": 2,
   "results": [
     {
+      "kind": "Pod",
+      "name": "kd-postgres-init-script-default-role/db-7b987fb895-qtxgk",
+      "error": [
+        {
+          "Text": "the termination reason is Error exitCode=2 container=postgres pod=db-7b987fb895-qtxgk",
+          "KubernetesDoc": "",
+          "Sensitive": []
+        }
+      ],
+      "details": "",
+      "parentObject": "Deployment/db"
+    },
+    {
       "kind": "Deployment",
       "name": "kd-postgres-init-script-default-role/db",
       "error": [
@@ -14,30 +27,17 @@
           "Sensitive": [
             {
               "Unmasked": "kd-postgres-init-script-default-role",
-              "Masked": "TG9oZVYjSSxfJEM3TTRBYjA1ZlI3OEJsLk4mLkFCdzoxZksq"
+              "Masked": "cDFQZldoNC9lOExWZV9fWyNrLVc1fW06Xm4ndThOKUtCaigv"
             },
             {
               "Unmasked": "db",
-              "Masked": "TCQ="
+              "Masked": "NH0="
             }
           ]
         }
       ],
       "details": "",
       "parentObject": ""
-    },
-    {
-      "kind": "Pod",
-      "name": "kd-postgres-init-script-default-role/db-7b987fb895-c55lt",
-      "error": [
-        {
-          "Text": "the last termination reason is Error container=postgres pod=db-7b987fb895-c55lt",
-          "KubernetesDoc": "",
-          "Sensitive": []
-        }
-      ],
-      "details": "",
-      "parentObject": "Deployment/db"
     }
   ]
 }

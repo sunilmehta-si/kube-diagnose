@@ -1,0 +1,65 @@
+{
+  "context": "kind-kd-faults",
+  "serverVersion": "v1.37.0",
+  "namespaces": [
+    "kd-model-base-url-without-version"
+  ],
+  "collectedAt": "2027-01-02 09:54 UTC",
+  "findings": [
+    {
+      "rule": "KD429",
+      "title": "Model API has no such path",
+      "severity": "critical",
+      "object": {
+        "kind": "Deployment",
+        "namespace": "kd-model-base-url-without-version",
+        "name": "chat"
+      },
+      "cause": "container chat exits because the model API it calls has no such path: OPENAI_BASE_URL is http://llm:8000, without /v1, and the client adds only /chat/completions to it, so it asks for a path the server answers 404 to; its log says: \"openai.NotFoundError: Error code: 404\"; Deployment chat has 0 of 1 replicas ready",
+      "evidence": [
+        {
+          "object": {
+            "kind": "Pod",
+            "namespace": "kd-model-base-url-without-version",
+            "name": "chat-7db686d866-k6gbd"
+          },
+          "what": "container chat exited with code 1 (Error), restarted 5 times",
+          "command": "kubectl get pod chat-7db686d866-k6gbd -n kd-model-base-url-without-version -o jsonpath='{.status.containerStatuses[?(@.name==\"chat\")].lastState.terminated}'"
+        },
+        {
+          "object": {
+            "kind": "Pod",
+            "namespace": "kd-model-base-url-without-version",
+            "name": "chat-7db686d866-k6gbd"
+          },
+          "what": "last lines of container chat's log (run that exited)",
+          "detail": "        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n    )\n    ^\n  File \"/deps/openai/_base_client.py\", line 1399, in _request_with_retries\n    raise self._make_status_error_from_response(err.response) from None\nopenai.NotFoundError: Error code: 404",
+          "command": "kubectl logs chat-7db686d866-k6gbd -n kd-model-base-url-without-version -c chat --tail=20 --previous"
+        },
+        {
+          "object": {
+            "kind": "Pod",
+            "namespace": "kd-model-base-url-without-version",
+            "name": "chat-7db686d866-k6gbd"
+          },
+          "what": "container chat's variables and where they come from",
+          "command": "kubectl get pod chat-7db686d866-k6gbd -n kd-model-base-url-without-version -o jsonpath='{.spec.containers[?(@.name==\"chat\")].env}'"
+        }
+      ],
+      "fix": "Set OPENAI_BASE_URL to http://llm:8000/v1.",
+      "affects": [
+        {
+          "kind": "Pod",
+          "namespace": "kd-model-base-url-without-version",
+          "name": "chat-7db686d866-k6gbd"
+        }
+      ]
+    }
+  ],
+  "checked": {
+    "pods": 2,
+    "services": 1,
+    "persistentVolumeClaims": 0,
+    "nodes": 1
+  }
+}

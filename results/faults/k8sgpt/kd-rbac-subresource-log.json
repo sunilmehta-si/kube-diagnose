@@ -14,11 +14,11 @@
           "Sensitive": [
             {
               "Unmasked": "kd-rbac-subresource-log",
-              "Masked": "d0tFTFZeajMlNVlGfWh2SlMvJG4nOm4="
+              "Masked": "JVdlYSVBfHBzV19qKCdyR2NnT2dHYzk="
             },
             {
               "Unmasked": "log-shipper",
-              "Masked": "WlhAOzdmJGkvOyc="
+              "Masked": "fTsuSl5MUFl7OWc="
             }
           ]
         }
@@ -28,10 +28,10 @@
     },
     {
       "kind": "Pod",
-      "name": "kd-rbac-subresource-log/log-shipper-fd8ccbccf-jwqmw",
+      "name": "kd-rbac-subresource-log/log-shipper-fd8ccbccf-pzjpq",
       "error": [
         {
-          "Text": "the last termination reason is Error container=shipper pod=log-shipper-fd8ccbccf-jwqmw",
+          "Text": "the last termination reason is Error container=shipper pod=log-shipper-fd8ccbccf-pzjpq",
           "KubernetesDoc": "",
           "Sensitive": []
         }

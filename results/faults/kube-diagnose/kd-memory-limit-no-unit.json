@@ -4,7 +4,7 @@
   "namespaces": [
     "kd-memory-limit-no-unit"
   ],
-  "collectedAt": "2027-01-01 07:35 UTC",
+  "collectedAt": "2027-01-02 09:53 UTC",
   "findings": [
     {
       "rule": "KD210",
@@ -21,20 +21,20 @@
           "object": {
             "kind": "Pod",
             "namespace": "kd-memory-limit-no-unit",
-            "name": "api-6f9bcbd468-t56sp"
+            "name": "api-6f9bcbd468-pclwt"
           },
-          "what": "event FailedMount (11 times)",
-          "detail": "MountVolume.SetUp failed for volume \"kube-api-access-52rr6\" : write /var/lib/kubelet/pods/52e2a24e-5df4-4d9d-92d0-d09f26606a67/volumes/kubernetes.io~projected/kube-api-access-52rr6/..2027_01_01_07_34_14.2643747451/token: no space left on device",
-          "command": "kubectl get events -n kd-memory-limit-no-unit --field-selector involvedObject.kind=Pod,involvedObject.name=api-6f9bcbd468-t56sp"
+          "what": "event FailedMount (6 times)",
+          "detail": "MountVolume.SetUp failed for volume \"kube-api-access-l87gl\" : write /var/lib/kubelet/pods/2ed39d0f-5d6d-4bc2-b133-5e778fd8ef64/volumes/kubernetes.io~projected/kube-api-access-l87gl/..2027_01_02_09_52_10.3682980620/namespace: no space left on device",
+          "command": "kubectl get events -n kd-memory-limit-no-unit --field-selector involvedObject.kind=Pod,involvedObject.name=api-6f9bcbd468-pclwt"
         },
         {
           "object": {
             "kind": "Pod",
             "namespace": "kd-memory-limit-no-unit",
-            "name": "api-6f9bcbd468-t56sp"
+            "name": "api-6f9bcbd468-pclwt"
           },
           "what": "container api's memory limit is 512, with no unit",
-          "command": "kubectl get pod api-6f9bcbd468-t56sp -n kd-memory-limit-no-unit -o jsonpath='{.spec.containers[?(@.name==\"api\")].resources}'"
+          "command": "kubectl get pod api-6f9bcbd468-pclwt -n kd-memory-limit-no-unit -o jsonpath='{.spec.containers[?(@.name==\"api\")].resources}'"
         }
       ],
       "fix": "Give the limit a unit: 512Mi if mebibytes were meant (Mi and Gi are powers of 1024; M and G are powers of 1000), and the request the same way.",
@@ -42,7 +42,7 @@
         {
           "kind": "Pod",
           "namespace": "kd-memory-limit-no-unit",
-          "name": "api-6f9bcbd468-t56sp"
+          "name": "api-6f9bcbd468-pclwt"
         }
       ]
     }

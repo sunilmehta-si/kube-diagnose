@@ -4,7 +4,7 @@
   "namespaces": [
     "kd-dotnet-runtime-too-old"
   ],
-  "collectedAt": "2027-01-01 07:20 UTC",
+  "collectedAt": "2027-01-02 09:45 UTC",
   "findings": [
     {
       "rule": "KD451",
@@ -21,29 +21,29 @@
           "object": {
             "kind": "Pod",
             "namespace": "kd-dotnet-runtime-too-old",
-            "name": "api-749fc96f7d-sdgnr"
+            "name": "api-749fc96f7d-5sxff"
           },
-          "what": "container api exited with code 150 (Error), restarted 7 times",
-          "command": "kubectl get pod api-749fc96f7d-sdgnr -n kd-dotnet-runtime-too-old -o jsonpath='{.status.containerStatuses[?(@.name==\"api\")].lastState.terminated}'"
+          "what": "container api exited with code 150 (Error), restarted 6 times",
+          "command": "kubectl get pod api-749fc96f7d-5sxff -n kd-dotnet-runtime-too-old -o jsonpath='{.status.containerStatuses[?(@.name==\"api\")].state.terminated}'"
         },
         {
           "object": {
             "kind": "Pod",
             "namespace": "kd-dotnet-runtime-too-old",
-            "name": "api-749fc96f7d-sdgnr"
+            "name": "api-749fc96f7d-5sxff"
           },
-          "what": "last lines of container api's log (run that exited)",
+          "what": "last lines of container api's log (current run)",
           "detail": "The following frameworks were found:\n  8.0.34 at [/usr/share/dotnet/shared/Microsoft.NETCore.App]\nLearn more:\nhttps://aka.ms/dotnet/app-launch-failed\nTo install missing framework, download:\nhttps://aka.ms/dotnet-core-applaunch?framework=Microsoft.NETCore.App\u0026framework_version=10.0.0\u0026arch=x64\u0026rid=linux-musl-x64\u0026os=alpine.3.24",
-          "command": "kubectl logs api-749fc96f7d-sdgnr -n kd-dotnet-runtime-too-old -c api --tail=20 --previous"
+          "command": "kubectl logs api-749fc96f7d-5sxff -n kd-dotnet-runtime-too-old -c api --tail=20"
         },
         {
           "object": {
             "kind": "Pod",
             "namespace": "kd-dotnet-runtime-too-old",
-            "name": "api-749fc96f7d-sdgnr"
+            "name": "api-749fc96f7d-5sxff"
           },
           "what": "container api's variables and where they come from",
-          "command": "kubectl get pod api-749fc96f7d-sdgnr -n kd-dotnet-runtime-too-old -o jsonpath='{.spec.containers[?(@.name==\"api\")].env}'"
+          "command": "kubectl get pod api-749fc96f7d-5sxff -n kd-dotnet-runtime-too-old -o jsonpath='{.spec.containers[?(@.name==\"api\")].env}'"
         }
       ],
       "fix": "Run the app on an image with Microsoft.NETCore.App 10 (mcr.microsoft.com/dotnet/runtime:10.0), the release the project's TargetFramework names; or publish it self-contained (dotnet publish --self-contained), which carries its runtime with it.",
@@ -51,7 +51,7 @@
         {
           "kind": "Pod",
           "namespace": "kd-dotnet-runtime-too-old",
-          "name": "api-749fc96f7d-sdgnr"
+          "name": "api-749fc96f7d-5sxff"
         }
       ]
     }

@@ -4,8 +4,47 @@
   "namespaces": [
     "kd-cronjob-replace-never-finishes"
   ],
-  "collectedAt": "2027-01-01 07:18 UTC",
+  "collectedAt": "2027-01-02 09:44 UTC",
   "findings": [
+    {
+      "rule": "KD194",
+      "title": "Pod is stuck terminating",
+      "severity": "warning",
+      "object": {
+        "kind": "CronJob",
+        "namespace": "kd-cronjob-replace-never-finishes",
+        "name": "sync"
+      },
+      "cause": "the pod was deleted and is still terminating 4m0s after its grace period ended: the kubelet on node kd-faults-control-plane has not finished stopping it, usually because a container ignores SIGTERM past its grace period or a volume will not unmount",
+      "evidence": [
+        {
+          "object": {
+            "kind": "Pod",
+            "namespace": "kd-cronjob-replace-never-finishes",
+            "name": "sync-29981379-ql8nl"
+          },
+          "what": "pod was due to be gone at 2027-01-02T09:40:30Z and is still terminating",
+          "command": "kubectl get pod sync-29981379-ql8nl -n kd-cronjob-replace-never-finishes -o jsonpath='{.metadata.deletionTimestamp}{\" \"}{.metadata.finalizers}{\" \"}{.spec.nodeName}'"
+        },
+        {
+          "object": {
+            "kind": "Pod",
+            "namespace": "kd-cronjob-replace-never-finishes",
+            "name": "sync-29981379-ql8nl"
+          },
+          "what": "the pod's events",
+          "command": "kubectl get events -n kd-cronjob-replace-never-finishes --field-selector involvedObject.kind=Pod,involvedObject.name=sync-29981379-ql8nl"
+        }
+      ],
+      "fix": "Read the pod's events (a FailedKillPod or volume unmount error names the cause) and the kubelet's log on that node.",
+      "affects": [
+        {
+          "kind": "Pod",
+          "namespace": "kd-cronjob-replace-never-finishes",
+          "name": "sync-29981379-ql8nl"
+        }
+      ]
+    },
     {
       "rule": "KD280",
       "title": "CronJob replaces each run before it finishes",
@@ -15,7 +54,7 @@
         "namespace": "kd-cronjob-replace-never-finishes",
         "name": "sync"
       },
-      "cause": "CronJob sync has concurrencyPolicy Replace and schedule \"* * * * *\", and its runs take longer than that: each new run deletes the one still going, so none finishes; it deleted 10 Jobs (sync-29979788, sync-29979789, sync-29979790, sync-29979791, sync-29979792, sync-29979793, sync-29979794, sync-29979795, sync-29979796, sync-29979797), and it has never completed a run",
+      "cause": "CronJob sync has concurrencyPolicy Replace and schedule \"* * * * *\", and its runs take longer than that: each new run deletes the one still going, so none finishes; it deleted 7 Jobs (sync-29981377, sync-29981378, sync-29981379, sync-29981380, sync-29981381, sync-29981382, sync-29981383), and it has never completed a run",
       "evidence": [
         {
           "object": {
@@ -24,7 +63,7 @@
             "name": "sync"
           },
           "what": "event SuccessfulDelete",
-          "detail": "Deleted job sync-29979797",
+          "detail": "Deleted job sync-29981383",
           "command": "kubectl get events -n kd-cronjob-replace-never-finishes --field-selector involvedObject.kind=CronJob,involvedObject.name=sync"
         },
         {
@@ -33,7 +72,7 @@
             "namespace": "kd-cronjob-replace-never-finishes",
             "name": "sync"
           },
-          "what": "CronJob sync has concurrencyPolicy Replace and schedule \"* * * * *\", and Job sync-29979798 is active",
+          "what": "CronJob sync has concurrencyPolicy Replace and schedule \"* * * * *\", and Job sync-29981384 is active",
           "command": "kubectl get cronjob sync -n kd-cronjob-replace-never-finishes -o jsonpath='{.spec.schedule}{\" \"}{.spec.concurrencyPolicy}{\" \"}{.status}'"
         }
       ],
@@ -41,7 +80,7 @@
     }
   ],
   "checked": {
-    "pods": 2,
+    "pods": 4,
     "services": 0,
     "persistentVolumeClaims": 0,
     "nodes": 1

@@ -14,11 +14,11 @@
           "Sensitive": [
             {
               "Unmasked": "kd-database-refuses-pod-address",
-              "Masked": "IVEoOColT0RdOzc5ZHVGdkRnbDJzNi5AayMvTmVXSQ=="
+              "Masked": "Jzd6PiVSSUUxPyJCUnVMdit9VydwZzN0VnNzKV1Ycw=="
             },
             {
               "Unmasked": "api",
-              "Masked": "VUlR"
+              "Masked": "U31O"
             }
           ]
         }
@@ -28,10 +28,10 @@
     },
     {
       "kind": "Pod",
-      "name": "kd-database-refuses-pod-address/api-6897dff94f-6pl4q",
+      "name": "kd-database-refuses-pod-address/api-6897dff94f-9wx2f",
       "error": [
         {
-          "Text": "the last termination reason is Error container=api pod=api-6897dff94f-6pl4q",
+          "Text": "the termination reason is Error exitCode=2 container=api pod=api-6897dff94f-9wx2f",
           "KubernetesDoc": "",
           "Sensitive": []
         }

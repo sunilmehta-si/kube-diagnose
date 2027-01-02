@@ -4,7 +4,7 @@
   "namespaces": [
     "kd-pvc-provisioner-not-installed"
   ],
-  "collectedAt": "2027-01-01 07:45 UTC",
+  "collectedAt": "2027-01-02 09:59 UTC",
   "findings": [
     {
       "rule": "KD152",
@@ -32,7 +32,7 @@
             "namespace": "kd-pvc-provisioner-not-installed",
             "name": "uploads"
           },
-          "what": "event ExternalProvisioning (122 times)",
+          "what": "event ExternalProvisioning (82 times)",
           "detail": "Waiting for a volume to be created either by the external provisioner 'ebs.csi.example.com' or manually by the system administrator. If volume creation is delayed, please verify that the provisioner is running and correctly registered.",
           "command": "kubectl get events -n kd-pvc-provisioner-not-installed --field-selector involvedObject.kind=PersistentVolumeClaim,involvedObject.name=uploads"
         }
@@ -42,7 +42,7 @@
         {
           "kind": "Pod",
           "namespace": "kd-pvc-provisioner-not-installed",
-          "name": "uploader-7fc67cc568-fkz8m"
+          "name": "uploader-7fc67cc568-ss2cj"
         }
       ]
     }

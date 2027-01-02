@@ -5,6 +5,19 @@
   "problems": 3,
   "results": [
     {
+      "kind": "Service",
+      "name": "kd-init-waits-for-own-service/web",
+      "error": [
+        {
+          "Text": "Service has not ready endpoints, pods: [Pod/web-df8d558d8-f2ttk], expected 1",
+          "KubernetesDoc": "",
+          "Sensitive": []
+        }
+      ],
+      "details": "",
+      "parentObject": ""
+    },
+    {
       "kind": "Deployment",
       "name": "kd-init-waits-for-own-service/web",
       "error": [
@@ -14,11 +27,11 @@
           "Sensitive": [
             {
               "Unmasked": "kd-init-waits-for-own-service",
-              "Masked": "bnxkUmNiaXVGezt6JjREdT5MOTllMG5Rbn1PeSI="
+              "Masked": "QUZqY21SRmFPP3x4UyE+Nl0kW3pkfCdvSSRRJnQ="
             },
             {
               "Unmasked": "web",
-              "Masked": "fVQq"
+              "Masked": "Imhh"
             }
           ]
         },
@@ -28,26 +41,13 @@
           "Sensitive": [
             {
               "Unmasked": "kd-init-waits-for-own-service",
-              "Masked": "N0FTS09ldilXV0k5ZnZAcEVGMkZjQHUlVXJTOGo="
+              "Masked": "ZWFNYTNFJikhMXQ7SW5bMkpXMXVvOTZHL1lRV3U="
             },
             {
               "Unmasked": "web",
-              "Masked": "cEc+"
+              "Masked": "aSRJ"
             }
           ]
-        }
-      ],
-      "details": "",
-      "parentObject": ""
-    },
-    {
-      "kind": "Service",
-      "name": "kd-init-waits-for-own-service/web",
-      "error": [
-        {
-          "Text": "Service has not ready endpoints, pods: [Pod/web-df8d558d8-4sgkl], expected 1",
-          "KubernetesDoc": "",
-          "Sensitive": []
         }
       ],
       "details": "",

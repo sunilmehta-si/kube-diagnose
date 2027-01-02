@@ -5,6 +5,19 @@
   "problems": 2,
   "results": [
     {
+      "kind": "Pod",
+      "name": "kd-dotnet-runtime-too-old/api-749fc96f7d-5sxff",
+      "error": [
+        {
+          "Text": "the last termination reason is Error container=api pod=api-749fc96f7d-5sxff",
+          "KubernetesDoc": "",
+          "Sensitive": []
+        }
+      ],
+      "details": "",
+      "parentObject": "Deployment/api"
+    },
+    {
       "kind": "Deployment",
       "name": "kd-dotnet-runtime-too-old/api",
       "error": [
@@ -14,30 +27,17 @@
           "Sensitive": [
             {
               "Unmasked": "kd-dotnet-runtime-too-old",
-              "Masked": "NEVhRWVINT0iQyo7TVNGYTF3RWlUJVAvOg=="
+              "Masked": "d281LEszdFhOZjVpWT81JSdqR25KQX1BbA=="
             },
             {
               "Unmasked": "api",
-              "Masked": "VHg/"
+              "Masked": "JFRS"
             }
           ]
         }
       ],
       "details": "",
       "parentObject": ""
-    },
-    {
-      "kind": "Pod",
-      "name": "kd-dotnet-runtime-too-old/api-749fc96f7d-sdgnr",
-      "error": [
-        {
-          "Text": "the last termination reason is Error container=api pod=api-749fc96f7d-sdgnr",
-          "KubernetesDoc": "",
-          "Sensitive": []
-        }
-      ],
-      "details": "",
-      "parentObject": "Deployment/api"
     }
   ]
 }

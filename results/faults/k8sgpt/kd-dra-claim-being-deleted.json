@@ -2,7 +2,7 @@
   "provider": "",
   "errors": null,
   "status": "ProblemDetected",
-  "problems": 3,
+  "problems": 2,
   "results": [
     {
       "kind": "Deployment",
@@ -14,25 +14,11 @@
           "Sensitive": [
             {
               "Unmasked": "kd-dra-claim-being-deleted",
-              "Masked": "IzlMZXEmc3lwKWsxKCl4cUVzLnh7ZlotUUc="
+              "Masked": "ME5qWkFkTVAxMmJCPlBkbUh2aDMxe3c1d08="
             },
             {
               "Unmasked": "trainer",
-              "Masked": "Lnd0QiUoRA=="
-            }
-          ]
-        },
-        {
-          "Text": "Deployment kd-dra-claim-being-deleted/trainer has condition Progressing=False, reason ProgressDeadlineExceeded: ReplicaSet \"trainer-bc5fd6fcf\" has timed out progressing.",
-          "KubernetesDoc": "",
-          "Sensitive": [
-            {
-              "Unmasked": "kd-dra-claim-being-deleted",
-              "Masked": "aEBKUTVCa1ZGQ0pOMHBxZUdvdCQpXylAJzY="
-            },
-            {
-              "Unmasked": "trainer",
-              "Masked": "UWJSQHNuLQ=="
+              "Masked": "LihQQVlaLQ=="
             }
           ]
         }
@@ -42,7 +28,7 @@
     },
     {
       "kind": "Pod",
-      "name": "kd-dra-claim-being-deleted/trainer-bc5fd6fcf-c886v",
+      "name": "kd-dra-claim-being-deleted/trainer-bc5fd6fcf-fs5cc",
       "error": [
         {
           "Text": "0/1 nodes are available: 1 cannot allocate all claims. preemption: 0/1 nodes are available: 1 Preemption is not helpful for scheduling.",

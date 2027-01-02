@@ -2,7 +2,7 @@
   "provider": "",
   "errors": null,
   "status": "ProblemDetected",
-  "problems": 2,
+  "problems": 1,
   "results": [
     {
       "kind": "Deployment",
@@ -14,25 +14,11 @@
           "Sensitive": [
             {
               "Unmasked": "kd-dra-claim-quota",
-              "Masked": "XjNZVDdxRTJrfWZZMyQyQDAq"
+              "Masked": "K01ad0BSPUpATjU/J0ImQ3B9"
             },
             {
               "Unmasked": "trainer",
-              "Masked": "YyZHMnUnNg=="
-            }
-          ]
-        },
-        {
-          "Text": "Deployment kd-dra-claim-quota/trainer has condition Progressing=False, reason ProgressDeadlineExceeded: ReplicaSet \"trainer-7845ff4f5b\" has timed out progressing.",
-          "KubernetesDoc": "",
-          "Sensitive": [
-            {
-              "Unmasked": "kd-dra-claim-quota",
-              "Masked": "ZkJNNWZyeHIoMTUjcF52bm51"
-            },
-            {
-              "Unmasked": "trainer",
-              "Masked": "OWYmOWNLYg=="
+              "Masked": "WE9VYkg5SQ=="
             }
           ]
         }

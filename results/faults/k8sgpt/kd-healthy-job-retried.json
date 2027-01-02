@@ -6,10 +6,10 @@
   "results": [
     {
       "kind": "Pod",
-      "name": "kd-healthy-job-retried/import-85nw9",
+      "name": "kd-healthy-job-retried/import-gvnsx",
       "error": [
         {
-          "Text": "the termination reason is Error exitCode=1 container=import pod=import-85nw9",
+          "Text": "the termination reason is Error exitCode=1 container=import pod=import-gvnsx",
           "KubernetesDoc": "",
           "Sensitive": []
         }
