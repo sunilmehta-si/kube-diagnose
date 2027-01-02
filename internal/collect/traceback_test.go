@@ -3,6 +3,7 @@ package collect
 import (
 	"context"
 	"fmt"
+	"math/rand/v2"
 	"strings"
 	"testing"
 )
@@ -96,6 +97,25 @@ func TestLogThatStartsInATraceback(t *testing.T) {
 		}
 		if name == "started again in between" && strings.Contains(strings.Join(got, "\n"), "429") {
 			t.Errorf("%s: %q", name, got)
+		}
+	}
+}
+
+// TestCauseAboveAnyLog puts a traceback's kinds of lines in any order: whatever a container prints, the cause is at most
+// a few lines from above the tail, and reading it never fails.
+func TestCauseAboveAnyLog(t *testing.T) {
+	kinds := []string{"loading", "KeyError: 'PORT'", "Traceback (most recent call last):", `  File "/a.py", line 1, in a`, "    a()",
+		"The above exception was the direct cause of the following exception:", "During handling of the above exception, another exception occurred:", "(APIServer pid=1) ValueError: b"}
+	rnd := rand.New(rand.NewPCG(1, 2))
+	for range 200000 {
+		log := make([]string, 1+rnd.IntN(14))
+		for i := range log {
+			log[i] = kinds[rnd.IntN(len(kinds))]
+		}
+		start := rnd.IntN(len(log))
+		cause := causeAbove(log, log[start:])
+		if len(cause) > min(start, causeLines+1) {
+			t.Fatalf("tail from line %d of %q: %d lines of cause: %q", start, log, len(cause), cause)
 		}
 	}
 }
