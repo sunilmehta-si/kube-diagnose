@@ -1,8 +1,11 @@
 // Command faultsuite breaks a kind cluster in known ways, runs each troubleshooting tool on every broken namespace,
 // and scores whether each tool named the root cause. It refuses to touch any cluster but a kind one.
 //
-//	faultsuite run   --kubeconfig .faults/kubeconfig [--k8sgpt bin/k8sgpt] [--holmes holmes]
-//	faultsuite score --results .faults/results [--snapshots .faults/snapshots --require-clean] [--max-missed 4]
+//	faultsuite run    --kubeconfig .faults/kubeconfig [--part 1/2] [--k8sgpt bin/k8sgpt] [--holmes holmes]
+//	faultsuite join   --out .faults parts/1 parts/2
+//	faultsuite score  --results .faults/results [--snapshots .faults/snapshots --require-clean] [--max-missed 4]
+//	faultsuite list   [--part 1/2]
+//	faultsuite timing --run run.json --jobs jobs.json --job 'part '
 package main
 
 import (
@@ -11,9 +14,13 @@ import (
 	"encoding/json"
 	"flag"
 	"fmt"
+	"maps"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
+	"sort"
+	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -25,15 +32,21 @@ import (
 
 func main() {
 	if len(os.Args) < 2 {
-		fmt.Fprintln(os.Stderr, "usage: faultsuite run|score [flags]")
+		fmt.Fprintln(os.Stderr, "usage: faultsuite run|join|score|list|timing [flags]")
 		os.Exit(2)
 	}
 	var err error
 	switch os.Args[1] {
 	case "run":
 		err = run(os.Args[2:])
+	case "join":
+		err = join(os.Args[2:])
 	case "score":
 		err = score(os.Args[2:])
+	case "list":
+		err = list(os.Args[2:])
+	case "timing":
+		err = timing(os.Args[2:])
 	default:
 		err = fmt.Errorf("unknown command %q", os.Args[1])
 	}
@@ -48,7 +61,9 @@ func run(args []string) error {
 	kubeconfig := fs.String("kubeconfig", "", "kubeconfig of the kind cluster to break (required; its context must be kind-*)")
 	dir := fs.String("faults", "faults", "directory of scenarios")
 	out := fs.String("out", ".faults", "where to write results/ and snapshots/")
-	settle := fs.Duration("settle", 150*time.Second, "how long the faults run before any tool looks")
+	quiet := fs.Duration("quiet", 90*time.Second, "how long nothing new may happen in a scenario's namespace before it counts as settled")
+	maxWait := fs.Duration("max-wait", 15*time.Minute, "how long to wait, after the last scenario is applied, for all of them to settle")
+	part := fs.String("part", "", "which part of the scenarios to run, as 1/2 (default: all of them)")
 	kd := fs.String("kube-diagnose", "bin/kube-diagnose", "kube-diagnose binary")
 	kdParallel := fs.Int("parallel", 2, "how many namespaces kube-diagnose reads at once (one, when HolmesGPT runs too)")
 	k8sgpt := fs.String("k8sgpt", "", "k8sgpt binary; empty skips it")
@@ -77,20 +92,32 @@ func run(args []string) error {
 	if ctxName = strings.TrimSpace(ctxName); !strings.HasPrefix(ctxName, "kind-") {
 		return fmt.Errorf("refusing to break context %q: faultsuite only runs against kind clusters (kind-*)", ctxName)
 	}
-	scenarios, err := faults.Load(*dir)
+	scenarios, number, of, err := choose(*dir, *only, *part)
 	if err != nil {
 		return err
 	}
-	if scenarios, err = faults.Pick(scenarios, *only); err != nil {
-		return err
+	if err := os.Remove(filepath.Join(*out, faults.PartFile)); err != nil && !os.IsNotExist(err) {
+		return err // one left by an earlier run would say that this one finished
 	}
 	for _, s := range scenarios {
 		if _, err := output("kubectl", "--kubeconfig", kc, "apply", "-f", filepath.Join(*dir, s.Name, "manifest.yaml")); err != nil {
 			return fmt.Errorf("%s: %w", s.Name, err)
 		}
 	}
-	fmt.Fprintf(os.Stderr, "applied %d scenarios to %s; letting them run for %s\n", len(scenarios), ctxName, *settle)
-	time.Sleep(*settle)
+	fmt.Fprintf(os.Stderr, "applied %d scenarios to %s; waiting at most %s for them to settle\n", len(scenarios), ctxName, *maxWait)
+	waited, unsettled := settle(kc, scenarios, *quiet, *maxWait)
+	// Those that had not settled are read last, and so have the time the rest take.
+	slices.SortStableFunc(scenarios, func(a, b faults.Scenario) int {
+		_, x := unsettled[a.Name]
+		_, y := unsettled[b.Name]
+		switch {
+		case x == y:
+			return 0
+		case y:
+			return -1
+		}
+		return 1
+	})
 
 	env := append(os.Environ(), "KUBECONFIG="+kc, "NO_COLOR=1")
 	timings := map[string]map[string]float64{}
@@ -182,7 +209,94 @@ func run(args []string) error {
 			fmt.Fprintf(os.Stderr, "k8sgpt: %d runs, %.1fs each on average, %d at a time (%s elapsed)\n", n, total/float64(n), *k8sgptParallel, time.Since(started).Round(time.Second))
 		}
 	}
-	return saveTimings()
+	if err := saveTimings(); err != nil {
+		return err
+	}
+	p := faults.Part{Part: number, Of: of, WaitSeconds: waited.Seconds(), Unsettled: unsettled}
+	for _, s := range scenarios {
+		p.Scenarios = append(p.Scenarios, s.Name)
+	}
+	return writePart(*out, p)
+}
+
+// choose loads the scenarios and keeps those that only names and, of them, those of the part, such as 1/2.
+func choose(dir, only, part string) (ss []faults.Scenario, number, of int, err error) {
+	if ss, err = faults.Load(dir); err != nil {
+		return nil, 0, 0, err
+	}
+	if ss, err = faults.Pick(ss, only); err != nil || part == "" {
+		return ss, 1, 1, err
+	}
+	a, b, _ := strings.Cut(part, "/")
+	number, errA := strconv.Atoi(a)
+	of, errB := strconv.Atoi(b)
+	if errA != nil || errB != nil || number < 1 || number > of {
+		return nil, 0, 0, fmt.Errorf("--part is %q; it should be like 1/2", part)
+	}
+	parts, err := faults.Split(ss, dir, of)
+	if err != nil {
+		return nil, 0, 0, err
+	}
+	return parts[number-1], number, of, nil
+}
+
+// writePart says which scenarios ran. It is written last, so that a part that was cut off has none.
+func writePart(out string, p faults.Part) error {
+	sort.Strings(p.Scenarios)
+	b, err := json.MarshalIndent(p, "", "  ")
+	if err != nil {
+		return err
+	}
+	if err := os.MkdirAll(out, 0o755); err != nil {
+		return err
+	}
+	return os.WriteFile(filepath.Join(out, faults.PartFile), append(b, '\n'), 0o644)
+}
+
+// list prints the names of the scenarios a run with the same flags would run. With --out it also writes the part
+// file of one that has none to run, which a few scenarios dealt out over two clusters may leave.
+func list(args []string) error {
+	fs := flag.NewFlagSet("list", flag.ExitOnError)
+	dir := fs.String("faults", "faults", "directory of scenarios")
+	only := fs.String("only", "", "as run --only takes it")
+	part := fs.String("part", "", "as run --part takes it")
+	out := fs.String("out", "", "write an empty part's part.json here")
+	fs.Parse(args)
+	ss, number, of, err := choose(*dir, *only, *part)
+	if err != nil {
+		return err
+	}
+	for _, s := range ss {
+		fmt.Println(s.Name)
+	}
+	if len(ss) == 0 && *out != "" {
+		return writePart(*out, faults.Part{Part: number, Of: of})
+	}
+	return nil
+}
+
+// join puts the results of a suite that ran in parts, each in the directory its run wrote, into one place.
+func join(args []string) error {
+	fs := flag.NewFlagSet("join", flag.ExitOnError)
+	dir := fs.String("faults", "faults", "directory of scenarios")
+	only := fs.String("only", "", "as the parts' run --only took it")
+	out := fs.String("out", ".faults", "where to write results/ and snapshots/")
+	fs.Parse(args)
+	ss, _, _, err := choose(*dir, *only, "")
+	if err != nil {
+		return err
+	}
+	parts, err := faults.Join(ss, fs.Args(), *out)
+	if err != nil {
+		return err
+	}
+	for _, p := range parts {
+		fmt.Printf("- Part %d of %d ran %d scenarios, and waited %s for them to settle.\n", p.Part, p.Of, len(p.Scenarios), time.Duration(p.WaitSeconds*float64(time.Second)).Round(time.Second))
+		for _, name := range slices.Sorted(maps.Keys(p.Unsettled)) {
+			fmt.Printf("  - %s had not settled by the maximum: %s\n", name, p.Unsettled[name])
+		}
+	}
+	return nil
 }
 
 // each calls do for 0 to n-1, in that order and at most parallel at once, and returns the first error. After an error

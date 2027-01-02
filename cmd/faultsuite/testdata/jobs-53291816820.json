@@ -1,0 +1,16 @@
+{
+  "total_count": 1,
+  "jobs": [
+    {
+      "id": 165037749081,
+      "run_id": 53291816820,
+      "run_attempt": 1,
+      "name": "faults",
+      "status": "completed",
+      "conclusion": "failure",
+      "created_at": "2027-01-02T11:36:20Z",
+      "started_at": "2027-01-02T11:36:22Z",
+      "completed_at": "2027-01-02T12:26:33Z"
+    }
+  ]
+}
