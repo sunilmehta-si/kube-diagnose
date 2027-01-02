@@ -2,6 +2,7 @@ package diagnose
 
 import (
 	"fmt"
+	"slices"
 	"sort"
 	"strings"
 
@@ -76,7 +77,10 @@ func Diagnose(s *snapshot.Snapshot) Report {
 				explained[kube.Ref{Kind: o.Kind, Namespace: pr.pod.Metadata.Namespace, Name: o.Name}] = true
 			}
 		}
-		explained[g.owner] = true
+		// A pod that is slow to go is left over from a run that has ended: it says nothing of how the CronJob does.
+		if g.owner.Kind != "CronJob" || slices.ContainsFunc(g.probs, func(pr *problem) bool { return pr.rule != "KD194" }) {
+			explained[g.owner] = true
+		}
 		r.Findings = append(r.Findings, f)
 	}
 

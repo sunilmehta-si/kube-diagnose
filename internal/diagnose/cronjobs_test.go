@@ -1,6 +1,7 @@
 package diagnose
 
 import (
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -122,6 +123,21 @@ func TestCronJobReplacesEachRunBeforeItFinishes(t *testing.T) {
 		t.Errorf("severity %s fix %q", f.Severity, f.Fix)
 	}
 
+	// A pod of a run long deleted that the node has not finished stopping is a finding of its own, beside this one.
+	old := pod("sync-29980001-abcde", "")
+	due := t0.Add(-7 * time.Minute)
+	old.Metadata.DeletionTimestamp = &due
+	old.Metadata.OwnerReferences = []kube.OwnerReference{{Kind: "Job", Name: "sync-29980001", Controller: yes()}}
+	s.Pods = []kube.Pod{old}
+	var rules []string
+	for _, f := range Diagnose(s).Findings {
+		rules = append(rules, f.Rule)
+	}
+	if !slices.Contains(rules, "KD280") || !slices.Contains(rules, "KD194") {
+		t.Errorf("with a pod stuck terminating: %v", rules)
+	}
+	s.Pods = nil
+
 	// Jobs deleted by the history limits after they completed are not replaced runs.
 	s.Events = append(s.Events, event("CronJob", "sync", "SawCompletedJob", "Saw completed job: sync-29000, condition: Complete", 3*time.Minute))
 	if r := Diagnose(s); len(r.Findings) != 0 {
@@ -228,7 +244,7 @@ func TestCronJobRunsPileUp(t *testing.T) {
 	s.Events = []kube.Event{
 		event("CronJob", "report", "SuccessfulDelete", "Deleted job report-29980002", time.Minute),
 		event("CronJob", "report", "SuccessfulDelete", "Deleted job report-29980000", time.Minute), // before it
-		event("Job", "other-29980003", "Completed", "Job completed", time.Minute),                // another's
+		event("Job", "other-29980003", "Completed", "Job completed", time.Minute),                  // another's
 	}
 	f = only(t, Diagnose(s))
 	expect(t, f, "KD286", "CronJob shop/report", "Job report-29980001 of CronJob report does not end: it has run for 14m0s", "while 2 runs started after it and ended (report-29980002, report-29980003)")
