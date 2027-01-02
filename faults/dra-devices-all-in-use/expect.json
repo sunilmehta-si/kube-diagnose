@@ -1,0 +1,14 @@
+{
+  "namespace": "kd-dra-devices-all-in-use",
+  "description": "The driver offers two npu.example.com devices, and the Deployment runs three pods that each claim one: two of the claims hold both devices, and the third pod stays Pending.",
+  "rule": "KD327",
+  "object": "Deployment/trainer",
+  "keywords": [
+    [
+      "npu.example.com"
+    ],
+    [
+      "allocated to other claims"
+    ]
+  ]
+}
