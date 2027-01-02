@@ -108,3 +108,27 @@ func TestRequestIsLongerThanTheModelsContext(t *testing.T) {
 		t.Errorf("fix %q evidence %+v", f.Fix, f.Evidence)
 	}
 }
+
+func TestModelAPIHasNoSuchPath(t *testing.T) {
+	s := limitApp("openai.NotFoundError: Error code: 404")
+	expect(t, only(t, Diagnose(s)), "KD429", "Deployment shop/web", "answers 404 and names no model")
+	for _, tc := range []struct{ base, cause, fix string }{
+		{"http://vllm:8000", "OPENAI_BASE_URL is http://vllm:8000, without /v1", "Set OPENAI_BASE_URL to http://vllm:8000/v1."},
+		{"http://vllm:8000/", "without /v1", "Set OPENAI_BASE_URL to http://vllm:8000/v1."},
+		{"http://vllm:8000/v1/chat/completions", "a whole endpoint", "Set OPENAI_BASE_URL to http://vllm:8000/v1: "},
+		{"http://gateway/team-a/v1", "OPENAI_BASE_URL is http://gateway/team-a/v1", "Compare the client's base URL"},
+	} {
+		s.Pods[0].Spec.Containers[0].Env = []kube.EnvVar{{Name: "OPENAI_BASE_URL", Value: tc.base}}
+		for _, said := range []string{"openai.NotFoundError: Error code: 404", "openai.NotFoundError: Error code: 404 - {'detail': 'Not Found'}", "openai.NotFoundError: 404 page not found", "NotFoundError: 404 status code (no body)"} {
+			s.Logs[0].Lines = []string{said}
+			f := only(t, Diagnose(s))
+			expect(t, f, "KD429", "Deployment shop/web", tc.cause)
+			if !strings.HasPrefix(f.Fix, tc.fix) {
+				t.Errorf("%s: fix %q", tc.base, f.Fix)
+			}
+		}
+	}
+	// A 404 that names the model is the model's.
+	s.Logs[0].Lines = []string{"openai.NotFoundError: Error code: 404 - The model `llama` does not exist."}
+	expect(t, only(t, Diagnose(s)), "KD437", "Deployment shop/web", "has no model llama")
+}

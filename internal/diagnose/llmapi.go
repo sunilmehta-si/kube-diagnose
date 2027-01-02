@@ -183,3 +183,51 @@ func contextExceeded(ix *index, p kube.Pod, cs kube.ContainerStatus, lines []str
 	}
 	return newProblem(p, cs.Name, "KD428", "Request is longer than the model's context", Critical, fmt.Sprintf("%s%s; its log says: %q", cause, initNote(p, cs.Name), clip(line, 200)), "context|"+limit, fix, ev...)
 }
+
+// reLLMNoPath is an OpenAI client answered 404 by a server that says nothing of a model: it has no such path. The
+// client quotes the body before version 3, and only the message an error of the API's own has since.
+var reLLMNoPath = regexp.MustCompile(`openai\.NotFoundError: (?:Error code: 404(?: - \{'detail': 'Not Found'\})?|404 page not found|Not Found)\s*$|NotFoundError: 404 (?:status code \(no body\)|404 page not found)\s*$`)
+
+// reAPIVersion is a path of an API that has its version in it, as /v1.
+var reAPIVersion = regexp.MustCompile(`/v\d+(?:/|$)`)
+
+// llmPathWrong is KD429: the app reaches a server that speaks OpenAI's API and calls a path it does not have, most
+// often because its base URL lacks /v1, which the client does not add.
+func llmPathWrong(p kube.Pod, cs kube.ContainerStatus, lines []string, ev []Evidence) *problem {
+	line, m := lastMatch(lines, reLLMNoPath)
+	if m == nil {
+		return nil
+	}
+	c, _ := containerSpec(p, cs.Name)
+	name, base := envNamed(c, "BASE_URL", "API_BASE", "OPENAI_URL", "LLM_URL")
+	cause := fmt.Sprintf("container %s exits because the model API it calls has no such path: the server answers 404 and names no model, so the address reaches it and the path after it is wrong", cs.Name)
+	fix := "Compare the client's base URL with the paths the server has (GET /v1/models answers on OpenAI's API and on servers that speak it, as vLLM and Ollama): the client adds only /chat/completions to it, so it has to end in /v1."
+	key := "llmpath"
+	switch path := urlPath(base); {
+	case base == "":
+	case strings.HasSuffix(strings.TrimRight(path, "/"), "/completions"):
+		root := strings.TrimSuffix(strings.TrimSuffix(strings.TrimRight(base, "/"), "/completions"), "/chat")
+		cause = fmt.Sprintf("container %s exits because the model API it calls has no such path: %s is %s, a whole endpoint, and the client adds /chat/completions to it once more", cs.Name, name, base)
+		fix = fmt.Sprintf("Set %s to %s: the base URL ends before the endpoint.", name, root)
+	case !reAPIVersion.MatchString(path):
+		cause = fmt.Sprintf("container %s exits because the model API it calls has no such path: %s is %s, without /v1, and the client adds only /chat/completions to it, so it asks for a path the server answers 404 to", cs.Name, name, base)
+		fix = fmt.Sprintf("Set %s to %s/v1.", name, strings.TrimRight(base, "/"))
+		key += "|v1"
+	default:
+		cause += fmt.Sprintf("; %s is %s", name, base)
+	}
+	return newProblem(p, cs.Name, "KD429", "Model API has no such path", Critical, fmt.Sprintf("%s%s; its log says: %q", cause, initNote(p, cs.Name), clip(line, 200)), key, fix,
+		append(ev, envEvidence(p, cs.Name))...)
+}
+
+// urlPath is the path of an http URL, or "" when it has none.
+func urlPath(u string) string {
+	_, rest, ok := strings.Cut(u, "://")
+	if !ok {
+		return ""
+	}
+	if i := strings.IndexByte(rest, '/'); i >= 0 {
+		return rest[i:]
+	}
+	return ""
+}
