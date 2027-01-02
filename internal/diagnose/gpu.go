@@ -308,7 +308,11 @@ func modelHubLimited(ix *index, p kube.Pod, cs kube.ContainerStatus, lines []str
 	if model, ok := argValue(c, "--model"); ok {
 		what = "model " + model
 	}
-	cause := fmt.Sprintf("container %s exits because the Hugging Face Hub rate-limits its download of %s (429 Too Many Requests)", cs.Name, what)
+	hub := "the Hugging Face Hub"
+	if v := envValue(c, "HF_ENDPOINT"); v != "" {
+		hub = "the model hub it is told to use (HF_ENDPOINT=" + v + ")"
+	}
+	cause := fmt.Sprintf("container %s exits because %s rate-limits its download of %s (429 Too Many Requests)", cs.Name, hub, what)
 	if _, w := lastMatch(lines, reHubRetryAfter); w != nil && w[3] != "" {
 		cause += fmt.Sprintf(": it allows %s requests in %s seconds", w[3], w[4])
 	}

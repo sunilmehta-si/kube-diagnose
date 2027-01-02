@@ -178,6 +178,8 @@ func TestModelHubRateLimitsTheDownload(t *testing.T) {
 	if !strings.HasPrefix(f.Fix, "Keep the model on a volume") {
 		t.Errorf("fix %q", f.Fix)
 	}
+	s.Pods[0].Spec.Containers[0].Env = append(s.Pods[0].Spec.Containers[0].Env, kube.EnvVar{Name: "HF_ENDPOINT", Value: "http://hub-cache.ml:8080"})
+	expect(t, byRule(t, Diagnose(s), "KD528"), "KD528", "Deployment shop/llm", "(HF_ENDPOINT=http://hub-cache.ml:8080) rate-limits its download")
 	// An older release's words, and a 429 of another server.
 	s = modelServer("requests.exceptions.HTTPError: 429 Client Error: Too Many Requests for url: https://huggingface.co/api/models/acme/llm/revision/main")
 	expect(t, only(t, Diagnose(s)), "KD528", "Deployment shop/llm")
