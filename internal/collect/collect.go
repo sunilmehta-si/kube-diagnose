@@ -687,12 +687,11 @@ func logs(ctx context.Context, r Runner, s *snapshot.Snapshot, lines, max int) {
 				}
 				return
 			}
-			l := &snapshot.Log{Pod: w.pod.Ref(), Container: w.container, Previous: previous, Lines: []string{}}
-			for _, line := range strings.Split(strings.TrimRight(string(b), "\n"), "\n") {
-				line = ansi.ReplaceAllString(strings.TrimRight(line, "\r"), "")
-				line = cut(line, 400)
-				if line != "" {
-					l.Lines = append(l.Lines, line)
+			l := &snapshot.Log{Pod: w.pod.Ref(), Container: w.container, Previous: previous, Lines: logLines(b)}
+			if startsInTraceback(l.Lines) {
+				args[len(args)-1] = fmt.Sprintf("--tail=%d", 6*lines)
+				if more, e := readLog(ctx, r, args, previous); e == nil {
+					l.Lines = append(causeAbove(logLines(more), l.Lines), l.Lines...)
 				}
 			}
 			read[i] = l
@@ -707,6 +706,19 @@ func logs(ctx context.Context, r Runner, s *snapshot.Snapshot, lines, max int) {
 			s.Logs = append(s.Logs, *read[i])
 		}
 	}
+}
+
+// logLines splits what kubectl printed of a log into its lines, without colours, empty lines and the ends of long ones.
+func logLines(b []byte) []string {
+	lines := []string{}
+	for _, line := range strings.Split(strings.TrimRight(string(b), "\n"), "\n") {
+		line = ansi.ReplaceAllString(strings.TrimRight(line, "\r"), "")
+		line = cut(line, 400)
+		if line != "" {
+			lines = append(lines, line)
+		}
+	}
+	return lines
 }
 
 // logRetryWait is how long a log is waited for when the kubelet has none of the container's: longer than it takes to

@@ -31,6 +31,9 @@
 ### Changed
 - A namespace is read with about half the kubectl processes: resource types are asked for in groups (`kubectl get a,b,c`).
   A group that fails, as where one of its types may not be read, is read one type at a time as before.
+- A log whose last lines begin inside a Python traceback is read further up, for the exception that led to it: its name
+  and message, up to eight lines, are kept above the tail. Python prints the first cause on top and the library's summary
+  of it last.
 - The fault suite reads two namespaces at once (`faultsuite run --parallel`).
 - The fault suite's results list each fault kube-diagnose did not name, with what it reported instead, and its workflow
   fails when a full run misses more than four. Only a false alarm failed it before, so a rule that had stopped working
