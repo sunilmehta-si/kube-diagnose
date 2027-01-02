@@ -215,7 +215,29 @@ func TestCronJobRunsPileUp(t *testing.T) {
 		t.Errorf("severity %s fix %q", f.Severity, f.Fix)
 	}
 
+	// The runs are named by the minute they were scheduled for. Later ones that ended mean this one hangs.
+	for i, n := range []string{"report-29980001", "report-29980004"} {
+		cj.Status.Active[i].Name = n
+	}
+	cj.Status.Active = cj.Status.Active[:2]
+	s.CronJobs, s.Jobs[0].Metadata.Name = []kube.CronJob{cj}, "report-29980001"
+	done := j
+	done.Metadata.Name = "report-29980003"
+	done.Status.Conditions = []kube.Condition{{Type: "Complete", Status: "True"}}
+	s.Jobs = append(s.Jobs, done)
+	s.Events = []kube.Event{
+		event("CronJob", "report", "SuccessfulDelete", "Deleted job report-29980002", time.Minute),
+		event("CronJob", "report", "SuccessfulDelete", "Deleted job report-29980000", time.Minute), // before it
+		event("Job", "other-29980003", "Completed", "Job completed", time.Minute),                // another's
+	}
+	f = only(t, Diagnose(s))
+	expect(t, f, "KD286", "CronJob shop/report", "Job report-29980001 of CronJob report does not end: it has run for 14m0s", "while 2 runs started after it and ended (report-29980002, report-29980003)")
+	if !strings.Contains(f.Fix, "activeDeadlineSeconds") || strings.Contains(f.Cause, "every new run starts beside") {
+		t.Errorf("fix %q cause %q", f.Fix, f.Cause)
+	}
+
 	// One run at a time, or Forbid: not this rule.
+	s.Jobs, s.Events = s.Jobs[:1], nil
 	cj.Status.Active = cj.Status.Active[:1]
 	s.CronJobs = []kube.CronJob{cj}
 	if r := Diagnose(s); len(r.Findings) != 0 {
