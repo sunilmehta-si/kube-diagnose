@@ -28,6 +28,9 @@ type Scenario struct {
 // Healthy reports whether the scenario is a control: a namespace that works, where every finding is a false alarm.
 func (s Scenario) Healthy() bool { return s.Rule == "" }
 
+// IsControl reports whether a scenario of this name is a healthy control. Controls are named for what they are.
+func IsControl(name string) bool { return name == "healthy" || strings.HasPrefix(name, "healthy-") }
+
 // Load reads every faults/<name>/expect.json under dir, in name order.
 func Load(dir string) ([]Scenario, error) {
 	paths, err := filepath.Glob(filepath.Join(dir, "*", "expect.json"))
@@ -49,8 +52,8 @@ func Load(dir string) ([]Scenario, error) {
 		if s.Namespace != "kd-"+s.Name {
 			return nil, fmt.Errorf("%s: namespace %q should be kd-%s", p, s.Namespace, s.Name)
 		}
-		// Controls are named for what they are, so a fault whose rule was left out is not counted as one.
-		if named := s.Name == "healthy" || strings.HasPrefix(s.Name, "healthy-"); named != s.Healthy() {
+		// A fault whose rule was left out is not counted as a control.
+		if IsControl(s.Name) != s.Healthy() {
 			return nil, fmt.Errorf("%s: a healthy control is named healthy-<what> and has no rule, and a fault has a rule and another name", p)
 		}
 		if s.Healthy() && (s.Object != "" || len(s.Keywords) > 0) {
