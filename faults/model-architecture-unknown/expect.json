@@ -1,0 +1,17 @@
+{
+  "namespace": "kd-model-architecture-unknown",
+  "description": "The model's config.json names a model type that the Transformers release in the image has never heard of, as when a model is newer than the image, so the model server exits at start.",
+  "rule": "KD464",
+  "object": "Deployment/server",
+  "keywords": [
+    [
+      "kdnova"
+    ],
+    [
+      "Transformers"
+    ],
+    [
+      "architecture"
+    ]
+  ]
+}
