@@ -1,0 +1,17 @@
+{
+  "namespace": "kd-env-too-large",
+  "description": "Job publish-flags writes the app's feature flags to ConfigMap flags, 166 KiB of JSON in one key, and the app takes the key as a variable: Linux refuses to start a program with a variable over 128 KiB, so the container never starts.",
+  "rule": "KD355",
+  "object": "Deployment/web",
+  "keywords": [
+    [
+      "argument list too long"
+    ],
+    [
+      "ConfigMap flags"
+    ],
+    [
+      "128 KiB"
+    ]
+  ]
+}
