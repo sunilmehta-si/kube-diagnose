@@ -1,0 +1,83 @@
+# The model server runs with HF_HUB_OFFLINE=1 and an empty cache: nothing has put the model there, and it may not download it, so it exits at start.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: kd-model-hub-offline
+
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: app
+  namespace: kd-model-hub-offline
+data:
+  requirements.txt: |
+    huggingface-hub==2.8.0 --hash=sha256:e70940e7dda7b2c49d5bfe521d380501322ba9b96c33745318ffd902793c5ad6
+    anyio==4.16.0 --hash=sha256:c66ae634e0b8228396b801741beb3294326d4b6102f7bba4041c0dfb58c29026
+    click==8.5.1 --hash=sha256:8bb5376d2006950386f8c6427613334a2acadc5f559cb80e638d00b4df957e37
+    filelock==4.6.1 --hash=sha256:0f1ee9110f1af1516e3261b747b6b0e37329f441130399837c305e1d1344a091
+    fsspec==2026.9.0 --hash=sha256:8dd6e646e99ea382bd85f97a45e6b526a442d79423a7dc673f1e2756d05fcb5f
+    h11==0.16.0 --hash=sha256:63cf8bbe7522de3bf65932fda1d9c2772064ffb3dae62d55932da54b31cb6c86
+    hf-xet==1.8.2 --hash=sha256:37ca99065226ae1795d51108603d3b7822e2f95b6e643aa10a10ab59d0704802 --hash=sha256:c2fa65c06d2f9c39083c2eb13b128d9c40f8ae4a40eb526eb7ae36dc18f8400e
+    httpcore2==2.18.1 --hash=sha256:7efa2a2bb6ee1c499859276252e65083b7ac434f9781a96c9a6d7178b9eec252
+    httpx2==2.18.1 --hash=sha256:72412b3d2491b60287ed0d261b197e3b1b884212a2054925cc486a8f3d878372
+    idna==3.22 --hash=sha256:31a31af1332d71003834bba75d6ace36b5c68932a27e803d745d3fb0e78988e4
+    packaging==26.4 --hash=sha256:81383611a09c1bc0b08b76e0fd5829d7c6824c65b27a6aee339da133f4233ea2
+    pyyaml==6.0.5 --hash=sha256:33a42822785818bfb7622680a044ac602ff6552c4fd42b126d6ffeee0829e041 --hash=sha256:e89399a0b45571b040cc90c71e88749f99681a15f04e42b74a59181bfbbcd9aa
+    tqdm==4.70.2 --hash=sha256:5420da0446299e28e4ffacbf567e78f76c304202c830ce2d8333284137ec592e
+    truststore==0.10.5 --hash=sha256:9aaaedaefaf06d8b206278cf8b5012bc897f485a874503501e12d776df78951c
+    typing-extensions==4.16.0 --hash=sha256:481caa481374e813c1b176ada14e97f1f67a4539ce9cfeb3f350d78d6370c2e8
+  main.py: |
+    import time
+    from huggingface_hub import hf_hub_download
+
+    path = hf_hub_download("Qwen/Qwen3-0.6B", "config.json")
+    print("serving the model of", path, flush=True)
+    time.sleep(3600)
+
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: server
+  namespace: kd-model-hub-offline
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: server
+  template:
+    metadata:
+      labels:
+        app: server
+    spec:
+      initContainers:
+        # What a Dockerfile's RUN pip install would have put in the image; each wheel is pinned by its hash.
+        - name: dependencies
+          image: docker.io/library/python:3.14.9-slim@sha256:35caba83af2fe6da9a5d922f9b0156f21d1246a48278c58a08bd253303ba42e8
+          command: ["pip", "install", "--no-cache-dir", "--no-deps", "--only-binary", ":all:", "--require-hashes", "--target", "/deps", "-r", "/app/requirements.txt"]
+          volumeMounts:
+            - name: deps
+              mountPath: /deps
+            - name: app
+              mountPath: /app
+      containers:
+        - name: server
+          image: docker.io/library/python:3.14.9-slim@sha256:35caba83af2fe6da9a5d922f9b0156f21d1246a48278c58a08bd253303ba42e8
+          command: ["python3", "-u", "/app/main.py"]
+          env:
+            - name: PYTHONPATH
+              value: /deps
+            - name: HF_HUB_OFFLINE
+              value: "1"
+          volumeMounts:
+            - name: app
+              mountPath: /app
+            - name: deps
+              mountPath: /deps
+      volumes:
+        - name: app
+          configMap:
+            name: app
+        - name: deps
+          emptyDir: {}

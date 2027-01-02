@@ -1,0 +1,14 @@
+{
+  "namespace": "kd-model-hub-offline",
+  "description": "The model server runs with HF_HUB_OFFLINE=1 and an empty cache: nothing has put the model there, and it may not download it, so it exits at start.",
+  "rule": "KD345",
+  "object": "Deployment/server",
+  "keywords": [
+    [
+      "HF_HUB_OFFLINE"
+    ],
+    [
+      "cache"
+    ]
+  ]
+}
