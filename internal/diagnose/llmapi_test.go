@@ -50,6 +50,14 @@ func TestModelServerDoesNotServeTheModel(t *testing.T) {
 	if !strings.HasPrefix(f.Fix, "Set the app's model to llama-3.1-8b-instruct") || !hasEvidence(f, "Pod shop/vllm-0") {
 		t.Errorf("fix %q, evidence %+v", f.Fix, f.Evidence)
 	}
+	// SGLang names its models with the same flag.
+	s.Pods[1].Spec.Containers[0].Image, s.Pods[1].Spec.Containers[0].Args = "docker.io/lmsysorg/sglang:v0.5.9", []string{"--model-path", "/models/llama", "--served-model-name", "llama-3.1-8b-instruct"}
+	f = only(t, Diagnose(s))
+	expect(t, f, "KD437", "Deployment shop/web", "the model server pod vllm-0 answers to llama-3.1-8b-instruct")
+	if !strings.HasPrefix(f.Fix, "Set the app's model to llama-3.1-8b-instruct, the name model server pod vllm-0 answers to") {
+		t.Errorf("fix %q", f.Fix)
+	}
+	s.Pods[1].Spec.Containers[0].Image, s.Pods[1].Spec.Containers[0].Args = v.Spec.Containers[0].Image, []string{"--model", "llama"}
 	// Ollama's refusal, with the vLLM pod still beside it: the answer came from Ollama, and what vLLM serves is
 	// not where to send the app.
 	s.Logs[0].Lines = []string{`ollama._types.ResponseError: model "llama3.2" not found, try pulling it first (status code: 404)`}

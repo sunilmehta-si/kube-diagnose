@@ -126,13 +126,18 @@ func modelNotServed(ix *index, p kube.Pod, cs kube.ContainerStatus, lines []stri
 			continue
 		}
 		for _, c := range q.Spec.Containers {
+			// Other servers take vLLM's flag for the names they answer to: SGLang, and vLLM's simulator.
+			server := "vLLM"
 			if !isVLLM(c) {
-				continue
+				if _, ok := argValue(c, "--served-model-name"); !ok {
+					continue
+				}
+				server = "model server"
 			}
 			if names := servedModels(c); len(names) > 0 && !slices.Contains(names, asked) {
-				cause += fmt.Sprintf("; the vLLM pod %s answers to %s", q.Metadata.Name, strings.Join(names, ", "))
-				fix = fmt.Sprintf("Set the app's model to %s, the name vLLM pod %s answers to, or add %s to its --served-model-name.", names[0], q.Metadata.Name, asked)
-				ev = append(ev, Evidence{Object: q.Ref(), What: fmt.Sprintf("the vLLM pod %s's arguments", q.Metadata.Name),
+				cause += fmt.Sprintf("; the %s pod %s answers to %s", server, q.Metadata.Name, strings.Join(names, ", "))
+				fix = fmt.Sprintf("Set the app's model to %s, the name %s pod %s answers to, or add %s to its --served-model-name.", names[0], server, q.Metadata.Name, asked)
+				ev = append(ev, Evidence{Object: q.Ref(), What: fmt.Sprintf("the %s pod %s's arguments", server, q.Metadata.Name),
 					Command: cmdGet("pod", q.Metadata.Namespace, q.Metadata.Name, fmt.Sprintf(`{.spec.containers[?(@.name=="%s")].args}`, c.Name))})
 				return newProblem(p, cs.Name, "KD437", "Model server does not serve the model the app asks for", Critical, fmt.Sprintf("%s%s; its log says: %q", cause, initNote(p, cs.Name), clip(line, 200)), "nomodel|"+asked, fix,
 					append(ev, envEvidence(p, cs.Name))...)
