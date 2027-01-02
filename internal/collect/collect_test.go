@@ -363,6 +363,46 @@ func (g *goneLog) Run(ctx context.Context, args ...string) ([]byte, error) {
 	return g.fake.Run(ctx, args...)
 }
 
+// restarted is a container that had just failed when the pods were read and runs again when its log is.
+type restarted struct {
+	fake
+	current, previous string
+}
+
+func (c *restarted) Run(ctx context.Context, args ...string) ([]byte, error) {
+	if args[0] != "logs" {
+		return c.fake.Run(ctx, args...)
+	}
+	if args[len(args)-1] == "--previous" {
+		return []byte(c.previous), nil
+	}
+	return []byte(c.current), nil
+}
+
+func TestLogOfAContainerThatRestartsMeanwhile(t *testing.T) {
+	pods := `{"items":[{"metadata":{"name":"web-1","namespace":"shop"},"spec":{"containers":[{"name":"web","image":"web"}]},
+  "status":{"phase":"Running","containerStatuses":[{"name":"web","restartCount":3,"state":{"terminated":{"exitCode":1,"reason":"Error"}},"lastState":{"terminated":{"exitCode":1,"reason":"Error"}}}]}}]}`
+	for _, tc := range []struct {
+		current, previous string
+		want              string
+		wantPrevious      bool
+	}{
+		{"", "ValueError: no such model\n", "ValueError: no such model", true}, // the new run has said nothing yet
+		{"ValueError: no such model\n", "an older run\n", "ValueError: no such model", false},
+		{"", "", "", false}, // an app that fails without a word
+		{"", "unable to retrieve container logs for containerd://81d11b66\n", "", false},
+	} {
+		c := &restarted{fake: fake{answers: map[string]string{"get pods": pods}}, current: tc.current, previous: tc.previous}
+		s, err := Collect(context.Background(), c, Options{AllNamespaces: true})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(s.Logs) != 1 || strings.Join(s.Logs[0].Lines, "|") != tc.want || s.Logs[0].Previous != tc.wantPrevious {
+			t.Errorf("current %q, previous %q: %+v", tc.current, tc.previous, s.Logs)
+		}
+	}
+}
+
 // TestLogsOfARunningInitContainer reads the current log of an init container that has not finished, the one place
 // that says what it waits for.
 func TestLogsOfARunningInitContainer(t *testing.T) {
