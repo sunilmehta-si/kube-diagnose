@@ -170,8 +170,9 @@ that the app gave up on, Redis refusing writes when it is out of memory or canno
 server in different cluster modes, a Kafka broker that advertises an address the app cannot reach and a topic it will
 not create, MongoDB replica-set members named by addresses the app cannot resolve and transactions sent to a
 standalone server are found the same way, and so are the refusals of Elasticsearch, RabbitMQ, NATS, S3 buckets and
-OpenAI-compatible APIs (a key refused, a quota used up, a model the server does not serve). The fault suite runs
-PostgreSQL, Redis, MongoDB and Kafka; the rest are held by unit tests on the servers' own messages.
+OpenAI-compatible APIs (a key refused, a quota used up, a model the server does not serve, a prompt longer than the
+model's context, a base URL without its /v1). The fault suite runs PostgreSQL, Redis, MongoDB, Kafka, RabbitMQ, an S3
+gateway and a simulator of vLLM's API; the rest are held by unit tests on the servers' own messages.
 
 For model servers it tells apart what their logs run together: an app that needs a GPU in a container that requests
 none, a GPU that is allocated without its driver in the container (the nvidia RuntimeClass the pod does not use is
@@ -180,9 +181,10 @@ GPU memory left after the weights (with the --max-model-len that does), a downlo
 of a token or of access to a gated model, a Hub the pod cannot reach, and a model larger than the memory the container
 may use. It names a node driver older than the image's CUDA (with the nodes whose driver supports it, from GPU feature
 discovery's labels), a GPU newer than the framework was built for, bfloat16 on a GPU older than Ampere, a tensor
-parallel size the container's GPUs do not fit, a model file left incomplete by a cut-off download, and a server release
-older than the model's architecture. A kind cluster has no GPU, so these rules are held by unit tests on the servers'
-own messages, not by the fault suite.
+parallel size the container's GPUs do not fit, a model file left incomplete by a cut-off download, a Git LFS pointer in
+place of the weights, and a server release older than the model's architecture. The fault suite runs those that need no
+GPU, with the Hugging Face libraries the servers use; a kind cluster has none, so the others are held by unit tests on
+the servers' own messages.
 
 When an app exits because its image is not what it was built for, the finding names the two sides: a Java runtime older
 than the app's classes (both Java releases), a program that needs a newer glibc than the image's release has or glibc
@@ -1084,8 +1086,9 @@ themselves. A claim cloned from a missing claim stayed Pending for its class's b
 time zone database, and kubectl with a flag set ignored its pod's own configuration, so none failed for the reason it
 gave. The first two were replaced and the third calls the API server from Node.js.
 The TLS scenarios issue their certificates when they start (an init container runs openssl), so the repository holds
-no private key; the one certificate it does hold, a throwaway encoded twice for KD337, is public. The seven model-server
-rules (KD340 to KD346) have no scenario: a kind cluster has no GPU, and their tests are the servers' own messages.
+no private key; the one certificate it does hold, a throwaway encoded twice for KD337, is public. Of the
+model-server rules, those that need a GPU (KD341 to KD343, KD346, KD456, KD457, KD461, KD462) have no scenario: a kind
+cluster has none, and their tests are the servers' own messages.
 Each recorded namespace is also in [`testdata/faults`](testdata/faults), and `make
 test` replays all of them through the current code.
 
