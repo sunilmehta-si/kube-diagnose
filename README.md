@@ -1085,6 +1085,13 @@ database, so Asia/Bangalore was answered with "install tzdata" (KD460 looks the 
 themselves. A claim cloned from a missing claim stayed Pending for its class's binding mode, a slim Python image has the
 time zone database, and kubectl with a flag set ignored its pod's own configuration, so none failed for the reason it
 gave. The first two were replaced and the third calls the API server from Node.js.
+The scenarios around a model server and an object store came next, 17 of them, and a first run named 13 of 16. Current
+releases of runc write "argument list too long" in the container's log and no longer in its start error (KD355). A
+container that failed and started again between the two reads had an empty log, so its crash came without a reason; the
+log of the run before is read now. And the cause of KD463 did not say that Git LFS's file is a pointer, the word a
+reader would search for. The seventeenth was added when a rule written from the library's source passed its unit test:
+on the cluster the Hub's 429 stood above the last 20 lines, which speak only of a lost connection, and the first
+attempt to read further up crashed on another scenario's log. Both are held by tests now.
 The TLS scenarios issue their certificates when they start (an init container runs openssl), so the repository holds
 no private key; the one certificate it does hold, a throwaway encoded twice for KD337, is public. Of the
 model-server rules, those that need a GPU (KD341 to KD343, KD346, KD456, KD457, KD461, KD462) have no scenario: a kind
