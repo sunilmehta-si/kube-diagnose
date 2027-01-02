@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"path"
 	"regexp"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -1498,6 +1499,14 @@ func crash(ix *index, p kube.Pod, cs kube.ContainerStatus) *problem {
 		}
 		return pr
 	}
+	if seen := memoryKillOnRecord(ix, p, cs, t); seen != nil {
+		pr := oomKilled(ix, p, cs)
+		if pr.rule == "KD111" {
+			pr.cause += fmt.Sprintf("; the runtime reported its last kill as %s (exit 137), and another of the same container as OOMKilled", orReason(t.Reason))
+		}
+		pr.evidence = append(pr.evidence, *seen)
+		return pr
+	}
 	ev := []Evidence{terminatedEvidence(p, cs, t)}
 	if len(log.Lines) > 0 {
 		ev = append(ev, logEvidence(p, cs.Name, log))
@@ -2065,6 +2074,48 @@ func lastExit(cs kube.ContainerStatus) *kube.ContainerStateTerminated {
 		return cs.State.Terminated
 	}
 	return cs.LastTerminationState.Terminated
+}
+
+// memoryKillOnRecord finds proof that a container that exited with 137 was killed for the memory its pod may use, when
+// the container has no limit of its own. The runtime now and then reports such a kill as Error, and 137 alone proves
+// nothing: any SIGKILL gives it, and so does a program that exits with that code itself. The proof is another exit of
+// the same container that is on record as OOMKilled: the one before or after, of which Kubernetes keeps two, or one in
+// another pod of the same controller, which is made from the same template.
+func memoryKillOnRecord(ix *index, p kube.Pod, cs kube.ContainerStatus, t *kube.ContainerStateTerminated) *Evidence {
+	if r := p.Spec.Resources; t.ExitCode != 137 || r == nil || r.Limits["memory"] == "" {
+		return nil
+	}
+	oom := func(q kube.Pod) *Evidence {
+		for _, c := range append(slices.Clone(q.Status.InitContainerStatuses), q.Status.ContainerStatuses...) {
+			if c.Name != cs.Name {
+				continue
+			}
+			for _, at := range []struct {
+				field string
+				state kube.ContainerState
+			}{{"state.terminated", c.State}, {"lastState.terminated", c.LastTerminationState}} {
+				if x := at.state.Terminated; x != nil && x.Reason == "OOMKilled" {
+					return &Evidence{Object: q.Ref(), What: fmt.Sprintf("container %s was OOMKilled in another of its runs", c.Name), Detail: x.Message, Command: cmdContainerState(q, c.Name, at.field)}
+				}
+			}
+		}
+		return nil
+	}
+	if e := oom(p); e != nil {
+		return e
+	}
+	owner, ok := p.Metadata.Controller()
+	if !ok {
+		return nil
+	}
+	for _, q := range ix.s.Pods {
+		if o, ok := q.Metadata.Controller(); ok && o.Kind == owner.Kind && o.Name == owner.Name && q.Metadata.Namespace == p.Metadata.Namespace && q.Metadata.Name != p.Metadata.Name {
+			if e := oom(q); e != nil {
+				return e
+			}
+		}
+	}
+	return nil
 }
 
 func terminatedEvidence(p kube.Pod, cs kube.ContainerStatus, t *kube.ContainerStateTerminated) Evidence {
