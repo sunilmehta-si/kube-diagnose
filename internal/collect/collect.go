@@ -84,6 +84,7 @@ func Collect(ctx context.Context, r Runner, o Options) (*snapshot.Snapshot, erro
 	if o.AllNamespaces {
 		ns = ""
 	}
+	r = newGrouped(r)
 	// The first read decides whether the cluster is reachable at all: if pods cannot be listed for any reason but
 	// RBAC, nothing else will work either.
 	if err := list(ctx, r, s, "pods", ns, scope, &s.Pods); err != nil {
@@ -192,19 +193,16 @@ func Collect(ctx context.Context, r Runner, o Options) (*snapshot.Snapshot, erro
 		},
 		func(g *snapshot.Snapshot) error { return monitoring(ctx, r, g, s, ns, scope) },
 	}
-	// The reads are independent, each a kubectl process and one API request, so a few run at once. Every step
+	// The reads are independent, so a few kubectl processes run at once (grouped sees to how many). Every step
 	// writes its own field of the snapshot and collects its gaps apart, which are then added in the steps' order: the
 	// snapshot comes out the same as if they had run one by one.
 	gaps := make([]snapshot.Snapshot, len(steps))
 	errs := make([]error, len(steps))
-	sem := make(chan struct{}, maxParallel)
 	var wg sync.WaitGroup
 	for i, step := range steps {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
-			sem <- struct{}{}
-			defer func() { <-sem }()
 			errs[i] = step(&gaps[i])
 		}()
 	}

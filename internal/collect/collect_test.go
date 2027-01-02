@@ -75,6 +75,9 @@ func (f *fake) Run(_ context.Context, args ...string) ([]byte, error) {
 	f.calls = append(f.calls, args)
 	f.mu.Unlock()
 	key := strings.Join(args[:min(2, len(args))], " ")
+	if len(args) > 1 && strings.Contains(args[1], ",") {
+		return f.several(strings.Split(args[1], ","))
+	}
 	if args[0] == "logs" {
 		key = "logs " + args[1] + " " + args[5]
 	}
@@ -87,12 +90,49 @@ func (f *fake) Run(_ context.Context, args ...string) ([]byte, error) {
 	return []byte(`{"items":[]}`), nil
 }
 
+// several answers a read of more than one type as kubectl does: one list, each item with its apiVersion and kind, and
+// an error when any of the types gives one.
+func (f *fake) several(types []string) ([]byte, error) {
+	all := []map[string]any{}
+	for _, t := range types {
+		if err, ok := f.errs["get "+t]; ok {
+			return nil, err
+		}
+		var l struct{ Items []map[string]any }
+		if out, ok := f.answers["get "+t]; ok {
+			if err := json.Unmarshal([]byte(out), &l); err != nil {
+				return nil, err
+			}
+		}
+		for _, item := range l.Items {
+			item["kind"], item["apiVersion"] = kinds[t], "v1"
+			if _, group, ok := strings.Cut(t, "."); ok {
+				item["apiVersion"] = group + "/v1"
+			}
+			all = append(all, item)
+		}
+	}
+	return json.Marshal(map[string]any{"items": all})
+}
+
 const pods = `{"items":[
  {"metadata":{"name":"web-1","namespace":"shop"},"spec":{"containers":[{"name":"web","image":"nginx"}]},
   "status":{"phase":"Running","containerStatuses":[{"name":"web","restartCount":3,
    "state":{"waiting":{"reason":"CrashLoopBackOff"}},"lastState":{"terminated":{"exitCode":1,"reason":"Error"}}}]}},
  {"metadata":{"name":"ok-1","namespace":"shop"},"spec":{"containers":[{"name":"ok","image":"nginx"}]},
   "status":{"phase":"Running","containerStatuses":[{"name":"ok","ready":true,"restartCount":0,"state":{"running":{}}}]}}]}`
+
+// clusterWide are the types read without a namespace: those that have none, and the Prometheus objects, which pick up
+// monitors from other namespaces.
+var clusterWide = map[string]bool{
+	"nodes": true, "persistentvolumes": true, "namespaces": true, "storageclasses.storage.k8s.io": true,
+	"ingressclasses.networking.k8s.io": true, "runtimeclasses.node.k8s.io": true, "priorityclasses.scheduling.k8s.io": true,
+	"clusterroles.rbac.authorization.k8s.io": true, "gatewayclasses.gateway.networking.k8s.io": true,
+	"deviceclasses.resource.k8s.io": true, "resourceslices.resource.k8s.io": true,
+	"clusterissuers.cert-manager.io": true, "clustersecretstores.external-secrets.io": true,
+	"clusterqueues.kueue.x-k8s.io": true, "resourceflavors.kueue.x-k8s.io": true, "admissionchecks.kueue.x-k8s.io": true,
+	"clustertriggerauthentications.keda.sh": true, "prometheuses.monitoring.coreos.com": true,
+}
 
 func TestCollect(t *testing.T) {
 	f := &fake{
@@ -167,16 +207,16 @@ func TestCollect(t *testing.T) {
 		t.Errorf("logs %+v", s.Logs)
 	}
 	for _, c := range f.calls {
-		if c[0] == "get" && c[1] == "secrets" && !strings.HasPrefix(c[3], "go-template=") {
-			t.Errorf("secrets must be read as key names only: %v", c)
+		if c[0] != "get" {
+			continue
 		}
-		if c[0] == "get" && c[1] != "nodes" && c[1] != "storageclasses.storage.k8s.io" && c[1] != "persistentvolumes" && c[1] != "ingressclasses.networking.k8s.io" && c[1] != "namespaces" && c[1] != "clusterroles.rbac.authorization.k8s.io" && c[1] != "gatewayclasses.gateway.networking.k8s.io" &&
-			c[1] != "deviceclasses.resource.k8s.io" && c[1] != "resourceslices.resource.k8s.io" && c[1] != "runtimeclasses.node.k8s.io" && c[1] != "priorityclasses.scheduling.k8s.io" &&
-			c[1] != "clusterissuers.cert-manager.io" && c[1] != "clustersecretstores.external-secrets.io" &&
-			c[1] != "clusterqueues.kueue.x-k8s.io" && c[1] != "resourceflavors.kueue.x-k8s.io" && c[1] != "admissionchecks.kueue.x-k8s.io" && c[1] != "clustertriggerauthentications.keda.sh" &&
-			c[1] != "prometheuses.monitoring.coreos.com" &&
-			!(c[len(c)-2] == "-n" && c[len(c)-1] == "shop") {
-			t.Errorf("namespaced read not scoped to the namespace: %v", c)
+		for _, typ := range strings.Split(c[1], ",") {
+			if (typ == "secrets" || typ == "configmaps") && !strings.HasPrefix(c[3], "go-template=") {
+				t.Errorf("%s must be read as key names only: %v", typ, c)
+			}
+			if !clusterWide[typ] && !(c[len(c)-2] == "-n" && c[len(c)-1] == "shop") {
+				t.Errorf("namespaced read not scoped to the namespace: %v", c)
+			}
 		}
 	}
 }
@@ -373,7 +413,7 @@ func (s *slow) Run(_ context.Context, args ...string) ([]byte, error) {
 	s.mu.Lock()
 	s.inFlight--
 	s.mu.Unlock()
-	if len(args) > 1 && (args[1] == "secrets" || args[1] == "jobs.batch") {
+	if len(args) > 1 && (args[1] == "secrets" || slices.Contains(strings.Split(args[1], ","), "jobs.batch")) {
 		return nil, &CommandError{Args: args, Message: "Error from server (Forbidden): " + args[1] + " is forbidden"}
 	}
 	if args[0] == "get" && strings.HasPrefix(args[3], "go-template=") {
