@@ -1,0 +1,65 @@
+{
+  "context": "kind-kd-faults",
+  "serverVersion": "v1.37.0",
+  "namespaces": [
+    "kd-bucket-missing"
+  ],
+  "collectedAt": "2027-01-02 09:42 UTC",
+  "findings": [
+    {
+      "rule": "KD430",
+      "title": "Object storage bucket is not where the app looks",
+      "severity": "critical",
+      "object": {
+        "kind": "Deployment",
+        "namespace": "kd-bucket-missing",
+        "name": "uploader"
+      },
+      "cause": "container uploader exits because the object store answers that bucket shop-uploads (UPLOAD_BUCKET) does not exist: the store is reached and the credentials are accepted, and the bucket was never made there; the app calls the store at http://store:7070 (AWS_ENDPOINT_URL); its log says: \"botocore.errorfactory.NoSuchBucket: An error occurred (NoSuchBucket) when calling the PutObject operation: The specified bucket does not exist.\"; Deployment uploader has 0 of 1 replicas ready",
+      "evidence": [
+        {
+          "object": {
+            "kind": "Pod",
+            "namespace": "kd-bucket-missing",
+            "name": "uploader-6875b7894c-lrxfd"
+          },
+          "what": "container uploader exited with code 1 (Error), restarted 4 times",
+          "command": "kubectl get pod uploader-6875b7894c-lrxfd -n kd-bucket-missing -o jsonpath='{.status.containerStatuses[?(@.name==\"uploader\")].lastState.terminated}'"
+        },
+        {
+          "object": {
+            "kind": "Pod",
+            "namespace": "kd-bucket-missing",
+            "name": "uploader-6875b7894c-lrxfd"
+          },
+          "what": "last lines of container uploader's log (run that exited)",
+          "detail": "           ~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/deps/botocore/context.py\", line 123, in wrapper\n    return func(*args, **kwargs)\n  File \"/deps/botocore/client.py\", line 1100, in _make_api_call\n    raise error_class(parsed_response, operation_name)\nbotocore.errorfactory.NoSuchBucket: An error occurred (NoSuchBucket) when calling the PutObject operation: The specified bucket does not exist.",
+          "command": "kubectl logs uploader-6875b7894c-lrxfd -n kd-bucket-missing -c uploader --tail=20 --previous"
+        },
+        {
+          "object": {
+            "kind": "Pod",
+            "namespace": "kd-bucket-missing",
+            "name": "uploader-6875b7894c-lrxfd"
+          },
+          "what": "container uploader's variables and where they come from",
+          "command": "kubectl get pod uploader-6875b7894c-lrxfd -n kd-bucket-missing -o jsonpath='{.spec.containers[?(@.name==\"uploader\")].env}'"
+        }
+      ],
+      "fix": "Create the bucket where the app looks for it (aws s3 mb, mc mb, or the bucket in your infrastructure code), or point the app at the bucket that exists; a bucket name is global on S3, so a typo there can also be someone else's bucket in another account.",
+      "affects": [
+        {
+          "kind": "Pod",
+          "namespace": "kd-bucket-missing",
+          "name": "uploader-6875b7894c-lrxfd"
+        }
+      ]
+    }
+  ],
+  "checked": {
+    "pods": 2,
+    "services": 1,
+    "persistentVolumeClaims": 0,
+    "nodes": 1
+  }
+}

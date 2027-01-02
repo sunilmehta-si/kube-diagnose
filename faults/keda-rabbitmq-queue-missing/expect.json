@@ -1,0 +1,17 @@
+{
+  "namespace": "kd-keda-rabbitmq-queue-missing",
+  "description": "ScaledObject worker counts the messages of queue incoming in RabbitMQ's vhost orders, and nothing has declared the queue, so the broker answers NOT_FOUND and KEDA scales nothing.",
+  "rule": "KD502",
+  "object": "ScaledObject/worker",
+  "keywords": [
+    [
+      "incoming"
+    ],
+    [
+      "no queue"
+    ],
+    [
+      "orders"
+    ]
+  ]
+}

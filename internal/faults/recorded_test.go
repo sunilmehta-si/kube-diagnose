@@ -16,7 +16,8 @@ import (
 
 // namedSecond are the scenarios whose fault is not in the first finding, each with the reason. The README says so too.
 var namedSecond = map[string]string{
-	"keda-hpa-added-later": "the HPA someone added has a trouble of its own, KD176: the suite's cluster has no metrics server",
+	"dra-devices-all-in-use": "the pods that did get a device wait for a driver the suite's cluster does not run, KD326",
+	"keda-hpa-added-later":   "the HPA someone added has a trouble of its own, KD176: the suite's cluster has no metrics server",
 }
 
 // TestRecordedFaultsAreDiagnosed replays every namespace the fault suite recorded on kind through today's code:
@@ -154,16 +155,16 @@ func TestReadmeDescribesK8sGPTsOutput(t *testing.T) {
 	}
 	// The device-claim scenarios: k8sgpt names the Deployment short of replicas, and nothing of the claim.
 	dra, _ := filepath.Glob("../../results/faults/k8sgpt/kd-dra-*.json")
-	if len(dra) != 9 {
-		t.Errorf("the README says nine device-claim scenarios; results hold %d", len(dra))
+	if len(dra) != 10 {
+		t.Errorf("the README says ten device-claim scenarios; results hold %d", len(dra))
 	}
 	scheduler := map[string]string{"kd-dra-no-driver": "cannot allocate all claims", "kd-dra-selector-no-match": "cannot allocate all claims",
-		"kd-dra-too-many-devices": "cannot allocate all claims", "kd-dra-claim-being-deleted": "cannot allocate all claims", "kd-dra-device-class-missing": "device class gpu.nvidia.com does not exist"}
+		"kd-dra-too-many-devices": "cannot allocate all claims", "kd-dra-claim-being-deleted": "cannot allocate all claims", "kd-dra-devices-all-in-use": "cannot allocate all claims", "kd-dra-device-class-missing": "device class gpu.nvidia.com does not exist"}
 	for _, f := range dra {
 		ns := strings.TrimSuffix(filepath.Base(f), ".json")
 		got, n := text(ns)
-		if !strings.Contains(got, "has 1 replicas but 0 are available") {
-			t.Errorf("%s: the README says k8sgpt gave 0 of 1 replicas available: %s", ns, got)
+		if !strings.Contains(got, " replicas but 0 are available") {
+			t.Errorf("%s: the README says k8sgpt gave no replica available: %s", ns, got)
 		}
 		if want, ok := scheduler[ns]; ok && (n != 2 || !strings.Contains(got, want)) {
 			t.Errorf("%s: the README says k8sgpt quoted the scheduler's %q: %s", ns, want, got)

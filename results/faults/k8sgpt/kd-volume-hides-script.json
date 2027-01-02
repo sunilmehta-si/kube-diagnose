@@ -5,6 +5,19 @@
   "problems": 2,
   "results": [
     {
+      "kind": "Pod",
+      "name": "kd-volume-hides-script/web-7db5bbd44b-wwkdc",
+      "error": [
+        {
+          "Text": "the termination reason is Error exitCode=2 container=web pod=web-7db5bbd44b-wwkdc",
+          "KubernetesDoc": "",
+          "Sensitive": []
+        }
+      ],
+      "details": "",
+      "parentObject": "Deployment/web"
+    },
+    {
       "kind": "Deployment",
       "name": "kd-volume-hides-script/web",
       "error": [
@@ -14,30 +27,17 @@
           "Sensitive": [
             {
               "Unmasked": "kd-volume-hides-script",
-              "Masked": "X0BeQjhZRVpiKHJeJDFpSFIwITRzYg=="
+              "Masked": "VkV6RmVNLmwlbVc8LjU4XjF6RUhjYQ=="
             },
             {
               "Unmasked": "web",
-              "Masked": "bSFQ"
+              "Masked": "ZXNZ"
             }
           ]
         }
       ],
       "details": "",
       "parentObject": ""
-    },
-    {
-      "kind": "Pod",
-      "name": "kd-volume-hides-script/web-7db5bbd44b-2lhwf",
-      "error": [
-        {
-          "Text": "the last termination reason is Error container=web pod=web-7db5bbd44b-2lhwf",
-          "KubernetesDoc": "",
-          "Sensitive": []
-        }
-      ],
-      "details": "",
-      "parentObject": "Deployment/web"
     }
   ]
 }

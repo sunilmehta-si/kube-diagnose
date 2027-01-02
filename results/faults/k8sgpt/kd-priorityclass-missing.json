@@ -5,6 +5,42 @@
   "problems": 4,
   "results": [
     {
+      "kind": "Deployment",
+      "name": "kd-priorityclass-missing/web",
+      "error": [
+        {
+          "Text": "Deployment kd-priorityclass-missing/web has 1 replicas but 0 are available with status running",
+          "KubernetesDoc": "",
+          "Sensitive": [
+            {
+              "Unmasked": "kd-priorityclass-missing",
+              "Masked": "d1VHL0NhY2dfR3UvNUJeJjI1SU9dMmJQ"
+            },
+            {
+              "Unmasked": "web",
+              "Masked": "JmFf"
+            }
+          ]
+        },
+        {
+          "Text": "Deployment kd-priorityclass-missing/web has condition Progressing=False, reason ProgressDeadlineExceeded: ReplicaSet \"web-55fb7dbd6f\" has timed out progressing.",
+          "KubernetesDoc": "",
+          "Sensitive": [
+            {
+              "Unmasked": "kd-priorityclass-missing",
+              "Masked": "VUJba3hCckxBfH00ZGgqXzp4dkRMS1E4"
+            },
+            {
+              "Unmasked": "web",
+              "Masked": "TXpL"
+            }
+          ]
+        }
+      ],
+      "details": "",
+      "parentObject": ""
+    },
+    {
       "kind": "ReplicaSet",
       "name": "kd-priorityclass-missing/web-55fb7dbd6f",
       "error": [
@@ -25,42 +61,6 @@
           "Text": "ConfigMap kube-root-ca.crt is not used by any pods in the namespace",
           "KubernetesDoc": "",
           "Sensitive": []
-        }
-      ],
-      "details": "",
-      "parentObject": ""
-    },
-    {
-      "kind": "Deployment",
-      "name": "kd-priorityclass-missing/web",
-      "error": [
-        {
-          "Text": "Deployment kd-priorityclass-missing/web has 1 replicas but 0 are available with status running",
-          "KubernetesDoc": "",
-          "Sensitive": [
-            {
-              "Unmasked": "kd-priorityclass-missing",
-              "Masked": "QHZrNk8tViJ0QVloJCE1VUpaK0gxeGVo"
-            },
-            {
-              "Unmasked": "web",
-              "Masked": "Zj42"
-            }
-          ]
-        },
-        {
-          "Text": "Deployment kd-priorityclass-missing/web has condition Progressing=False, reason ProgressDeadlineExceeded: ReplicaSet \"web-55fb7dbd6f\" has timed out progressing.",
-          "KubernetesDoc": "",
-          "Sensitive": [
-            {
-              "Unmasked": "kd-priorityclass-missing",
-              "Masked": "d0RCa29PJmddJWljL3cwM143Oz8+WmVG"
-            },
-            {
-              "Unmasked": "web",
-              "Masked": "cHx4"
-            }
-          ]
         }
       ],
       "details": "",

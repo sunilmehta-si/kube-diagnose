@@ -2,23 +2,23 @@
   "provider": "",
   "errors": null,
   "status": "ProblemDetected",
-  "problems": 3,
+  "problems": 2,
   "results": [
     {
       "kind": "Deployment",
       "name": "kd-pvc-deleted-in-use/db",
       "error": [
         {
-          "Text": "Deployment kd-pvc-deleted-in-use/db has condition Progressing=False, reason ProgressDeadlineExceeded: ReplicaSet \"db-6fc69bcff7\" has timed out progressing.",
+          "Text": "Deployment kd-pvc-deleted-in-use/db has condition Progressing=False, reason ProgressDeadlineExceeded: ReplicaSet \"db-c699b6cb5\" has timed out progressing.",
           "KubernetesDoc": "",
           "Sensitive": [
             {
               "Unmasked": "kd-pvc-deleted-in-use",
-              "Masked": "ek17NzxtI1codnlrY2VuQ24qVzRj"
+              "Masked": "Wzg5eUFWaEp4Y3hZSGxWdGF2cDtR"
             },
             {
               "Unmasked": "db",
-              "Masked": "QDk="
+              "Masked": "NCg="
             }
           ]
         }
@@ -28,20 +28,7 @@
     },
     {
       "kind": "Pod",
-      "name": "kd-pvc-deleted-in-use/cleanup-sqh9b",
-      "error": [
-        {
-          "Text": "the termination reason is Error exitCode=1 container=wait pod=cleanup-sqh9b",
-          "KubernetesDoc": "",
-          "Sensitive": []
-        }
-      ],
-      "details": "",
-      "parentObject": ""
-    },
-    {
-      "kind": "Pod",
-      "name": "kd-pvc-deleted-in-use/db-6fc69bcff7-r67tg",
+      "name": "kd-pvc-deleted-in-use/db-c699b6cb5-99cqd",
       "error": [
         {
           "Text": "0/1 nodes are available: persistentvolumeclaim \"data\" is being deleted. not found",

@@ -4,7 +4,7 @@
   "namespaces": [
     "kd-statefulset-first-pod-unready"
   ],
-  "collectedAt": "2027-01-01 07:52 UTC",
+  "collectedAt": "2027-01-02 10:03 UTC",
   "findings": [
     {
       "rule": "KD120",
@@ -23,7 +23,7 @@
             "namespace": "kd-statefulset-first-pod-unready",
             "name": "db-0"
           },
-          "what": "event Unhealthy (431 times)",
+          "what": "event Unhealthy (246 times)",
           "detail": "Readiness probe failed: cat: can't open '/tmp/ready': No such file or directory\n",
           "command": "kubectl get events -n kd-statefulset-first-pod-unready --field-selector involvedObject.kind=Pod,involvedObject.name=db-0"
         },

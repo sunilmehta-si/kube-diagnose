@@ -16,6 +16,7 @@ import (
 	"path/filepath"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/sunilmehta-si/kube-diagnose/internal/faults"
@@ -49,14 +50,18 @@ func run(args []string) error {
 	out := fs.String("out", ".faults", "where to write results/ and snapshots/")
 	settle := fs.Duration("settle", 150*time.Second, "how long the faults run before any tool looks")
 	kd := fs.String("kube-diagnose", "bin/kube-diagnose", "kube-diagnose binary")
+	kdParallel := fs.Int("parallel", 2, "how many namespaces kube-diagnose reads at once (one, when HolmesGPT runs too)")
 	k8sgpt := fs.String("k8sgpt", "", "k8sgpt binary; empty skips it")
 	k8sgptParallel := fs.Int("k8sgpt-parallel", 8, "how many namespaces k8sgpt analyzes at once")
 	holmes := fs.String("holmes", "", "HolmesGPT CLI; empty skips it")
 	holmesModel := fs.String("holmes-model", "", "model for HolmesGPT (its --model flag)")
 	only := fs.String("only", "", "comma-separated scenario names or patterns (healthy*) to run (default: all)")
 	fs.Parse(args)
-	if *k8sgptParallel < 1 {
-		return fmt.Errorf("--k8sgpt-parallel must be at least 1")
+	if *k8sgptParallel < 1 || *kdParallel < 1 {
+		return fmt.Errorf("--parallel and --k8sgpt-parallel must be at least 1")
+	}
+	if *holmes != "" {
+		*kdParallel = 1 // a model's rate limit is the account's, and its runs are timed
 	}
 	if *kubeconfig == "" {
 		return fmt.Errorf("--kubeconfig is required: faultsuite never uses the default kubeconfig")
@@ -102,8 +107,8 @@ func run(args []string) error {
 	// still shows how far it got and where the time went.
 	saveTimings := func() error {
 		mu.Lock()
+		defer mu.Unlock()
 		b, _ := json.MarshalIndent(timings, "", "  ")
-		mu.Unlock()
 		return os.WriteFile(filepath.Join(*out, "results", "timings.json"), append(b, '\n'), 0o644)
 	}
 	// k8sgpt runs beside the loop, a few namespaces at a time. On a cluster with many admission webhooks (Kueue
@@ -112,7 +117,10 @@ func run(args []string) error {
 	var gpt sync.WaitGroup
 	gptSlots := make(chan struct{}, *k8sgptParallel)
 	started := time.Now()
-	for i, s := range scenarios {
+	var done atomic.Int64
+	// Most of a read is the wait for kubectl to start and for the API server, so two at once take little more time each.
+	err = each(len(scenarios), *kdParallel, func(i int) error {
+		s := scenarios[i]
 		ns := s.Namespace
 		// kube-diagnose reads the namespace once, into a recording, and diagnoses the recording: the committed result
 		// is then of the committed recording, read at one moment, and the cluster is asked half as much. Its time is
@@ -131,7 +139,7 @@ func run(args []string) error {
 			report("kube-diagnose", ns, err)
 		}
 		record("kube-diagnose", ns, rd+dd)
-		line := fmt.Sprintf("%d/%d %s: kube-diagnose %.1fs (read %.1fs, diagnosis %.1fs)", i+1, len(scenarios), s.Name, (rd + dd).Seconds(), rd.Seconds(), dd.Seconds())
+		line := fmt.Sprintf("%d/%d %s: kube-diagnose %.1fs (read %.1fs, diagnosis %.1fs)", done.Add(1), len(scenarios), s.Name, (rd + dd).Seconds(), rd.Seconds(), dd.Seconds())
 		if *k8sgpt != "" {
 			gptSlots <- struct{}{} // waits here when k8sgpt has fallen that far behind, so the two tools look at a namespace close together
 			gpt.Add(1)
@@ -156,11 +164,12 @@ func run(args []string) error {
 			line += fmt.Sprintf(", holmesgpt %.1fs", d.Seconds())
 		}
 		fmt.Fprintf(os.Stderr, "%s (%s elapsed)\n", line, time.Since(started).Round(time.Second))
-		if err := saveTimings(); err != nil {
-			return err
-		}
-	}
+		return saveTimings()
+	})
 	gpt.Wait()
+	if err != nil {
+		return err
+	}
 	if *k8sgpt != "" {
 		mu.Lock()
 		var total float64
@@ -174,6 +183,36 @@ func run(args []string) error {
 		}
 	}
 	return saveTimings()
+}
+
+// each calls do for 0 to n-1, in that order and at most parallel at once, and returns the first error. After an error
+// it starts no more, and waits for those under way.
+func each(n, parallel int, do func(i int) error) error {
+	var wg sync.WaitGroup
+	var mu sync.Mutex
+	var first error
+	slots := make(chan struct{}, parallel)
+	for i := range n {
+		slots <- struct{}{}
+		mu.Lock()
+		failed := first != nil
+		mu.Unlock()
+		if failed {
+			break
+		}
+		wg.Go(func() {
+			defer func() { <-slots }()
+			if err := do(i); err != nil {
+				mu.Lock()
+				defer mu.Unlock()
+				if first == nil {
+					first = err
+				}
+			}
+		})
+	}
+	wg.Wait()
+	return first
 }
 
 // capture runs a tool and writes its stdout to path; on failure it writes path's .err twin instead, which the

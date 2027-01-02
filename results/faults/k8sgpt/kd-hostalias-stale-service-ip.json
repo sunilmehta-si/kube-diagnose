@@ -14,11 +14,11 @@
           "Sensitive": [
             {
               "Unmasked": "kd-hostalias-stale-service-ip",
-              "Masked": "Zn0jTCRjLlVZdzN5azY3YShHJUdxRTFqN1QtbnU="
+              "Masked": "TWskSG0+ZllYe3p5b2M1NEt6IXxAcE9SY1RRcUY="
             },
             {
               "Unmasked": "api",
-              "Masked": "SSh6"
+              "Masked": "cXR1"
             }
           ]
         }
@@ -28,10 +28,10 @@
     },
     {
       "kind": "Pod",
-      "name": "kd-hostalias-stale-service-ip/api-698bb55b9f-nq4lq",
+      "name": "kd-hostalias-stale-service-ip/api-698bb55b9f-2bx5l",
       "error": [
         {
-          "Text": "the termination reason is Error exitCode=1 container=api pod=api-698bb55b9f-nq4lq",
+          "Text": "the last termination reason is Error container=api pod=api-698bb55b9f-2bx5l",
           "KubernetesDoc": "",
           "Sensitive": []
         }

@@ -1,0 +1,15 @@
+{
+  "namespace": "kd-bucket-access-key-unknown",
+  "description": "The app signs its requests with an access key from Secret uploader-s3 that the object store has never heard of, so it refuses each request with InvalidAccessKeyId and the app exits.",
+  "rule": "KD427",
+  "object": "Deployment/uploader",
+  "keywords": [
+    [
+      "uploader-s3"
+    ],
+    [
+      "access key",
+      "InvalidAccessKeyId"
+    ]
+  ]
+}

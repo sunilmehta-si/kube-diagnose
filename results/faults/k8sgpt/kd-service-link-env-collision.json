@@ -5,6 +5,19 @@
   "problems": 2,
   "results": [
     {
+      "kind": "Pod",
+      "name": "kd-service-link-env-collision/worker-65cbbfb8c5-mvsk9",
+      "error": [
+        {
+          "Text": "the last termination reason is Error container=worker pod=worker-65cbbfb8c5-mvsk9",
+          "KubernetesDoc": "",
+          "Sensitive": []
+        }
+      ],
+      "details": "",
+      "parentObject": "Deployment/worker"
+    },
+    {
       "kind": "Deployment",
       "name": "kd-service-link-env-collision/worker",
       "error": [
@@ -14,30 +27,17 @@
           "Sensitive": [
             {
               "Unmasked": "kd-service-link-env-collision",
-              "Masked": "Q2hzWyl4MiEkcE9TdUppd1ZNQEU8TjBuQFNOa0o="
+              "Masked": "aVFxVVQxV0xHNVZ5dDdiMl11MlJMME9ROUsjMlM="
             },
             {
               "Unmasked": "worker",
-              "Masked": "dy0zMlsq"
+              "Masked": "QXh6UD47"
             }
           ]
         }
       ],
       "details": "",
       "parentObject": ""
-    },
-    {
-      "kind": "Pod",
-      "name": "kd-service-link-env-collision/worker-65cbbfb8c5-46k8m",
-      "error": [
-        {
-          "Text": "the last termination reason is Error container=worker pod=worker-65cbbfb8c5-46k8m",
-          "KubernetesDoc": "",
-          "Sensitive": []
-        }
-      ],
-      "details": "",
-      "parentObject": "Deployment/worker"
     }
   ]
 }

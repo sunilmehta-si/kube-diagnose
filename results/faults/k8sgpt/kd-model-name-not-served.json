@@ -1,0 +1,43 @@
+{
+  "provider": "",
+  "errors": null,
+  "status": "ProblemDetected",
+  "problems": 2,
+  "results": [
+    {
+      "kind": "Deployment",
+      "name": "kd-model-name-not-served/chat",
+      "error": [
+        {
+          "Text": "Deployment kd-model-name-not-served/chat has 1 replicas but 0 are available with status running",
+          "KubernetesDoc": "",
+          "Sensitive": [
+            {
+              "Unmasked": "kd-model-name-not-served",
+              "Masked": "PWd8akx3QllVZj88ZUYiIkIpcmlyUTw+"
+            },
+            {
+              "Unmasked": "chat",
+              "Masked": "WCR3Xw=="
+            }
+          ]
+        }
+      ],
+      "details": "",
+      "parentObject": ""
+    },
+    {
+      "kind": "Pod",
+      "name": "kd-model-name-not-served/chat-56558d9f48-v64gg",
+      "error": [
+        {
+          "Text": "the last termination reason is Error container=chat pod=chat-56558d9f48-v64gg",
+          "KubernetesDoc": "",
+          "Sensitive": []
+        }
+      ],
+      "details": "",
+      "parentObject": "Deployment/chat"
+    }
+  ]
+}

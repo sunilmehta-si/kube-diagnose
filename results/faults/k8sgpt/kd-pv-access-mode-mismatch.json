@@ -5,19 +5,6 @@
   "problems": 4,
   "results": [
     {
-      "kind": "Pod",
-      "name": "kd-pv-access-mode-mismatch/db-56f8666648-j7slz",
-      "error": [
-        {
-          "Text": "0/1 nodes are available: pod has unbound immediate PersistentVolumeClaims. not found",
-          "KubernetesDoc": "",
-          "Sensitive": []
-        }
-      ],
-      "details": "",
-      "parentObject": "Deployment/db"
-    },
-    {
       "kind": "Deployment",
       "name": "kd-pv-access-mode-mismatch/db",
       "error": [
@@ -27,11 +14,11 @@
           "Sensitive": [
             {
               "Unmasked": "kd-pv-access-mode-mismatch",
-              "Masked": "LXFXNkdDMFFeaEJjKDVPQzhdZzY2Zzk8UD4="
+              "Masked": "a2QmR056O0BQJmktSW0wLihqSEpCfTY5eyE="
             },
             {
               "Unmasked": "db",
-              "Masked": "JXY="
+              "Masked": "V2s="
             }
           ]
         },
@@ -41,11 +28,11 @@
           "Sensitive": [
             {
               "Unmasked": "kd-pv-access-mode-mismatch",
-              "Masked": "dVBhLlRMKnkzeSV5VjJ9PHNdVTpCYmk1azI="
+              "Masked": "V3JqeS4qI2Y0VGVWWWdeKWdJUnpGTClvPTg="
             },
             {
               "Unmasked": "db",
-              "Masked": "Ky8="
+              "Masked": "RXY="
             }
           ]
         }
@@ -65,6 +52,19 @@
       ],
       "details": "",
       "parentObject": ""
+    },
+    {
+      "kind": "Pod",
+      "name": "kd-pv-access-mode-mismatch/db-56f8666648-bpxdm",
+      "error": [
+        {
+          "Text": "0/1 nodes are available: pod has unbound immediate PersistentVolumeClaims. not found",
+          "KubernetesDoc": "",
+          "Sensitive": []
+        }
+      ],
+      "details": "",
+      "parentObject": "Deployment/db"
     }
   ]
 }

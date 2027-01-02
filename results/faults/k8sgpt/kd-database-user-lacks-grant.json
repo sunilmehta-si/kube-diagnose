@@ -14,11 +14,11 @@
           "Sensitive": [
             {
               "Unmasked": "kd-database-user-lacks-grant",
-              "Masked": "dCsqXXEwaG9jQVV3XlRiRSY0TmpBLUYneGIvdw=="
+              "Masked": "V2ZAUSEzcnluNG0kZG0xOEJoQnYmZGgxd0k1JA=="
             },
             {
               "Unmasked": "api",
-              "Masked": "W3I9"
+              "Masked": "QF0s"
             }
           ]
         }
@@ -28,10 +28,10 @@
     },
     {
       "kind": "Pod",
-      "name": "kd-database-user-lacks-grant/api-57769db4bc-r87fr",
+      "name": "kd-database-user-lacks-grant/api-57769db4bc-v9g4r",
       "error": [
         {
-          "Text": "the termination reason is Error exitCode=1 container=api pod=api-57769db4bc-r87fr",
+          "Text": "the termination reason is Error exitCode=1 container=api pod=api-57769db4bc-v9g4r",
           "KubernetesDoc": "",
           "Sensitive": []
         }

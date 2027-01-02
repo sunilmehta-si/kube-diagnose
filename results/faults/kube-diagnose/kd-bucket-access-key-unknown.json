@@ -1,0 +1,65 @@
+{
+  "context": "kind-kd-faults",
+  "serverVersion": "v1.37.0",
+  "namespaces": [
+    "kd-bucket-access-key-unknown"
+  ],
+  "collectedAt": "2027-01-02 09:42 UTC",
+  "findings": [
+    {
+      "rule": "KD427",
+      "title": "Object store or AWS API refuses the app's access key",
+      "severity": "critical",
+      "object": {
+        "kind": "Deployment",
+        "namespace": "kd-bucket-access-key-unknown",
+        "name": "uploader"
+      },
+      "cause": "container uploader exits because the object store does not know the access key the app signs its requests with: it is a key of another account or store, or one that was deleted; the container takes AWS_ACCESS_KEY_ID from Secret uploader-s3 key access-key; it calls the store at http://store:7070 (AWS_ENDPOINT_URL); its log says: \"botocore.exceptions.ClientError: An error occurred (InvalidAccessKeyId) when calling the CreateBucket operation: The AWS Access Key Id you provided does not exist in our records.\"; Deployment uploader has 0 of 1 replicas ready",
+      "evidence": [
+        {
+          "object": {
+            "kind": "Pod",
+            "namespace": "kd-bucket-access-key-unknown",
+            "name": "uploader-77cb5c44c-wvqvl"
+          },
+          "what": "container uploader exited with code 1 (Error), restarted 4 times",
+          "command": "kubectl get pod uploader-77cb5c44c-wvqvl -n kd-bucket-access-key-unknown -o jsonpath='{.status.containerStatuses[?(@.name==\"uploader\")].state.terminated}'"
+        },
+        {
+          "object": {
+            "kind": "Pod",
+            "namespace": "kd-bucket-access-key-unknown",
+            "name": "uploader-77cb5c44c-wvqvl"
+          },
+          "what": "last lines of container uploader's log (current run)",
+          "detail": "           ~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/deps/botocore/context.py\", line 123, in wrapper\n    return func(*args, **kwargs)\n  File \"/deps/botocore/client.py\", line 1100, in _make_api_call\n    raise error_class(parsed_response, operation_name)\nbotocore.exceptions.ClientError: An error occurred (InvalidAccessKeyId) when calling the CreateBucket operation: The AWS Access Key Id you provided does not exist in our records.",
+          "command": "kubectl logs uploader-77cb5c44c-wvqvl -n kd-bucket-access-key-unknown -c uploader --tail=20"
+        },
+        {
+          "object": {
+            "kind": "Pod",
+            "namespace": "kd-bucket-access-key-unknown",
+            "name": "uploader-77cb5c44c-wvqvl"
+          },
+          "what": "container uploader's variables and where they come from",
+          "command": "kubectl get pod uploader-77cb5c44c-wvqvl -n kd-bucket-access-key-unknown -o jsonpath='{.spec.containers[?(@.name==\"uploader\")].env}'"
+        }
+      ],
+      "fix": "Put the access key and the secret key that were issued together in the Secret, without a trailing newline (kubectl create secret generic --from-literal), and restart the pods: env is read only when a container starts. Check the endpoint too: a key of one store means nothing to another.",
+      "affects": [
+        {
+          "kind": "Pod",
+          "namespace": "kd-bucket-access-key-unknown",
+          "name": "uploader-77cb5c44c-wvqvl"
+        }
+      ]
+    }
+  ],
+  "checked": {
+    "pods": 2,
+    "services": 1,
+    "persistentVolumeClaims": 0,
+    "nodes": 1
+  }
+}

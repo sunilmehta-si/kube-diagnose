@@ -1,0 +1,65 @@
+{
+  "context": "kind-kd-faults",
+  "serverVersion": "v1.37.0",
+  "namespaces": [
+    "kd-gpu-not-requested"
+  ],
+  "collectedAt": "2027-01-02 09:47 UTC",
+  "findings": [
+    {
+      "rule": "KD340",
+      "title": "App needs a GPU, and the container requests none",
+      "severity": "critical",
+      "object": {
+        "kind": "Deployment",
+        "namespace": "kd-gpu-not-requested",
+        "name": "trainer"
+      },
+      "cause": "container trainer exits because the app looks for a GPU and finds none: the container requests none (no nvidia.com/gpu limit and no resource claim), so no device is given to it and no driver is mounted in it; none of the cluster's 1 node advertises a GPU either; its log says: \"pynvml.NVMLError_LibraryNotFound: NVML Shared Library Not Found\"; Deployment trainer has 0 of 1 replicas ready",
+      "evidence": [
+        {
+          "object": {
+            "kind": "Pod",
+            "namespace": "kd-gpu-not-requested",
+            "name": "trainer-74bb76f654-mdpwc"
+          },
+          "what": "container trainer exited with code 1 (Error), restarted 6 times",
+          "command": "kubectl get pod trainer-74bb76f654-mdpwc -n kd-gpu-not-requested -o jsonpath='{.status.containerStatuses[?(@.name==\"trainer\")].state.terminated}'"
+        },
+        {
+          "object": {
+            "kind": "Pod",
+            "namespace": "kd-gpu-not-requested",
+            "name": "trainer-74bb76f654-mdpwc"
+          },
+          "what": "last lines of container trainer's log (current run)",
+          "detail": "  File \"/deps/pynvml.py\", line 3240, in _LoadNvmlLibrary\n    _nvmlCheckReturn(NVML_ERROR_LIBRARY_NOT_FOUND)\n    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/deps/pynvml.py\", line 1130, in _nvmlCheckReturn\n    raise NVMLError(ret)\npynvml.NVMLError_LibraryNotFound: NVML Shared Library Not Found",
+          "command": "kubectl logs trainer-74bb76f654-mdpwc -n kd-gpu-not-requested -c trainer --tail=20"
+        },
+        {
+          "object": {
+            "kind": "Pod",
+            "namespace": "kd-gpu-not-requested",
+            "name": "trainer-74bb76f654-mdpwc"
+          },
+          "what": "container trainer's resources",
+          "command": "kubectl get pod trainer-74bb76f654-mdpwc -n kd-gpu-not-requested -o jsonpath='{.spec.containers[?(@.name==\"trainer\")].resources}{\" \"}{.spec.runtimeClassName}'"
+        }
+      ],
+      "fix": "Request the GPU in container trainer: resources.limits with nvidia.com/gpu: 1 (a GPU is requested as a limit, in whole devices). No node advertises a GPU resource now, so the pod would then wait for one: the cluster needs a GPU node with its device plugin (the NVIDIA GPU operator installs it).",
+      "affects": [
+        {
+          "kind": "Pod",
+          "namespace": "kd-gpu-not-requested",
+          "name": "trainer-74bb76f654-mdpwc"
+        }
+      ]
+    }
+  ],
+  "checked": {
+    "pods": 1,
+    "services": 0,
+    "persistentVolumeClaims": 0,
+    "nodes": 1
+  }
+}

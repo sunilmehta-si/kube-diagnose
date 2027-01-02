@@ -14,11 +14,11 @@
           "Sensitive": [
             {
               "Unmasked": "kd-nodename-bypasses-binding",
-              "Masked": "STt0OVc5fE5sdGwuVkZRbU45biIkVyU2NUtEWg=="
+              "Masked": "dCdzUj5tNjhQa3VAOWRJXWlGV31faUNNcHU/Zw=="
             },
             {
               "Unmasked": "db",
-              "Masked": "JUE="
+              "Masked": "SCo="
             }
           ]
         },
@@ -28,11 +28,11 @@
           "Sensitive": [
             {
               "Unmasked": "kd-nodename-bypasses-binding",
-              "Masked": "e0hIQU10SThWUlkxOlB9R1RKLmZ1dzVXVlo/Qg=="
+              "Masked": "SUNkJyZDRnp4ZnpJTiUxeH0hMWFmdGZ4ZXImaA=="
             },
             {
               "Unmasked": "db",
-              "Masked": "Sy0="
+              "Masked": "Qy4="
             }
           ]
         }
@@ -42,7 +42,7 @@
     },
     {
       "kind": "Pod",
-      "name": "kd-nodename-bypasses-binding/db-68946d5798-l2mc5",
+      "name": "kd-nodename-bypasses-binding/db-68946d5798-rw4f6",
       "error": [
         {
           "Text": "Unable to attach or mount volumes: unmounted volumes=[data], unattached volumes=[], failed to process volumes=[data]: error processing PVC kd-nodename-bypasses-binding/data: PVC is not bound",

@@ -1,0 +1,56 @@
+{
+  "context": "kind-kd-faults",
+  "serverVersion": "v1.37.0",
+  "namespaces": [
+    "kd-model-file-cut-off"
+  ],
+  "collectedAt": "2027-01-02 09:54 UTC",
+  "findings": [
+    {
+      "rule": "KD463",
+      "title": "Model's files on disk are incomplete",
+      "severity": "critical",
+      "object": {
+        "kind": "Deployment",
+        "namespace": "kd-model-file-cut-off",
+        "name": "server"
+      },
+      "cause": "container server exits because a model file it loads is incomplete (incomplete metadata, file not fully covered): a download that was cut off, by a restart, a full volume or a timeout, left a partial file that the cache now serves as if it were whole; its log says: \"safetensors._safetensors_rust.SafetensorError: Error while deserializing header: incomplete metadata, file not fully covered\"; Deployment server has 0 of 1 replicas ready",
+      "evidence": [
+        {
+          "object": {
+            "kind": "Pod",
+            "namespace": "kd-model-file-cut-off",
+            "name": "server-84cbbbfd58-c8fv9"
+          },
+          "what": "container server exited with code 1 (Error), restarted 6 times",
+          "command": "kubectl get pod server-84cbbbfd58-c8fv9 -n kd-model-file-cut-off -o jsonpath='{.status.containerStatuses[?(@.name==\"server\")].lastState.terminated}'"
+        },
+        {
+          "object": {
+            "kind": "Pod",
+            "namespace": "kd-model-file-cut-off",
+            "name": "server-84cbbbfd58-c8fv9"
+          },
+          "what": "last lines of container server's log (run that exited)",
+          "detail": "Traceback (most recent call last):\n  File \"/app/main.py\", line 11, in \u003cmodule\u003e\n    with safe_open(\"/tmp/model.safetensors\", framework=\"np\") as weights:\n         ~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nsafetensors._safetensors_rust.SafetensorError: Error while deserializing header: incomplete metadata, file not fully covered",
+          "command": "kubectl logs server-84cbbbfd58-c8fv9 -n kd-model-file-cut-off -c server --tail=20 --previous"
+        }
+      ],
+      "fix": "Delete the model's directory from the cache (or the volume) and download it again, checking that the volume has room for the whole model; downloading in an init container or a Job, before the server starts, keeps a cut-off download from being served.",
+      "affects": [
+        {
+          "kind": "Pod",
+          "namespace": "kd-model-file-cut-off",
+          "name": "server-84cbbbfd58-c8fv9"
+        }
+      ]
+    }
+  ],
+  "checked": {
+    "pods": 1,
+    "services": 0,
+    "persistentVolumeClaims": 0,
+    "nodes": 1
+  }
+}

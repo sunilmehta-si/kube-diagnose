@@ -1,0 +1,15 @@
+{
+  "namespace": "kd-bucket-secret-key-wrong",
+  "description": "The app signs its requests with the secret key of Secret uploader-s3, an old one, and the object store knows the access key with another, so it refuses each request and the app exits.",
+  "rule": "KD427",
+  "object": "Deployment/uploader",
+  "keywords": [
+    [
+      "uploader-s3"
+    ],
+    [
+      "secret key",
+      "SignatureDoesNotMatch"
+    ]
+  ]
+}

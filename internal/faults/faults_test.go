@@ -233,12 +233,13 @@ func TestTheSuitesSecretWritersArePinned(t *testing.T) {
 }
 
 // TestPackagesAScenarioInstallsAreHashed: an app that needs a package fetches it as the scenario starts, from an index
-// that could serve another file tomorrow. Each is one version and one hash, a wheel, and brings nothing else with it.
+// that could serve another file tomorrow. Each is one version and its wheel's hash, or two where the wheel is compiled,
+// for amd64 and for arm64, and brings nothing else with it.
 func TestPackagesAScenarioInstallsAreHashed(t *testing.T) {
 	paths, _ := filepath.Glob("../../faults/*/manifest.yaml")
 	install := regexp.MustCompile(`"pip", "install".*`)
 	list := regexp.MustCompile(`(?m)^  requirements\.txt: \|\n((?:    .*\n)+)`)
-	pinned := regexp.MustCompile(`^    [a-z0-9-]+==[0-9][0-9a-z.]* --hash=sha256:[0-9a-f]{64}$`)
+	pinned := regexp.MustCompile(`^    [a-z0-9-]+==[0-9][0-9a-z.]*(?: --hash=sha256:[0-9a-f]{64}){1,2}$`)
 	for _, p := range paths {
 		b, err := os.ReadFile(p)
 		if err != nil {

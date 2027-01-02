@@ -2,14 +2,14 @@
   "provider": "",
   "errors": null,
   "status": "ProblemDetected",
-  "problems": 6,
+  "problems": 7,
   "results": [
     {
       "kind": "Pod",
-      "name": "kd-cronjob-fails/backup-29979795-gvrdf",
+      "name": "kd-cronjob-fails/backup-29981379-lhl9v",
       "error": [
         {
-          "Text": "the termination reason is Error exitCode=2 container=backup pod=backup-29979795-gvrdf",
+          "Text": "the termination reason is Error exitCode=2 container=backup pod=backup-29981379-lhl9v",
           "KubernetesDoc": "",
           "Sensitive": []
         }
@@ -19,10 +19,10 @@
     },
     {
       "kind": "Pod",
-      "name": "kd-cronjob-fails/backup-29979796-r8xd8",
+      "name": "kd-cronjob-fails/backup-29981381-lbxfm",
       "error": [
         {
-          "Text": "the termination reason is Error exitCode=2 container=backup pod=backup-29979796-r8xd8",
+          "Text": "the termination reason is Error exitCode=2 container=backup pod=backup-29981381-lbxfm",
           "KubernetesDoc": "",
           "Sensitive": []
         }
@@ -32,10 +32,23 @@
     },
     {
       "kind": "Pod",
-      "name": "kd-cronjob-fails/backup-29979797-6k4qx",
+      "name": "kd-cronjob-fails/backup-29981382-5d2rm",
       "error": [
         {
-          "Text": "the termination reason is Error exitCode=2 container=backup pod=backup-29979797-6k4qx",
+          "Text": "the termination reason is Error exitCode=2 container=backup pod=backup-29981382-5d2rm",
+          "KubernetesDoc": "",
+          "Sensitive": []
+        }
+      ],
+      "details": "",
+      "parentObject": ""
+    },
+    {
+      "kind": "Pod",
+      "name": "kd-cronjob-fails/backup-29981383-l2kzp",
+      "error": [
+        {
+          "Text": "the termination reason is Error exitCode=2 container=backup pod=backup-29981383-l2kzp",
           "KubernetesDoc": "",
           "Sensitive": []
         }
@@ -45,7 +58,7 @@
     },
     {
       "kind": "Job",
-      "name": "kd-cronjob-fails/backup-29979795",
+      "name": "kd-cronjob-fails/backup-29981381",
       "error": [
         {
           "Text": "Job has reached the specified backoff limit",
@@ -53,11 +66,11 @@
           "Sensitive": [
             {
               "Unmasked": "kd-cronjob-fails",
-              "Masked": "eWMuX0kvSjVrNyomQiZ8LQ=="
+              "Masked": "Nl56RidMQVlQTlMsIkNOdA=="
             },
             {
-              "Unmasked": "backup-29979795",
-              "Masked": "QEZ6cEZ3WWktKTw5cShi"
+              "Unmasked": "backup-29981381",
+              "Masked": "Zj52KigwWk5FPX09OFc4"
             }
           ]
         }
@@ -67,7 +80,7 @@
     },
     {
       "kind": "Job",
-      "name": "kd-cronjob-fails/backup-29979796",
+      "name": "kd-cronjob-fails/backup-29981382",
       "error": [
         {
           "Text": "Job has reached the specified backoff limit",
@@ -75,11 +88,11 @@
           "Sensitive": [
             {
               "Unmasked": "kd-cronjob-fails",
-              "Masked": "IzJDbiRoTWdBbkZCbUttXQ=="
+              "Masked": "aVQhIm03QHInQS1ALFNHXw=="
             },
             {
-              "Unmasked": "backup-29979796",
-              "Masked": "JltXKjhMQC1MY3gtRkta"
+              "Unmasked": "backup-29981382",
+              "Masked": "NWI2I1hhX3J1TzI1Nl93"
             }
           ]
         }
@@ -89,7 +102,7 @@
     },
     {
       "kind": "Job",
-      "name": "kd-cronjob-fails/backup-29979797",
+      "name": "kd-cronjob-fails/backup-29981383",
       "error": [
         {
           "Text": "Job has reached the specified backoff limit",
@@ -97,11 +110,11 @@
           "Sensitive": [
             {
               "Unmasked": "kd-cronjob-fails",
-              "Masked": "YkJUQ1RxRVdrM306aTQ7Tw=="
+              "Masked": "Oi5tN1ApUm9xeFp4Z2dBQg=="
             },
             {
-              "Unmasked": "backup-29979797",
-              "Masked": "QFhPS10wVFhLT25mdXs+"
+              "Unmasked": "backup-29981383",
+              "Masked": "UixaMUIxNC8obmJXKUxa"
             }
           ]
         }

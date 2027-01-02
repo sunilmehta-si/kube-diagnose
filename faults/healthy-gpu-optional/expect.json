@@ -1,0 +1,7 @@
+{
+  "namespace": "kd-healthy-gpu-optional",
+  "description": "Control: an app that looks for a GPU, finds no driver, says so in its log and goes on with the CPU.",
+  "rule": "",
+  "object": "",
+  "keywords": []
+}

@@ -1,0 +1,43 @@
+{
+  "provider": "",
+  "errors": null,
+  "status": "ProblemDetected",
+  "problems": 2,
+  "results": [
+    {
+      "kind": "Deployment",
+      "name": "kd-dra-devices-all-in-use/trainer",
+      "error": [
+        {
+          "Text": "Deployment kd-dra-devices-all-in-use/trainer has 3 replicas but 0 are available with status running",
+          "KubernetesDoc": "",
+          "Sensitive": [
+            {
+              "Unmasked": "kd-dra-devices-all-in-use",
+              "Masked": "fGIieVk8Y0xTQVNSUitHNSJ8K2FBODNydg=="
+            },
+            {
+              "Unmasked": "trainer",
+              "Masked": "NFAwbDNIKg=="
+            }
+          ]
+        }
+      ],
+      "details": "",
+      "parentObject": ""
+    },
+    {
+      "kind": "Pod",
+      "name": "kd-dra-devices-all-in-use/trainer-7df84c4f95-g97dk",
+      "error": [
+        {
+          "Text": "0/1 nodes are available: 1 cannot allocate all claims. preemption: 0/1 nodes are available: 1 Preemption is not helpful for scheduling.",
+          "KubernetesDoc": "",
+          "Sensitive": []
+        }
+      ],
+      "details": "",
+      "parentObject": "Deployment/trainer"
+    }
+  ]
+}

@@ -4,7 +4,7 @@
   "namespaces": [
     "kd-webhook-certificate-untrusted"
   ],
-  "collectedAt": "2027-01-01 07:55 UTC",
+  "collectedAt": "2027-01-02 10:05 UTC",
   "findings": [
     {
       "rule": "KD277",
@@ -23,7 +23,7 @@
             "namespace": "kd-webhook-certificate-untrusted",
             "name": "web-5c6d455c9d"
           },
-          "what": "event FailedCreate (5 times)",
+          "what": "event FailedCreate (4 times)",
           "detail": "Error creating: Internal error occurred: failed calling webhook \"images.policy.example.com\": failed to call webhook: Post \"https://image-policy.kd-webhook-certificate-untrusted.svc:443/validate?timeout=5s\": tls: failed to verify certificate: x509: certificate signed by unknown authority",
           "command": "kubectl get events -n kd-webhook-certificate-untrusted --field-selector involvedObject.kind=ReplicaSet,involvedObject.name=web-5c6d455c9d"
         },

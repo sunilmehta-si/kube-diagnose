@@ -84,6 +84,7 @@ func Collect(ctx context.Context, r Runner, o Options) (*snapshot.Snapshot, erro
 	if o.AllNamespaces {
 		ns = ""
 	}
+	r = newGrouped(r)
 	// The first read decides whether the cluster is reachable at all: if pods cannot be listed for any reason but
 	// RBAC, nothing else will work either.
 	if err := list(ctx, r, s, "pods", ns, scope, &s.Pods); err != nil {
@@ -192,19 +193,16 @@ func Collect(ctx context.Context, r Runner, o Options) (*snapshot.Snapshot, erro
 		},
 		func(g *snapshot.Snapshot) error { return monitoring(ctx, r, g, s, ns, scope) },
 	}
-	// The reads are independent, each a kubectl process and one API request, so a few run at once. Every step
+	// The reads are independent, so a few kubectl processes run at once (grouped sees to how many). Every step
 	// writes its own field of the snapshot and collects its gaps apart, which are then added in the steps' order: the
 	// snapshot comes out the same as if they had run one by one.
 	gaps := make([]snapshot.Snapshot, len(steps))
 	errs := make([]error, len(steps))
-	sem := make(chan struct{}, maxParallel)
 	var wg sync.WaitGroup
 	for i, step := range steps {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
-			sem <- struct{}{}
-			defer func() { <-sem }()
 			errs[i] = step(&gaps[i])
 		}()
 	}
@@ -612,12 +610,13 @@ func logs(ctx context.Context, r Runner, s *snapshot.Snapshot, lines, max int) {
 		pod       kube.Pod
 		container string
 		previous  bool
+		failed    bool // the run wanted is one that failed, and was the container's latest when the pods were read
 	}
 	var wants []want
 	for _, p := range s.Pods {
 		for _, c := range p.Status.InitContainerStatuses {
 			if p.Status.Phase == "Pending" && c.State.Running != nil && c.RestartCount == 0 && !p.IsSidecar(c.Name) {
-				wants = append(wants, want{p, c.Name, false})
+				wants = append(wants, want{p, c.Name, false, false})
 			}
 		}
 		statuses := append(append([]kube.ContainerStatus{}, p.Status.InitContainerStatuses...), p.Status.ContainerStatuses...)
@@ -627,16 +626,16 @@ func logs(ctx context.Context, r Runner, s *snapshot.Snapshot, lines, max int) {
 			// A container that has just exited is the run that failed: its log is the current one. Otherwise the
 			// failed run is the previous instance.
 			if failedNow {
-				wants = append(wants, want{p, c.Name, false})
+				wants = append(wants, want{p, c.Name, false, true})
 			} else if c.RestartCount > 0 || crashed {
-				wants = append(wants, want{p, c.Name, c.LastTerminationState.Terminated != nil})
+				wants = append(wants, want{p, c.Name, c.LastTerminationState.Terminated != nil, false})
 			}
 		}
 		// An app container that runs and is not ready: its readiness probe fails, and its log often says why (the
 		// port it listens on, what it waits for).
 		for _, c := range p.Status.ContainerStatuses {
 			if c.State.Running != nil && !c.Ready && c.RestartCount == 0 && p.Metadata.DeletionTimestamp == nil {
-				wants = append(wants, want{p, c.Name, false})
+				wants = append(wants, want{p, c.Name, false, false})
 			}
 		}
 	}
@@ -675,18 +674,24 @@ func logs(ctx context.Context, r Runner, s *snapshot.Snapshot, lines, max int) {
 					err = fmt.Errorf("kubectl logs %s -c %s: %s", w.pod.Metadata.Name, w.container, firstLine(string(b)))
 				}
 			}
+			if err == nil && w.failed && !previous && len(bytes.TrimSpace(b)) == 0 {
+				// The container has started again since the pods were read, and the new run has printed nothing yet: the
+				// run that failed is the previous one now.
+				if last, e := readLog(ctx, r, args, true); e == nil && !unretrievable(last) && len(bytes.TrimSpace(last)) > 0 {
+					b, previous = last, true
+				}
+			}
 			if err != nil {
 				if ctx.Err() == nil {
 					failed[i] = &snapshot.Gap{Resource: "logs", Namespace: w.pod.Metadata.Namespace, Error: firstLine(err.Error())}
 				}
 				return
 			}
-			l := &snapshot.Log{Pod: w.pod.Ref(), Container: w.container, Previous: previous, Lines: []string{}}
-			for _, line := range strings.Split(strings.TrimRight(string(b), "\n"), "\n") {
-				line = ansi.ReplaceAllString(strings.TrimRight(line, "\r"), "")
-				line = cut(line, 400)
-				if line != "" {
-					l.Lines = append(l.Lines, line)
+			l := &snapshot.Log{Pod: w.pod.Ref(), Container: w.container, Previous: previous, Lines: logLines(b)}
+			if bytes.Count(b, []byte("\n")) >= lines && startsInTraceback(l.Lines) { // a shorter tail is the whole log
+				args[len(args)-1] = fmt.Sprintf("--tail=%d", 6*lines)
+				if more, e := readLog(ctx, r, args, previous); e == nil {
+					l.Lines = append(causeAbove(logLines(more), l.Lines), l.Lines...)
 				}
 			}
 			read[i] = l
@@ -701,6 +706,19 @@ func logs(ctx context.Context, r Runner, s *snapshot.Snapshot, lines, max int) {
 			s.Logs = append(s.Logs, *read[i])
 		}
 	}
+}
+
+// logLines splits what kubectl printed of a log into its lines, without colours, empty lines and the ends of long ones.
+func logLines(b []byte) []string {
+	lines := []string{}
+	for _, line := range strings.Split(strings.TrimRight(string(b), "\n"), "\n") {
+		line = ansi.ReplaceAllString(strings.TrimRight(line, "\r"), "")
+		line = cut(line, 400)
+		if line != "" {
+			lines = append(lines, line)
+		}
+	}
+	return lines
 }
 
 // logRetryWait is how long a log is waited for when the kubelet has none of the container's: longer than it takes to

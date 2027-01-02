@@ -1,0 +1,14 @@
+{
+  "namespace": "kd-model-file-is-lfs-pointer",
+  "description": "The model's repository was cloned without Git LFS, so its safetensors file is the pointer git keeps, three lines of text, and the model server cannot load it and exits at start.",
+  "rule": "KD463",
+  "object": "Deployment/server",
+  "keywords": [
+    [
+      "Git LFS"
+    ],
+    [
+      "pointer"
+    ]
+  ]
+}

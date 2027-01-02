@@ -1,0 +1,7 @@
+{
+  "namespace": "kd-healthy-object-store",
+  "description": "Control: an app that makes its bucket in the namespace's object store, uploads to it and waits for more work.",
+  "rule": "",
+  "object": "",
+  "keywords": []
+}

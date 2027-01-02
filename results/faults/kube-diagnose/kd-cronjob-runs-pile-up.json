@@ -4,7 +4,7 @@
   "namespaces": [
     "kd-cronjob-runs-pile-up"
   ],
-  "collectedAt": "2027-01-01 07:18 UTC",
+  "collectedAt": "2027-01-02 09:44 UTC",
   "findings": [
     {
       "rule": "KD286",
@@ -15,7 +15,7 @@
         "namespace": "kd-cronjob-runs-pile-up",
         "name": "report"
       },
-      "cause": "CronJob report has 11 Jobs running at once (report-29979788, report-29979789, report-29979790, report-29979791, report-29979792, report-29979793, report-29979794, report-29979795, report-29979796, report-29979797, report-29979798): its concurrencyPolicy is Allow, and each run takes longer than the schedule \"* * * * *\" leaves, so every new run starts beside the ones still going; the oldest, report-29979788, has run for 10m29s",
+      "cause": "CronJob report has 8 Jobs running at once (report-29981377, report-29981378, report-29981379, report-29981380, report-29981381, report-29981382, report-29981383, report-29981384): its concurrencyPolicy is Allow, and each run takes longer than the schedule \"* * * * *\" leaves, so every new run starts beside the ones still going; the oldest, report-29981377, has run for 7m7s",
       "evidence": [
         {
           "object": {
@@ -23,7 +23,7 @@
             "namespace": "kd-cronjob-runs-pile-up",
             "name": "report"
           },
-          "what": "CronJob report has concurrencyPolicy Allow and 11 active Jobs",
+          "what": "CronJob report has concurrencyPolicy Allow and 8 active Jobs",
           "command": "kubectl get cronjob report -n kd-cronjob-runs-pile-up -o jsonpath='{.spec.schedule}{\" \"}{.spec.concurrencyPolicy}{\" \"}{.status.active[*].name}'"
         }
       ],
@@ -31,7 +31,7 @@
     }
   ],
   "checked": {
-    "pods": 11,
+    "pods": 8,
     "services": 0,
     "persistentVolumeClaims": 0,
     "nodes": 1

@@ -36,6 +36,10 @@ func (f fakeKubectl) Run(_ context.Context, args ...string) ([]byte, error) {
 	key := args[0]
 	if len(args) > 1 {
 		key += " " + args[1]
+		if strings.Contains(args[1], ",") {
+			// This kubectl answers one type at a time; the collector then asks for each.
+			return nil, &collect.CommandError{Args: args, Message: "Error from server (Forbidden): one type at a time"}
+		}
 	}
 	if out, ok := f.answers[key]; ok {
 		return []byte(out), nil

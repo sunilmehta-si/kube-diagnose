@@ -1,0 +1,15 @@
+{
+  "namespace": "kd-gpu-not-requested",
+  "description": "The app reads the GPU through NVML at start, and its container requests no GPU, so no driver is mounted in it and it exits: NVML Shared Library Not Found.",
+  "rule": "KD340",
+  "object": "Deployment/trainer",
+  "keywords": [
+    [
+      "GPU"
+    ],
+    [
+      "requests none",
+      "request"
+    ]
+  ]
+}

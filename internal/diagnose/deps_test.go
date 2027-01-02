@@ -115,8 +115,17 @@ func TestKafkaBrokerAdvertisesAnUnreachableAddress(t *testing.T) {
 }
 
 func TestKafkaTopicDoesNotExist(t *testing.T) {
-	s := limitApp("org.apache.kafka.common.errors.TimeoutException: Topic orders not present in metadata after 60000 ms.")
+	const gaveUp = "org.apache.kafka.common.errors.TimeoutException: Topic orders not present in metadata after 60000 ms."
+	s := limitApp(gaveUp)
+	// The client gave up waiting, and no broker said a word: the topic may be there.
 	f := only(t, Diagnose(s))
+	expect(t, f, "KD432", "Deployment shop/web", "gave it no metadata of topic orders in 60000 ms", "or it did not answer in time")
+	if !strings.Contains(f.Fix, "--describe --topic orders") {
+		t.Errorf("fix %q", f.Fix)
+	}
+	// The broker's answer is a line of its own, before the last or after it.
+	s.Logs[0].Lines = []string{"WARN [Producer clientId=p] The metadata response from the cluster reported a recoverable issue with correlation id 1 : {carts=LEADER_NOT_AVAILABLE, orders=UNKNOWN_TOPIC_OR_PARTITION} (org.apache.kafka.clients.NetworkClient)", gaveUp}
+	f = only(t, Diagnose(s))
 	expect(t, f, "KD432", "Deployment shop/web", "Kafka has no topic orders")
 	if !strings.Contains(f.Fix, "KafkaTopic") {
 		t.Errorf("fix %q", f.Fix)
@@ -124,6 +133,34 @@ func TestKafkaTopicDoesNotExist(t *testing.T) {
 	s.Pods = append(s.Pods, kafkaBroker(kube.EnvVar{Name: "KAFKA_AUTO_CREATE_TOPICS_ENABLE", Value: "false"}))
 	s.Logs[0].Lines = []string{"%3|1764925964.101|ERROR|rdkafka#consumer-1| [thrd:main]: Subscribed topic not available: orders: Broker: Unknown topic or partition"}
 	expect(t, only(t, Diagnose(s)), "KD432", "Deployment shop/web", "Kafka has no topic orders", "the broker pod kafka-0 sets KAFKA_AUTO_CREATE_TOPICS_ENABLE=false")
+}
+
+// TestKafkaClientGivesUpBeforeItLogsTheAddress is the fault suite's kafka-advertises-localhost on a slow machine: the
+// client ran out of time before its first connection to localhost failed, and the answer was that the topic does not
+// exist, of a broker that creates topics on first use.
+func TestKafkaClientGivesUpBeforeItLogsTheAddress(t *testing.T) {
+	diagnose := func(boot string, broker kube.Pod) Finding {
+		s := limitApp("org.apache.kafka.common.errors.TimeoutException: Topic orders not present in metadata after 15000 ms.")
+		s.Pods[0].Spec.Containers[0].Env = []kube.EnvVar{{Name: "KAFKA_BOOTSTRAP_SERVERS", Value: boot}}
+		s.Pods = append(s.Pods, broker)
+		return only(t, Diagnose(s))
+	}
+	expect(t, diagnose("kafka:9092", kafkaBroker()), "KD431", "Deployment shop/web", "no metadata of topic orders in 15000 ms",
+		"the broker pod kafka-0 runs the image's own configuration, which advertises localhost:9092")
+	expect(t, diagnose("kafka:9092", kafkaBroker(kube.EnvVar{Name: "KAFKA_ADVERTISED_LISTENERS", Value: "PLAINTEXT://localhost:9092, TLS://127.0.0.1:9093"})),
+		"KD431", "Deployment shop/web", "the broker pod kafka-0 sets KAFKA_ADVERTISED_LISTENERS=PLAINTEXT://localhost:9092")
+	// A listener for the cluster beside the one for the host, settings of one's own, or a client in the broker's pod:
+	// nothing shows that the address is at fault.
+	mounted := kafkaBroker()
+	mounted.Spec.Containers[0].VolumeMounts = []kube.VolumeMount{{Name: "config", MountPath: "/mnt/shared/config"}}
+	for _, f := range []Finding{
+		diagnose("kafka:9092", kafkaBroker(kube.EnvVar{Name: "KAFKA_ADVERTISED_LISTENERS", Value: "HOST://localhost:9092,PLAINTEXT://kafka:29092"})),
+		diagnose("kafka:9092", kafkaBroker(kube.EnvVar{Name: "KAFKA_LISTENERS", Value: "PLAINTEXT://:9092"})),
+		diagnose("kafka:9092", mounted),
+		diagnose("localhost:9092", kafkaBroker()),
+	} {
+		expect(t, f, "KD432", "Deployment shop/web", "or it did not answer in time")
+	}
 }
 
 func TestSearchIndexReadOnlyAtFloodStage(t *testing.T) {
@@ -307,5 +344,39 @@ func TestAppDeclaresARabbitMQQueueWithOtherSettings(t *testing.T) {
 		if strings.Contains(f.Fix, "cannot be changed in place") {
 			t.Errorf("%s: fix %q", tc.has, f.Fix)
 		}
+	}
+}
+
+func TestObjectStoreRefusesTheAccessKey(t *testing.T) {
+	s := limitApp("botocore.exceptions.ClientError: An error occurred (InvalidAccessKeyId) when calling the PutObject operation: The AWS Access Key Id you provided does not exist in our records.")
+	from := func(name, key string) kube.EnvVar {
+		return kube.EnvVar{Name: name, ValueFrom: &kube.EnvVarSource{SecretKeyRef: &kube.KeyRef{Name: "s3", Key: key}}}
+	}
+	s.Secrets = []kube.KeySet{keys("shop", "s3", "id", "secret")}
+	s.Pods[0].Spec.Containers[0].Env = []kube.EnvVar{from("AWS_ACCESS_KEY_ID", "id"), from("AWS_SECRET_ACCESS_KEY", "secret"), {Name: "AWS_ENDPOINT_URL", Value: "http://store:7070"}}
+	f := only(t, Diagnose(s))
+	expect(t, f, "KD427", "Deployment shop/web", "does not know the access key", "takes AWS_ACCESS_KEY_ID from Secret s3 key id", "calls the store at http://store:7070")
+	s.Logs[0].Lines = []string{"SignatureDoesNotMatch: The request signature we calculated does not match the signature you provided. Check your key and signing method."}
+	f = only(t, Diagnose(s))
+	expect(t, f, "KD427", "Deployment shop/web", "knows the app's access key", "takes AWS_SECRET_ACCESS_KEY from Secret s3 key secret")
+	// The same of another of AWS's APIs, and temporary credentials somebody copied.
+	for said, want := range map[string]string{
+		"botocore.exceptions.ClientError: An error occurred (InvalidClientTokenId) when calling the GetCallerIdentity operation: The security token included in the request is invalid.":                                                                                                                              "exits because AWS does not know the access key",
+		"botocore.exceptions.ClientError: An error occurred (UnrecognizedClientException) when calling the ListTables operation: The security token included in the request is invalid.":                                                                                                                              "exits because AWS does not know the access key",
+		"botocore.exceptions.ClientError: An error occurred (SignatureDoesNotMatch) when calling the GetCallerIdentity operation: The request signature we calculated does not match the signature you provided. Check your AWS Secret Access Key and signing method. Consult the service documentation for details.": "exits because AWS knows the app's access key",
+		"botocore.exceptions.ClientError: An error occurred (ExpiredToken) when calling the ListObjectsV2 operation: The provided token has expired.":                                                                                                                                                                 "temporary ones, with a session token, and have run out",
+		"botocore.exceptions.ClientError: An error occurred (ExpiredTokenException) when calling the Scan operation: The security token included in the request is expired":                                                                                                                                           "exits because AWS no longer accepts the app's credentials: they are temporary ones",
+	} {
+		s.Logs[0].Lines = []string{said}
+		f = only(t, Diagnose(s))
+		expect(t, f, "KD427", "Deployment shop/web", want)
+		if strings.Contains(said, "Expired") != strings.Contains(f.Fix, "an identity of its own") {
+			t.Errorf("%s: fix %q", said, f.Fix)
+		}
+	}
+	// A key that may not do something is a policy's matter, and its code another one.
+	s.Logs[0].Lines = []string{"botocore.exceptions.ClientError: An error occurred (AccessDenied) when calling the PutObject operation: Access Denied."}
+	if f := only(t, Diagnose(s)); f.Rule == "KD427" {
+		t.Errorf("AccessDenied: %s", f.Cause)
 	}
 }

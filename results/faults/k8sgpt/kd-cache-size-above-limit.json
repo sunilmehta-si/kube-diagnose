@@ -14,11 +14,11 @@
           "Sensitive": [
             {
               "Unmasked": "kd-cache-size-above-limit",
-              "Masked": "QiN2QWh7NzFENnNyXzRAQHkjNGtOOjlUUA=="
+              "Masked": "ei0/KSpBT05Jd3EwW2lkajRrJkVEbzZqVw=="
             },
             {
               "Unmasked": "cache",
-              "Masked": "KEFRaFU="
+              "Masked": "Q1VVSis="
             }
           ]
         }
@@ -28,10 +28,10 @@
     },
     {
       "kind": "Pod",
-      "name": "kd-cache-size-above-limit/cache-7cfcf9d74d-7txrk",
+      "name": "kd-cache-size-above-limit/cache-7cfcf9d74d-9f79g",
       "error": [
         {
-          "Text": "the last termination reason is OOMKilled container=cache pod=cache-7cfcf9d74d-7txrk",
+          "Text": "the termination reason is OOMKilled exitCode=137 container=cache pod=cache-7cfcf9d74d-9f79g",
           "KubernetesDoc": "",
           "Sensitive": []
         }

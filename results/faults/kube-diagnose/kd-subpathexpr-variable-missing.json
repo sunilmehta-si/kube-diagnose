@@ -4,7 +4,7 @@
   "namespaces": [
     "kd-subpathexpr-variable-missing"
   ],
-  "collectedAt": "2027-01-01 07:53 UTC",
+  "collectedAt": "2027-01-02 10:04 UTC",
   "findings": [
     {
       "rule": "KD139",
@@ -21,20 +21,20 @@
           "object": {
             "kind": "Pod",
             "namespace": "kd-subpathexpr-variable-missing",
-            "name": "web-797956bc9f-8gzdg"
+            "name": "web-797956bc9f-z5sd7"
           },
           "what": "container web is waiting: CreateContainerConfigError",
           "detail": "missing value for POD_NAME",
-          "command": "kubectl get pod web-797956bc9f-8gzdg -n kd-subpathexpr-variable-missing -o jsonpath='{.status.containerStatuses[?(@.name==\"web\")].state.waiting}'"
+          "command": "kubectl get pod web-797956bc9f-z5sd7 -n kd-subpathexpr-variable-missing -o jsonpath='{.status.containerStatuses[?(@.name==\"web\")].state.waiting}'"
         },
         {
           "object": {
             "kind": "Pod",
             "namespace": "kd-subpathexpr-variable-missing",
-            "name": "web-797956bc9f-8gzdg"
+            "name": "web-797956bc9f-z5sd7"
           },
           "what": "container web mounts volume logs at /var/log/web with subPathExpr $(POD_NAME)",
-          "command": "kubectl get pod web-797956bc9f-8gzdg -n kd-subpathexpr-variable-missing -o jsonpath='{.spec.containers[?(@.name==\"web\")].volumeMounts}{\"\\n\"}{.spec.containers[?(@.name==\"web\")].env}'"
+          "command": "kubectl get pod web-797956bc9f-z5sd7 -n kd-subpathexpr-variable-missing -o jsonpath='{.spec.containers[?(@.name==\"web\")].volumeMounts}{\"\\n\"}{.spec.containers[?(@.name==\"web\")].env}'"
         }
       ],
       "fix": "Define POD_NAME in the container's own env, or use in subPathExpr a variable it defines. A pod's name, for one, is env name: POD_NAME, valueFrom.fieldRef.fieldPath: metadata.name; a variable set to nothing counts as missing.",
@@ -42,7 +42,7 @@
         {
           "kind": "Pod",
           "namespace": "kd-subpathexpr-variable-missing",
-          "name": "web-797956bc9f-8gzdg"
+          "name": "web-797956bc9f-z5sd7"
         }
       ]
     }

@@ -2,7 +2,7 @@
   "provider": "",
   "errors": null,
   "status": "ProblemDetected",
-  "problems": 2,
+  "problems": 1,
   "results": [
     {
       "kind": "Deployment",
@@ -14,30 +14,17 @@
           "Sensitive": [
             {
               "Unmasked": "kd-interpreter-nothing-to-do",
-              "Masked": "e2J7cV1ZQz5EJG9NdT9sVmYnNCF1dmtxYi4iMw=="
+              "Masked": "T103dkUkTX0uZlowaEtTaTZeSH09TDVBfVtxXg=="
             },
             {
               "Unmasked": "etl",
-              "Masked": "dm0n"
+              "Masked": "YVI3"
             }
           ]
         }
       ],
       "details": "",
       "parentObject": ""
-    },
-    {
-      "kind": "Pod",
-      "name": "kd-interpreter-nothing-to-do/etl-55577b9db-swlcb",
-      "error": [
-        {
-          "Text": "the last termination reason is Completed container=etl pod=etl-55577b9db-swlcb",
-          "KubernetesDoc": "",
-          "Sensitive": []
-        }
-      ],
-      "details": "",
-      "parentObject": "Deployment/etl"
     }
   ]
 }

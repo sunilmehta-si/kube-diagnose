@@ -4,7 +4,7 @@
   "namespaces": [
     "kd-ingress-path-pattern"
   ],
-  "collectedAt": "2027-01-01 07:29 UTC",
+  "collectedAt": "2027-01-02 09:50 UTC",
   "findings": [
     {
       "rule": "KD278",

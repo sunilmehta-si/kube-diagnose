@@ -2,21 +2,8 @@
   "provider": "",
   "errors": null,
   "status": "ProblemDetected",
-  "problems": 3,
+  "problems": 2,
   "results": [
-    {
-      "kind": "Pod",
-      "name": "kd-cpu-request-no-millicores/api-99c956787-rhzrn",
-      "error": [
-        {
-          "Text": "0/1 nodes are available: 1 Insufficient cpu. preemption: 0/1 nodes are available: 1 Preemption is not helpful for scheduling.",
-          "KubernetesDoc": "",
-          "Sensitive": []
-        }
-      ],
-      "details": "",
-      "parentObject": "Deployment/api"
-    },
     {
       "kind": "Deployment",
       "name": "kd-cpu-request-no-millicores/api",
@@ -27,31 +14,30 @@
           "Sensitive": [
             {
               "Unmasked": "kd-cpu-request-no-millicores",
-              "Masked": "bFdWX05DTGkjcWdpb2xQOUtAR0Z2anRTd0IyWQ=="
+              "Masked": "SChwMCkhQTB4SFtBalZyQ0ZIU0kyMSZzR00xRQ=="
             },
             {
               "Unmasked": "api",
-              "Masked": "eTJu"
-            }
-          ]
-        },
-        {
-          "Text": "Deployment kd-cpu-request-no-millicores/api has condition Progressing=False, reason ProgressDeadlineExceeded: ReplicaSet \"api-99c956787\" has timed out progressing.",
-          "KubernetesDoc": "",
-          "Sensitive": [
-            {
-              "Unmasked": "kd-cpu-request-no-millicores",
-              "Masked": "MC9OI0lVKkxzSXtAYVJMcEYofXpNRHRmeEJ9cw=="
-            },
-            {
-              "Unmasked": "api",
-              "Masked": "ZHYs"
+              "Masked": "Q1k+"
             }
           ]
         }
       ],
       "details": "",
       "parentObject": ""
+    },
+    {
+      "kind": "Pod",
+      "name": "kd-cpu-request-no-millicores/api-99c956787-r96q5",
+      "error": [
+        {
+          "Text": "0/1 nodes are available: 1 Insufficient cpu. preemption: 0/1 nodes are available: 1 Preemption is not helpful for scheduling.",
+          "KubernetesDoc": "",
+          "Sensitive": []
+        }
+      ],
+      "details": "",
+      "parentObject": "Deployment/api"
     }
   ]
 }

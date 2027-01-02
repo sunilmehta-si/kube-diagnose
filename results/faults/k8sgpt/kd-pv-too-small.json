@@ -5,6 +5,55 @@
   "problems": 4,
   "results": [
     {
+      "kind": "Deployment",
+      "name": "kd-pv-too-small/db",
+      "error": [
+        {
+          "Text": "Deployment kd-pv-too-small/db has 1 replicas but 0 are available with status running",
+          "KubernetesDoc": "",
+          "Sensitive": [
+            {
+              "Unmasked": "kd-pv-too-small",
+              "Masked": "V1pSNyRkdTZre1VBLjFl"
+            },
+            {
+              "Unmasked": "db",
+              "Masked": "SV0="
+            }
+          ]
+        },
+        {
+          "Text": "Deployment kd-pv-too-small/db has condition Progressing=False, reason ProgressDeadlineExceeded: ReplicaSet \"db-56f8666648\" has timed out progressing.",
+          "KubernetesDoc": "",
+          "Sensitive": [
+            {
+              "Unmasked": "kd-pv-too-small",
+              "Masked": "bGZQMFZDMy9YNENVZCN5"
+            },
+            {
+              "Unmasked": "db",
+              "Masked": "IWo="
+            }
+          ]
+        }
+      ],
+      "details": "",
+      "parentObject": ""
+    },
+    {
+      "kind": "Pod",
+      "name": "kd-pv-too-small/db-56f8666648-cdkc4",
+      "error": [
+        {
+          "Text": "0/1 nodes are available: pod has unbound immediate PersistentVolumeClaims. not found",
+          "KubernetesDoc": "",
+          "Sensitive": []
+        }
+      ],
+      "details": "",
+      "parentObject": "Deployment/db"
+    },
+    {
       "kind": "PersistentVolumeClaim",
       "name": "kd-pv-too-small/data",
       "error": [
@@ -16,55 +65,6 @@
       ],
       "details": "",
       "parentObject": ""
-    },
-    {
-      "kind": "Deployment",
-      "name": "kd-pv-too-small/db",
-      "error": [
-        {
-          "Text": "Deployment kd-pv-too-small/db has 1 replicas but 0 are available with status running",
-          "KubernetesDoc": "",
-          "Sensitive": [
-            {
-              "Unmasked": "kd-pv-too-small",
-              "Masked": "bSU4cE19THkyRyksIjEt"
-            },
-            {
-              "Unmasked": "db",
-              "Masked": "UWk="
-            }
-          ]
-        },
-        {
-          "Text": "Deployment kd-pv-too-small/db has condition Progressing=False, reason ProgressDeadlineExceeded: ReplicaSet \"db-56f8666648\" has timed out progressing.",
-          "KubernetesDoc": "",
-          "Sensitive": [
-            {
-              "Unmasked": "kd-pv-too-small",
-              "Masked": "eCVvaHFWX2RtJjVkJGw7"
-            },
-            {
-              "Unmasked": "db",
-              "Masked": "Qm4="
-            }
-          ]
-        }
-      ],
-      "details": "",
-      "parentObject": ""
-    },
-    {
-      "kind": "Pod",
-      "name": "kd-pv-too-small/db-56f8666648-kh6hv",
-      "error": [
-        {
-          "Text": "0/1 nodes are available: pod has unbound immediate PersistentVolumeClaims. not found",
-          "KubernetesDoc": "",
-          "Sensitive": []
-        }
-      ],
-      "details": "",
-      "parentObject": "Deployment/db"
     }
   ]
 }

@@ -1,0 +1,14 @@
+{
+  "namespace": "kd-model-hub-mirror-gone",
+  "description": "The model server is told to download from a mirror of the model hub, HF_ENDPOINT=http://hub-mirror:8080, and no Service of that name exists, so the download fails and it exits at start.",
+  "rule": "KD345",
+  "object": "Deployment/server",
+  "keywords": [
+    [
+      "hub-mirror"
+    ],
+    [
+      "HF_ENDPOINT"
+    ]
+  ]
+}

@@ -4,7 +4,7 @@
   "namespaces": [
     "kd-min-ready-seconds"
   ],
-  "collectedAt": "2027-01-01 07:35 UTC",
+  "collectedAt": "2027-01-02 09:54 UTC",
   "findings": [
     {
       "rule": "KD288",

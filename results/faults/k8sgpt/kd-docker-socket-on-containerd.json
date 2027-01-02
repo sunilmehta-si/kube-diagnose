@@ -2,7 +2,7 @@
   "provider": "",
   "errors": null,
   "status": "ProblemDetected",
-  "problems": 3,
+  "problems": 2,
   "results": [
     {
       "kind": "Deployment",
@@ -14,25 +14,11 @@
           "Sensitive": [
             {
               "Unmasked": "kd-docker-socket-on-containerd",
-              "Masked": "UVpDcFUyWDJNeHg/b2dRWCY+XnRJKTZ2RUBZKTsn"
+              "Masked": "Y10kMTB0LSRBR3N7dzBRe3BhTHFhTF1qKGJQO2sj"
             },
             {
               "Unmasked": "image-builder",
-              "Masked": "ODYiXzxNNmNsJVhkeg=="
-            }
-          ]
-        },
-        {
-          "Text": "Deployment kd-docker-socket-on-containerd/image-builder has condition Progressing=False, reason ProgressDeadlineExceeded: ReplicaSet \"image-builder-86979f57d7\" has timed out progressing.",
-          "KubernetesDoc": "",
-          "Sensitive": [
-            {
-              "Unmasked": "kd-docker-socket-on-containerd",
-              "Masked": "N29uZ3duR1pHUWpMfGkzP14mbFNBK0w8Ym9GODJY"
-            },
-            {
-              "Unmasked": "image-builder",
-              "Masked": "aC9OS201SHBDcTFTUQ=="
+              "Masked": "OyluNjJCdHUqUUB2aw=="
             }
           ]
         }
@@ -42,7 +28,7 @@
     },
     {
       "kind": "Pod",
-      "name": "kd-docker-socket-on-containerd/image-builder-86979f57d7-fqf7b",
+      "name": "kd-docker-socket-on-containerd/image-builder-86979f57d7-xchw2",
       "error": [
         {
           "Text": "MountVolume.SetUp failed for volume \"docker\" : hostPath type check failed, /var/run/docker.sock is not a socket file, unable to determine its type: path \"/var/run/docker.sock\" does not exist",

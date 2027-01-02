@@ -1,0 +1,73 @@
+# The driver offers two npu.example.com devices, and the Deployment runs three pods that each claim one: two of the claims hold both devices, and the third pod stays Pending.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: kd-dra-devices-all-in-use
+
+---
+apiVersion: resource.k8s.io/v1
+kind: DeviceClass
+metadata:
+  name: npu.example.com
+spec:
+  selectors:
+    - cel:
+        expression: device.driver == "npu.example.com"
+
+---
+apiVersion: resource.k8s.io/v1
+kind: ResourceSlice
+metadata:
+  name: npu-example-com-shared
+spec:
+  driver: npu.example.com
+  pool:
+    name: shared
+    generation: 1
+    resourceSliceCount: 1
+  # Network-attached devices, usable from every node: no driver runs, so the slice is published by hand.
+  allNodes: true
+  devices:
+    - name: npu-0
+    - name: npu-1
+
+---
+apiVersion: resource.k8s.io/v1
+kind: ResourceClaimTemplate
+metadata:
+  name: one-accelerator
+  namespace: kd-dra-devices-all-in-use
+spec:
+  spec:
+    devices:
+      requests:
+        - name: accelerator
+          exactly:
+            deviceClassName: npu.example.com
+
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: trainer
+  namespace: kd-dra-devices-all-in-use
+spec:
+  replicas: 3
+  selector:
+    matchLabels:
+      app: trainer
+  template:
+    metadata:
+      labels:
+        app: trainer
+    spec:
+      resourceClaims:
+        - name: accelerator
+          resourceClaimTemplateName: one-accelerator
+      containers:
+        - name: trainer
+          image: docker.io/library/busybox:1.37.0@sha256:a7dbc319b1438115a207e11930dc4bb3e643dcb3ec0bdd694bb36cd8fad289ec
+          command: ["sh", "-c", "exec sleep 3600"]
+          resources:
+            claims:
+              - name: accelerator

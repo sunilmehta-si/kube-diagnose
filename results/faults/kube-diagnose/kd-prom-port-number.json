@@ -4,7 +4,7 @@
   "namespaces": [
     "kd-prom-port-number"
   ],
-  "collectedAt": "2027-01-01 07:43 UTC",
+  "collectedAt": "2027-01-02 09:58 UTC",
   "findings": [
     {
       "rule": "KD514",

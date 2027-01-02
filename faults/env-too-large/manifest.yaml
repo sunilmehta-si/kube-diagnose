@@ -1,0 +1,99 @@
+# Job publish-flags writes the app's feature flags to ConfigMap flags, 166 KiB of JSON in one key, and the app takes the key as a variable: Linux refuses to start a program with a variable over 128 KiB, so the container never starts.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: kd-env-too-large
+
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: publish-flags
+  namespace: kd-env-too-large
+
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: publish-flags
+  namespace: kd-env-too-large
+rules:
+  - apiGroups: [""]
+    resources: ["configmaps"]
+    verbs: ["create"]
+
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: publish-flags
+  namespace: kd-env-too-large
+subjects:
+  - kind: ServiceAccount
+    name: publish-flags
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: publish-flags
+
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: publish-flags
+  namespace: kd-env-too-large
+spec:
+  backoffLimit: 20
+  template:
+    metadata:
+      labels:
+        app: publish-flags
+    spec:
+      restartPolicy: OnFailure
+      serviceAccountName: publish-flags
+      containers:
+        - name: publish
+          image: docker.io/library/python:3.14.9-slim@sha256:35caba83af2fe6da9a5d922f9b0156f21d1246a48278c58a08bd253303ba42e8
+          command:
+            - python3
+            - -c
+            - |-
+              import json, ssl, urllib.error, urllib.request
+              sa = "/var/run/secrets/kubernetes.io/serviceaccount/"
+              flags = json.dumps({f"flag-{n:05}": {"on": n % 2 == 0} for n in range(6000)})
+              body = {"apiVersion": "v1", "kind": "ConfigMap", "metadata": {"name": "flags"}, "data": {"FEATURE_FLAGS": flags}}
+              request = urllib.request.Request("https://kubernetes.default.svc/api/v1/namespaces/kd-env-too-large/configmaps", json.dumps(body).encode(),
+                                               {"Authorization": "Bearer " + open(sa + "token").read(), "Content-Type": "application/json"})
+              try:
+                  urllib.request.urlopen(request, context=ssl.create_default_context(cafile=sa + "ca.crt"))
+              except urllib.error.HTTPError as error:
+                  if error.code != 409:  # a second try finds the first one's
+                      raise
+              print("published", len(flags), "bytes of flags")
+
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: web
+  namespace: kd-env-too-large
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: web
+  template:
+    metadata:
+      labels:
+        app: web
+    spec:
+      containers:
+        - name: web
+          image: docker.io/library/busybox:1.37.0@sha256:a7dbc319b1438115a207e11930dc4bb3e643dcb3ec0bdd694bb36cd8fad289ec
+          command: ["sh", "-c", "exec sleep 3600"]
+          env:
+            - name: FEATURE_FLAGS
+              valueFrom:
+                configMapKeyRef:
+                  name: flags
+                  key: FEATURE_FLAGS

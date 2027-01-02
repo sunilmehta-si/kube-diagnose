@@ -1,0 +1,56 @@
+{
+  "context": "kind-kd-faults",
+  "serverVersion": "v1.37.0",
+  "namespaces": [
+    "kd-env-too-large"
+  ],
+  "collectedAt": "2027-01-02 09:45 UTC",
+  "findings": [
+    {
+      "rule": "KD355",
+      "title": "Container's environment or arguments are too large to start",
+      "severity": "critical",
+      "object": {
+        "kind": "Deployment",
+        "namespace": "kd-env-too-large",
+        "name": "web"
+      },
+      "cause": "container web cannot start: exec refused its environment and arguments as too large (argument list too long; Linux allows 128 KiB per value and about 2 MiB in all): the values it takes from ConfigMap flags key FEATURE_FLAGS (kube-diagnose does not read values; one over 128 KiB is enough); Deployment web has 0 of 1 replicas ready",
+      "evidence": [
+        {
+          "object": {
+            "kind": "Pod",
+            "namespace": "kd-env-too-large",
+            "name": "web-5d88895d88-jtljc"
+          },
+          "what": "container web exited with code 255 (Error), restarted 6 times",
+          "command": "kubectl get pod web-5d88895d88-jtljc -n kd-env-too-large -o jsonpath='{.status.containerStatuses[?(@.name==\"web\")].lastState.terminated}'"
+        },
+        {
+          "object": {
+            "kind": "Pod",
+            "namespace": "kd-env-too-large",
+            "name": "web-5d88895d88-jtljc"
+          },
+          "what": "last lines of container web's log (run that exited)",
+          "detail": "exec /bin/sh: argument list too long",
+          "command": "kubectl logs web-5d88895d88-jtljc -n kd-env-too-large -c web --tail=20 --previous"
+        }
+      ],
+      "fix": "Pass large data as a file (a ConfigMap or Secret volume) rather than a variable or argument.",
+      "affects": [
+        {
+          "kind": "Pod",
+          "namespace": "kd-env-too-large",
+          "name": "web-5d88895d88-jtljc"
+        }
+      ]
+    }
+  ],
+  "checked": {
+    "pods": 2,
+    "services": 0,
+    "persistentVolumeClaims": 0,
+    "nodes": 1
+  }
+}

@@ -1,0 +1,43 @@
+{
+  "provider": "",
+  "errors": null,
+  "status": "ProblemDetected",
+  "problems": 2,
+  "results": [
+    {
+      "kind": "Deployment",
+      "name": "kd-model-file-cut-off/server",
+      "error": [
+        {
+          "Text": "Deployment kd-model-file-cut-off/server has 1 replicas but 0 are available with status running",
+          "KubernetesDoc": "",
+          "Sensitive": [
+            {
+              "Unmasked": "kd-model-file-cut-off",
+              "Masked": "NWsheENwNmNzZVd9fS9TeHFhS2Ii"
+            },
+            {
+              "Unmasked": "server",
+              "Masked": "MENkIWxd"
+            }
+          ]
+        }
+      ],
+      "details": "",
+      "parentObject": ""
+    },
+    {
+      "kind": "Pod",
+      "name": "kd-model-file-cut-off/server-84cbbbfd58-c8fv9",
+      "error": [
+        {
+          "Text": "the last termination reason is Error container=server pod=server-84cbbbfd58-c8fv9",
+          "KubernetesDoc": "",
+          "Sensitive": []
+        }
+      ],
+      "details": "",
+      "parentObject": "Deployment/server"
+    }
+  ]
+}

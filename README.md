@@ -2,7 +2,7 @@
 
 [![ci](https://github.com/sunilmehta-si/kube-diagnose/actions/workflows/ci.yml/badge.svg)](https://github.com/sunilmehta-si/kube-diagnose/actions/workflows/ci.yml) [![faults](https://github.com/sunilmehta-si/kube-diagnose/actions/workflows/faults.yml/badge.svg)](https://github.com/sunilmehta-si/kube-diagnose/actions/workflows/faults.yml)
 
-**435/435 faults diagnosed · 33/33 healthy namespaces clean (0 false alarms)** in the last recorded run of the [fault suite](#the-fault-suite), on a
+**452/452 faults diagnosed · 37/37 healthy namespaces clean (0 false alarms)** in the last recorded run of the [fault suite](#the-fault-suite), on a
 real cluster. Of the faults that run added, the first try on a cluster named 19 of 28, and
 [what it missed](#the-fault-suite) is written down there; no healthy namespace has raised an alarm in either.
 
@@ -12,24 +12,24 @@ that shows it to you. It never changes anything: every kubectl command it runs i
 
 ```text
 $ kubectl diagnose -n kd-liveness-wrong-port
-kube-diagnose · context kind-kd-faults · namespace kd-liveness-wrong-port · 2027-01-01 07:35 UTC
+kube-diagnose · context kind-kd-faults · namespace kd-liveness-wrong-port · 2027-01-02 09:53 UTC
 1 problem: 1 critical.
 
 1. CRITICAL  Liveness probe kills the container  KD112
    Deployment kd-liveness-wrong-port/web
    Cause: container web fails its liveness probe (GET / on port 9090, but the container declares
-          port 8080), so the kubelet restarts it (11 restarts); Deployment web has 0 of 1 replicas
+          port 8080), so the kubelet restarts it (9 restarts); Deployment web has 0 of 1 replicas
           ready
    Evidence:
-     [1] Pod kd-liveness-wrong-port/web-67fbcb44db-2hd4w: event Unhealthy (10 times)
-         │ Liveness probe failed: Get "http://10.244.1.29:9090/": dial tcp 10.244.1.29:9090: connect: connection refused
-         $ kubectl get events -n kd-liveness-wrong-port --field-selector involvedObject.kind=Pod,involvedObject.name=web-67fbcb44db-2hd4w
-     [2] Pod kd-liveness-wrong-port/web-67fbcb44db-2hd4w: event Killing (6 times)
+     [1] Pod kd-liveness-wrong-port/web-67fbcb44db-b8glf: event Unhealthy (10 times)
+         │ Liveness probe failed: Get "http://10.244.1.40:9090/": dial tcp 10.244.1.40:9090: connect: connection refused
+         $ kubectl get events -n kd-liveness-wrong-port --field-selector involvedObject.kind=Pod,involvedObject.name=web-67fbcb44db-b8glf
+     [2] Pod kd-liveness-wrong-port/web-67fbcb44db-b8glf: event Killing (6 times)
          │ Container web failed liveness probe, will be restarted
-         $ kubectl get events -n kd-liveness-wrong-port --field-selector involvedObject.kind=Pod,involvedObject.name=web-67fbcb44db-2hd4w
+         $ kubectl get events -n kd-liveness-wrong-port --field-selector involvedObject.kind=Pod,involvedObject.name=web-67fbcb44db-b8glf
    Fix: Point the probe at a port and path the app serves, or give it a startupProbe or longer
         initialDelaySeconds if it starts slowly.
-   Affects: Pod web-67fbcb44db-2hd4w
+   Affects: Pod web-67fbcb44db-b8glf
 ```
 
 That is a real run: the [fault suite](#the-fault-suite)'s recording of a Deployment whose liveness probe checks the
@@ -54,12 +54,12 @@ wrong port, on kind ([`testdata/faults`](testdata/faults)). A test keeps this bl
   tool prints as evidence to the same allowlist. Secrets are read as key names only, through a kubectl template, so
   their values never reach the process.
 - **Measured against real broken clusters, and healthy ones.** The [fault suite](#the-fault-suite)
-  breaks a kind cluster in 435 ways on every push and scores kube-diagnose, k8sgpt and HolmesGPT by the same test.
+  breaks a kind cluster in 452 ways on every push and scores kube-diagnose, k8sgpt and HolmesGPT by the same test.
   Beside the broken namespaces it runs 33 healthy ones that look like trouble (a finished Job, a Deployment kept at 0
   replicas, a default-deny NetworkPolicy), where the right answer is no finding, and one false alarm there fails the
   build.
 
-It knows 395 rules ([docs/rules.md](docs/rules.md)): images that do not exist, cannot be pulled, are rate-limited, have
+It knows 399 rules ([docs/rules.md](docs/rules.md)): images that do not exist, cannot be pulled, are rate-limited, have
 no build for the node's platform or are not on the node with pull policy Never, pull secrets that are missing (one a ServiceAccount adds to every pod among them) or of
 the wrong type, images named for registry localhost, which on a node is the node itself, commands written as one string, a flag and its value written as one argument, flags written under command
 where args is meant, scripts whose interpreter the image does not have or that were saved with Windows line endings,
@@ -170,19 +170,21 @@ that the app gave up on, Redis refusing writes when it is out of memory or canno
 server in different cluster modes, a Kafka broker that advertises an address the app cannot reach and a topic it will
 not create, MongoDB replica-set members named by addresses the app cannot resolve and transactions sent to a
 standalone server are found the same way, and so are the refusals of Elasticsearch, RabbitMQ, NATS, S3 buckets and
-OpenAI-compatible APIs (a key refused, a quota used up, a model the server does not serve). The fault suite runs
-PostgreSQL, Redis, MongoDB and Kafka; the rest are held by unit tests on the servers' own messages.
+OpenAI-compatible APIs (a key refused, a quota used up, a model the server does not serve, a prompt longer than the
+model's context, a base URL without its /v1). The fault suite runs PostgreSQL, Redis, MongoDB, Kafka, RabbitMQ, an S3
+gateway and a simulator of vLLM's API; the rest are held by unit tests on the servers' own messages.
 
 For model servers it tells apart what their logs run together: an app that needs a GPU in a container that requests
 none, a GPU that is allocated without its driver in the container (the nvidia RuntimeClass the pod does not use is
 named), the GPU's own memory running out, which no memory limit changes, vLLM's context length that does not fit in the
 GPU memory left after the weights (with the --max-model-len that does), a download the Hugging Face Hub refuses for want
-of a token or of access to a gated model, a Hub the pod cannot reach, and a model larger than the memory the container
+of a token or of access to a gated model, one it refuses with a rate limit, a Hub the pod cannot reach, and a model larger than the memory the container
 may use. It names a node driver older than the image's CUDA (with the nodes whose driver supports it, from GPU feature
 discovery's labels), a GPU newer than the framework was built for, bfloat16 on a GPU older than Ampere, a tensor
-parallel size the container's GPUs do not fit, a model file left incomplete by a cut-off download, and a server release
-older than the model's architecture. A kind cluster has no GPU, so these rules are held by unit tests on the servers'
-own messages, not by the fault suite.
+parallel size the container's GPUs do not fit, a model file left incomplete by a cut-off download, a Git LFS pointer in
+place of the weights, and a server release older than the model's architecture. The fault suite runs those that need no
+GPU, with the Hugging Face libraries the servers use; a kind cluster has none, so the others are held by unit tests on
+the servers' own messages.
 
 When an app exits because its image is not what it was built for, the finding names the two sides: a Java runtime older
 than the app's classes (both Java releases), a program that needs a newer glibc than the image's release has or glibc
@@ -321,7 +323,7 @@ shows are lost with the logs).
 
 ## The fault suite
 
-[`faults/`](faults) holds 435 broken namespaces and 33 healthy ones. 341 of the 395 rules are the answer to at least one of them. Each broken one is a manifest that breaks it in a
+[`faults/`](faults) holds 452 broken namespaces and 37 healthy ones. 355 of the 399 rules are the answer to at least one of them. Each broken one is a manifest that breaks it in a
 known way (an image tag that does not exist, a liveness probe on the wrong port, a Service selector that matches no
 pod, a claim for a StorageClass that does not exist, a quota that is used up, an image built for another CPU
 architecture, and more) and an `expect.json` with the words that name its root cause. On every push,
@@ -350,7 +352,9 @@ that is an init container; an optional ConfigMap that does not exist; scheduling
 default-deny NetworkPolicy with the rules that open it again; an HPA, a KEDA ScaledObject, a ServiceMonitor and a
 Kueue queue that do their work; an admission webhook that admits its pods; a Redis replica that is only read
 from; a server on port 80 that is not root and may be; a certificate cert-manager has issued and a Secret External
-Secrets Operator keeps in step; and a gunicorn app that takes twenty seconds to load. Whatever a tool reports there is a false alarm, a namespace counts as clean only when
+Secrets Operator keeps in step; a gunicorn app that takes twenty seconds to load; an app that asks a model server for
+the model it serves, one that writes to an object store's bucket, one that runs on the CPU where there is no GPU, and a
+worker KEDA scales on a RabbitMQ queue. Whatever a tool reports there is a false alarm, a namespace counts as clean only when
 it reports nothing at all, and a run that failed on one is not clean either. The suite checks from the objects' own
 status that each of them was healthy when it was read, and the workflow fails if kube-diagnose reports anything on any. It also fails if kube-diagnose misses more than four
 of the faults; a run that misses fewer lists each one, with what was reported instead.
@@ -361,17 +365,17 @@ The workflow's summary shows the table for each run; `hack/faults.sh` runs the s
 machine with Docker and Go, on its own kind cluster, and `cmd/faultsuite` refuses any kubeconfig context that is not
 kind-*.
 
-The run committed in [`results/faults`](results/faults) ([run 53104389941](https://github.com/sunilmehta-si/kube-diagnose/actions/runs/53104389941),
-1 January 2027, Kubernetes v1.37.0 on kind v0.33.0 with Kueue v0.20.7, KEDA v2.21.1, the
+The run committed in [`results/faults`](results/faults) ([run 53278952028](https://github.com/sunilmehta-si/kube-diagnose/actions/runs/53278952028),
+2 January 2027, Kubernetes v1.37.0 on kind v0.33.0 with Kueue v0.20.7, KEDA v2.21.1, the
 Prometheus Operator v0.95.2 (Prometheus v3.16.0), cert-manager v1.21.3 and External Secrets Operator v2.15.0, k8sgpt
 v0.4.41):
 
-**kube-diagnose: 435/435 faults diagnosed · 33/33 healthy namespaces clean (0 false alarms)**
+**kube-diagnose: 452/452 faults diagnosed · 37/37 healthy namespaces clean (0 false alarms)**
 
 | Tool | Named the root cause | Healthy namespaces clean | False alarms | In its first finding | Other findings on the faults |
 |---|---|---|---|---|---|
-| kube-diagnose | 435 of 435 (exact rule and object: 434) | 33 of 33 (100%) | 0 | 434 | 1 |
-| k8sgpt | 41 of 435 | 30 of 33 (90%) | 4 | 11 | 648 |
+| kube-diagnose | 452 of 452 (exact rule and object: 447) | 37 of 37 (100%) | 0 | 447 | 5 |
+| k8sgpt | 42 of 452 | 34 of 37 (91%) | 4 | 12 | 655 |
 | holmesgpt | not run | | | | |
 
 | Healthy namespace | What works in it | kube-diagnose | k8sgpt | holmesgpt |
@@ -383,17 +387,21 @@ v0.4.41):
 | healthy-egress-to-api | Control: a default-deny egress NetworkPolicy with a rule for the API server's port, and an app that calls the API server through it. | ✅ quiet | ✅ quiet | – |
 | healthy-external-secret | Control: an ExternalSecret that syncs from its SecretStore every ten seconds, and an app that takes its password from the Secret it writes. | ✅ quiet | ✅ quiet | – |
 | healthy-gateway | Control: a Gateway with an HTTPRoute that splits traffic 90 to 10 with a canary, matches one path by header, and keeps a retired backend at weight 0. | ✅ quiet | ✅ quiet | – |
+| healthy-gpu-optional | Control: an app that looks for a GPU, finds no driver, says so in its log and goes on with the CPU. | ✅ quiet | ✅ quiet | – |
 | healthy-headless | Control: three peers behind a headless Service that publishes them before they are ready; each is ready once it has looked the others up by that name. | ✅ quiet | ✅ quiet | – |
 | healthy-hpa | Control: a Deployment with requests and limits under an autoscaling/v2 HPA that reads its metric and holds it at two replicas. The metric is KEDA's, as the cluster has no metrics server. | ✅ quiet | ✅ quiet | – |
 | healthy-ingress-tls | Control: an Ingress with TLS for its host, routing two paths to a Service that has ready pods. A Job issued the certificate into the Secret it names. | ✅ quiet | ✅ quiet | – |
 | healthy-job-retried | Control: a Job whose first pod failed and whose second succeeded, within its backoffLimit. The Job is Complete; the failed pod is history. | ✅ quiet | ⚠️ 1 | – |
 | healthy-job | Control: a one-shot Job that ran three pods, two at a time, and is Complete. Its pods have exited and are not ready, as they should be. | ✅ quiet | ✅ quiet | – |
+| healthy-keda-rabbitmq | Control: a worker that KEDA scales on the length of a RabbitMQ queue, which the broker's definitions declare. The queue is empty and the worker stays at its minimum of one replica. | ✅ quiet | ✅ quiet | – |
 | healthy-keda | Control: a worker that KEDA scales on the length of a Redis list. The list is empty and the worker stays at its minimum of one replica, which is running. | ✅ quiet | ✅ quiet | – |
 | healthy-kueue-finished | Control: a Job that a Kueue ClusterQueue with an execution time limit admitted, and that finished within it. | ✅ quiet | ✅ quiet | – |
 | healthy-kueue | Control: a Job that Kueue admitted from its LocalQueue, with quota left in the ClusterQueue, and that ran to completion. | ✅ quiet | ✅ quiet | – |
 | healthy-low-port | Control: a web server that runs as user 1000 and listens on port 80, which the pod's own sysctl allows. | ✅ quiet | ✅ quiet | – |
+| healthy-model-client | Control: an app that asks a model server for the model by the name it answers to, gets an answer and waits for more work. | ✅ quiet | ✅ quiet | – |
 | healthy-multi-port | Control: a Service with three ports, one mapped by name, one by number and one to the same number, all served by its pods; a client calls two of them. | ✅ quiet | ✅ quiet | – |
 | healthy-networkpolicy | Control: a namespace closed by a default-deny policy in both directions, with rules that allow DNS and the client's calls to the api. The client is ready because its calls get through. | ✅ quiet | ✅ quiet | – |
+| healthy-object-store | Control: an app that makes its bucket in the namespace's object store, uploads to it and waits for more work. | ✅ quiet | ✅ quiet | – |
 | healthy-pdb | Control: three ready replicas under a PodDisruptionBudget with minAvailable 2, which leaves a drain one pod to move at a time. | ✅ quiet | ✅ quiet | – |
 | healthy-probes | Control: a pod whose init container passed and whose startup probe failed a few times while the app warmed up, as it is there to do; its readiness and liveness probes pass. | ✅ quiet | ✅ quiet | – |
 | healthy-prometheus | Control: a Service scraped through a ServiceMonitor the cluster's Prometheus selects, with an alerting rule it loads and the Role that lets it find the pods. | ✅ quiet | ✅ quiet | – |
@@ -421,13 +429,16 @@ v0.4.41):
 | args-without-entrypoint | The web Deployment runs the python image with args -m http.server 8080, as if python were its entrypoint; the image has no ENTRYPOINT and args replaces its CMD, python3, so the runtime looks for a program named -m. | ✅ | ❌ | – |
 | aws-no-identity | The app lists an S3 bucket with boto3, and the ServiceAccount its pod runs as names no IAM role, so the SDK finds no credentials anywhere and the app exits without having called AWS. | ✅ | ❌ | – |
 | bad-image-tag | A Deployment's image tag does not exist. | ✅ | ☑️ | – |
+| bucket-access-key-unknown | The app signs its requests with an access key from Secret uploader-s3 that the object store has never heard of, so it refuses each request with InvalidAccessKeyId and the app exits. | ✅ | ❌ | – |
+| bucket-missing | The app uploads to bucket shop-uploads in the namespace's object store, which answers and accepts its key, and nobody has made the bucket, so the upload fails with NoSuchBucket and the app exits. | ✅ | ❌ | – |
+| bucket-secret-key-wrong | The app signs its requests with the secret key of Secret uploader-s3, an old one, and the object store knows the access key with another, so it refuses each request and the app exits. | ✅ | ❌ | – |
 | cache-size-above-limit | The cache is configured with CACHE_SIZE_MB=128 and fills it at start, and its memory limit is 64Mi, so it is OOMKilled every time. | ✅ | ❌ | – |
 | capability-dropped | A container drops ALL capabilities, as the restricted Pod Security standard asks, but its start script chowns a cache directory; root without CAP_CHOWN is refused, so the container exits at every start. | ✅ | ❌ | – |
 | certificate-expired-not-renewed | Secret web-tls was restored from a backup whose certificate ended on 1 January 2025, and cert-manager cannot replace it, because the CA issuer it would sign with has lost its own Secret, internal-ca; the web pods serve the old one. | ✅ | ❌ | – |
 | certificate-issuer-kind-omitted | Certificate web names issuer kd-internal without a kind, which means an Issuer of its own namespace, and kd-internal is a ClusterIssuer, so cert-manager signs nothing and the Secret the web pods mount is never written. | ✅ | ❌ | – |
 | claim-clone-ignored | Claim orders-copy is to be a clone of claim orders-data, and the cluster's StorageClass is provisioned by rancher.io/local-path, which cannot copy volumes: it ignores the data source, binds a new, empty volume, and the report that mounts it finds no data. | ✅ | ❌ | – |
 | claim-name-typo | The db pods mount claim date; the namespace's claim is data, so the scheduler cannot place them and they stay Pending. | ✅ | ❌ | – |
-| command-not-found | The container's command is not in the image. | ✅ | ❌ | – |
+| command-not-found | The container's command is not in the image. | ✅ | ☑️ | – |
 | command-one-string | A Deployment's command is one string, "sleep 3600", so the runtime looks for an executable with that whole name and cannot start the container. | ✅ | ❌ | – |
 | command-shell-operator-no-shell | A command is written as a list, echo starting && sleep 3600, with no shell: && is one more argument to echo, which prints it and exits, so sleep never runs and the container restarts forever. | ✅ | ❌ | – |
 | command-shell-var-no-shell | A Deployment runs ["sleep", "$SLEEP_SECONDS"] with SLEEP_SECONDS in its env; there is no shell to expand $SLEEP_SECONDS, so sleep gets the literal text and exits. | ✅ | ❌ | – |
@@ -445,7 +456,7 @@ v0.4.41):
 | cronjob-forbid-overlap | A CronJob runs every minute with concurrencyPolicy Forbid, and its first run never ends, so every later run is skipped. | ✅ | ❌ | – |
 | cronjob-misses-starts | A CronJob runs every minute with startingDeadlineSeconds: 0, meant as no deadline; the controller always acts a moment after the scheduled time, so every run is missed (MissSchedule) and no Job ever starts. | ✅ | ❌ | – |
 | cronjob-never-due | A CronJob is scheduled for midnight on 30 February; the API accepts the schedule, and the controller finds no next run and never starts a Job. | ✅ | ❌ | – |
-| cronjob-replace-never-finishes | A CronJob runs every minute with concurrencyPolicy Replace, and each run takes an hour, so every run is deleted by the next before it can finish. | ✅ | ❌ | – |
+| cronjob-replace-never-finishes | A CronJob runs every minute with concurrencyPolicy Replace, and each run takes an hour, so every run is deleted by the next before it can finish. | ☑️ | ❌ | – |
 | cronjob-runs-pile-up | A CronJob runs a report every minute with the default concurrencyPolicy, Allow, and each report takes an hour; every minute another run starts beside the ones still going, and they pile up. | ✅ | ❌ | – |
 | cronjob-suspended | A CronJob is created with suspend: true, so it never starts a Job. | ✅ | ✅ | – |
 | csi-driver-missing | A database's volume belongs to a CSI driver that is registered in the API but runs on no node, so the volume never mounts and the pod stays in ContainerCreating. | ✅ | ☑️ | – |
@@ -475,6 +486,7 @@ v0.4.41):
 | dra-claim-quota | ResourceQuota dra-claims allows no ResourceClaims in the namespace, so the claim for the trainer pod cannot be made from its template and the pod waits. | ✅ | ❌ | – |
 | dra-claim-template-missing | Each trainer pod is to get its claim from ResourceClaimTemplate single-gpu, which does not exist, so no claim is made and the pod waits. | ✅ | ❌ | – |
 | dra-device-class-missing | The claim made from template one-gpu asks for DeviceClass gpu.nvidia.com, which the cluster does not have, so the scheduler cannot pick a device. | ✅ | ❌ | – |
+| dra-devices-all-in-use | The driver offers two npu.example.com devices, and the Deployment runs three pods that each claim one: two of the claims hold both devices, and the third pod stays Pending. | ☑️ | ❌ | – |
 | dra-driver-not-registered | The scheduler allocates a fpga.example.com device to the pod, and no kubelet plugin for that driver runs on the node, so the device is never prepared and the container never starts. | ✅ | ❌ | – |
 | dra-no-driver | DeviceClass accel.example.com exists, but no ResourceSlice offers a device from its driver, so the scheduler cannot allocate the claim on any node. | ✅ | ❌ | – |
 | dra-selector-no-match | The claim selects devices whose model attribute is v6e, and the driver offers two v5e devices, so its selector matches none. | ✅ | ❌ | – |
@@ -483,9 +495,10 @@ v0.4.41):
 | emptydir-size-limit | A container writes 20 MiB into an emptyDir with a 10 MiB sizeLimit, so the kubelet evicts its pods. | ✅ | ❌ | – |
 | endpointslice-unlabelled | A Service without a selector points at an outside database through an EndpointSlice written by hand, which lacks the kubernetes.io/service-name label; nothing links the slice to the Service, so the Service has no endpoints. | ✅ | ❌ | – |
 | env-name-near-miss | The api Deployment sets DATABASE_URI, and the app reads DATABASE_URL, so os.environ raises KeyError and the app exits. | ✅ | ❌ | – |
+| env-too-large | Job publish-flags writes the app's feature flags to ConfigMap flags, 166 KiB of JSON in one key, and the app takes the key as a variable: Linux refuses to start a program with a variable over 128 KiB, so the container never starts. | ✅ | ❌ | – |
 | env-var-defined-later | A container's API_URL is built from $(API_HOST), but API_HOST is defined below it in the env list; the kubelet expands only variables defined earlier, so the app gets the literal text and fails to resolve it. | ✅ | ❌ | – |
 | envfrom-key-case | ConfigMap api-config holds db-host and db-port, and the api loads it with envFrom; envFrom keeps each key's name, so the container has db-host and no DB_HOST, and the api exits because DB_HOST is not set. | ✅ | ❌ | – |
-| ephemeral-storage-limit | A container writes 50 MiB to its local disk with a 10 MiB ephemeral-storage limit and is evicted. | ✅ | ☑️ | – |
+| ephemeral-storage-limit | A container writes 50 MiB to its local disk with a 10 MiB ephemeral-storage limit and is evicted. | ✅ | ✅ | – |
 | exec-format-error | The image is built for arm64 and the node is amd64 (CI's runners are amd64). | ✅ | ❌ | – |
 | externalname-ip | An ExternalName Service points at an IP address, which cluster DNS turns into a CNAME that resolves to nothing. | ✅ | ❌ | – |
 | externalname-unresolved | An app reaches its database through an ExternalName Service, db, that points at orders-db.invalid; the name does not resolve, so the CNAME cluster DNS answers with leads nowhere and the app exits. | ✅ | ❌ | – |
@@ -513,6 +526,7 @@ v0.4.41):
 | gateway-route-zero-weights | HTTPRoute shop sends its traffic to storefront and storefront-v2, both with weight 0, so the Gateway answers every request with a 500. | ✅ | ❌ | – |
 | gateway-tls-secret-missing | The https listener of Gateway public terminates TLS with Secret shop-tls, which does not exist. | ✅ | ❌ | – |
 | glibc-too-old | A program built on Debian trixie, whose glibc is 2.41, runs on an image based on Debian bookworm, whose glibc is 2.36 and lacks a version the program needs, so the loader refuses to start it. | ✅ | ❌ | – |
+| gpu-not-requested | The app reads the GPU through NVML at start, and its container requests no GPU, so no driver is mounted in it and it exits: NVML Shared Library Not Found. | ✅ | ❌ | – |
 | gunicorn-worker-timeout | The web app works out a report on every request, which takes five minutes, and gunicorn kills a worker that has not reported in within its timeout, set to 10 seconds, so no request is ever answered and the readiness probe, which asks for the same page, fails. | ✅ | ❌ | – |
 | headless-port-remap | A headless Service (clusterIP: None) maps port 80 to targetPort 8080 for web servers on 8080; with no proxy to map it, clients that dial peers:80 reach the pods on port 80 and are refused. | ✅ | ❌ | – |
 | hostalias-stale-service-ip | The api reaches the database by the name db, but its pod's hostAliases pin db to 10.96.255.250, the Service's address before it was created again; /etc/hosts is read before DNS, so the connection goes nowhere and the api exits. | ✅ | ❌ | – |
@@ -528,7 +542,7 @@ v0.4.41):
 | hpa-target-scaled-to-zero | A Deployment under an HPA was scaled to 0 replicas; the HPA leaves a workload at zero alone, so it never comes back up, and the only sign is a condition on the HPA. | ✅ | ❌ | – |
 | hpa-two-on-one-workload | Two HPAs scale the same Deployment, one on CPU and one on memory; the HPA controller does not act on pods that more than one HPA controls, so neither scales it. | ✅ | ❌ | – |
 | image-localhost-registry | Deployment web runs image localhost/kube-diagnose-missing/web:dev, built with podman on a workstation, which names local builds localhost/; on the node, localhost is the node itself, where no registry answers. | ✅ | ❌ | – |
-| image-never-pull | A Deployment's image is not on the node and its imagePullPolicy is Never, so the kubelet will not pull it. | ✅ | ✅ | – |
+| image-never-pull | A Deployment's image is not on the node and its imagePullPolicy is Never, so the kubelet will not pull it. | ✅ | ☑️ | – |
 | image-pull-rate-limited | The registry answers the pull of the web Deployment's image with 429 Too Many Requests, as Docker Hub does once an address has used up its anonymous pulls, so the image, which exists, never arrives. | ✅ | ❌ | – |
 | image-reference-invalid | Deployment web's image was put together from a registry, a name and two tags (busybox:1.37.0:stable), which is no image reference, so the kubelet never asks a registry for it. | ✅ | ☑️ | – |
 | image-wrong-platform | A Deployment's image is published only for arm64, and the node is amd64, so there is no build to pull. | ✅ | ☑️ | – |
@@ -553,7 +567,7 @@ v0.4.41):
 | interpreter-nothing-to-do | Deployment etl runs the python image with no command, meant to come from the chart's values, which left it empty; the image's default is python3, which with no program, terminal or input exits 0 at once, and the kubelet restarts it. | ✅ | ❌ | – |
 | java-classes-too-new | The app's classes are compiled by a Java 25 build step and run on a Java 21 runtime image, which cannot read class files that new, so the JVM exits at start. | ✅ | ❌ | – |
 | java-main-class-missing | The api container starts java with main class com.example.shop.ShopApplication and a classpath, /app/lib, that holds no such class, so the JVM exits before any of the app runs. | ✅ | ❌ | – |
-| job-active-deadline | A Job has activeDeadlineSeconds: 30 and its work takes longer, so the Job controller ends its running pod at 30 seconds and fails the Job; no pod is left and nothing crashed. | ✅ | ✅ | – |
+| job-active-deadline | A Job has activeDeadlineSeconds: 30 and its work takes longer, so the Job controller ends its running pod at 30 seconds and fails the Job; no pod is left and nothing crashed. | ✅ | ☑️ | – |
 | job-backoff | A Job's container fails until the Job hits its backoff limit. | ✅ | ❌ | – |
 | job-managed-by-missing-controller | Job train has spec.managedBy batch.example.com/scheduler, copied from a cluster that runs that scheduler; Kubernetes' Job controller leaves it alone and nothing here runs it, so it never starts. | ✅ | ❌ | – |
 | job-parallelism-zero | A Job sets parallelism 0, so it starts no pods and never completes, and nothing reports an error. | ✅ | ❌ | – |
@@ -573,6 +587,7 @@ v0.4.41):
 | keda-metrics-api-not-found | ScaledObject worker's metrics-api trigger reads http://stats.kd-keda-metrics-api-not-found.svc.cluster.local/api/queue, and the stats server serves /api/queues, so it answers 404 and KEDA has nothing to scale worker on. | ✅ | ❌ | – |
 | keda-paused-at-zero | ScaledObject api carries the annotation autoscaling.keda.sh/paused-replicas: "0", left from a maintenance window, so KEDA holds Deployment api at zero replicas though its queue is long, and the client Deployment's calls to Service api are refused. | ✅ | ❌ | – |
 | keda-prometheus-empty | ScaledObject api's prometheus trigger runs a query that matches no series (the metric is http_request_total, not http_requests_total), and with ignoreNullValues false KEDA treats the empty answer as an error, so api is not scaled. A static server stands in for Prometheus and answers every query with an empty result. | ✅ | ❌ | – |
+| keda-rabbitmq-queue-missing | ScaledObject worker counts the messages of queue incoming in RabbitMQ's vhost orders, and nothing has declared the queue, so the broker answers NOT_FOUND and KEDA scales nothing. | ✅ | ❌ | – |
 | keda-scaled-to-zero | ScaledObject api scales Deployment api on the length of a queue, with minReplicaCount 0. The queue is empty, so KEDA holds api at zero replicas, and the client Deployment, which calls Service api over HTTP, is refused: a call does not wake a workload that KEDA scales on something else. | ✅ | ❌ | – |
 | keda-scaledjob-auth-missing | ScaledJob resize's redis trigger takes its password from TriggerAuthentication queue-auth, and the namespace's is redis-auth, so KEDA cannot build the trigger and starts no Job for the images that wait in the list. | ✅ | ❌ | – |
 | keda-source-behind-policy | NetworkPolicy redis-clients admits to the Redis pods only the worker pods of the namespace. KEDA's operator, which reads ScaledObject worker's redis trigger from namespace keda, is dropped, so its reads time out and worker is not scaled. | ✅ | ❌ | – |
@@ -621,8 +636,18 @@ v0.4.41):
 | missing-configmap-volume | A volume mounts a ConfigMap that does not exist, so the pod never starts. | ✅ | ☑️ | – |
 | missing-repository | A Deployment's image is in a repository that does not exist; the registry answers 403 denied. | ✅ | ☑️ | – |
 | missing-scheduler | Pods name a scheduler (volcano) that is not installed, so nothing ever schedules them. | ✅ | ❌ | – |
-| missing-secret-key | A container reads a key the Secret does not have. | ✅ | ✅ | – |
+| missing-secret-key | A container reads a key the Secret does not have. | ✅ | ☑️ | – |
 | missing-serviceaccount | Pods run as a ServiceAccount that does not exist, so none is created. | ✅ | ☑️ | – |
+| model-architecture-unknown | The model's config.json names a model type that the Transformers release in the image has never heard of, as when a model is newer than the image, so the model server exits at start. | ✅ | ❌ | – |
+| model-base-url-without-version | The app's OPENAI_BASE_URL is http://llm:8000, without /v1, which the client does not add, so it asks the model server for a path it does not have, is answered 404 and exits. | ✅ | ❌ | – |
+| model-context-too-short | The model server is started with a context of 512 tokens, --max-model-len, and the app sends it a document several times as long, which it refuses each time, so the app exits. | ✅ | ❌ | – |
+| model-file-cut-off | The model server loads a safetensors file whose download was cut off halfway, so the header describes tensors that are not in the file, and it exits at start. | ✅ | ❌ | – |
+| model-file-is-lfs-pointer | The model's repository was cloned without Git LFS, so its safetensors file is the pointer git keeps, three lines of text, and the model server cannot load it and exits at start. | ✅ | ❌ | – |
+| model-gated-without-token | The model server downloads meta-llama/Llama-3.1-8B-Instruct, a gated model, from the Hugging Face Hub and has no token, so the Hub refuses the download and it exits at start. | ✅ | ❌ | – |
+| model-hub-mirror-gone | The model server is told to download from a mirror of the model hub, HF_ENDPOINT=http://hub-mirror:8080, and no Service of that name exists, so the download fails and it exits at start. | ✅ | ❌ | – |
+| model-hub-offline | The model server runs with HF_HUB_OFFLINE=1 and an empty cache: nothing has put the model there, and it may not download it, so it exits at start. | ✅ | ❌ | – |
+| model-hub-rate-limited | The model hub the server downloads from answers 429 Too Many Requests, as the Hugging Face Hub does once an address has used up its requests, so the download fails and the server exits at start. The library reports a lost connection last. | ✅ | ❌ | – |
+| model-name-not-served | The model server answers to llama-3.1-8b-instruct, its --served-model-name, and the app asks it for the repository's name, meta-llama/Llama-3.1-8B-Instruct, so each request is refused with 404 and the app exits. | ✅ | ❌ | – |
 | module-not-in-image | The worker Deployment runs a Python script that imports requests in the python slim image, which does not have the requests package, so it exits with ModuleNotFoundError. | ✅ | ❌ | – |
 | mongo-replica-set-unreachable-members | StatefulSet mongo starts a one-member replica set with rs.initiate() and no configuration, so the set lists its member by the pod's bare host name, mongo-0; the api Deployment finds the set through Service mongo and cannot resolve mongo-0, so it exits. | ✅ | ❌ | – |
 | mongo-transaction-on-standalone | The namespace's MongoDB runs mongod without --replSet, a standalone server, and the api Deployment writes inside a transaction, which MongoDB allows only on a replica set or through mongos, so the write is refused and the app exits. | ✅ | ❌ | – |
@@ -674,7 +699,7 @@ v0.4.41):
 | pod-fqdn-too-long | StatefulSet reporting-analytics-worker sets setHostnameAsFQDN, and its pods' full names (pod, serviceName reporting-analytics, namespace, cluster domain) run past 64 characters, so the kubelet cannot make them the hostname and no pod starts. | ✅ | ❌ | – |
 | pod-os-mismatch | A log agent's Pod sets spec.os.name: windows and no nodeSelector; the scheduler does not compare spec.os with nodes, so it lands on the Linux node, and the kubelet rejects it with PodOSNotSupported. | ✅ | ❌ | – |
 | pod-pids-limit | The crawler starts a thread for each of 2,000 sites, and the kubelet allows a pod 1,024 processes and threads (podPidsLimit), so a thread cannot start and the app exits. | ✅ | ❌ | – |
-| pod-security-restricted | The namespace enforces the restricted Pod Security level and the pods do not meet it. | ✅ | ☑️ | – |
+| pod-security-restricted | The namespace enforces the restricted Pod Security level and the pods do not meet it. | ✅ | ✅ | – |
 | port-in-use | A sidecar listens on the same port as the app in the same pod, so it exits with address in use. | ✅ | ❌ | – |
 | postgres-18-old-data-path | The db Deployment runs PostgreSQL 18 with its volume mounted at /var/lib/postgresql/data, where images before 18 kept their data; the 18 image keeps it under /var/lib/postgresql/18/docker and refuses to start with a volume at the old path. | ✅ | ❌ | – |
 | postgres-data-from-older-major | The db Deployment runs PostgreSQL 18 on a data directory that PostgreSQL 17 made (PG_VERSION 17, as an image upgrade without pg_upgrade leaves it), so the server refuses the data files and exits. | ✅ | ❌ | – |
@@ -682,7 +707,7 @@ v0.4.41):
 | poststart-hook-fails | A postStart hook runs a script that is not in the image, so the kubelet kills the container each time it starts. | ✅ | ❌ | – |
 | preempted-by-higher-priority | The node advertises one kd.example.com/slot; Deployment web holds it, and a minute later Deployment train, of PriorityClass kd-faults-preempt-high, asks for it, so the scheduler preempts web's pod and its replacement waits for a slot. | ✅ | ❌ | – |
 | prestop-outlasts-grace | A web server's preStop hook sleeps 45 seconds to let load balancers drain, but the pod keeps the default 30-second grace period, which includes the hook; on every rollout the kubelet kills the server before it gets SIGTERM. | ✅ | ❌ | – |
-| priorityclass-missing | Pods name a PriorityClass that does not exist, so none is created. | ✅ | ✅ | – |
+| priorityclass-missing | Pods name a PriorityClass that does not exist, so none is created. | ✅ | ☑️ | – |
 | priorityclass-name-swapped | The checkout pods name priorityClassName kd-faults-buisness-critical; the cluster's PriorityClass is kd-faults-business-critical, so admission refuses every pod and the ReplicaSet creates none. | ✅ | ❌ | – |
 | probe-command-missing | A liveness probe runs curl, which the busybox image does not have, so every probe errors and the kubelet ignores it: the container runs with a liveness check that checks nothing. | ✅ | ❌ | – |
 | probe-command-one-string | A readiness probe has its command line as one item, "cat /tmp/ready", so the kubelet looks for a program with that whole name, every probe errors, and the pod never becomes ready. | ✅ | ❌ | – |
@@ -736,7 +761,7 @@ v0.4.41):
 | pvc-selector-dynamic | Claim data has a selector, tier=fast, and asks StorageClass standard, whose provisioner does not provision for a claim with a selector, so the claim stays Pending. | ✅ | ❌ | – |
 | python-module-removed | The worker Deployment imports an installed package, legacyver, that imports distutils, which Python 3.12 removed from the standard library; the image runs Python 3.14, so it exits with ModuleNotFoundError. | ✅ | ❌ | – |
 | python-older-than-code | The app imports StrEnum, which Python 3.11 added to enum, and its image runs Python 3.10, so the import fails and the app exits. | ✅ | ❌ | – |
-| quota-exceeded | A ResourceQuota allows one pod and the Deployment wants three. | ✅ | ☑️ | – |
+| quota-exceeded | A ResourceQuota allows one pod and the Deployment wants three. | ✅ | ✅ | – |
 | quota-requires-limits | A ResourceQuota limits limits.memory in the namespace and a Deployment sets requests only, so the API server refuses its pods for having no memory limit, though the quota is unused. | ✅ | ☑️ | – |
 | rabbitmq-queue-missing | The worker consumes from queue incoming in RabbitMQ's vhost orders and only checks that it is there, and nothing has declared it, so the broker closes the channel with NOT_FOUND and the worker exits. | ✅ | ❌ | – |
 | rabbitmq-queue-of-another-type | Queue incoming exists in RabbitMQ as a classic queue, and the worker declares it as a quorum queue, which the broker refuses, since a declaration must match the queue it names; the worker exits. | ✅ | ❌ | – |
@@ -761,7 +786,7 @@ v0.4.41):
 | redis-snapshot-fails | The namespace's Redis saves a snapshot every second after a write, to /data, which it mounts read-only; the save fails, Redis stops taking writes (MISCONF), and the api Deployment exits on its next write. | ✅ | ❌ | – |
 | redis-write-to-replica | The api writes to Service redis-replicas, which serves the namespace's Redis replica, and a replica takes no writes; Service redis-master serves the primary. | ✅ | ❌ | – |
 | registry-answers-503 | The registry that holds the web Deployment's image is up and answers every request for a manifest with 503 Service Unavailable, as one whose storage is down does, so the image cannot be pulled. | ✅ | ❌ | – |
-| resize-infeasible | A Job resizes the running batch pod in place to 64 CPUs, more than its node has, and the API server refuses the resize, so the Job fails. | ✅ | ❌ | – |
+| resize-infeasible | A Job resizes the running batch pod in place to 64 CPUs, more than its node has, and the API server refuses the resize, so the Job fails. | ☑️ | ❌ | – |
 | rolebinding-role-missing | A RoleBinding grants Role config-reader to the app ServiceAccount, but the Role in the namespace is named configmap-reader, so the binding grants nothing and the API server answers the worker with 403. | ✅ | ❌ | – |
 | rolebinding-role-name-near | A RoleBinding grants Role configmaps-reader to the app ServiceAccount; the namespace's Role is configmap-reader, so the binding grants nothing and the API server answers the worker with 403. | ✅ | ❌ | – |
 | rolebinding-subject-missing | A RoleBinding grants its Role to ServiceAccount apps, which does not exist; the worker runs as app, which no binding names, so the API server answers it with 403. | ✅ | ❌ | – |
@@ -771,9 +796,9 @@ v0.4.41):
 | rollout-deadline-short | Deployment api allows a rollout 10 seconds without progress, and its readiness probe waits 30 before its first check, so every rollout is reported as failed though the pod comes up fine. | ✅ | ❌ | – |
 | ruby-not-the-gemfiles | The app's Gemfile asks for Ruby 3.3.6 and the image runs Ruby 3.4.13, so Bundler refuses to run the app. | ✅ | ❌ | – |
 | run-as-unknown-uid | The pod runs as user 10001, which busybox has no /etc/passwd entry for, and the app looks up its user name and exits. | ✅ | ❌ | – |
-| runasnonroot-root-image | The pod requires a non-root user and the image runs as root, so the container is never created. | ✅ | ☑️ | – |
+| runasnonroot-root-image | The pod requires a non-root user and the image runs as root, so the container is never created. | ✅ | ✅ | – |
 | runtimeclass-handler-missing | A Deployment runs with RuntimeClass kd-nvidia, whose handler nvidia exists on GPU nodes only; the kind node's containerd has no such runtime, so the pod's sandbox is never created. | ✅ | ☑️ | – |
-| runtimeclass-missing | A Deployment's pods name a RuntimeClass the cluster does not have, so admission rejects every pod and none is created. | ✅ | ☑️ | – |
+| runtimeclass-missing | A Deployment's pods name a RuntimeClass the cluster does not have, so admission rejects every pod and none is created. | ✅ | ✅ | – |
 | runtimeclass-name-near | The web pods name runtimeClassName kd-faults-kata-container; the cluster's RuntimeClass is kd-faults-kata-containers, so admission refuses every pod and the ReplicaSet creates none. | ✅ | ❌ | – |
 | runtimeclass-node-selector | The scanner runs under RuntimeClass kd-faults-sandboxed, whose scheduling.nodeSelector sandbox.example.com/runtime=gvisor is merged into its pods, and no node has that label. | ✅ | ❌ | – |
 | rwo-claim-shared | A Deployment scaled to two replicas mounts one ReadWriteOnce claim for uploads; on kind's single node both start, but on a cluster with more nodes the replica placed elsewhere cannot attach the volume (Multi-Attach) and never starts. | ✅ | ❌ | – |
@@ -821,7 +846,7 @@ v0.4.41):
 | statefulset-peer-dns | Each quorum member finds its peers by name before it becomes ready, and headless Service quorum publishes ready pods only, so no member ever resolves another. | ✅ | ❌ | – |
 | statefulset-service-selects-others | StatefulSet db's governing Service db is headless but selects app=database, while the StatefulSet's pods carry app=db, so the pods get no DNS names and db-0.db does not resolve for their peers. | ✅ | ❌ | – |
 | storageclass-name-typo | The claim asks for StorageClass standart; the cluster's class is standard, so no volume is provisioned and the pod waits for it. | ✅ | ❌ | – |
-| subdomain-no-headless-service | An Indexed Job's two workers set subdomain: workers and look each other up as train-0.workers and train-1.workers, but there is no headless Service named workers, so the names never resolve and each worker exits. | ✅ | ❌ | – |
+| subdomain-no-headless-service | An Indexed Job's two workers set subdomain: workers and look each other up as train-0.workers and train-1.workers, but there is no headless Service named workers, so the names never resolve and each worker exits. | ☑️ | ❌ | – |
 | subpath-key-missing | A container mounts config.yaml from its ConfigMap with subPath, but the ConfigMap's key is config.yml; the kubelet makes an empty directory in its place, and the app exits reading it. | ✅ | ❌ | – |
 | subpath-onto-file | A container mounts a ConfigMap key over /etc/group with subPath, but the key is not in the ConfigMap; the kubelet makes a directory in its place, and the runtime cannot mount a directory onto the image's file. | ✅ | ❌ | – |
 | subpathexpr-variable-missing | Container web mounts its log directory at subPathExpr $(POD_NAME), and its env defines the pod's name as POD, so the kubelet cannot work out the path and never creates the container. | ✅ | ❌ | – |
@@ -852,7 +877,7 @@ v0.4.41):
 
 False alarms:
 
-- k8sgpt on kd-healthy-job-retried: Pod kd-healthy-job-retried/import-85nw9: the termination reason is Error exitCode=1 container=import pod=import-85nw9
+- k8sgpt on kd-healthy-job-retried: Pod kd-healthy-job-retried/import-gvnsx: the termination reason is Error exitCode=1 container=import pod=import-gvnsx
 - k8sgpt on kd-healthy-restricted: ConfigMap kd-healthy-restricted/kube-root-ca.crt: ConfigMap kube-root-ca.crt is not used by any pods in the namespace
 - k8sgpt on kd-healthy-scaled-to-zero: ConfigMap kd-healthy-scaled-to-zero/kube-root-ca.crt: ConfigMap kube-root-ca.crt is not used by any pods in the namespace
 - k8sgpt on kd-healthy-scaled-to-zero: Service kd-healthy-scaled-to-zero/batch-api: Service has no endpoints, expected label app=batch-api
@@ -872,6 +897,13 @@ In the run committed on 24 December two CronJob scenarios were named second, beh
 after the schedule started a new run, and Kubernetes deleted an older failed pod after it was listed and before its log
 was read. Such a run now joins the finding that explains it, and the recordings of both, replayed through the current
 code, are named first.
+
+In the run committed now five are named second. Two stay so, keda-hpa-added-later and dra-devices-all-in-use, whose
+cluster has a second fault. The recordings of the other three, replayed through the current code, are named first.
+resize-infeasible and subdomain-no-headless-service run a Job, and Kueue's webhook refused its first pod because it had
+not heard of the Job yet, and let it through a second later; a refusal the Job has got past is no longer reported
+(KD173). In cronjob-replace-never-finishes a pod of a replaced run was slow to stop, and that came before the schedule
+which had replaced it.
 
 The score moves a little from run to run, because a cluster does not fail the same way twice. The three full runs of 24
 December named 380, 381 and 379. The 380 is the KEDA scenario above. The two misses of the
@@ -968,11 +1000,12 @@ policies, where it said only that their CA ConfigMap is not used by any pods (a 
 Gateway whose namespace has no pods, where it said the same of the namespace's kube-root-ca.crt.
 The 18 added for 0.15.0 were named first, with the exact rule and object, on their first run. Two of them had first
 stopped a run before any scenario was scored: their manifests still held a route from the template they were made from,
-which kubectl refused, and the suite's test now fails on such a placeholder. The nine device-claim scenarios run with
+which kubectl refused, and the suite's test now fails on such a placeholder. The ten device-claim scenarios run with
 no DRA driver: their DeviceClasses and ResourceSlices are made by hand, the scheduler allocates from those as it would
-from a driver's, and in one it does, leaving the device to a kubelet with no plugin for it. k8sgpt said of each that the
-Deployment had 0 of 1 replicas available; where the scheduler had tried the pod it also quoted its message (cannot
-allocate all claims for four, the missing device class for one), and for the claim and template that do not exist,
+from a driver's, and in two it does, leaving the device to a kubelet with no plugin for it. In dra-devices-all-in-use that
+is the first finding (KD326), and the devices that are all taken the second. k8sgpt said of each that the Deployment had
+no replica available; where the scheduler had tried the pod it also quoted its message (cannot
+allocate all claims for five, the missing device class for one), and for the claim and template that do not exist,
 which the scheduler never tries, the claim a quota refused and the missing plugin, it said nothing more. Replaying the
 runs after redaction caught two more: --redact replaced busybox with a pseudonym, which hid the base image KD315 reads,
 and Docker Hub's official base images are kept now; and it left the pod's name in a claim that a message named before it
@@ -1083,9 +1116,17 @@ database, so Asia/Bangalore was answered with "install tzdata" (KD460 looks the 
 themselves. A claim cloned from a missing claim stayed Pending for its class's binding mode, a slim Python image has the
 time zone database, and kubectl with a flag set ignored its pod's own configuration, so none failed for the reason it
 gave. The first two were replaced and the third calls the API server from Node.js.
+The scenarios around a model server and an object store came next, 17 of them, and a first run named 13 of 16. Current
+releases of runc write "argument list too long" in the container's log and no longer in its start error (KD355). A
+container that failed and started again between the two reads had an empty log, so its crash came without a reason; the
+log of the run before is read now. And the cause of KD463 did not say that Git LFS's file is a pointer, the word a
+reader would search for. The seventeenth was added when a rule written from the library's source passed its unit test:
+on the cluster the Hub's 429 stood above the last 20 lines, which speak only of a lost connection, and the first
+attempt to read further up crashed on another scenario's log. Both are held by tests now.
 The TLS scenarios issue their certificates when they start (an init container runs openssl), so the repository holds
-no private key; the one certificate it does hold, a throwaway encoded twice for KD337, is public. The seven model-server
-rules (KD340 to KD346) have no scenario: a kind cluster has no GPU, and their tests are the servers' own messages.
+no private key; the one certificate it does hold, a throwaway encoded twice for KD337, is public. Of the
+model-server rules, those that need a GPU (KD341 to KD343, KD346, KD456, KD457, KD461, KD462) have no scenario: a kind
+cluster has none, and their tests are the servers' own messages.
 Each recorded namespace is also in [`testdata/faults`](testdata/faults), and `make
 test` replays all of them through the current code.
 

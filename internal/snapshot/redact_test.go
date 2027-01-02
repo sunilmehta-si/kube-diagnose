@@ -54,6 +54,8 @@ func TestRedactRemovesIdentifiersAndKeepsShape(t *testing.T) {
 			unkeyed := reWellKnownKey.ReplaceAllString(text, `"$1":`)
 			// UIDs are random, carry no name, and may hold a short name by chance: 869032db-1349-... holds db-1.
 			unkeyed = reUUID.ReplaceAllString(unkeyed, "<uid>")
+			// An API group is no name: Job.batch "train" not found.
+			unkeyed = strings.ReplaceAll(unkeyed, "Job.batch ", "Job ")
 			for _, sec := range secrets {
 				if sec != "" && strings.Contains(unkeyed, sec) {
 					t.Errorf("%s: redacted snapshot still contains %q", name, sec)

@@ -288,6 +288,47 @@ func modelRefused(ix *index, p kube.Pod, cs kube.ContainerStatus, lines []string
 		fmt.Sprintf("%s; its log says: %q", cause, clip(line, 220)), "hub|"+model, fix, ev...)
 }
 
+// reHubLimited is the Hub refusing one more request: huggingface_hub's own words since it reads the Hub's rate limit
+// headers, and those of the releases before.
+var (
+	reHubLimited    = regexp.MustCompile(`429 Too Many Requests: you have reached your '(\w+)' rate limit|429 (?:Client Error: )?Too Many Requests for url: https?://(?:[\w.-]+\.)?(?:huggingface\.co|hf\.co)/`)
+	reHubRetryAfter = regexp.MustCompile(`Retry after (\d+) seconds(?: \((\d+)/(\d+) requests remaining in current (\d+)s window\))?`)
+)
+
+// modelHubLimited is KD528: the model hub answers 429. huggingface_hub turns a refused look-up into "An error happened
+// while trying to locate the file on the Hub", and transformers into "We couldn't connect", so the last lines of the log
+// speak of the network, which is fine.
+func modelHubLimited(ix *index, p kube.Pod, cs kube.ContainerStatus, lines []string, ev []Evidence) *problem {
+	line, m := lastMatch(lines, reHubLimited)
+	if m == nil {
+		return nil
+	}
+	c, _ := containerSpec(p, cs.Name)
+	what := "the model it serves"
+	if model, ok := argValue(c, "--model"); ok {
+		what = "model " + model
+	}
+	hub := "the Hugging Face Hub"
+	if v := envValue(c, "HF_ENDPOINT"); v != "" {
+		hub = "the model hub it is told to use (HF_ENDPOINT=" + v + ")"
+	}
+	cause := fmt.Sprintf("container %s exits because %s rate-limits its download of %s (429 Too Many Requests)", cs.Name, hub, what)
+	if _, w := lastMatch(lines, reHubRetryAfter); w != nil && w[3] != "" {
+		cause += fmt.Sprintf(": it allows %s requests in %s seconds", w[3], w[4])
+	}
+	from, has := hubToken(ix, p, c)
+	var fix string
+	if has {
+		cause += fmt.Sprintf(". The container sends a token (%s), so the requests of everything that uses the token's account are counted together", from)
+		fix = "Keep the model on a volume mounted at the cache directory (HF_HOME), so that a restart or a new replica downloads nothing. Each crash starts the download again and spends more of the limit."
+	} else {
+		cause += ". The container has no token, so the Hub counts its requests with all others from the same address, which a cluster behind one NAT gateway shares"
+		fix = "Set HF_TOKEN from a Secret: an account has a limit of its own, and a higher one. Keep the model on a volume mounted at the cache directory (HF_HOME) too, so that a restart or a new replica downloads nothing."
+	}
+	ev = append(ev, envEvidence(p, cs.Name))
+	return newProblem(p, cs.Name, "KD528", "Model hub rate-limits the download", Critical, fmt.Sprintf("%s; its log says: %q", cause, clip(line, 220)), "hub429", fix, ev...)
+}
+
 // huggingface_hub failing to reach the Hub at all, or forbidden to try.
 var reHubUnreachable = regexp.MustCompile(`We couldn't connect to 'https?://[^']+'|LocalEntryNotFoundError|cannot find the requested files in the (?:disk|local) cache|OfflineModeIsEnabled|outgoing traffic has been disabled|host='(?:[\w.-]*huggingface\.co|[\w.-]*hf\.co)'[^\n]*(?:Max retries exceeded|timed out|Failed to resolve)`)
 
@@ -375,6 +416,16 @@ func modelHubUnreachable(ix *index, p kube.Pod, cs kube.ContainerStatus, lines [
 	case envValue(c, "HF_ENDPOINT") != "":
 		cause += fmt.Sprintf("; the container is told to use the mirror HF_ENDPOINT=%s, which is what does not answer", envValue(c, "HF_ENDPOINT"))
 		fix = "Check the mirror's address in HF_ENDPOINT and that the pod can reach it; or mount a volume that already holds the model."
+		ns, svc, isSvc := serviceName(p.Metadata.Namespace, hostOf(envValue(c, "HF_ENDPOINT")))
+		if exists, known := ix.serviceExists(ns, svc); isSvc && known && !exists {
+			cause = fmt.Sprintf("container %s exits because it cannot download %s: it is told to use the mirror HF_ENDPOINT=%s, and there is no Service %s in namespace %s; %s", cs.Name, what, envValue(c, "HF_ENDPOINT"), svc, ns, cacheNote)
+			fix = fmt.Sprintf("Bring the mirror up as Service %s in namespace %s, or correct HF_ENDPOINT; without the variable the server downloads from huggingface.co. Or mount a volume that already holds the model.", svc, ns)
+			if meant := nearestName(svc, ix.serviceNames(ns)); meant != "" {
+				cause += fmt.Sprintf("; the namespace has Service %s, which differs by a letter or its spelling", meant)
+				fix = fmt.Sprintf("Set HF_ENDPOINT to Service %s's address.", meant)
+			}
+			ev = append(ev, Evidence{Object: kube.Ref{Kind: "Service", Namespace: ns, Name: svc}, What: fmt.Sprintf("there is no Service %s in namespace %s", svc, ns), Command: cmdGet("service", ns, svc, "")})
+		}
 	case proxy != "":
 		cause += fmt.Sprintf("; its traffic goes through the proxy %s", proxy)
 		fix = "Check that the proxy answers and lets huggingface.co and its CDN through; or serve the model from a volume or an in-cluster mirror (HF_ENDPOINT)."
@@ -643,8 +694,10 @@ func parallelGPUs(ix *index, p kube.Pod, cs kube.ContainerStatus, lines []string
 }
 
 // reModelTruncated is a model file the server cannot read because it is incomplete: safetensors' header past the end
-// of the file, and PyTorch's zip archive without its central directory, which is written last.
-var reModelTruncated = regexp.MustCompile(`SafetensorError: Error while deserializing header: (MetadataIncompleteBuffer|HeaderTooLarge|InvalidHeaderDeserialization)` +
+// of the file, by the error's name in old releases and in words since, and PyTorch's zip archive without its central
+// directory, which is written last.
+var reModelTruncated = regexp.MustCompile(`SafetensorError: Error while deserializing header: (MetadataIncompleteBuffer|HeaderTooLarge|HeaderTooSmall|InvalidHeaderLength|InvalidHeaderDeserialization` +
+	`|incomplete metadata, file not fully covered|header too large|header too small|invalid header length|invalid JSON in header)` +
 	`|(PytorchStreamReader failed reading zip archive: failed finding central directory)`)
 
 // modelCacheDirs is where model servers keep downloaded models, by the variables that move them.
@@ -659,6 +712,14 @@ func modelTruncated(p kube.Pod, cs kube.ContainerStatus, lines []string, ev []Ev
 	c, _ := containerSpec(p, cs.Name)
 	cause := fmt.Sprintf("container %s exits because a model file it loads is incomplete (%s): a download that was cut off, by a restart, a full volume or a timeout, left a partial file that the cache now serves as if it were whole", cs.Name, m[1]+m[2])
 	key := "modeltrunc"
+	fix := "Delete the model's directory from the cache (or the volume) and download it again, checking that the volume has room for the whole model; downloading in an init container or a Job, before the server starts, keeps a cut-off download from being served."
+	if said := strings.ToLower(m[1]); said == "headertoolarge" || said == "header too large" {
+		// The file's first eight bytes are its header's length. A download that was cut off has the right ones; a file
+		// that starts with other text has a huge number there, and git's pointer to a large file starts "version ".
+		cause = fmt.Sprintf("container %s exits because a model file it loads is not a safetensors file (%s): its first bytes are no header length. Git LFS leaves such a file, a pointer of three lines of text in place of the weights, when a model repository is cloned without it, and a saved error page is another", cs.Name, m[1])
+		key = "modelnotweights"
+		fix = "Look at the file's size and its first line (head -c 200): one that starts \"version https://git-lfs.github.com/spec/v1\" is a pointer. Run git lfs install and git lfs pull in the clone where the model is fetched, or download it with hf download instead of git clone; then replace the copy on the volume or in the image."
+	}
 	dir := ""
 	for _, v := range modelCacheDirs {
 		if d := envValue(c, v); strings.HasPrefix(d, "/") {
@@ -670,10 +731,9 @@ func modelTruncated(p kube.Pod, cs kube.ContainerStatus, lines []string, ev []Ev
 		dir = "/root/.cache/huggingface"
 	}
 	if mnt, ok := p.MountAt(cs.Name, dir); ok {
-		cause += fmt.Sprintf("; the model cache, %s, is on volume %s (%s), so the partial file outlives the container", dir, mnt.Name, mnt.Volume.Source())
+		cause += fmt.Sprintf("; the model cache, %s, is on volume %s (%s), so the file outlives the container", dir, mnt.Name, mnt.Volume.Source())
 		key += "|" + mnt.Name
 	}
-	fix := "Delete the model's directory from the cache (or the volume) and download it again, checking that the volume has room for the whole model; downloading in an init container or a Job, before the server starts, keeps a cut-off download from being served."
 	return newProblem(p, cs.Name, "KD463", "Model's files on disk are incomplete", Critical,
 		fmt.Sprintf("%s; its log says: %q", cause, clip(line, 200)), key, fix, ev...)
 }

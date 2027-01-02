@@ -4,7 +4,7 @@
   "namespaces": [
     "kd-app-server-still-loading"
   ],
-  "collectedAt": "2027-01-01 07:15 UTC",
+  "collectedAt": "2027-01-02 09:42 UTC",
   "findings": [
     {
       "rule": "KD120",
@@ -21,20 +21,20 @@
           "object": {
             "kind": "Pod",
             "namespace": "kd-app-server-still-loading",
-            "name": "web-78dff54c68-4zq69"
+            "name": "web-78dff54c68-2gkzr"
           },
-          "what": "event Unhealthy (61 times)",
+          "what": "event Unhealthy (62 times)",
           "detail": "Readiness probe failed: Get \"http://10.244.0.20:8000/\": context deadline exceeded (Client.Timeout exceeded while awaiting headers)",
-          "command": "kubectl get events -n kd-app-server-still-loading --field-selector involvedObject.kind=Pod,involvedObject.name=web-78dff54c68-4zq69"
+          "command": "kubectl get events -n kd-app-server-still-loading --field-selector involvedObject.kind=Pod,involvedObject.name=web-78dff54c68-2gkzr"
         },
         {
           "object": {
             "kind": "Pod",
             "namespace": "kd-app-server-still-loading",
-            "name": "web-78dff54c68-4zq69"
+            "name": "web-78dff54c68-2gkzr"
           },
           "what": "container web is running but not ready",
-          "command": "kubectl get pod web-78dff54c68-4zq69 -n kd-app-server-still-loading -o jsonpath='{.status.containerStatuses[?(@.name==\"web\")].ready}'"
+          "command": "kubectl get pod web-78dff54c68-2gkzr -n kd-app-server-still-loading -o jsonpath='{.status.containerStatuses[?(@.name==\"web\")].ready}'"
         }
       ],
       "fix": "See whether the app has finished loading: run its import by hand in the container (python -c 'import \u003cmodule\u003e') or read where the worker stands with py-spy dump. If it only takes long, give it a startupProbe whose failureThreshold times periodSeconds covers it; a longer timeoutSeconds does not help there. If it is loaded: raise the readiness probe's timeoutSeconds above how long the check takes (it is 1s), or make the health check cheaper: one that waits on a database or another service is slow whenever they are.",
@@ -42,7 +42,7 @@
         {
           "kind": "Pod",
           "namespace": "kd-app-server-still-loading",
-          "name": "web-78dff54c68-4zq69"
+          "name": "web-78dff54c68-2gkzr"
         }
       ]
     }

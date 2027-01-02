@@ -4,7 +4,7 @@
   "namespaces": [
     "kd-prom-token-key-missing"
   ],
-  "collectedAt": "2027-01-01 07:44 UTC",
+  "collectedAt": "2027-01-02 09:59 UTC",
   "findings": [
     {
       "rule": "KD517",

@@ -14,11 +14,11 @@
           "Sensitive": [
             {
               "Unmasked": "kd-database-client-too-old",
-              "Masked": "bEpfZ1dWLjlibUFGeWdEcDcrbyZDW2pjK2g="
+              "Masked": "d3gtSUAwVS1LeFVZcmRYQWFXME9xQ0k5NEw="
             },
             {
               "Unmasked": "api",
-              "Masked": "PS9D"
+              "Masked": "RUVK"
             }
           ]
         }
@@ -28,10 +28,10 @@
     },
     {
       "kind": "Pod",
-      "name": "kd-database-client-too-old/api-75ccc4f585-z5zdg",
+      "name": "kd-database-client-too-old/api-75ccc4f585-hlhk4",
       "error": [
         {
-          "Text": "the last termination reason is Error container=api pod=api-75ccc4f585-z5zdg",
+          "Text": "the termination reason is Error exitCode=2 container=api pod=api-75ccc4f585-hlhk4",
           "KubernetesDoc": "",
           "Sensitive": []
         }

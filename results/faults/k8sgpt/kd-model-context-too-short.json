@@ -1,0 +1,43 @@
+{
+  "provider": "",
+  "errors": null,
+  "status": "ProblemDetected",
+  "problems": 2,
+  "results": [
+    {
+      "kind": "Deployment",
+      "name": "kd-model-context-too-short/chat",
+      "error": [
+        {
+          "Text": "Deployment kd-model-context-too-short/chat has 1 replicas but 0 are available with status running",
+          "KubernetesDoc": "",
+          "Sensitive": [
+            {
+              "Unmasked": "kd-model-context-too-short",
+              "Masked": "VU8mdzc4ekdeTzVzQ2o0OihYTyQmVTVFSDA="
+            },
+            {
+              "Unmasked": "chat",
+              "Masked": "ZE8hcA=="
+            }
+          ]
+        }
+      ],
+      "details": "",
+      "parentObject": ""
+    },
+    {
+      "kind": "Pod",
+      "name": "kd-model-context-too-short/chat-87bcfb5b8-jnb8j",
+      "error": [
+        {
+          "Text": "the last termination reason is Error container=chat pod=chat-87bcfb5b8-jnb8j",
+          "KubernetesDoc": "",
+          "Sensitive": []
+        }
+      ],
+      "details": "",
+      "parentObject": "Deployment/chat"
+    }
+  ]
+}

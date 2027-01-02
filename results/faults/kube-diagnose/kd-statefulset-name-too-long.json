@@ -4,7 +4,7 @@
   "namespaces": [
     "kd-statefulset-name-too-long"
   ],
-  "collectedAt": "2027-01-01 07:52 UTC",
+  "collectedAt": "2027-01-02 10:03 UTC",
   "findings": [
     {
       "rule": "KD179",
@@ -23,7 +23,7 @@
             "namespace": "kd-statefulset-name-too-long",
             "name": "recommendations-feature-store-online-serving-cache-replica"
           },
-          "what": "event FailedCreate (20 times)",
+          "what": "event FailedCreate (19 times)",
           "detail": "Create Pod recommendations-feature-store-online-serving-cache-replica-0 in StatefulSet recommendations-feature-store-online-serving-cache-replica failed error: Pod \"recommendations-feature-store-online-serving-cache-replica-0\" is invalid: metadata.labels: Invalid value: \"recommendations-feature-store-online-serving-cache-replica-86c879d756\": must be no more than 63 bytes",
           "command": "kubectl get events -n kd-statefulset-name-too-long --field-selector involvedObject.kind=StatefulSet,involvedObject.name=recommendations-feature-store-online-serving-cache-replica"
         },

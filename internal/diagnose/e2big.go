@@ -2,6 +2,7 @@ package diagnose
 
 import (
 	"fmt"
+	"regexp"
 	"strings"
 
 	"github.com/sunilmehta-si/kube-diagnose/internal/kube"
@@ -14,6 +15,10 @@ const maxArgStrlen = 128 * 1024
 // serviceLinkVars is about how many variables the kubelet gives a container for each Service of its namespace with
 // one port (FOO_SERVICE_HOST, FOO_SERVICE_PORT, FOO_PORT and four FOO_PORT_80_TCP*), at some 40 bytes each.
 const serviceLinkVars, serviceLinkBytes = 7, 40
+
+// reExecTooLarge is the runtime's own line for a program exec refused, in the container's log. A shell that cannot run
+// a command with that many arguments writes another: sh: rm: Argument list too long.
+var reExecTooLarge = regexp.MustCompile(`^exec /\S+: argument list too long$`)
 
 // envTooLarge explains a container the runtime cannot start because exec refused its environment and arguments as
 // too large (E2BIG): a single value over 128 KiB, or everything together over the kernel's limit. The causes seen in

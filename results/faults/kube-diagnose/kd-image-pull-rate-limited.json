@@ -4,7 +4,7 @@
   "namespaces": [
     "kd-image-pull-rate-limited"
   ],
-  "collectedAt": "2027-01-01 07:28 UTC",
+  "collectedAt": "2027-01-02 09:49 UTC",
   "findings": [
     {
       "rule": "KD105",
@@ -21,21 +21,21 @@
           "object": {
             "kind": "Pod",
             "namespace": "kd-image-pull-rate-limited",
-            "name": "web-78fbb7765f-9mxdc"
+            "name": "web-78fbb7765f-7mp8j"
           },
           "what": "container web is waiting: ImagePullBackOff",
           "detail": "Back-off pulling image \"localhost:30429/kube-diagnose-missing/web:1.4.0\": ErrImagePull: failed to pull and unpack image \"localhost:30429/kube-diagnose-missing/web:1.4.0\": failed to resolve reference \"localhost:30429/kube-diagnose-missing/web:1.4.0\": unexpected status from HEAD request to http://localhost:30429/v2/kube-diagnose-missing/web/manifests/1.4.0: 429 Too Many Requests",
-          "command": "kubectl get pod web-78fbb7765f-9mxdc -n kd-image-pull-rate-limited -o jsonpath='{.status.containerStatuses[?(@.name==\"web\")].state.waiting}'"
+          "command": "kubectl get pod web-78fbb7765f-7mp8j -n kd-image-pull-rate-limited -o jsonpath='{.status.containerStatuses[?(@.name==\"web\")].state.waiting}'"
         },
         {
           "object": {
             "kind": "Pod",
             "namespace": "kd-image-pull-rate-limited",
-            "name": "web-78fbb7765f-9mxdc"
+            "name": "web-78fbb7765f-7mp8j"
           },
-          "what": "event Failed (4 times)",
+          "what": "event Failed (5 times)",
           "detail": "Failed to pull image \"localhost:30429/kube-diagnose-missing/web:1.4.0\": failed to pull and unpack image \"localhost:30429/kube-diagnose-missing/web:1.4.0\": failed to resolve reference \"localhost:30429/kube-diagnose-missing/web:1.4.0\": unexpected status from HEAD request to http://localhost:30429/v2/kube-diagnose-missing/web/manifests/1.4.0: 429 Too Many Requests",
-          "command": "kubectl get events -n kd-image-pull-rate-limited --field-selector involvedObject.kind=Pod,involvedObject.name=web-78fbb7765f-9mxdc"
+          "command": "kubectl get events -n kd-image-pull-rate-limited --field-selector involvedObject.kind=Pod,involvedObject.name=web-78fbb7765f-7mp8j"
         }
       ],
       "fix": "Pull with credentials (an account raises the limit; list a docker-registry Secret in imagePullSecrets), or mirror the image to a registry you control.",
@@ -43,7 +43,7 @@
         {
           "kind": "Pod",
           "namespace": "kd-image-pull-rate-limited",
-          "name": "web-78fbb7765f-9mxdc"
+          "name": "web-78fbb7765f-7mp8j"
         }
       ]
     }

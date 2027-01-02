@@ -1,0 +1,14 @@
+{
+  "namespace": "kd-model-context-too-short",
+  "description": "The model server is started with a context of 512 tokens, --max-model-len, and the app sends it a document several times as long, which it refuses each time, so the app exits.",
+  "rule": "KD428",
+  "object": "Deployment/chat",
+  "keywords": [
+    [
+      "512"
+    ],
+    [
+      "context"
+    ]
+  ]
+}

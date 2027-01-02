@@ -4,7 +4,7 @@
   "namespaces": [
     "kd-missing-configmap-volume"
   ],
-  "collectedAt": "2027-01-01 07:36 UTC",
+  "collectedAt": "2027-01-02 09:54 UTC",
   "findings": [
     {
       "rule": "KD130",
@@ -21,11 +21,11 @@
           "object": {
             "kind": "Pod",
             "namespace": "kd-missing-configmap-volume",
-            "name": "web-6cfc54975f-r99lf"
+            "name": "web-6cfc54975f-gnj8g"
           },
-          "what": "event FailedMount (20 times)",
+          "what": "event FailedMount (15 times)",
           "detail": "MountVolume.SetUp failed for volume \"config\" : configmap \"nginx-conf\" not found",
-          "command": "kubectl get events -n kd-missing-configmap-volume --field-selector involvedObject.kind=Pod,involvedObject.name=web-6cfc54975f-r99lf"
+          "command": "kubectl get events -n kd-missing-configmap-volume --field-selector involvedObject.kind=Pod,involvedObject.name=web-6cfc54975f-gnj8g"
         },
         {
           "object": {
@@ -42,7 +42,7 @@
         {
           "kind": "Pod",
           "namespace": "kd-missing-configmap-volume",
-          "name": "web-6cfc54975f-r99lf"
+          "name": "web-6cfc54975f-gnj8g"
         }
       ]
     }

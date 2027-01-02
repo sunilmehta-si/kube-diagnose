@@ -4,7 +4,7 @@
   "namespaces": [
     "kd-registry-answers-503"
   ],
-  "collectedAt": "2027-01-01 07:48 UTC",
+  "collectedAt": "2027-01-02 10:01 UTC",
   "findings": [
     {
       "rule": "KD100",
@@ -21,21 +21,21 @@
           "object": {
             "kind": "Pod",
             "namespace": "kd-registry-answers-503",
-            "name": "web-67d58554d8-ccs5h"
+            "name": "web-67d58554d8-4v4hx"
           },
           "what": "container web is waiting: ImagePullBackOff",
           "detail": "Back-off pulling image \"localhost:30503/kube-diagnose-missing/web:1.4.0\": ErrImagePull: failed to pull and unpack image \"localhost:30503/kube-diagnose-missing/web:1.4.0\": failed to resolve reference \"localhost:30503/kube-diagnose-missing/web:1.4.0\": unexpected status from HEAD request to http://localhost:30503/v2/kube-diagnose-missing/web/manifests/1.4.0: 503 Service Unavailable",
-          "command": "kubectl get pod web-67d58554d8-ccs5h -n kd-registry-answers-503 -o jsonpath='{.status.containerStatuses[?(@.name==\"web\")].state.waiting}'"
+          "command": "kubectl get pod web-67d58554d8-4v4hx -n kd-registry-answers-503 -o jsonpath='{.status.containerStatuses[?(@.name==\"web\")].state.waiting}'"
         },
         {
           "object": {
             "kind": "Pod",
             "namespace": "kd-registry-answers-503",
-            "name": "web-67d58554d8-ccs5h"
+            "name": "web-67d58554d8-4v4hx"
           },
-          "what": "event Failed (3 times)",
+          "what": "event Failed (5 times)",
           "detail": "Failed to pull image \"localhost:30503/kube-diagnose-missing/web:1.4.0\": failed to pull and unpack image \"localhost:30503/kube-diagnose-missing/web:1.4.0\": failed to resolve reference \"localhost:30503/kube-diagnose-missing/web:1.4.0\": unexpected status from HEAD request to http://localhost:30503/v2/kube-diagnose-missing/web/manifests/1.4.0: 503 Service Unavailable",
-          "command": "kubectl get events -n kd-registry-answers-503 --field-selector involvedObject.kind=Pod,involvedObject.name=web-67d58554d8-ccs5h"
+          "command": "kubectl get events -n kd-registry-answers-503 --field-selector involvedObject.kind=Pod,involvedObject.name=web-67d58554d8-4v4hx"
         }
       ],
       "fix": "Look at registry localhost:30503 itself: its status page or its own logs, its storage, and what is behind the proxy that answers for it. The kubelet tries again by itself, up to five minutes apart, so the pods start once it serves; until then a mirror of the image, or a node that has it, works.",
@@ -43,7 +43,7 @@
         {
           "kind": "Pod",
           "namespace": "kd-registry-answers-503",
-          "name": "web-67d58554d8-ccs5h"
+          "name": "web-67d58554d8-4v4hx"
         }
       ]
     }

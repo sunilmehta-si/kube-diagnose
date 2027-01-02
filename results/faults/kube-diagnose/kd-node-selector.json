@@ -4,7 +4,7 @@
   "namespaces": [
     "kd-node-selector"
   ],
-  "collectedAt": "2027-01-01 07:38 UTC",
+  "collectedAt": "2027-01-02 09:55 UTC",
   "findings": [
     {
       "rule": "KD141",
@@ -21,20 +21,20 @@
           "object": {
             "kind": "Pod",
             "namespace": "kd-node-selector",
-            "name": "web-6f58b76845-58cjn"
+            "name": "web-6f58b76845-m9qpr"
           },
           "what": "pod is not scheduled: Unschedulable",
           "detail": "0/1 nodes are available: 1 node(s) didn't match Pod's node affinity/selector. preemption: 0/1 nodes are available: 1 Preemption is not helpful for scheduling.",
-          "command": "kubectl get pod web-6f58b76845-58cjn -n kd-node-selector -o jsonpath='{.status.conditions[?(@.type==\"PodScheduled\")].message}'"
+          "command": "kubectl get pod web-6f58b76845-m9qpr -n kd-node-selector -o jsonpath='{.status.conditions[?(@.type==\"PodScheduled\")].message}'"
         },
         {
           "object": {
             "kind": "Pod",
             "namespace": "kd-node-selector",
-            "name": "web-6f58b76845-58cjn"
+            "name": "web-6f58b76845-m9qpr"
           },
           "what": "pod requires node labels disktype=ssd",
-          "command": "kubectl get pod web-6f58b76845-58cjn -n kd-node-selector -o jsonpath='{.spec.nodeSelector}'"
+          "command": "kubectl get pod web-6f58b76845-m9qpr -n kd-node-selector -o jsonpath='{.spec.nodeSelector}'"
         },
         {
           "object": {
@@ -50,7 +50,7 @@
         {
           "kind": "Pod",
           "namespace": "kd-node-selector",
-          "name": "web-6f58b76845-58cjn"
+          "name": "web-6f58b76845-m9qpr"
         }
       ]
     }

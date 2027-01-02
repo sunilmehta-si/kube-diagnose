@@ -4,7 +4,7 @@
   "namespaces": [
     "kd-prom-podmonitor-selects-nothing"
   ],
-  "collectedAt": "2027-01-01 07:43 UTC",
+  "collectedAt": "2027-01-02 09:58 UTC",
   "findings": [
     {
       "rule": "KD515",
@@ -30,10 +30,10 @@
           "object": {
             "kind": "Pod",
             "namespace": "kd-prom-podmonitor-selects-nothing",
-            "name": "worker-55c8b95fd9-kcr6p"
+            "name": "worker-55c8b95fd9-69nqw"
           },
-          "what": "pod worker-55c8b95fd9-kcr6p has labels: app=worker",
-          "command": "kubectl get pod worker-55c8b95fd9-kcr6p -n kd-prom-podmonitor-selects-nothing --show-labels"
+          "what": "pod worker-55c8b95fd9-69nqw has labels: app=worker",
+          "command": "kubectl get pod worker-55c8b95fd9-69nqw -n kd-prom-podmonitor-selects-nothing --show-labels"
         }
       ],
       "fix": "Select the pods by labels they carry: selector: {matchLabels: {app: worker}} in PodMonitor worker. Or add the monitor's labels to the pod template of the workload."

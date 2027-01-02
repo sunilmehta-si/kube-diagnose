@@ -157,6 +157,58 @@ func TestModelHubRefusesTheDownload(t *testing.T) {
 	expect(t, f, "KD344", "Deployment shop/llm", "model acme/private-llm", "the model's name is wrong")
 }
 
+func TestModelHubRateLimitsTheDownload(t *testing.T) {
+	// What huggingface_hub 1.x prints: the refusal, then an error about the connection raised from it.
+	s := modelServer("huggingface_hub.errors.HfHubHTTPError: Client error '429 Too Many Requests' for url 'https://huggingface.co/meta-llama/Llama-3.1-8B-Instruct/resolve/main/config.json'",
+		"429 Too Many Requests: you have reached your 'resolvers' rate limit.",
+		"Retry after 212 seconds (0/3000 requests remaining in current 300s window).",
+		"Url: https://huggingface.co/meta-llama/Llama-3.1-8B-Instruct/resolve/main/config.json.",
+		"The above exception was the direct cause of the following exception:",
+		"huggingface_hub.errors.LocalEntryNotFoundError: An error happened while trying to locate the file on the Hub and we cannot find the requested files in the local cache. Please check your connection and try again or make sure your Internet connection is on.",
+		"OSError: We couldn't connect to 'https://huggingface.co' to load the files, and couldn't find them in the cached files.")
+	f := only(t, Diagnose(s))
+	expect(t, f, "KD528", "Deployment shop/llm", "rate-limits its download of model meta-llama/Llama-3.1-8B-Instruct",
+		"it allows 3000 requests in 300 seconds", "The container has no token")
+	if !strings.HasPrefix(f.Fix, "Set HF_TOKEN from a Secret") {
+		t.Errorf("fix %q", f.Fix)
+	}
+	s.Pods[0].Spec.Containers[0].Env = []kube.EnvVar{{Name: "HF_TOKEN", ValueFrom: &kube.EnvVarSource{SecretKeyRef: &kube.KeyRef{Name: "hf", Key: "token"}}}}
+	f = byRule(t, Diagnose(s), "KD528")
+	expect(t, f, "KD528", "Deployment shop/llm", "HF_TOKEN, from key token of Secret hf")
+	if !strings.HasPrefix(f.Fix, "Keep the model on a volume") {
+		t.Errorf("fix %q", f.Fix)
+	}
+	s.Pods[0].Spec.Containers[0].Env = append(s.Pods[0].Spec.Containers[0].Env, kube.EnvVar{Name: "HF_ENDPOINT", Value: "http://hub-cache.ml:8080"})
+	expect(t, byRule(t, Diagnose(s), "KD528"), "KD528", "Deployment shop/llm", "(HF_ENDPOINT=http://hub-cache.ml:8080) rate-limits its download")
+	// An older release's words, and a 429 of another server.
+	s = modelServer("requests.exceptions.HTTPError: 429 Client Error: Too Many Requests for url: https://huggingface.co/api/models/acme/llm/revision/main")
+	expect(t, only(t, Diagnose(s)), "KD528", "Deployment shop/llm")
+	s = modelServer("requests.exceptions.HTTPError: 429 Client Error: Too Many Requests for url: https://api.example.com/v1/models")
+	if f := only(t, Diagnose(s)); f.Rule == "KD528" {
+		t.Errorf("another server's 429: %s", f.Cause)
+	}
+}
+
+func TestModelHubsMirrorIsAServiceThatIsNotThere(t *testing.T) {
+	s := modelServer("huggingface_hub.errors.LocalEntryNotFoundError: An error happened while trying to locate the file on the Hub and we cannot find the requested files in the local cache.")
+	env := &s.Pods[0].Spec.Containers[0].Env
+	*env = []kube.EnvVar{{Name: "HF_ENDPOINT", Value: "http://hub-mirror:8080"}}
+	f := only(t, Diagnose(s))
+	expect(t, f, "KD345", "Deployment shop/llm", "told to use the mirror HF_ENDPOINT=http://hub-mirror:8080, and there is no Service hub-mirror in namespace shop")
+	s.Services = append(s.Services, service("hub-mirrors", nil, kube.IntOrString{Int: 8080}))
+	f = byRule(t, Diagnose(s), "KD345")
+	expect(t, f, "KD345", "Deployment shop/llm", "the namespace has Service hub-mirrors")
+	if f.Fix != "Set HF_ENDPOINT to Service hub-mirrors's address." {
+		t.Errorf("fix %q", f.Fix)
+	}
+	// A Service that is there, and a mirror outside the cluster.
+	for _, there := range []string{"http://hub-mirrors:8080", "https://hf-mirror.example.com"} {
+		*env = []kube.EnvVar{{Name: "HF_ENDPOINT", Value: there}}
+		f = byRule(t, Diagnose(s), "KD345")
+		expect(t, f, "KD345", "Deployment shop/llm", "HF_ENDPOINT="+there+", which is what does not answer")
+	}
+}
+
 func TestModelServerCannotReachTheModelHub(t *testing.T) {
 	s := modelServer("OSError: We couldn't connect to 'https://huggingface.co' to load this file, couldn't find it in the cached files and it looks like meta-llama/Llama-3.1-8B-Instruct is not the path to a directory containing a file named config.json.")
 	f := only(t, Diagnose(s))
@@ -289,6 +341,21 @@ func TestModelsFilesOnDiskAreIncomplete(t *testing.T) {
 	expect(t, f, "KD463", "Deployment shop/llm", "a model file it loads is incomplete (MetadataIncompleteBuffer)", "the model cache, /models, is on volume models (PersistentVolumeClaim models)")
 	s.Logs[0].Lines = []string{"RuntimeError: PytorchStreamReader failed reading zip archive: failed finding central directory"}
 	expect(t, only(t, Diagnose(s)), "KD463", "Deployment shop/llm", "incomplete (PytorchStreamReader")
+	// safetensors names its errors in words since 0.6.
+	for _, said := range []string{"incomplete metadata, file not fully covered", "invalid header length", "header too small", "invalid JSON in header: EOF while parsing a value at line 1 column 0"} {
+		s.Logs[0].Lines = []string{"safetensors_rust.SafetensorError: Error while deserializing header: " + said}
+		said, _, _ = strings.Cut(said, ":")
+		expect(t, only(t, Diagnose(s)), "KD463", "Deployment shop/llm", "a model file it loads is incomplete ("+said+")")
+	}
+	// A length that is no length is another file, and not one that was cut off.
+	for _, said := range []string{"header too large", "HeaderTooLarge"} {
+		s.Logs[0].Lines = []string{"safetensors_rust.SafetensorError: Error while deserializing header: " + said}
+		f = only(t, Diagnose(s))
+		expect(t, f, "KD463", "Deployment shop/llm", "is not a safetensors file ("+said+")", "Git LFS leaves such a file")
+		if strings.Contains(f.Cause, "cut off") || !strings.Contains(f.Fix, "git lfs pull") {
+			t.Errorf("cause %q fix %q", f.Cause, f.Fix)
+		}
+	}
 }
 
 func TestModelServersReleaseDoesNotKnowTheArchitecture(t *testing.T) {

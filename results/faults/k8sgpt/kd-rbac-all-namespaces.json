@@ -14,11 +14,11 @@
           "Sensitive": [
             {
               "Unmasked": "kd-rbac-all-namespaces",
-              "Masked": "dDB7M2Jsa0AvOTVrSS9rRCkndWk6bQ=="
+              "Masked": "LyMzcippKkErVEV6JmV1IzFjV0V3dA=="
             },
             {
               "Unmasked": "pod-dashboard",
-              "Masked": "UVBMQmpmeXVEQkUkdA=="
+              "Masked": "STpeR2NePnB4PD86ew=="
             }
           ]
         }
@@ -28,10 +28,10 @@
     },
     {
       "kind": "Pod",
-      "name": "kd-rbac-all-namespaces/pod-dashboard-746cf4d754-gtrvs",
+      "name": "kd-rbac-all-namespaces/pod-dashboard-746cf4d754-wt5p8",
       "error": [
         {
-          "Text": "the last termination reason is Error container=dashboard pod=pod-dashboard-746cf4d754-gtrvs",
+          "Text": "the last termination reason is Error container=dashboard pod=pod-dashboard-746cf4d754-wt5p8",
           "KubernetesDoc": "",
           "Sensitive": []
         }

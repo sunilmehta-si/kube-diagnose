@@ -4,7 +4,7 @@
   "namespaces": [
     "kd-kueue-clusterqueue-missing"
   ],
-  "collectedAt": "2027-01-01 07:33 UTC",
+  "collectedAt": "2027-01-02 09:52 UTC",
   "findings": [
     {
       "rule": "KD470",
@@ -15,7 +15,7 @@
         "namespace": "kd-kueue-clusterqueue-missing",
         "name": "train"
       },
-      "cause": "Job train has waited 24m0s for Kueue to admit it from LocalQueue research, which feeds ClusterQueue kd-research-gpu, and the cluster has no ClusterQueue kd-research-gpu: nothing holds quota for the queue, so Kueue admits nothing from it; there is a ClusterQueue kd-research-gpus, which is probably the one meant",
+      "cause": "Job train has waited 15m0s for Kueue to admit it from LocalQueue research, which feeds ClusterQueue kd-research-gpu, and the cluster has no ClusterQueue kd-research-gpu: nothing holds quota for the queue, so Kueue admits nothing from it; there is a ClusterQueue kd-research-gpus, which is probably the one meant",
       "evidence": [
         {
           "object": {
@@ -30,11 +30,11 @@
           "object": {
             "kind": "Workload",
             "namespace": "kd-kueue-clusterqueue-missing",
-            "name": "job-train-7263a"
+            "name": "job-train-a76a8"
           },
           "what": "Kueue's Workload for the Job has no quota reserved",
           "detail": "ClusterQueue kd-research-gpu doesn't exist",
-          "command": "kubectl get workloads.kueue.x-k8s.io job-train-7263a -n kd-kueue-clusterqueue-missing -o jsonpath='{.status.conditions[?(@.type==\"QuotaReserved\")]}'"
+          "command": "kubectl get workloads.kueue.x-k8s.io job-train-a76a8 -n kd-kueue-clusterqueue-missing -o jsonpath='{.status.conditions[?(@.type==\"QuotaReserved\")]}'"
         },
         {
           "object": {

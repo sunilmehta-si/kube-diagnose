@@ -14,11 +14,11 @@
           "Sensitive": [
             {
               "Unmasked": "kd-configmap-mounted-as-directory",
-              "Masked": "UTJ3ODVhKlUiIV0qW2E2ZCY0YUgqdDVwbmJ4OzYsQW81"
+              "Masked": "S1IxaEFnVCU2RWE4eUwzOVlMMz8uQnxCMjQhJDJyUCVa"
             },
             {
               "Unmasked": "web",
-              "Masked": "NXIx"
+              "Masked": "WFFH"
             }
           ]
         }
@@ -28,10 +28,10 @@
     },
     {
       "kind": "Pod",
-      "name": "kd-configmap-mounted-as-directory/web-6b84bbfc9-4twtk",
+      "name": "kd-configmap-mounted-as-directory/web-6b84bbfc9-vmrfs",
       "error": [
         {
-          "Text": "the last termination reason is Error container=web pod=web-6b84bbfc9-4twtk",
+          "Text": "the last termination reason is Error container=web pod=web-6b84bbfc9-vmrfs",
           "KubernetesDoc": "",
           "Sensitive": []
         }

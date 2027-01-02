@@ -5,6 +5,19 @@
   "problems": 3,
   "results": [
     {
+      "kind": "Pod",
+      "name": "kd-runasnonroot-root-image/web-67f8d9fc9-bgzdf",
+      "error": [
+        {
+          "Text": "container has runAsNonRoot and image will run as root (pod: \"web-67f8d9fc9-bgzdf_kd-runasnonroot-root-image(609cb080-f487-42af-aac9-3703de4e2277)\", container: web)",
+          "KubernetesDoc": "",
+          "Sensitive": []
+        }
+      ],
+      "details": "",
+      "parentObject": "Deployment/web"
+    },
+    {
       "kind": "Deployment",
       "name": "kd-runasnonroot-root-image/web",
       "error": [
@@ -14,11 +27,11 @@
           "Sensitive": [
             {
               "Unmasked": "kd-runasnonroot-root-image",
-              "Masked": "SGMzJCQuPklKJGxrYSlNKTwmcE9FMGJOQkw="
+              "Masked": "cERMNlYjJjVWdmxESnAqPVR2YmxzQkk/QyY="
             },
             {
               "Unmasked": "web",
-              "Masked": "YTF1"
+              "Masked": "O2d6"
             }
           ]
         },
@@ -28,30 +41,17 @@
           "Sensitive": [
             {
               "Unmasked": "kd-runasnonroot-root-image",
-              "Masked": "c0x5U04/ZSJMU2ZRIUlCSUFSKG5pTCZORDw="
+              "Masked": "aCNQV0lyZEt4KF10PlAhSXVzSzphcF1kbkg="
             },
             {
               "Unmasked": "web",
-              "Masked": "ak0+"
+              "Masked": "Nz5V"
             }
           ]
         }
       ],
       "details": "",
       "parentObject": ""
-    },
-    {
-      "kind": "Pod",
-      "name": "kd-runasnonroot-root-image/web-67f8d9fc9-ggvdn",
-      "error": [
-        {
-          "Text": "container has runAsNonRoot and image will run as root (pod: \"web-67f8d9fc9-ggvdn_kd-runasnonroot-root-image(643ce09f-54bc-4d96-8150-4fff11a223e2)\", container: web)",
-          "KubernetesDoc": "",
-          "Sensitive": []
-        }
-      ],
-      "details": "",
-      "parentObject": "Deployment/web"
     }
   ]
 }

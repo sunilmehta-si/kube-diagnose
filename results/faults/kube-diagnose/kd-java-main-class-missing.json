@@ -4,7 +4,7 @@
   "namespaces": [
     "kd-java-main-class-missing"
   ],
-  "collectedAt": "2027-01-01 07:30 UTC",
+  "collectedAt": "2027-01-02 09:50 UTC",
   "findings": [
     {
       "rule": "KD409",
@@ -21,29 +21,29 @@
           "object": {
             "kind": "Pod",
             "namespace": "kd-java-main-class-missing",
-            "name": "api-57dc59c644-d8ptx"
+            "name": "api-57dc59c644-b4r69"
           },
-          "what": "container api exited with code 1 (Error), restarted 8 times",
-          "command": "kubectl get pod api-57dc59c644-d8ptx -n kd-java-main-class-missing -o jsonpath='{.status.containerStatuses[?(@.name==\"api\")].lastState.terminated}'"
+          "what": "container api exited with code 1 (Error), restarted 6 times",
+          "command": "kubectl get pod api-57dc59c644-b4r69 -n kd-java-main-class-missing -o jsonpath='{.status.containerStatuses[?(@.name==\"api\")].lastState.terminated}'"
         },
         {
           "object": {
             "kind": "Pod",
             "namespace": "kd-java-main-class-missing",
-            "name": "api-57dc59c644-d8ptx"
+            "name": "api-57dc59c644-b4r69"
           },
           "what": "last lines of container api's log (run that exited)",
           "detail": "Error: Could not find or load main class com.example.shop.ShopApplication\nCaused by: java.lang.ClassNotFoundException: com.example.shop.ShopApplication",
-          "command": "kubectl logs api-57dc59c644-d8ptx -n kd-java-main-class-missing -c api --tail=20 --previous"
+          "command": "kubectl logs api-57dc59c644-b4r69 -n kd-java-main-class-missing -c api --tail=20 --previous"
         },
         {
           "object": {
             "kind": "Pod",
             "namespace": "kd-java-main-class-missing",
-            "name": "api-57dc59c644-d8ptx"
+            "name": "api-57dc59c644-b4r69"
           },
           "what": "container api's variables and where they come from",
-          "command": "kubectl get pod api-57dc59c644-d8ptx -n kd-java-main-class-missing -o jsonpath='{.spec.containers[?(@.name==\"api\")].env}'"
+          "command": "kubectl get pod api-57dc59c644-b4r69 -n kd-java-main-class-missing -o jsonpath='{.spec.containers[?(@.name==\"api\")].env}'"
         }
       ],
       "fix": "Check that com.example.shop.ShopApplication is the main class's full name (package and class, as in the jar: jar tf app.jar | grep ShopApplication), and that the classpath holds the jar or directory with it; a classpath wildcard must reach java unexpanded (-cp '/app/lib/*', quoted in a shell), or run the app's jar with -jar.",
@@ -51,7 +51,7 @@
         {
           "kind": "Pod",
           "namespace": "kd-java-main-class-missing",
-          "name": "api-57dc59c644-d8ptx"
+          "name": "api-57dc59c644-b4r69"
         }
       ]
     }

@@ -2,6 +2,7 @@ package diagnose
 
 import (
 	"fmt"
+	"slices"
 	"sort"
 	"strings"
 
@@ -76,7 +77,10 @@ func Diagnose(s *snapshot.Snapshot) Report {
 				explained[kube.Ref{Kind: o.Kind, Namespace: pr.pod.Metadata.Namespace, Name: o.Name}] = true
 			}
 		}
-		explained[g.owner] = true
+		// A pod that is slow to go is left over from a run that has ended: it says nothing of how the CronJob does.
+		if g.owner.Kind != "CronJob" || slices.ContainsFunc(g.probs, func(pr *problem) bool { return pr.rule != "KD194" }) {
+			explained[g.owner] = true
+		}
 		r.Findings = append(r.Findings, f)
 	}
 
@@ -166,10 +170,27 @@ func Diagnose(s *snapshot.Snapshot) Report {
 		}
 		return a.Object.String() < b.Object.String()
 	})
+	replacedFirst(r.Findings)
 	if r.Findings == nil {
 		r.Findings = []Finding{}
 	}
 	return r
+}
+
+// replacedFirst puts a CronJob that replaces its own runs (KD280) before the pod it left terminating (KD194): the pod is
+// being deleted because its run was replaced, so the schedule is what to change.
+func replacedFirst(fs []Finding) {
+	for j := range fs {
+		if fs[j].Rule != "KD280" {
+			continue
+		}
+		i := slices.IndexFunc(fs[:j], func(f Finding) bool { return f.Rule == "KD194" && f.Object == fs[j].Object })
+		if i >= 0 {
+			f := fs[j]
+			copy(fs[i+1:j+1], fs[i:j])
+			fs[i] = f
+		}
+	}
 }
 
 // exitOnly reports whether all that is known of a CronJob's failed run is its exit code: the pod was deleted after the

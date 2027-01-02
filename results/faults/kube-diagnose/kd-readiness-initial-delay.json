@@ -4,7 +4,7 @@
   "namespaces": [
     "kd-readiness-initial-delay"
   ],
-  "collectedAt": "2027-01-01 07:47 UTC",
+  "collectedAt": "2027-01-02 10:00 UTC",
   "findings": [
     {
       "rule": "KD211",
@@ -15,25 +15,25 @@
         "namespace": "kd-readiness-initial-delay",
         "name": "api"
       },
-      "cause": "container api has run for 35m42s and is not ready because its readiness probe waits initialDelaySeconds 3600 (1h0m0s) before its first check, so the pod gets no traffic until then, after every start and restart; Deployment api has 0 of 1 replicas ready",
+      "cause": "container api has run for 20m50s and is not ready because its readiness probe waits initialDelaySeconds 3600 (1h0m0s) before its first check, so the pod gets no traffic until then, after every start and restart; Deployment api has 0 of 1 replicas ready",
       "evidence": [
         {
           "object": {
             "kind": "Pod",
             "namespace": "kd-readiness-initial-delay",
-            "name": "api-bfc8d7cb6-6q7tp"
+            "name": "api-bfc8d7cb6-t2rsc"
           },
           "what": "container api's readiness probe has initialDelaySeconds 3600",
-          "command": "kubectl get pod api-bfc8d7cb6-6q7tp -n kd-readiness-initial-delay -o jsonpath='{.spec.containers[?(@.name==\"api\")].readinessProbe}'"
+          "command": "kubectl get pod api-bfc8d7cb6-t2rsc -n kd-readiness-initial-delay -o jsonpath='{.spec.containers[?(@.name==\"api\")].readinessProbe}'"
         },
         {
           "object": {
             "kind": "Pod",
             "namespace": "kd-readiness-initial-delay",
-            "name": "api-bfc8d7cb6-6q7tp"
+            "name": "api-bfc8d7cb6-t2rsc"
           },
-          "what": "container api started 35m42s ago and is not ready",
-          "command": "kubectl get pod api-bfc8d7cb6-6q7tp -n kd-readiness-initial-delay -o jsonpath='{.status.containerStatuses[?(@.name==\"api\")].state}'"
+          "what": "container api started 20m50s ago and is not ready",
+          "command": "kubectl get pod api-bfc8d7cb6-t2rsc -n kd-readiness-initial-delay -o jsonpath='{.status.containerStatuses[?(@.name==\"api\")].state}'"
         }
       ],
       "fix": "For an app that starts slowly, give it a startupProbe (it holds the other probes back only until the app is up) and a short readiness initialDelaySeconds.",
@@ -41,7 +41,7 @@
         {
           "kind": "Pod",
           "namespace": "kd-readiness-initial-delay",
-          "name": "api-bfc8d7cb6-6q7tp"
+          "name": "api-bfc8d7cb6-t2rsc"
         }
       ]
     }

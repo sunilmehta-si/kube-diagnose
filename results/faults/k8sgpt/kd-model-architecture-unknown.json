@@ -1,0 +1,43 @@
+{
+  "provider": "",
+  "errors": null,
+  "status": "ProblemDetected",
+  "problems": 2,
+  "results": [
+    {
+      "kind": "Deployment",
+      "name": "kd-model-architecture-unknown/server",
+      "error": [
+        {
+          "Text": "Deployment kd-model-architecture-unknown/server has 1 replicas but 0 are available with status running",
+          "KubernetesDoc": "",
+          "Sensitive": [
+            {
+              "Unmasked": "kd-model-architecture-unknown",
+              "Masked": "IV4pUD1vMjJLWjlTQCVHNjRuTS9xbnBnVF9zNHo="
+            },
+            {
+              "Unmasked": "server",
+              "Masked": "YT5GTyRw"
+            }
+          ]
+        }
+      ],
+      "details": "",
+      "parentObject": ""
+    },
+    {
+      "kind": "Pod",
+      "name": "kd-model-architecture-unknown/server-84cbbbfd58-6k9sp",
+      "error": [
+        {
+          "Text": "the termination reason is Error exitCode=1 container=server pod=server-84cbbbfd58-6k9sp",
+          "KubernetesDoc": "",
+          "Sensitive": []
+        }
+      ],
+      "details": "",
+      "parentObject": "Deployment/server"
+    }
+  ]
+}

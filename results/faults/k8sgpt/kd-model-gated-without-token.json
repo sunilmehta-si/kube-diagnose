@@ -1,0 +1,43 @@
+{
+  "provider": "",
+  "errors": null,
+  "status": "ProblemDetected",
+  "problems": 2,
+  "results": [
+    {
+      "kind": "Deployment",
+      "name": "kd-model-gated-without-token/server",
+      "error": [
+        {
+          "Text": "Deployment kd-model-gated-without-token/server has 1 replicas but 0 are available with status running",
+          "KubernetesDoc": "",
+          "Sensitive": [
+            {
+              "Unmasked": "kd-model-gated-without-token",
+              "Masked": "ezc3U0Q2bShFQE0yNWJINGhFJCVdK3FJbT1QWQ=="
+            },
+            {
+              "Unmasked": "server",
+              "Masked": "TStITVAr"
+            }
+          ]
+        }
+      ],
+      "details": "",
+      "parentObject": ""
+    },
+    {
+      "kind": "Pod",
+      "name": "kd-model-gated-without-token/server-84cbbbfd58-s6m4l",
+      "error": [
+        {
+          "Text": "the last termination reason is Error container=server pod=server-84cbbbfd58-s6m4l",
+          "KubernetesDoc": "",
+          "Sensitive": []
+        }
+      ],
+      "details": "",
+      "parentObject": "Deployment/server"
+    }
+  ]
+}

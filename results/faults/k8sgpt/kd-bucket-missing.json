@@ -1,0 +1,43 @@
+{
+  "provider": "",
+  "errors": null,
+  "status": "ProblemDetected",
+  "problems": 2,
+  "results": [
+    {
+      "kind": "Deployment",
+      "name": "kd-bucket-missing/uploader",
+      "error": [
+        {
+          "Text": "Deployment kd-bucket-missing/uploader has 1 replicas but 0 are available with status running",
+          "KubernetesDoc": "",
+          "Sensitive": [
+            {
+              "Unmasked": "kd-bucket-missing",
+              "Masked": "OCI0bGlnTiQvSENFQkNGYyg="
+            },
+            {
+              "Unmasked": "uploader",
+              "Masked": "T3twJXhPNzI="
+            }
+          ]
+        }
+      ],
+      "details": "",
+      "parentObject": ""
+    },
+    {
+      "kind": "Pod",
+      "name": "kd-bucket-missing/uploader-6875b7894c-lrxfd",
+      "error": [
+        {
+          "Text": "the last termination reason is Error container=uploader pod=uploader-6875b7894c-lrxfd",
+          "KubernetesDoc": "",
+          "Sensitive": []
+        }
+      ],
+      "details": "",
+      "parentObject": "Deployment/uploader"
+    }
+  ]
+}

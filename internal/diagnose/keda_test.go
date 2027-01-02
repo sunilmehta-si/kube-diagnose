@@ -884,6 +884,14 @@ func TestKEDACannotScaleOnATrigger(t *testing.T) {
 	if !strings.Contains(f.Fix, "from a pod of KEDA's namespace") {
 		t.Errorf("fix %q", f.Fix)
 	}
+	// A queue nobody has declared: RabbitMQ answers, and KEDA's error reads like a broker's fault.
+	s = kedaFailing(kube.ScaleTrigger{Type: "rabbitmq", Metadata: map[string]string{"protocol": "amqp", "queueName": "incoming", "mode": "QueueLength", "value": "5"}},
+		`error inspecting RabbitMQ: Exception (404) Reason: "NOT_FOUND - no queue 'incoming' in vhost 'orders'"`)
+	f = only(t, Diagnose(s))
+	expect(t, f, "KD502", "ScaledObject shop/worker", "RabbitMQ has no queue incoming in vhost orders, which ScaledObject worker's rabbitmq trigger counts, so KEDA scales nothing on it")
+	if !strings.HasPrefix(f.Fix, "Declare the queue before KEDA counts it") {
+		t.Errorf("fix %q", f.Fix)
+	}
 	// Anything else KEDA says is quoted.
 	s = kedaFailing(kube.ScaleTrigger{Type: "kafka", Metadata: map[string]string{"bootstrapServers": "kafka.example.com:9092", "consumerGroup": "orders", "topic": "orders", "lagThreshold": "50"}},
 		"error listing consumer group offsets: kafka server: The group coordinator is not available")

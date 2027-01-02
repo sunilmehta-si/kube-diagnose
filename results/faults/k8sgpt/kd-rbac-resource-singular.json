@@ -5,19 +5,6 @@
   "problems": 2,
   "results": [
     {
-      "kind": "Pod",
-      "name": "kd-rbac-resource-singular/config-watcher-64cf7557b8-djcgh",
-      "error": [
-        {
-          "Text": "the termination reason is Error exitCode=1 container=watcher pod=config-watcher-64cf7557b8-djcgh",
-          "KubernetesDoc": "",
-          "Sensitive": []
-        }
-      ],
-      "details": "",
-      "parentObject": "Deployment/config-watcher"
-    },
-    {
       "kind": "Deployment",
       "name": "kd-rbac-resource-singular/config-watcher",
       "error": [
@@ -27,17 +14,30 @@
           "Sensitive": [
             {
               "Unmasked": "kd-rbac-resource-singular",
-              "Masked": "aFNbai0jOHROREwsWlJJX0JRMXRZQ2QsSA=="
+              "Masked": "OUF2P0MyR2JsXi8ibXA4VUl5Q188ajYlLw=="
             },
             {
               "Unmasked": "config-watcher",
-              "Masked": "fDVSOVRoXixQXyJ4eDY="
+              "Masked": "RCU+dmxYY1BiXWJRbHc="
             }
           ]
         }
       ],
       "details": "",
       "parentObject": ""
+    },
+    {
+      "kind": "Pod",
+      "name": "kd-rbac-resource-singular/config-watcher-64cf7557b8-qgjsl",
+      "error": [
+        {
+          "Text": "the termination reason is Error exitCode=1 container=watcher pod=config-watcher-64cf7557b8-qgjsl",
+          "KubernetesDoc": "",
+          "Sensitive": []
+        }
+      ],
+      "details": "",
+      "parentObject": "Deployment/config-watcher"
     }
   ]
 }

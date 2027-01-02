@@ -4,7 +4,7 @@
   "namespaces": [
     "kd-kueue-admission-check-pending"
   ],
-  "collectedAt": "2027-01-01 07:33 UTC",
+  "collectedAt": "2027-01-02 09:52 UTC",
   "findings": [
     {
       "rule": "KD482",
@@ -30,10 +30,10 @@
           "object": {
             "kind": "Workload",
             "namespace": "kd-kueue-admission-check-pending",
-            "name": "job-retrain-a8582"
+            "name": "job-retrain-67dc5"
           },
-          "what": "Workload job-retrain-a8582: kd-budget-approval, which controller example.com/budget-approval answers, is Pending",
-          "command": "kubectl get workloads.kueue.x-k8s.io job-retrain-a8582 -n kd-kueue-admission-check-pending -o jsonpath='{range .status.admissionChecks[*]}{.name}{\" \"}{.state}{\" \"}{.message}{\"\\n\"}{end}'"
+          "what": "Workload job-retrain-67dc5: kd-budget-approval, which controller example.com/budget-approval answers, is Pending",
+          "command": "kubectl get workloads.kueue.x-k8s.io job-retrain-67dc5 -n kd-kueue-admission-check-pending -o jsonpath='{range .status.admissionChecks[*]}{.name}{\" \"}{.state}{\" \"}{.message}{\"\\n\"}{end}'"
         },
         {
           "object": {

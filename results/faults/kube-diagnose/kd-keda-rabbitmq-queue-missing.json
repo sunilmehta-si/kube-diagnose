@@ -1,0 +1,47 @@
+{
+  "context": "kind-kd-faults",
+  "serverVersion": "v1.37.0",
+  "namespaces": [
+    "kd-keda-rabbitmq-queue-missing"
+  ],
+  "collectedAt": "2027-01-02 09:51 UTC",
+  "findings": [
+    {
+      "rule": "KD502",
+      "title": "KEDA cannot scale on a trigger",
+      "severity": "warning",
+      "object": {
+        "kind": "ScaledObject",
+        "namespace": "kd-keda-rabbitmq-queue-missing",
+        "name": "worker"
+      },
+      "cause": "RabbitMQ has no queue incoming in vhost orders, which ScaledObject worker's rabbitmq trigger counts, so KEDA scales nothing on it; KEDA says: error inspecting RabbitMQ: Exception (404) Reason: \"NOT_FOUND - no queue 'incoming' in vhost 'orders'\"",
+      "evidence": [
+        {
+          "object": {
+            "kind": "ScaledObject",
+            "namespace": "kd-keda-rabbitmq-queue-missing",
+            "name": "worker"
+          },
+          "what": "KEDA's newest KEDAScalerFailed event on the ScaledObject",
+          "detail": "error inspecting RabbitMQ: Exception (404) Reason: \"NOT_FOUND - no queue 'incoming' in vhost 'orders'\"",
+          "command": "kubectl get events -n kd-keda-rabbitmq-queue-missing --field-selector involvedObject.kind=ScaledObject,involvedObject.name=worker"
+        }
+      ],
+      "fix": "Declare the queue before KEDA counts it: a consumer that declares the queue itself cannot do so while it is at zero replicas, so let the producer, a Job or the broker's definitions make it. If it has another name or vhost, correct queueName and vhostName in ScaledObject worker.",
+      "affects": [
+        {
+          "kind": "Deployment",
+          "namespace": "kd-keda-rabbitmq-queue-missing",
+          "name": "worker"
+        }
+      ]
+    }
+  ],
+  "checked": {
+    "pods": 2,
+    "services": 1,
+    "persistentVolumeClaims": 0,
+    "nodes": 1
+  }
+}

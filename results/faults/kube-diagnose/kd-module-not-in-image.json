@@ -4,7 +4,7 @@
   "namespaces": [
     "kd-module-not-in-image"
   ],
-  "collectedAt": "2027-01-01 07:36 UTC",
+  "collectedAt": "2027-01-02 09:54 UTC",
   "findings": [
     {
       "rule": "KD401",
@@ -21,20 +21,20 @@
           "object": {
             "kind": "Pod",
             "namespace": "kd-module-not-in-image",
-            "name": "worker-df6b9fd56-xrg2t"
+            "name": "worker-df6b9fd56-qc7nv"
           },
-          "what": "container worker exited with code 1 (Error), restarted 9 times",
-          "command": "kubectl get pod worker-df6b9fd56-xrg2t -n kd-module-not-in-image -o jsonpath='{.status.containerStatuses[?(@.name==\"worker\")].state.terminated}'"
+          "what": "container worker exited with code 1 (Error), restarted 7 times",
+          "command": "kubectl get pod worker-df6b9fd56-qc7nv -n kd-module-not-in-image -o jsonpath='{.status.containerStatuses[?(@.name==\"worker\")].state.terminated}'"
         },
         {
           "object": {
             "kind": "Pod",
             "namespace": "kd-module-not-in-image",
-            "name": "worker-df6b9fd56-xrg2t"
+            "name": "worker-df6b9fd56-qc7nv"
           },
           "what": "last lines of container worker's log (current run)",
           "detail": "Traceback (most recent call last):\n  File \"\u003cstring\u003e\", line 1, in \u003cmodule\u003e\n    import requests\nModuleNotFoundError: No module named 'requests'",
-          "command": "kubectl logs worker-df6b9fd56-xrg2t -n kd-module-not-in-image -c worker --tail=20"
+          "command": "kubectl logs worker-df6b9fd56-qc7nv -n kd-module-not-in-image -c worker --tail=20"
         }
       ],
       "fix": "Install requests in the image (add it to the app's dependencies, requirements.txt, package.json, Gemfile or the build's classpath, and rebuild), then roll out the new image; a running pod cannot be given it.",
@@ -42,7 +42,7 @@
         {
           "kind": "Pod",
           "namespace": "kd-module-not-in-image",
-          "name": "worker-df6b9fd56-xrg2t"
+          "name": "worker-df6b9fd56-qc7nv"
         }
       ]
     }

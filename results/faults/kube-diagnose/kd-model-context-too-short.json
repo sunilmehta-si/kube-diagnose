@@ -1,0 +1,65 @@
+{
+  "context": "kind-kd-faults",
+  "serverVersion": "v1.37.0",
+  "namespaces": [
+    "kd-model-context-too-short"
+  ],
+  "collectedAt": "2027-01-02 09:54 UTC",
+  "findings": [
+    {
+      "rule": "KD428",
+      "title": "Request is longer than the model's context",
+      "severity": "critical",
+      "object": {
+        "kind": "Deployment",
+        "namespace": "kd-model-context-too-short",
+        "name": "chat"
+      },
+      "cause": "container chat exits because its request is longer than the model's context: the prompt and the answer together may be 512 tokens, and the app asks for 3209. The same request fails each time, so a restart changes nothing; the model server, pod llm-55d8dfb68b-pf8wk, is started with --max-model-len 512; its log says: \"openai.BadRequestError: Error code: 400 - This model's maximum context length is 512 tokens. However, you requested 3209 tokens in the messages. Please reduce the length of the messages\"; Deployment chat has 0 of 1 replicas ready",
+      "evidence": [
+        {
+          "object": {
+            "kind": "Pod",
+            "namespace": "kd-model-context-too-short",
+            "name": "chat-87bcfb5b8-jnb8j"
+          },
+          "what": "container chat exited with code 1 (Error), restarted 5 times",
+          "command": "kubectl get pod chat-87bcfb5b8-jnb8j -n kd-model-context-too-short -o jsonpath='{.status.containerStatuses[?(@.name==\"chat\")].lastState.terminated}'"
+        },
+        {
+          "object": {
+            "kind": "Pod",
+            "namespace": "kd-model-context-too-short",
+            "name": "chat-87bcfb5b8-jnb8j"
+          },
+          "what": "last lines of container chat's log (run that exited)",
+          "detail": "        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n    )\n    ^\n  File \"/deps/openai/_base_client.py\", line 1399, in _request_with_retries\n    raise self._make_status_error_from_response(err.response) from None\nopenai.BadRequestError: Error code: 400 - This model's maximum context length is 512 tokens. However, you requested 3209 tokens in the messages. Please reduce the length of the messages",
+          "command": "kubectl logs chat-87bcfb5b8-jnb8j -n kd-model-context-too-short -c chat --tail=20 --previous"
+        },
+        {
+          "object": {
+            "kind": "Pod",
+            "namespace": "kd-model-context-too-short",
+            "name": "llm-55d8dfb68b-pf8wk"
+          },
+          "what": "the model server llm-55d8dfb68b-pf8wk's arguments",
+          "command": "kubectl get pod llm-55d8dfb68b-pf8wk -n kd-model-context-too-short -o jsonpath='{.spec.containers[?(@.name==\"llm\")].args}'"
+        }
+      ],
+      "fix": "Raise --max-model-len of the model server (pod llm-55d8dfb68b-pf8wk) if the model's own context is longer and the GPU has the memory for it, or send less: cut what goes into the prompt and lower max_tokens, so that both fit in 512 tokens.",
+      "affects": [
+        {
+          "kind": "Pod",
+          "namespace": "kd-model-context-too-short",
+          "name": "chat-87bcfb5b8-jnb8j"
+        }
+      ]
+    }
+  ],
+  "checked": {
+    "pods": 2,
+    "services": 1,
+    "persistentVolumeClaims": 0,
+    "nodes": 1
+  }
+}

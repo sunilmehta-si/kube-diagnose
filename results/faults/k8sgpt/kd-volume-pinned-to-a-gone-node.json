@@ -14,11 +14,11 @@
           "Sensitive": [
             {
               "Unmasked": "kd-volume-pinned-to-a-gone-node",
-              "Masked": "KlJWdjZpUzlZP3tBX3hFYlFtTjxLOWtQMzVubGpOQQ=="
+              "Masked": "VFBnSTJDUVNVLSlXY2tfPmJbI0NKcDg5M2lGMFYmXQ=="
             },
             {
               "Unmasked": "ledger",
-              "Masked": "Lnd0LUAl"
+              "Masked": "a3pwdnNh"
             }
           ]
         },
@@ -28,11 +28,11 @@
           "Sensitive": [
             {
               "Unmasked": "kd-volume-pinned-to-a-gone-node",
-              "Masked": "RCw5RnssdSt1OENZVGVfR0swZjM/aSRNN1AyZ0tTXg=="
+              "Masked": "R31KYnB5IkF3aXAyIVReZU1INjp7dHlXdixVUTtrYg=="
             },
             {
               "Unmasked": "ledger",
-              "Masked": "VFBQRFVX"
+              "Masked": "eis7LnxY"
             }
           ]
         }
@@ -42,7 +42,7 @@
     },
     {
       "kind": "Pod",
-      "name": "kd-volume-pinned-to-a-gone-node/ledger-6b65f9fb7-rd25j",
+      "name": "kd-volume-pinned-to-a-gone-node/ledger-6b65f9fb7-dw99t",
       "error": [
         {
           "Text": "0/1 nodes are available: 1 node(s) didn't match PersistentVolume's node affinity. preemption: 0/1 nodes are available: 1 Preemption is not helpful for scheduling.",

@@ -4,7 +4,7 @@
   "namespaces": [
     "kd-volume-filesystem-as-device"
   ],
-  "collectedAt": "2027-01-01 07:54 UTC",
+  "collectedAt": "2027-01-02 10:04 UTC",
   "findings": [
     {
       "rule": "KD258",
@@ -21,11 +21,11 @@
           "object": {
             "kind": "Pod",
             "namespace": "kd-volume-filesystem-as-device",
-            "name": "indexer-75b56dd4dc-c4w2r"
+            "name": "indexer-75b56dd4dc-pfrb2"
           },
-          "what": "event FailedMount (179 times)",
+          "what": "event FailedMount (95 times)",
           "detail": "Unable to attach or mount volumes: unmounted volumes=[data], unattached volumes=[], failed to process volumes=[data]: volume data has volumeMode Filesystem, but is specified in volumeDevices",
-          "command": "kubectl get events -n kd-volume-filesystem-as-device --field-selector involvedObject.kind=Pod,involvedObject.name=indexer-75b56dd4dc-c4w2r"
+          "command": "kubectl get events -n kd-volume-filesystem-as-device --field-selector involvedObject.kind=Pod,involvedObject.name=indexer-75b56dd4dc-pfrb2"
         },
         {
           "object": {
@@ -42,7 +42,7 @@
         {
           "kind": "Pod",
           "namespace": "kd-volume-filesystem-as-device",
-          "name": "indexer-75b56dd4dc-c4w2r"
+          "name": "indexer-75b56dd4dc-pfrb2"
         }
       ]
     }

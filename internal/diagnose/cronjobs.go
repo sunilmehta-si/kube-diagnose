@@ -27,11 +27,12 @@ func cronJobFindings(ix *index, explained map[kube.Ref]bool) []Finding {
 			out = append(out, *f)
 		} else if f := cronJobSkips(ix, cj); f != nil {
 			out = append(out, *f)
+		} else if f := cronJobFailuresDeleted(ix, cj); f != nil {
+			// Before the runs that pile up: that one of them still goes does not say that the others failed.
+			out = append(out, *f)
 		} else if f := cronJobPilesUp(ix, cj); f != nil {
 			out = append(out, *f)
 		} else if f := cronJobReplaces(ix, cj); f != nil {
-			out = append(out, *f)
-		} else if f := cronJobFailuresDeleted(ix, cj); f != nil {
 			out = append(out, *f)
 		} else if f := suspendedCronJob(ix, cj); f != nil {
 			out = append(out, *f)
@@ -302,12 +303,76 @@ func cronJobPilesUp(ix *index, cj kube.CronJob) *Finding {
 	if oldest != "" && !oldestStart.IsZero() {
 		running = fmt.Sprintf("; the oldest, %s, has run for %s", oldest, ix.s.CollectedAt.Sub(oldestStart).Round(time.Second))
 	}
+	if ended := endedAfter(ix, cj, oldest); len(ended) > 0 {
+		// Runs started after the oldest have ended, so it is not that every run outlasts the schedule: that one hangs.
+		return &Finding{Rule: "KD286", Title: "CronJob has a run that does not end", Severity: Warning, Object: cj.Ref(),
+			Cause: fmt.Sprintf("Job %s of CronJob %s does not end: it has run for %s, while %s started after it and ended (%s). The CronJob's concurrencyPolicy is Allow, so nothing stops it, and it holds its pods' resources beside every new run",
+				oldest, name, ix.s.CollectedAt.Sub(oldestStart).Round(time.Second), plural(len(ended), "run"), strings.Join(ended[max(0, len(ended)-3):], ", ")),
+			Evidence: []Evidence{{Object: cj.Ref(), What: fmt.Sprintf("CronJob %s has concurrencyPolicy Allow and %d active Jobs", name, len(jobs)),
+				Command: cmdGet("cronjob", ns, name, `{.spec.schedule}{" "}{.spec.concurrencyPolicy}{" "}{.status.active[*].name}`)},
+				{Object: kube.Ref{Kind: "Job", Namespace: ns, Name: oldest}, What: "the run that is still going", Command: cmdGet("job", ns, oldest, "{.status}")}},
+			Fix: fmt.Sprintf("Read what the run hangs on (kubectl logs job/%s -n %s), and give the jobTemplate an activeDeadlineSeconds so that such a run is ended.", word(oldest), word(ns))}
+	}
 	return &Finding{Rule: "KD286", Title: "CronJob runs pile up", Severity: Warning, Object: cj.Ref(),
 		Cause: fmt.Sprintf("CronJob %s has %d Jobs running at once (%s): its concurrencyPolicy is Allow, and each run takes longer than the schedule %q leaves, so every new run starts beside the ones still going%s",
 			name, len(jobs), strings.Join(jobs, ", "), cj.Spec.Schedule, running),
 		Evidence: []Evidence{{Object: cj.Ref(), What: fmt.Sprintf("CronJob %s has concurrencyPolicy Allow and %d active Jobs", name, len(jobs)),
 			Command: cmdGet("cronjob", ns, name, `{.spec.schedule}{" "}{.spec.concurrencyPolicy}{" "}{.status.active[*].name}`)}},
 		Fix: "Set concurrencyPolicy: Forbid (skip a run while one is going) or Replace (stop the old run), and give the Job an activeDeadlineSeconds; or schedule it less often than a run takes."}
+}
+
+// endedAfter names the CronJob's Jobs that were scheduled after the one given and have ended: a Job that is complete or
+// failed, or one that events say ended or was deleted. Under concurrencyPolicy Allow the controller deletes no Job that
+// still runs.
+func endedAfter(ix *index, cj kube.CronJob, job string) []string {
+	suffix := func(name string) string {
+		s, ok := strings.CutPrefix(name, cj.Metadata.Name+"-")
+		if !ok || !reScheduledJob.MatchString(s) {
+			return ""
+		}
+		return s
+	}
+	after := suffix(job)
+	if after == "" {
+		return nil
+	}
+	var ended []string
+	add := func(name string) {
+		s := suffix(name)
+		if s == "" || len(s) != len(after) || s <= after || slices.Contains(ended, name) ||
+			slices.ContainsFunc(cj.Status.Active, func(a struct {
+				Name string `json:"name"`
+			}) bool {
+				return a.Name == name
+			}) {
+			return
+		}
+		ended = append(ended, name)
+	}
+	for _, j := range ix.s.Jobs {
+		if j.Metadata.Namespace == cj.Metadata.Namespace && slices.ContainsFunc(j.Status.Conditions, func(c kube.Condition) bool {
+			return (c.Type == "Complete" || c.Type == "Failed") && c.Status == "True"
+		}) {
+			add(j.Metadata.Name)
+		}
+	}
+	for _, e := range ix.s.Events {
+		if e.InvolvedObject.Namespace != cj.Metadata.Namespace {
+			continue
+		}
+		switch e.Reason {
+		case "Completed", "BackoffLimitExceeded", "DeadlineExceeded":
+			if e.InvolvedObject.Kind == "Job" {
+				add(e.InvolvedObject.Name)
+			}
+		case "SuccessfulDelete":
+			if name, ok := strings.CutPrefix(e.Message, "Deleted job "); ok && e.InvolvedObject.Kind == "CronJob" {
+				add(name)
+			}
+		}
+	}
+	sort.Strings(ended)
+	return ended
 }
 
 // reScheduledJob is the suffix the CronJob controller gives a run: its scheduled time in minutes.

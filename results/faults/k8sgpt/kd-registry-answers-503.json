@@ -14,11 +14,11 @@
           "Sensitive": [
             {
               "Unmasked": "kd-registry-answers-503",
-              "Masked": "Y05hPVBPZ19Ta3RabCZtTC82Uz5YMGg="
+              "Masked": "MXZrQzh0Zz90cSl9V0xZJUA1NWkkMyE="
             },
             {
               "Unmasked": "web",
-              "Masked": "bHVj"
+              "Masked": "a05d"
             }
           ]
         },
@@ -28,11 +28,11 @@
           "Sensitive": [
             {
               "Unmasked": "kd-registry-answers-503",
-              "Masked": "ISlRUkssOGRHQVEnUENSITFVKS4/djc="
+              "Masked": "RClydTMjUT1wXndRcFhZJCUhK3lmU0w="
             },
             {
               "Unmasked": "web",
-              "Masked": "Iywt"
+              "Masked": "PVsp"
             }
           ]
         }
@@ -42,7 +42,7 @@
     },
     {
       "kind": "Pod",
-      "name": "kd-registry-answers-503/web-67d58554d8-ccs5h",
+      "name": "kd-registry-answers-503/web-67d58554d8-4v4hx",
       "error": [
         {
           "Text": "Back-off pulling image \"localhost:30503/kube-diagnose-missing/web:1.4.0\": ErrImagePull: failed to pull and unpack image \"localhost:30503/kube-diagnose-missing/web:1.4.0\": failed to resolve reference \"localhost:30503/kube-diagnose-missing/web:1.4.0\": unexpected status from HEAD request to http://localhost:30503/v2/kube-diagnose-missing/web/manifests/1.4.0: 503 Service Unavailable",

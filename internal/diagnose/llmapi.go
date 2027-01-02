@@ -126,13 +126,18 @@ func modelNotServed(ix *index, p kube.Pod, cs kube.ContainerStatus, lines []stri
 			continue
 		}
 		for _, c := range q.Spec.Containers {
+			// Other servers take vLLM's flag for the names they answer to: SGLang, and vLLM's simulator.
+			server := "vLLM"
 			if !isVLLM(c) {
-				continue
+				if _, ok := argValue(c, "--served-model-name"); !ok {
+					continue
+				}
+				server = "model server"
 			}
 			if names := servedModels(c); len(names) > 0 && !slices.Contains(names, asked) {
-				cause += fmt.Sprintf("; the vLLM pod %s answers to %s", q.Metadata.Name, strings.Join(names, ", "))
-				fix = fmt.Sprintf("Set the app's model to %s, the name vLLM pod %s answers to, or add %s to its --served-model-name.", names[0], q.Metadata.Name, asked)
-				ev = append(ev, Evidence{Object: q.Ref(), What: fmt.Sprintf("the vLLM pod %s's arguments", q.Metadata.Name),
+				cause += fmt.Sprintf("; the %s pod %s answers to %s", server, q.Metadata.Name, strings.Join(names, ", "))
+				fix = fmt.Sprintf("Set the app's model to %s, the name %s pod %s answers to, or add %s to its --served-model-name.", names[0], server, q.Metadata.Name, asked)
+				ev = append(ev, Evidence{Object: q.Ref(), What: fmt.Sprintf("the %s pod %s's arguments", server, q.Metadata.Name),
 					Command: cmdGet("pod", q.Metadata.Namespace, q.Metadata.Name, fmt.Sprintf(`{.spec.containers[?(@.name=="%s")].args}`, c.Name))})
 				return newProblem(p, cs.Name, "KD437", "Model server does not serve the model the app asks for", Critical, fmt.Sprintf("%s%s; its log says: %q", cause, initNote(p, cs.Name), clip(line, 200)), "nomodel|"+asked, fix,
 					append(ev, envEvidence(p, cs.Name))...)
@@ -141,4 +146,93 @@ func modelNotServed(ix *index, p kube.Pod, cs kube.ContainerStatus, lines []stri
 	}
 	return newProblem(p, cs.Name, "KD437", "Model server does not serve the model the app asks for", Critical, fmt.Sprintf("%s%s; its log says: %q", cause, initNote(p, cs.Name), clip(line, 200)), "nomodel|"+asked, fix,
 		append(ev, envEvidence(p, cs.Name))...)
+}
+
+// A request longer than the model's context: OpenAI's and vLLM's maximum context length, vLLM's limit on the output
+// alone, and Anthropic's prompt is too long.
+var (
+	reContextLong  = regexp.MustCompile(`maximum context length is (\d+) tokens|max_(?:completion_|output_)?tokens=(\d+) *cannot be greater than max_(?:model_len|total_tokens)=(\d+)|prompt is too long: (\d+) tokens > (\d+) maximum|maximum model length of (\d+)`)
+	reContextAsked = regexp.MustCompile(`(?:you requested|resulted in|contains at least|contains) (\d+) (?:input |output )?tokens`)
+)
+
+// contextExceeded is KD428: the model the app calls refuses a request that is longer than its context.
+func contextExceeded(ix *index, p kube.Pod, cs kube.ContainerStatus, lines []string, ev []Evidence) *problem {
+	line, m := lastMatch(lines, reContextLong)
+	if m == nil {
+		return nil
+	}
+	limit, asked := m[1]+m[3]+m[5]+m[6], m[2]+m[4]
+	if a := reContextAsked.FindStringSubmatch(line); a != nil {
+		asked = a[1]
+	}
+	cause := fmt.Sprintf("container %s exits because its request is longer than the model's context: the prompt and the answer together may be %s tokens", cs.Name, limit)
+	if asked != "" {
+		cause += fmt.Sprintf(", and the app asks for %s", asked)
+	}
+	cause += ". The same request fails each time, so a restart changes nothing"
+	fix := fmt.Sprintf("Send less: cut or summarise what goes into the prompt (fewer or smaller retrieved documents, a shorter history) and lower max_tokens, so that both fit in %s tokens; count them with the model's tokenizer before the call. Or call a model with a longer context.", limit)
+	for _, q := range ix.s.Pods {
+		if q.Metadata.Namespace != p.Metadata.Namespace || q.Metadata.Name == p.Metadata.Name {
+			continue
+		}
+		for _, c := range q.Spec.Containers {
+			if v, ok := argValue(c, "--max-model-len"); !ok || v != limit {
+				continue
+			}
+			cause += fmt.Sprintf("; the model server, pod %s, is started with --max-model-len %s", q.Metadata.Name, limit)
+			fix = fmt.Sprintf("Raise --max-model-len of the model server (pod %s) if the model's own context is longer and the GPU has the memory for it, or send less: cut what goes into the prompt and lower max_tokens, so that both fit in %s tokens.", q.Metadata.Name, limit)
+			ev = append(ev, Evidence{Object: q.Ref(), What: fmt.Sprintf("the model server %s's arguments", q.Metadata.Name),
+				Command: cmdGet("pod", q.Metadata.Namespace, q.Metadata.Name, fmt.Sprintf(`{.spec.containers[?(@.name=="%s")].args}`, c.Name))})
+			return newProblem(p, cs.Name, "KD428", "Request is longer than the model's context", Critical, fmt.Sprintf("%s%s; its log says: %q", cause, initNote(p, cs.Name), clip(line, 200)), "context|"+limit, fix, ev...)
+		}
+	}
+	return newProblem(p, cs.Name, "KD428", "Request is longer than the model's context", Critical, fmt.Sprintf("%s%s; its log says: %q", cause, initNote(p, cs.Name), clip(line, 200)), "context|"+limit, fix, ev...)
+}
+
+// reLLMNoPath is an OpenAI client answered 404 by a server that says nothing of a model: it has no such path. The
+// client quotes the body before version 3, and only the message an error of the API's own has since.
+var reLLMNoPath = regexp.MustCompile(`openai\.NotFoundError: (?:Error code: 404(?: - \{'detail': 'Not Found'\})?|404 page not found|Not Found)\s*$|NotFoundError: 404 (?:status code \(no body\)|404 page not found)\s*$`)
+
+// reAPIVersion is a path of an API that has its version in it, as /v1.
+var reAPIVersion = regexp.MustCompile(`/v\d+(?:/|$)`)
+
+// llmPathWrong is KD429: the app reaches a server that speaks OpenAI's API and calls a path it does not have, most
+// often because its base URL lacks /v1, which the client does not add.
+func llmPathWrong(p kube.Pod, cs kube.ContainerStatus, lines []string, ev []Evidence) *problem {
+	line, m := lastMatch(lines, reLLMNoPath)
+	if m == nil {
+		return nil
+	}
+	c, _ := containerSpec(p, cs.Name)
+	name, base := envNamed(c, "BASE_URL", "API_BASE", "OPENAI_URL", "LLM_URL")
+	cause := fmt.Sprintf("container %s exits because the model API it calls has no such path: the server answers 404 and names no model, so the address reaches it and the path after it is wrong", cs.Name)
+	fix := "Compare the client's base URL with the paths the server has (GET /v1/models answers on OpenAI's API and on servers that speak it, as vLLM and Ollama): the client adds only /chat/completions to it, so it has to end in /v1."
+	key := "llmpath"
+	switch path := urlPath(base); {
+	case base == "":
+	case strings.HasSuffix(strings.TrimRight(path, "/"), "/completions"):
+		root := strings.TrimSuffix(strings.TrimSuffix(strings.TrimRight(base, "/"), "/completions"), "/chat")
+		cause = fmt.Sprintf("container %s exits because the model API it calls has no such path: %s is %s, a whole endpoint, and the client adds /chat/completions to it once more", cs.Name, name, base)
+		fix = fmt.Sprintf("Set %s to %s: the base URL ends before the endpoint.", name, root)
+	case !reAPIVersion.MatchString(path):
+		cause = fmt.Sprintf("container %s exits because the model API it calls has no such path: %s is %s, without /v1, and the client adds only /chat/completions to it, so it asks for a path the server answers 404 to", cs.Name, name, base)
+		fix = fmt.Sprintf("Set %s to %s/v1.", name, strings.TrimRight(base, "/"))
+		key += "|v1"
+	default:
+		cause += fmt.Sprintf("; %s is %s", name, base)
+	}
+	return newProblem(p, cs.Name, "KD429", "Model API has no such path", Critical, fmt.Sprintf("%s%s; its log says: %q", cause, initNote(p, cs.Name), clip(line, 200)), key, fix,
+		append(ev, envEvidence(p, cs.Name))...)
+}
+
+// urlPath is the path of an http URL, or "" when it has none.
+func urlPath(u string) string {
+	_, rest, ok := strings.Cut(u, "://")
+	if !ok {
+		return ""
+	}
+	if i := strings.IndexByte(rest, '/'); i >= 0 {
+		return rest[i:]
+	}
+	return ""
 }

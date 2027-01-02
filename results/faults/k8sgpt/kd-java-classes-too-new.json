@@ -14,11 +14,11 @@
           "Sensitive": [
             {
               "Unmasked": "kd-java-classes-too-new",
-              "Masked": "N3YwNWwzM290LXJ7aU5oQ28sImhVcjU="
+              "Masked": "d047dCsobzZFODtEbUBqSnpYQkcyaWE="
             },
             {
               "Unmasked": "api",
-              "Masked": "fUBt"
+              "Masked": "OGJt"
             }
           ]
         }
@@ -28,10 +28,10 @@
     },
     {
       "kind": "Pod",
-      "name": "kd-java-classes-too-new/api-85c9f67589-s5k9m",
+      "name": "kd-java-classes-too-new/api-85c9f67589-d4tg7",
       "error": [
         {
-          "Text": "the last termination reason is Error container=api pod=api-85c9f67589-s5k9m",
+          "Text": "the last termination reason is Error container=api pod=api-85c9f67589-d4tg7",
           "KubernetesDoc": "",
           "Sensitive": []
         }

@@ -1,0 +1,67 @@
+# The app reads the GPU through NVML at start, and its container requests no GPU, so no driver is mounted in it and it exits: NVML Shared Library Not Found.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: kd-gpu-not-requested
+
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: app
+  namespace: kd-gpu-not-requested
+data:
+  requirements.txt: |
+    nvidia-ml-py==13.620.70 --hash=sha256:fc0f62c93a180e6b19ab3f95942aca08d6139ed4208968c95863af499605d201
+  main.py: |
+    import time
+    import pynvml
+
+    pynvml.nvmlInit()
+    print("training on", pynvml.nvmlDeviceGetCount(), "GPUs", flush=True)
+    time.sleep(3600)
+
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: trainer
+  namespace: kd-gpu-not-requested
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: trainer
+  template:
+    metadata:
+      labels:
+        app: trainer
+    spec:
+      initContainers:
+        # What a Dockerfile's RUN pip install would have put in the image; each wheel is pinned by its hash.
+        - name: dependencies
+          image: docker.io/library/python:3.14.9-slim@sha256:35caba83af2fe6da9a5d922f9b0156f21d1246a48278c58a08bd253303ba42e8
+          command: ["pip", "install", "--no-cache-dir", "--no-deps", "--only-binary", ":all:", "--require-hashes", "--target", "/deps", "-r", "/app/requirements.txt"]
+          volumeMounts:
+            - name: deps
+              mountPath: /deps
+            - name: app
+              mountPath: /app
+      containers:
+        - name: trainer
+          image: docker.io/library/python:3.14.9-slim@sha256:35caba83af2fe6da9a5d922f9b0156f21d1246a48278c58a08bd253303ba42e8
+          command: ["python3", "-u", "/app/main.py"]
+          env:
+            - name: PYTHONPATH
+              value: /deps
+          volumeMounts:
+            - name: app
+              mountPath: /app
+            - name: deps
+              mountPath: /deps
+      volumes:
+        - name: app
+          configMap:
+            name: app
+        - name: deps
+          emptyDir: {}

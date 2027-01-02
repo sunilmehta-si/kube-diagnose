@@ -4,8 +4,40 @@
   "namespaces": [
     "kd-resize-infeasible"
   ],
-  "collectedAt": "2027-01-01 07:48 UTC",
+  "collectedAt": "2027-01-02 10:01 UTC",
   "findings": [
+    {
+      "rule": "KD173",
+      "title": "Admission webhook rejects the pods",
+      "severity": "critical",
+      "object": {
+        "kind": "Job",
+        "namespace": "kd-resize-infeasible",
+        "name": "resize"
+      },
+      "cause": "Job kd-resize-infeasible/resize cannot create pods: admission webhook mpod.kb.io denies them: Job.batch \"resize\" not found",
+      "evidence": [
+        {
+          "object": {
+            "kind": "Job",
+            "namespace": "kd-resize-infeasible",
+            "name": "resize"
+          },
+          "what": "event FailedCreate",
+          "detail": "Error creating: admission webhook \"mpod.kb.io\" denied the request: Job.batch \"resize\" not found",
+          "command": "kubectl get events -n kd-resize-infeasible --field-selector involvedObject.kind=Job,involvedObject.name=resize"
+        },
+        {
+          "object": {
+            "kind": "ValidatingWebhookConfiguration",
+            "name": "*"
+          },
+          "what": "admission webhooks",
+          "command": "kubectl get validatingwebhookconfigurations,mutatingwebhookconfigurations"
+        }
+      ],
+      "fix": "Change the pod spec to satisfy the webhook's policy, or have its owner exempt this workload."
+    },
     {
       "rule": "KD247",
       "title": "In-place resize cannot fit the node",
@@ -21,20 +53,20 @@
           "object": {
             "kind": "Pod",
             "namespace": "kd-resize-infeasible",
-            "name": "resize-8f96d"
+            "name": "resize-74pnl"
           },
           "what": "container resize exited with code 1 (Error)",
-          "command": "kubectl get pod resize-8f96d -n kd-resize-infeasible -o jsonpath='{.status.containerStatuses[?(@.name==\"resize\")].state.terminated}'"
+          "command": "kubectl get pod resize-74pnl -n kd-resize-infeasible -o jsonpath='{.status.containerStatuses[?(@.name==\"resize\")].state.terminated}'"
         },
         {
           "object": {
             "kind": "Pod",
             "namespace": "kd-resize-infeasible",
-            "name": "resize-8f96d"
+            "name": "resize-74pnl"
           },
           "what": "last lines of container resize's log (current run)",
           "detail": "Error from server (Forbidden): pods \"batch\" is forbidden: node didn't have enough allocatable resources: cpu, requested: 64000, allocatable: 4000",
-          "command": "kubectl logs resize-8f96d -n kd-resize-infeasible -c resize --tail=20"
+          "command": "kubectl logs resize-74pnl -n kd-resize-infeasible -c resize --tail=20"
         },
         {
           "object": {
@@ -51,17 +83,17 @@
         {
           "kind": "Pod",
           "namespace": "kd-resize-infeasible",
-          "name": "resize-8f96d"
+          "name": "resize-74pnl"
         },
         {
           "kind": "Pod",
           "namespace": "kd-resize-infeasible",
-          "name": "resize-fpl7p"
+          "name": "resize-7rldk"
         },
         {
           "kind": "Pod",
           "namespace": "kd-resize-infeasible",
-          "name": "resize-lmprd"
+          "name": "resize-fzq9p"
         }
       ]
     }

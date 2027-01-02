@@ -4,7 +4,7 @@
   "namespaces": [
     "kd-dra-claim-missing"
   ],
-  "collectedAt": "2027-01-01 07:20 UTC",
+  "collectedAt": "2027-01-02 09:45 UTC",
   "findings": [
     {
       "rule": "KD320",
@@ -21,10 +21,10 @@
           "object": {
             "kind": "Pod",
             "namespace": "kd-dra-claim-missing",
-            "name": "trainer-74c6d97c6b-4w5vv"
+            "name": "trainer-74c6d97c6b-vs8rm"
           },
           "what": "pod claims gpu through ResourceClaim train-gpu",
-          "command": "kubectl get pod trainer-74c6d97c6b-4w5vv -n kd-dra-claim-missing -o jsonpath='{.spec.resourceClaims}'"
+          "command": "kubectl get pod trainer-74c6d97c6b-vs8rm -n kd-dra-claim-missing -o jsonpath='{.spec.resourceClaims}'"
         },
         {
           "object": {
@@ -41,7 +41,7 @@
         {
           "kind": "Pod",
           "namespace": "kd-dra-claim-missing",
-          "name": "trainer-74c6d97c6b-4w5vv"
+          "name": "trainer-74c6d97c6b-vs8rm"
         }
       ]
     }

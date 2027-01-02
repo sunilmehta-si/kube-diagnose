@@ -4,37 +4,37 @@
   "namespaces": [
     "kd-aws-no-identity"
   ],
-  "collectedAt": "2027-01-01 07:15 UTC",
+  "collectedAt": "2027-01-02 09:42 UTC",
   "findings": [
     {
       "rule": "KD347",
       "title": "App finds no cloud credentials: the pod is not linked to a cloud identity",
-      "severity": "critical",
+      "severity": "warning",
       "object": {
         "kind": "Deployment",
         "namespace": "kd-aws-no-identity",
         "name": "export"
       },
-      "cause": "container export exits because its cloud SDK finds no credentials: ServiceAccount export, which the pod runs as, names no IAM role (it has no eks.amazonaws.com/role-arn annotation), so nothing gives the pod an AWS identity; its log says: \"botocore.exceptions.NoCredentialsError: Unable to locate credentials\"; Deployment export has 0 of 1 replicas ready",
+      "cause": "container export exits because its cloud SDK finds no credentials: ServiceAccount export, which the pod runs as, names no IAM role (it has no eks.amazonaws.com/role-arn annotation), so nothing gives the pod an AWS identity; its log says: \"botocore.exceptions.NoCredentialsError: Unable to locate credentials\"; Deployment export has 1 of 1 replicas ready",
       "evidence": [
         {
           "object": {
             "kind": "Pod",
             "namespace": "kd-aws-no-identity",
-            "name": "export-67cffd58f8-l8nzg"
+            "name": "export-67cffd58f8-c8cpn"
           },
-          "what": "container export exited with code 1 (Error), restarted 5 times",
-          "command": "kubectl get pod export-67cffd58f8-l8nzg -n kd-aws-no-identity -o jsonpath='{.status.containerStatuses[?(@.name==\"export\")].lastState.terminated}'"
+          "what": "container export exited with code 1 (Error), restarted 4 times",
+          "command": "kubectl get pod export-67cffd58f8-c8cpn -n kd-aws-no-identity -o jsonpath='{.status.containerStatuses[?(@.name==\"export\")].lastState.terminated}'"
         },
         {
           "object": {
             "kind": "Pod",
             "namespace": "kd-aws-no-identity",
-            "name": "export-67cffd58f8-l8nzg"
+            "name": "export-67cffd58f8-c8cpn"
           },
           "what": "last lines of container export's log (run that exited)",
           "detail": "  File \"/deps/botocore/signers.py\", line 200, in sign\n    auth.add_auth(request)\n    ~~~~~~~~~~~~~^^^^^^^^^\n  File \"/deps/botocore/auth.py\", line 433, in add_auth\n    raise NoCredentialsError()\nbotocore.exceptions.NoCredentialsError: Unable to locate credentials",
-          "command": "kubectl logs export-67cffd58f8-l8nzg -n kd-aws-no-identity -c export --tail=20 --previous"
+          "command": "kubectl logs export-67cffd58f8-c8cpn -n kd-aws-no-identity -c export --tail=20 --previous"
         },
         {
           "object": {
@@ -51,7 +51,7 @@
         {
           "kind": "Pod",
           "namespace": "kd-aws-no-identity",
-          "name": "export-67cffd58f8-l8nzg"
+          "name": "export-67cffd58f8-c8cpn"
         }
       ]
     }

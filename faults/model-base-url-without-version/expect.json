@@ -1,0 +1,14 @@
+{
+  "namespace": "kd-model-base-url-without-version",
+  "description": "The app's OPENAI_BASE_URL is http://llm:8000, without /v1, which the client does not add, so it asks the model server for a path it does not have, is answered 404 and exits.",
+  "rule": "KD429",
+  "object": "Deployment/chat",
+  "keywords": [
+    [
+      "OPENAI_BASE_URL"
+    ],
+    [
+      "/v1"
+    ]
+  ]
+}

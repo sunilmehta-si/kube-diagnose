@@ -66,7 +66,7 @@ func controllerFindings(ix *index) []Finding {
 		check(w.Ref(), owner, w.Status.Replicas < w.Desired() || w.Kind == "DaemonSet" && w.Status.DesiredNumberScheduled > w.Status.NumberReady)
 	}
 	for _, j := range ix.s.Jobs {
-		check(j.Ref(), j.Ref(), jobLacksPods(j))
+		check(j.Ref(), j.Ref(), jobLacksPods(j) && !refusalIsOver(ix, j.Ref()))
 	}
 	return out
 }
@@ -89,6 +89,21 @@ func jobLacksPods(j kube.Job) bool {
 		want = min(want, *j.Spec.Completions-j.Status.Succeeded)
 	}
 	return j.Status.Active < want
+}
+
+// refusalIsOver reports whether a Job got a pod after the last time it was refused one. What it lacks pods for now is
+// another matter: Kueue's webhook, for one, refuses the first pod of a Job it has not heard of yet, and lets it through a
+// second later.
+func refusalIsOver(ix *index, job kube.Ref) bool {
+	var refused, made time.Time
+	for _, e := range ix.eventsFor(job, "FailedCreate", "SuccessfulCreate") {
+		if last := e.Last(); e.Reason == "FailedCreate" && last.After(refused) {
+			refused = last
+		} else if e.Reason == "SuccessfulCreate" && last.After(made) {
+			made = last
+		}
+	}
+	return made.After(refused)
 }
 
 func failedCreate(ix *index, src, owner kube.Ref, e kube.Event) Finding {

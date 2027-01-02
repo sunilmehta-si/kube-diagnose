@@ -14,11 +14,11 @@
           "Sensitive": [
             {
               "Unmasked": "kd-php-older-than-dependencies",
-              "Masked": "aFFYOlRyOjYsUlNwRzIpRWZuVW5FI0JYbGZGTzRh"
+              "Masked": "S2srIXVmVT01eTdveD44azUjPFBeeWpGVldQMD80"
             },
             {
               "Unmasked": "worker",
-              "Masked": "UEsyb0o8"
+              "Masked": "az9HNzlU"
             }
           ]
         }
@@ -28,10 +28,10 @@
     },
     {
       "kind": "Pod",
-      "name": "kd-php-older-than-dependencies/worker-84dcf7cd5f-smp6l",
+      "name": "kd-php-older-than-dependencies/worker-84dcf7cd5f-zbz6q",
       "error": [
         {
-          "Text": "the last termination reason is Error container=worker pod=worker-84dcf7cd5f-smp6l",
+          "Text": "the last termination reason is Error container=worker pod=worker-84dcf7cd5f-zbz6q",
           "KubernetesDoc": "",
           "Sensitive": []
         }

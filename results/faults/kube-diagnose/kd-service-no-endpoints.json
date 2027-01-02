@@ -4,7 +4,7 @@
   "namespaces": [
     "kd-service-no-endpoints"
   ],
-  "collectedAt": "2027-01-01 07:50 UTC",
+  "collectedAt": "2027-01-02 10:02 UTC",
   "findings": [
     {
       "rule": "KD264",

@@ -14,11 +14,11 @@
           "Sensitive": [
             {
               "Unmasked": "kd-rollout-blocked-by-host-port",
-              "Masked": "YmNuVn1hISlpaTxRYzpoKWg6TXEoWjkhVnFTb0Y2Mw=="
+              "Masked": "dWtFO2J2MTFuJjhWQlM3eF1hJCpESFE+UVYiVmxxJg=="
             },
             {
               "Unmasked": "web",
-              "Masked": "JE04"
+              "Masked": "P2pP"
             }
           ]
         }
@@ -28,7 +28,7 @@
     },
     {
       "kind": "Pod",
-      "name": "kd-rollout-blocked-by-host-port/web-7b8b8f676-gbhx5",
+      "name": "kd-rollout-blocked-by-host-port/web-7b8b8f676-x7m27",
       "error": [
         {
           "Text": "0/1 nodes are available: 1 node(s) didn't have free ports for the requested pod ports. preemption: 0/1 nodes are available: 1 No preemption victims found for incoming pod.",

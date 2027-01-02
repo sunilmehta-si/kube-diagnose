@@ -4,7 +4,7 @@
   "namespaces": [
     "kd-keda-env-missing"
   ],
-  "collectedAt": "2027-01-01 07:31 UTC",
+  "collectedAt": "2027-01-02 09:51 UTC",
   "findings": [
     {
       "rule": "KD494",

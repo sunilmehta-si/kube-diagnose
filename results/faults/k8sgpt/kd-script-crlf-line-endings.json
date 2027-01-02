@@ -14,11 +14,11 @@
           "Sensitive": [
             {
               "Unmasked": "kd-script-crlf-line-endings",
-              "Masked": "SihOUHRQRGJfO3ooZ0ZqJ0dTRClzaHg8QHtN"
+              "Masked": "OW5lMV9bVUZkWkhOKG40ZlF6QzNzbW9zT2I6"
             },
             {
               "Unmasked": "worker",
-              "Masked": "MyxldWMl"
+              "Masked": "c3NGJl8y"
             }
           ]
         }
@@ -28,10 +28,10 @@
     },
     {
       "kind": "Pod",
-      "name": "kd-script-crlf-line-endings/worker-58f8845f4f-mcbnx",
+      "name": "kd-script-crlf-line-endings/worker-58f8845f4f-26gpk",
       "error": [
         {
-          "Text": "the last termination reason is Error container=worker pod=worker-58f8845f4f-mcbnx",
+          "Text": "the last termination reason is Error container=worker pod=worker-58f8845f4f-26gpk",
           "KubernetesDoc": "",
           "Sensitive": []
         }

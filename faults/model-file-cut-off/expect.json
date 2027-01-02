@@ -1,0 +1,15 @@
+{
+  "namespace": "kd-model-file-cut-off",
+  "description": "The model server loads a safetensors file whose download was cut off halfway, so the header describes tensors that are not in the file, and it exits at start.",
+  "rule": "KD463",
+  "object": "Deployment/server",
+  "keywords": [
+    [
+      "incomplete"
+    ],
+    [
+      "download",
+      "cut off"
+    ]
+  ]
+}

@@ -27,11 +27,11 @@
           "Sensitive": [
             {
               "Unmasked": "app",
-              "Masked": "IV1I"
+              "Masked": "TmQ/"
             },
             {
               "Unmasked": "batch-api",
-              "Masked": "aSNCKTFASCFr"
+              "Masked": "fVIxQEtrS2o8"
             }
           ]
         }

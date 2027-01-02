@@ -14,11 +14,11 @@
           "Sensitive": [
             {
               "Unmasked": "kd-token-wrong-audience",
-              "Masked": "N3siY1codiorNmFmMnRDITVEOmFJIjM="
+              "Masked": "SFl8bm9ZSHk4R1AzKSFCS2xTOEswbnc="
             },
             {
               "Unmasked": "sync",
-              "Masked": "UH1ecw=="
+              "Masked": "YVlXMg=="
             }
           ]
         }
@@ -41,10 +41,10 @@
     },
     {
       "kind": "Pod",
-      "name": "kd-token-wrong-audience/sync-895975bd6-5h57j",
+      "name": "kd-token-wrong-audience/sync-895975bd6-tb84s",
       "error": [
         {
-          "Text": "the last termination reason is Error container=sync pod=sync-895975bd6-5h57j",
+          "Text": "the last termination reason is Error container=sync pod=sync-895975bd6-tb84s",
           "KubernetesDoc": "",
           "Sensitive": []
         }
