@@ -1,0 +1,15 @@
+{
+  "namespace": "kd-bucket-missing",
+  "description": "The app uploads to bucket shop-uploads in the namespace's object store, which answers and accepts its key, and nobody has made the bucket, so the upload fails with NoSuchBucket and the app exits.",
+  "rule": "KD430",
+  "object": "Deployment/uploader",
+  "keywords": [
+    [
+      "shop-uploads"
+    ],
+    [
+      "does not exist",
+      "never made"
+    ]
+  ]
+}
