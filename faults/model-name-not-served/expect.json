@@ -1,0 +1,14 @@
+{
+  "namespace": "kd-model-name-not-served",
+  "description": "The model server answers to llama-3.1-8b-instruct, its --served-model-name, and the app asks it for the repository's name, meta-llama/Llama-3.1-8B-Instruct, so each request is refused with 404 and the app exits.",
+  "rule": "KD437",
+  "object": "Deployment/chat",
+  "keywords": [
+    [
+      "meta-llama/Llama-3.1-8B-Instruct"
+    ],
+    [
+      "llama-3.1-8b-instruct"
+    ]
+  ]
+}
