@@ -1387,6 +1387,9 @@ func scaleTargetHasHPA(k *scaled) *Finding {
 // reKedaUnreachable is a connection of KEDA's that reached no server.
 var reKedaUnreachable = regexp.MustCompile(`connection refused|no such host|no route to host|network is unreachable|connection reset`)
 
+// reKedaNoQueue is RabbitMQ closing KEDA's channel because the queue it asks for was never declared.
+var reKedaNoQueue = regexp.MustCompile(`no queue '([^']+)' in vhost '([^']+)'`)
+
 // triggerFails is KD502, the rule for what the others do not name: KEDA says a trigger fails, or that it could not
 // set the object up, and the finding quotes it. Where the error is a connection that reached no server and the
 // trigger's address is a Service of the namespace without a ready pod, that is said.
@@ -1428,6 +1431,11 @@ func triggerFails(k *scaled) *Finding {
 		}
 		cause := fmt.Sprintf("KEDA cannot reach the server %s reads, so it %s", k.itsTrigger(), does)
 		fix := "Check the trigger's address from a pod of KEDA's namespace, where the operator connects from: the name must resolve there, the port must be the server's, and nothing between the two (a NetworkPolicy, a firewall, a mesh) may drop the connection."
+		return k.finding("KD502", title, Warning, k.andSaid(cause), fix)
+	}
+	if m := reKedaNoQueue.FindStringSubmatch(k.said); m != nil {
+		cause := fmt.Sprintf("RabbitMQ has no queue %s in vhost %s, which %s counts, so KEDA %s", m[1], m[2], k.itsTrigger(), does)
+		fix := fmt.Sprintf("Declare the queue before KEDA counts it: a consumer that declares it cannot do so while KEDA holds it at zero replicas, so let the producer, a Job or the broker's definitions make it. If it has another name or vhost, correct queueName and vhostName in %s.", k.name())
 		return k.finding("KD502", title, Warning, k.andSaid(cause), fix)
 	}
 	cause := fmt.Sprintf("KEDA cannot scale on %s, so it %s", k.itsTrigger(), does)
