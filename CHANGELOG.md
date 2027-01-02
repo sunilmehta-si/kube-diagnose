@@ -16,12 +16,13 @@
   Python that meet code built for another release, gunicorn and Django, RabbitMQ with a pika worker, golang-migrate, a
   registry that answers 429 and 503, a sysctl the kernel refuses. Its cluster also runs cert-manager v1.21.3 and
   External Secrets Operator v2.15.0, for the rules about Secrets they write (KD420 to KD423).
-- Three rules, 398 in all:
+- Four rules, 399 in all:
   - KD427, an object store or AWS API that refuses the app's access key: one it does not know, a secret key that is not
     its own, or temporary credentials that have run out;
   - KD428, a request longer than the context of the model the app calls, with the limit, what was asked for, and the
     model server's `--max-model-len`;
-  - KD429, a model API called at a path it does not have, most often for a base URL without `/v1`.
+  - KD429, a model API called at a path it does not have, most often for a base URL without `/v1`;
+  - KD528, a download the Hugging Face Hub refuses with a rate limit, which its libraries report as a lost connection.
 - The fault suite breaks its cluster in 16 further ways around a model server and an object store, with a simulator of
   vLLM's API, an S3 gateway and the openai, boto3, huggingface_hub, safetensors and transformers packages, and has four
   more healthy controls, for 37.

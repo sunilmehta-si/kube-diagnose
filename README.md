@@ -59,7 +59,7 @@ wrong port, on kind ([`testdata/faults`](testdata/faults)). A test keeps this bl
   replicas, a default-deny NetworkPolicy), where the right answer is no finding, and one false alarm there fails the
   build.
 
-It knows 398 rules ([docs/rules.md](docs/rules.md)): images that do not exist, cannot be pulled, are rate-limited, have
+It knows 399 rules ([docs/rules.md](docs/rules.md)): images that do not exist, cannot be pulled, are rate-limited, have
 no build for the node's platform or are not on the node with pull policy Never, pull secrets that are missing (one a ServiceAccount adds to every pod among them) or of
 the wrong type, images named for registry localhost, which on a node is the node itself, commands written as one string, a flag and its value written as one argument, flags written under command
 where args is meant, scripts whose interpreter the image does not have or that were saved with Windows line endings,
@@ -178,7 +178,7 @@ For model servers it tells apart what their logs run together: an app that needs
 none, a GPU that is allocated without its driver in the container (the nvidia RuntimeClass the pod does not use is
 named), the GPU's own memory running out, which no memory limit changes, vLLM's context length that does not fit in the
 GPU memory left after the weights (with the --max-model-len that does), a download the Hugging Face Hub refuses for want
-of a token or of access to a gated model, a Hub the pod cannot reach, and a model larger than the memory the container
+of a token or of access to a gated model, one it refuses with a rate limit, a Hub the pod cannot reach, and a model larger than the memory the container
 may use. It names a node driver older than the image's CUDA (with the nodes whose driver supports it, from GPU feature
 discovery's labels), a GPU newer than the framework was built for, bfloat16 on a GPU older than Ampere, a tensor
 parallel size the container's GPUs do not fit, a model file left incomplete by a cut-off download, a Git LFS pointer in
@@ -323,7 +323,7 @@ shows are lost with the logs).
 
 ## The fault suite
 
-[`faults/`](faults) holds 451 broken namespaces and 33 healthy ones. 354 of the 398 rules are the answer to at least one of them. Each broken one is a manifest that breaks it in a
+[`faults/`](faults) holds 451 broken namespaces and 33 healthy ones. 354 of the 399 rules are the answer to at least one of them. Each broken one is a manifest that breaks it in a
 known way (an image tag that does not exist, a liveness probe on the wrong port, a Service selector that matches no
 pod, a claim for a StorageClass that does not exist, a quota that is used up, an image built for another CPU
 architecture, and more) and an `expect.json` with the words that name its root cause. On every push,

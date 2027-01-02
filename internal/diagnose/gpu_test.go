@@ -157,6 +157,36 @@ func TestModelHubRefusesTheDownload(t *testing.T) {
 	expect(t, f, "KD344", "Deployment shop/llm", "model acme/private-llm", "the model's name is wrong")
 }
 
+func TestModelHubRateLimitsTheDownload(t *testing.T) {
+	// What huggingface_hub 1.x prints: the refusal, then an error about the connection raised from it.
+	s := modelServer("huggingface_hub.errors.HfHubHTTPError: Client error '429 Too Many Requests' for url 'https://huggingface.co/meta-llama/Llama-3.1-8B-Instruct/resolve/main/config.json'",
+		"429 Too Many Requests: you have reached your 'resolvers' rate limit.",
+		"Retry after 212 seconds (0/3000 requests remaining in current 300s window).",
+		"Url: https://huggingface.co/meta-llama/Llama-3.1-8B-Instruct/resolve/main/config.json.",
+		"The above exception was the direct cause of the following exception:",
+		"huggingface_hub.errors.LocalEntryNotFoundError: An error happened while trying to locate the file on the Hub and we cannot find the requested files in the local cache. Please check your connection and try again or make sure your Internet connection is on.",
+		"OSError: We couldn't connect to 'https://huggingface.co' to load the files, and couldn't find them in the cached files.")
+	f := only(t, Diagnose(s))
+	expect(t, f, "KD528", "Deployment shop/llm", "rate-limits its download of model meta-llama/Llama-3.1-8B-Instruct",
+		"it allows 3000 requests in 300 seconds", "The container has no token")
+	if !strings.HasPrefix(f.Fix, "Set HF_TOKEN from a Secret") {
+		t.Errorf("fix %q", f.Fix)
+	}
+	s.Pods[0].Spec.Containers[0].Env = []kube.EnvVar{{Name: "HF_TOKEN", ValueFrom: &kube.EnvVarSource{SecretKeyRef: &kube.KeyRef{Name: "hf", Key: "token"}}}}
+	f = byRule(t, Diagnose(s), "KD528")
+	expect(t, f, "KD528", "Deployment shop/llm", "HF_TOKEN, from key token of Secret hf")
+	if !strings.HasPrefix(f.Fix, "Keep the model on a volume") {
+		t.Errorf("fix %q", f.Fix)
+	}
+	// An older release's words, and a 429 of another server.
+	s = modelServer("requests.exceptions.HTTPError: 429 Client Error: Too Many Requests for url: https://huggingface.co/api/models/acme/llm/revision/main")
+	expect(t, only(t, Diagnose(s)), "KD528", "Deployment shop/llm")
+	s = modelServer("requests.exceptions.HTTPError: 429 Client Error: Too Many Requests for url: https://api.example.com/v1/models")
+	if f := only(t, Diagnose(s)); f.Rule == "KD528" {
+		t.Errorf("another server's 429: %s", f.Cause)
+	}
+}
+
 func TestModelHubsMirrorIsAServiceThatIsNotThere(t *testing.T) {
 	s := modelServer("huggingface_hub.errors.LocalEntryNotFoundError: An error happened while trying to locate the file on the Hub and we cannot find the requested files in the local cache.")
 	env := &s.Pods[0].Spec.Containers[0].Env

@@ -288,6 +288,43 @@ func modelRefused(ix *index, p kube.Pod, cs kube.ContainerStatus, lines []string
 		fmt.Sprintf("%s; its log says: %q", cause, clip(line, 220)), "hub|"+model, fix, ev...)
 }
 
+// reHubLimited is the Hub refusing one more request: huggingface_hub's own words since it reads the Hub's rate limit
+// headers, and those of the releases before.
+var (
+	reHubLimited    = regexp.MustCompile(`429 Too Many Requests: you have reached your '(\w+)' rate limit|429 (?:Client Error: )?Too Many Requests for url: https?://(?:[\w.-]+\.)?(?:huggingface\.co|hf\.co)/`)
+	reHubRetryAfter = regexp.MustCompile(`Retry after (\d+) seconds(?: \((\d+)/(\d+) requests remaining in current (\d+)s window\))?`)
+)
+
+// modelHubLimited is KD528: the model hub answers 429. huggingface_hub turns a refused look-up into "An error happened
+// while trying to locate the file on the Hub", and transformers into "We couldn't connect", so the last lines of the log
+// speak of the network, which is fine.
+func modelHubLimited(ix *index, p kube.Pod, cs kube.ContainerStatus, lines []string, ev []Evidence) *problem {
+	line, m := lastMatch(lines, reHubLimited)
+	if m == nil {
+		return nil
+	}
+	c, _ := containerSpec(p, cs.Name)
+	what := "the model it serves"
+	if model, ok := argValue(c, "--model"); ok {
+		what = "model " + model
+	}
+	cause := fmt.Sprintf("container %s exits because the Hugging Face Hub rate-limits its download of %s (429 Too Many Requests)", cs.Name, what)
+	if _, w := lastMatch(lines, reHubRetryAfter); w != nil && w[3] != "" {
+		cause += fmt.Sprintf(": it allows %s requests in %s seconds", w[3], w[4])
+	}
+	from, has := hubToken(ix, p, c)
+	var fix string
+	if has {
+		cause += fmt.Sprintf(". The container sends a token (%s), so the requests of everything that uses the token's account are counted together", from)
+		fix = "Keep the model on a volume mounted at the cache directory (HF_HOME), so that a restart or a new replica downloads nothing. Each crash starts the download again and spends more of the limit."
+	} else {
+		cause += ". The container has no token, so the Hub counts its requests with all others from the same address, which a cluster behind one NAT gateway shares"
+		fix = "Set HF_TOKEN from a Secret: an account has a limit of its own, and a higher one. Keep the model on a volume mounted at the cache directory (HF_HOME) too, so that a restart or a new replica downloads nothing."
+	}
+	ev = append(ev, envEvidence(p, cs.Name))
+	return newProblem(p, cs.Name, "KD528", "Model hub rate-limits the download", Critical, fmt.Sprintf("%s; its log says: %q", cause, clip(line, 220)), "hub429", fix, ev...)
+}
+
 // huggingface_hub failing to reach the Hub at all, or forbidden to try.
 var reHubUnreachable = regexp.MustCompile(`We couldn't connect to 'https?://[^']+'|LocalEntryNotFoundError|cannot find the requested files in the (?:disk|local) cache|OfflineModeIsEnabled|outgoing traffic has been disabled|host='(?:[\w.-]*huggingface\.co|[\w.-]*hf\.co)'[^\n]*(?:Max retries exceeded|timed out|Failed to resolve)`)
 
