@@ -1,0 +1,14 @@
+{
+  "namespace": "kd-model-gated-without-token",
+  "description": "The model server downloads meta-llama/Llama-3.1-8B-Instruct, a gated model, from the Hugging Face Hub and has no token, so the Hub refuses the download and it exits at start.",
+  "rule": "KD344",
+  "object": "Deployment/server",
+  "keywords": [
+    [
+      "meta-llama/Llama-3.1-8B-Instruct"
+    ],
+    [
+      "token"
+    ]
+  ]
+}
