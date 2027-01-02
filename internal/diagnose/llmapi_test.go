@@ -82,3 +82,29 @@ func TestServedModels(t *testing.T) {
 		}
 	}
 }
+
+func TestRequestIsLongerThanTheModelsContext(t *testing.T) {
+	for said, want := range map[string]string{
+		"openai.BadRequestError: Error code: 400 - This model's maximum context length is 2048 tokens. However, you requested 2600 tokens in the messages. Please reduce the length of the messages":                                                            "may be 2048 tokens, and the app asks for 2600",
+		"openai.BadRequestError: Error code: 400 - This model's maximum context length is 2048 tokens. However, your prompt contains 2600 input tokens, which exceeds this limit even without any output tokens. Please reduce the length of the input prompt.": "may be 2048 tokens, and the app asks for 2600",
+		"openai.BadRequestError: Error code: 400 - max_completion_tokens=4096 cannot be greater than max_model_len=2048. Please request fewer output tokens.":                                                                                                   "may be 2048 tokens, and the app asks for 4096",
+		"anthropic.BadRequestError: Error code: 400 - prompt is too long: 210000 tokens > 200000 maximum":                                                                                                                                                       "may be 200000 tokens, and the app asks for 210000",
+	} {
+		s := limitApp(said)
+		f := only(t, Diagnose(s))
+		expect(t, f, "KD428", "Deployment shop/web", want)
+		if !strings.Contains(f.Fix, "a model with a longer context") {
+			t.Errorf("fix %q", f.Fix)
+		}
+	}
+	s := limitApp("openai.BadRequestError: Error code: 400 - This model's maximum context length is 2048 tokens. However, you requested 2600 tokens in the messages.")
+	v := pod("vllm-0", "")
+	v.Spec.Containers = []kube.Container{{Name: "vllm", Image: "docker.io/vllm/vllm-openai:v0.12.0", Args: []string{"--model", "m", "--max-model-len", "2048"}}}
+	v.Status.ContainerStatuses[0].Name = "vllm"
+	s.Pods = append(s.Pods, v)
+	f := only(t, Diagnose(s))
+	expect(t, f, "KD428", "Deployment shop/web", "pod vllm-0, is started with --max-model-len 2048")
+	if !strings.HasPrefix(f.Fix, "Raise --max-model-len of the model server (pod vllm-0)") || !hasEvidence(f, "Pod shop/vllm-0") {
+		t.Errorf("fix %q evidence %+v", f.Fix, f.Evidence)
+	}
+}

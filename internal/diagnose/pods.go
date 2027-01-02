@@ -1641,6 +1641,9 @@ func crash(ix *index, p kube.Pod, cs kube.ContainerStatus) *problem {
 	if pr := modelNotServed(ix, p, cs, log.Lines, ev); pr != nil {
 		return pr
 	}
+	if pr := contextExceeded(ix, p, cs, log.Lines, ev); pr != nil {
+		return pr
+	}
 	if pr := mongoStandalone(ix, p, cs, log.Lines, ev); pr != nil {
 		return pr
 	}
