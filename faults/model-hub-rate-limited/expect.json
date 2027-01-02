@@ -1,0 +1,14 @@
+{
+  "namespace": "kd-model-hub-rate-limited",
+  "description": "The model hub the server downloads from answers 429 Too Many Requests, as the Hugging Face Hub does once an address has used up its requests, so the download fails and the server exits at start. The library reports a lost connection last.",
+  "rule": "KD528",
+  "object": "Deployment/server",
+  "keywords": [
+    [
+      "429"
+    ],
+    [
+      "rate-limits"
+    ]
+  ]
+}

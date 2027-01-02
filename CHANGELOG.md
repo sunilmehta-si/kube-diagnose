@@ -23,7 +23,7 @@
     model server's `--max-model-len`;
   - KD429, a model API called at a path it does not have, most often for a base URL without `/v1`;
   - KD528, a download the Hugging Face Hub refuses with a rate limit, which its libraries report as a lost connection.
-- The fault suite breaks its cluster in 16 further ways around a model server and an object store, with a simulator of
+- The fault suite breaks its cluster in 17 further ways around a model server and an object store, with a simulator of
   vLLM's API, an S3 gateway and the openai, boto3, huggingface_hub, safetensors and transformers packages, and has four
   more healthy controls, for 37.
 - `plugins/diagnose.yaml`, a Krew manifest, so `kubectl krew install --manifest-url` installs the released binaries.
