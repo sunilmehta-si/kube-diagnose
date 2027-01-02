@@ -661,6 +661,14 @@ func modelTruncated(p kube.Pod, cs kube.ContainerStatus, lines []string, ev []Ev
 	c, _ := containerSpec(p, cs.Name)
 	cause := fmt.Sprintf("container %s exits because a model file it loads is incomplete (%s): a download that was cut off, by a restart, a full volume or a timeout, left a partial file that the cache now serves as if it were whole", cs.Name, m[1]+m[2])
 	key := "modeltrunc"
+	fix := "Delete the model's directory from the cache (or the volume) and download it again, checking that the volume has room for the whole model; downloading in an init container or a Job, before the server starts, keeps a cut-off download from being served."
+	if said := strings.ToLower(m[1]); said == "headertoolarge" || said == "header too large" {
+		// The file's first eight bytes are its header's length. A download that was cut off has the right ones; a file
+		// that starts with other text has a huge number there, and git's pointer to a large file starts "version ".
+		cause = fmt.Sprintf("container %s exits because a model file it loads is not a safetensors file (%s): its first bytes are no header length. Git LFS leaves such a file, a few lines of text in place of the weights, when a model repository is cloned without it, and a saved error page is another", cs.Name, m[1])
+		key = "modelnotweights"
+		fix = "Look at the file's size and its first line (head -c 200): one that starts \"version https://git-lfs.github.com/spec/v1\" is a pointer. Run git lfs install and git lfs pull in the clone where the model is fetched, or download it with hf download instead of git clone; then replace the copy on the volume or in the image."
+	}
 	dir := ""
 	for _, v := range modelCacheDirs {
 		if d := envValue(c, v); strings.HasPrefix(d, "/") {
@@ -672,10 +680,9 @@ func modelTruncated(p kube.Pod, cs kube.ContainerStatus, lines []string, ev []Ev
 		dir = "/root/.cache/huggingface"
 	}
 	if mnt, ok := p.MountAt(cs.Name, dir); ok {
-		cause += fmt.Sprintf("; the model cache, %s, is on volume %s (%s), so the partial file outlives the container", dir, mnt.Name, mnt.Volume.Source())
+		cause += fmt.Sprintf("; the model cache, %s, is on volume %s (%s), so the file outlives the container", dir, mnt.Name, mnt.Volume.Source())
 		key += "|" + mnt.Name
 	}
-	fix := "Delete the model's directory from the cache (or the volume) and download it again, checking that the volume has room for the whole model; downloading in an init container or a Job, before the server starts, keeps a cut-off download from being served."
 	return newProblem(p, cs.Name, "KD463", "Model's files on disk are incomplete", Critical,
 		fmt.Sprintf("%s; its log says: %q", cause, clip(line, 200)), key, fix, ev...)
 }

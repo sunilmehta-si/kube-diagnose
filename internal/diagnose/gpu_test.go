@@ -295,6 +295,15 @@ func TestModelsFilesOnDiskAreIncomplete(t *testing.T) {
 		said, _, _ = strings.Cut(said, ":")
 		expect(t, only(t, Diagnose(s)), "KD463", "Deployment shop/llm", "a model file it loads is incomplete ("+said+")")
 	}
+	// A length that is no length is another file, and not one that was cut off.
+	for _, said := range []string{"header too large", "HeaderTooLarge"} {
+		s.Logs[0].Lines = []string{"safetensors_rust.SafetensorError: Error while deserializing header: " + said}
+		f = only(t, Diagnose(s))
+		expect(t, f, "KD463", "Deployment shop/llm", "is not a safetensors file ("+said+")", "Git LFS leaves such a file")
+		if strings.Contains(f.Cause, "cut off") || !strings.Contains(f.Fix, "git lfs pull") {
+			t.Errorf("cause %q fix %q", f.Cause, f.Fix)
+		}
+	}
 }
 
 func TestModelServersReleaseDoesNotKnowTheArchitecture(t *testing.T) {
