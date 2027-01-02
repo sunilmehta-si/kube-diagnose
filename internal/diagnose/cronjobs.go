@@ -27,11 +27,12 @@ func cronJobFindings(ix *index, explained map[kube.Ref]bool) []Finding {
 			out = append(out, *f)
 		} else if f := cronJobSkips(ix, cj); f != nil {
 			out = append(out, *f)
+		} else if f := cronJobFailuresDeleted(ix, cj); f != nil {
+			// Before the runs that pile up: that one of them still goes does not say that the others failed.
+			out = append(out, *f)
 		} else if f := cronJobPilesUp(ix, cj); f != nil {
 			out = append(out, *f)
 		} else if f := cronJobReplaces(ix, cj); f != nil {
-			out = append(out, *f)
-		} else if f := cronJobFailuresDeleted(ix, cj); f != nil {
 			out = append(out, *f)
 		} else if f := suspendedCronJob(ix, cj); f != nil {
 			out = append(out, *f)

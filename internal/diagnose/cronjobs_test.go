@@ -239,6 +239,14 @@ func TestCronJobsRunsFailAndTheirJobsAreDeletedAtOnce(t *testing.T) {
 	if !strings.Contains(f.Fix, "kubectl create job --from=cronjob/backup backup-debug -n shop") {
 		t.Errorf("fix: %s", f.Fix)
 	}
+	// Two runs at once do not hide that the others fail, as on a node too slow to notice that a container has ended.
+	for _, n := range []string{"backup-29001", "backup-29004"} {
+		s.CronJobs[0].Status.Active = append(s.CronJobs[0].Status.Active, struct {
+			Name string `json:"name"`
+		}{Name: n})
+	}
+	expect(t, only(t, Diagnose(s)), "KD297", "CronJob shop/backup", "its last 2 runs failed (backup-29003, backup-29002)")
+	s.CronJobs[0].Status.Active = nil
 	// The latest run completed: the failures are behind it.
 	s.Events = append([]kube.Event{event("CronJob", "backup", "SawCompletedJob", "Saw completed job: backup-29004, condition: Complete", 0)}, s.Events...)
 	if r := Diagnose(s); len(r.Findings) != 0 {
