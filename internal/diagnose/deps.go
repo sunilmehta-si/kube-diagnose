@@ -156,31 +156,39 @@ func bucketMissing(p kube.Pod, cs kube.ContainerStatus, lines []string, ev []Evi
 		append(ev, envEvidence(p, cs.Name))...)
 }
 
-// reStoreRefuses is an object store that refuses the credentials a request is signed with: an access key it does not
-// know, a signature made with another secret key, or a key it knows that may not do this.
-var reStoreRefuses = regexp.MustCompile(`\((InvalidAccessKeyId|SignatureDoesNotMatch)\)|\b(InvalidAccessKeyId|SignatureDoesNotMatch)\b`)
+// reKeyRefused is an object store, or an AWS API, that refuses the credentials a request is signed with: an access key it
+// does not know, a signature made with another secret key, or temporary credentials that have run out.
+var reKeyRefused = regexp.MustCompile(`\b(InvalidAccessKeyId|SignatureDoesNotMatch|InvalidClientTokenId|UnrecognizedClientException|ExpiredToken)(?:Exception)?\b`)
 
-// storeRefusesKey is KD427: the object store does not accept the access key or the secret key the app signs with.
+// storeRefusesKey is KD427: the object store or the AWS API does not accept the key the app signs its requests with.
 func storeRefusesKey(p kube.Pod, cs kube.ContainerStatus, lines []string, ev []Evidence) *problem {
-	line, m := lastMatch(lines, reStoreRefuses)
+	line, m := lastMatch(lines, reKeyRefused)
 	if m == nil {
 		return nil
 	}
 	c, _ := containerSpec(p, cs.Name)
-	code := m[1] + m[2]
+	code, who := m[1], "the object store"
+	if code == "InvalidClientTokenId" || code == "UnrecognizedClientException" ||
+		strings.Contains(line, "Check your AWS Secret Access Key") || strings.Contains(line, "security token included in the request") {
+		who = "AWS" // these are not S3's words, so this is another of its APIs
+	}
 	half, what := "AWS_ACCESS_KEY_ID", "does not know the access key the app signs its requests with: it is a key of another account or store, or one that was deleted"
 	if code == "SignatureDoesNotMatch" {
 		half, what = "AWS_SECRET_ACCESS_KEY", "knows the app's access key, and the signature was made with another secret key than the one that belongs to it"
 	}
-	cause := fmt.Sprintf("container %s exits because the object store %s", cs.Name, what)
+	fix := "Put the access key and the secret key that were issued together in the Secret, without a trailing newline (kubectl create secret generic --from-literal), and restart the pods: env is read only when a container starts. Check the endpoint too: a key of one store means nothing to another."
+	if code == "ExpiredToken" {
+		half, what = "AWS_SESSION_TOKEN", "no longer accepts the app's credentials: they are temporary ones, with a session token, and have run out"
+		fix = "Do not put temporary credentials in a Secret or a variable: nothing renews them there. Give the pod an identity of its own (IRSA or EKS Pod Identity on EKS), from which the SDK takes new ones by itself, or use a long-lived key of a user made for the app."
+	}
+	cause := fmt.Sprintf("container %s exits because %s %s", cs.Name, who, what)
 	if from := varSource(c, half); from != "" {
 		cause += fmt.Sprintf("; the container takes %s from %s", half, from)
 	}
-	if name, v := envNamed(c, "ENDPOINT", "S3_URL", "MINIO"); name != "" {
+	if name, v := envNamed(c, "ENDPOINT", "S3_URL", "MINIO"); name != "" && who != "AWS" {
 		cause += fmt.Sprintf("; it calls the store at %s (%s)", v, name)
 	}
-	fix := "Put the access key and the secret key the store issued together in the Secret, without a trailing newline (kubectl create secret generic --from-literal), and restart the pods: env is read only when a container starts. Check the endpoint too: a key of one store means nothing to another."
-	return newProblem(p, cs.Name, "KD427", "Object store refuses the app's access key", Critical, fmt.Sprintf("%s%s; its log says: %q", cause, initNote(p, cs.Name), clip(line, 200)), "s3key|"+code, fix,
+	return newProblem(p, cs.Name, "KD427", "Object store or AWS API refuses the app's access key", Critical, fmt.Sprintf("%s%s; its log says: %q", cause, initNote(p, cs.Name), clip(line, 200)), "s3key|"+code, fix,
 		append(ev, envEvidence(p, cs.Name))...)
 }
 

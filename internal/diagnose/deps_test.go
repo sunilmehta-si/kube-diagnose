@@ -359,6 +359,21 @@ func TestObjectStoreRefusesTheAccessKey(t *testing.T) {
 	s.Logs[0].Lines = []string{"SignatureDoesNotMatch: The request signature we calculated does not match the signature you provided. Check your key and signing method."}
 	f = only(t, Diagnose(s))
 	expect(t, f, "KD427", "Deployment shop/web", "knows the app's access key", "takes AWS_SECRET_ACCESS_KEY from Secret s3 key secret")
+	// The same of another of AWS's APIs, and temporary credentials somebody copied.
+	for said, want := range map[string]string{
+		"botocore.exceptions.ClientError: An error occurred (InvalidClientTokenId) when calling the GetCallerIdentity operation: The security token included in the request is invalid.":                                                                                                                              "exits because AWS does not know the access key",
+		"botocore.exceptions.ClientError: An error occurred (UnrecognizedClientException) when calling the ListTables operation: The security token included in the request is invalid.":                                                                                                                              "exits because AWS does not know the access key",
+		"botocore.exceptions.ClientError: An error occurred (SignatureDoesNotMatch) when calling the GetCallerIdentity operation: The request signature we calculated does not match the signature you provided. Check your AWS Secret Access Key and signing method. Consult the service documentation for details.": "exits because AWS knows the app's access key",
+		"botocore.exceptions.ClientError: An error occurred (ExpiredToken) when calling the ListObjectsV2 operation: The provided token has expired.":                                                                                                                                                                 "temporary ones, with a session token, and have run out",
+		"botocore.exceptions.ClientError: An error occurred (ExpiredTokenException) when calling the Scan operation: The security token included in the request is expired":                                                                                                                                           "exits because AWS no longer accepts the app's credentials: they are temporary ones",
+	} {
+		s.Logs[0].Lines = []string{said}
+		f = only(t, Diagnose(s))
+		expect(t, f, "KD427", "Deployment shop/web", want)
+		if strings.Contains(said, "Expired") != strings.Contains(f.Fix, "an identity of its own") {
+			t.Errorf("%s: fix %q", said, f.Fix)
+		}
+	}
 	// A key that may not do something is a policy's matter, and its code another one.
 	s.Logs[0].Lines = []string{"botocore.exceptions.ClientError: An error occurred (AccessDenied) when calling the PutObject operation: Access Denied."}
 	if f := only(t, Diagnose(s)); f.Rule == "KD427" {

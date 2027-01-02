@@ -17,7 +17,8 @@
   registry that answers 429 and 503, a sysctl the kernel refuses. Its cluster also runs cert-manager v1.21.3 and
   External Secrets Operator v2.15.0, for the rules about Secrets they write (KD420 to KD423).
 - Three rules, 398 in all:
-  - KD427, an object store that refuses the app's access key: one it does not know, or a secret key that is not its own;
+  - KD427, an object store or AWS API that refuses the app's access key: one it does not know, a secret key that is not
+    its own, or temporary credentials that have run out;
   - KD428, a request longer than the context of the model the app calls, with the limit, what was asked for, and the
     model server's `--max-model-len`;
   - KD429, a model API called at a path it does not have, most often for a base URL without `/v1`.
