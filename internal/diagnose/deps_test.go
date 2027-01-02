@@ -115,8 +115,17 @@ func TestKafkaBrokerAdvertisesAnUnreachableAddress(t *testing.T) {
 }
 
 func TestKafkaTopicDoesNotExist(t *testing.T) {
-	s := limitApp("org.apache.kafka.common.errors.TimeoutException: Topic orders not present in metadata after 60000 ms.")
+	const gaveUp = "org.apache.kafka.common.errors.TimeoutException: Topic orders not present in metadata after 60000 ms."
+	s := limitApp(gaveUp)
+	// The client gave up waiting, and no broker said a word: the topic may be there.
 	f := only(t, Diagnose(s))
+	expect(t, f, "KD432", "Deployment shop/web", "gave it no metadata of topic orders in 60000 ms", "or it did not answer in time")
+	if !strings.Contains(f.Fix, "--describe --topic orders") {
+		t.Errorf("fix %q", f.Fix)
+	}
+	// The broker's answer is a line of its own, before the last or after it.
+	s.Logs[0].Lines = []string{"WARN [Producer clientId=p] The metadata response from the cluster reported a recoverable issue with correlation id 1 : {carts=LEADER_NOT_AVAILABLE, orders=UNKNOWN_TOPIC_OR_PARTITION} (org.apache.kafka.clients.NetworkClient)", gaveUp}
+	f = only(t, Diagnose(s))
 	expect(t, f, "KD432", "Deployment shop/web", "Kafka has no topic orders")
 	if !strings.Contains(f.Fix, "KafkaTopic") {
 		t.Errorf("fix %q", f.Fix)
@@ -124,6 +133,34 @@ func TestKafkaTopicDoesNotExist(t *testing.T) {
 	s.Pods = append(s.Pods, kafkaBroker(kube.EnvVar{Name: "KAFKA_AUTO_CREATE_TOPICS_ENABLE", Value: "false"}))
 	s.Logs[0].Lines = []string{"%3|1764925964.101|ERROR|rdkafka#consumer-1| [thrd:main]: Subscribed topic not available: orders: Broker: Unknown topic or partition"}
 	expect(t, only(t, Diagnose(s)), "KD432", "Deployment shop/web", "Kafka has no topic orders", "the broker pod kafka-0 sets KAFKA_AUTO_CREATE_TOPICS_ENABLE=false")
+}
+
+// TestKafkaClientGivesUpBeforeItLogsTheAddress is the fault suite's kafka-advertises-localhost on a slow machine: the
+// client ran out of time before its first connection to localhost failed, and the answer was that the topic does not
+// exist, of a broker that creates topics on first use.
+func TestKafkaClientGivesUpBeforeItLogsTheAddress(t *testing.T) {
+	diagnose := func(boot string, broker kube.Pod) Finding {
+		s := limitApp("org.apache.kafka.common.errors.TimeoutException: Topic orders not present in metadata after 15000 ms.")
+		s.Pods[0].Spec.Containers[0].Env = []kube.EnvVar{{Name: "KAFKA_BOOTSTRAP_SERVERS", Value: boot}}
+		s.Pods = append(s.Pods, broker)
+		return only(t, Diagnose(s))
+	}
+	expect(t, diagnose("kafka:9092", kafkaBroker()), "KD431", "Deployment shop/web", "no metadata of topic orders in 15000 ms",
+		"the broker pod kafka-0 runs the image's own configuration, which advertises localhost:9092")
+	expect(t, diagnose("kafka:9092", kafkaBroker(kube.EnvVar{Name: "KAFKA_ADVERTISED_LISTENERS", Value: "PLAINTEXT://localhost:9092, TLS://127.0.0.1:9093"})),
+		"KD431", "Deployment shop/web", "the broker pod kafka-0 sets KAFKA_ADVERTISED_LISTENERS=PLAINTEXT://localhost:9092")
+	// A listener for the cluster beside the one for the host, settings of one's own, or a client in the broker's pod:
+	// nothing shows that the address is at fault.
+	mounted := kafkaBroker()
+	mounted.Spec.Containers[0].VolumeMounts = []kube.VolumeMount{{Name: "config", MountPath: "/mnt/shared/config"}}
+	for _, f := range []Finding{
+		diagnose("kafka:9092", kafkaBroker(kube.EnvVar{Name: "KAFKA_ADVERTISED_LISTENERS", Value: "HOST://localhost:9092,PLAINTEXT://kafka:29092"})),
+		diagnose("kafka:9092", kafkaBroker(kube.EnvVar{Name: "KAFKA_LISTENERS", Value: "PLAINTEXT://:9092"})),
+		diagnose("kafka:9092", mounted),
+		diagnose("localhost:9092", kafkaBroker()),
+	} {
+		expect(t, f, "KD432", "Deployment shop/web", "or it did not answer in time")
+	}
 }
 
 func TestSearchIndexReadOnlyAtFloodStage(t *testing.T) {

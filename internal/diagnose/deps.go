@@ -3,6 +3,7 @@ package diagnose
 import (
 	"fmt"
 	"regexp"
+	"slices"
 	"strings"
 
 	"github.com/sunilmehta-si/kube-diagnose/internal/kube"
@@ -164,9 +165,13 @@ var (
 		`|connect attempt to ([^:\s]+):(\d+) failed`)
 	reKafkaTopic = regexp.MustCompile(`Topic ([\w.-]+) not present in metadata after \d+ ms` +
 		`|Subscribed topic not available: ([\w.-]+): Broker: Unknown topic or partition` +
-		`|UNKNOWN_TOPIC_OR_PARTITION[^\n]*?topic[=: ]+([\w.-]+)`)
-	kafkaImages = []string{"kafka", "cp-kafka", "cp-server", "redpanda"}
+		`|UNKNOWN_TOPIC_OR_PARTITION[^\n]*?topic[=: ]+([\w.-]+)` +
+		`|\{(?:[^}\n]*, )?([\w.-]+)=UNKNOWN_TOPIC_OR_PARTITION`)
+	reKafkaNoMetadata = regexp.MustCompile(`Topic [\w.-]+ not present in metadata after (\d+) ms`)
+	kafkaImages       = []string{"kafka", "cp-kafka", "cp-server", "redpanda"}
 )
+
+const fixKafkaListeners = "Set the broker's advertised.listeners to an address clients reach: for one broker, its Service's DNS name (PLAINTEXT://kafka.<namespace>.svc.cluster.local:9092); for several, each pod's own name through a headless Service (kafka-0.kafka-headless...), keeping a separate listener for clients outside the cluster."
 
 // kafkaPod finds the namespace's broker pod, by its image, and the variable it advertises its listeners in. The app's
 // own pod, which may run the same image for its client tools, is not the broker.
@@ -200,6 +205,33 @@ func kafkaPod(ix *index, app kube.Pod) (kube.Pod, string, string, bool) {
 	return kube.Pod{}, "", "", false
 }
 
+// advertisesLoopback says how the broker pod advertises only its own loopback address: by the variable, or by the
+// configuration the apache/kafka image runs when it is given none.
+func advertisesLoopback(bp kube.Pod, v, val string) (string, bool) {
+	if v != "" {
+		for _, l := range strings.Split(val, ",") {
+			_, addr, _ := strings.Cut(strings.TrimSpace(l), "://")
+			if i := strings.LastIndex(addr, ":"); i < 0 || !loopback(addr[:i]) {
+				return "", false
+			}
+		}
+		return fmt.Sprintf("sets %s=%s", v, val), true
+	}
+	for _, c := range bp.Spec.Containers {
+		if !strings.Contains(c.Image, "apache/kafka:") && !strings.Contains(c.Image, "apache/kafka@") || len(c.Command)+len(c.Args) > 0 {
+			continue
+		}
+		own := slices.ContainsFunc(c.Env, func(e kube.EnvVar) bool { return strings.HasPrefix(e.Name, "KAFKA_") }) || len(c.EnvFrom) > 0 ||
+			slices.ContainsFunc(c.VolumeMounts, func(m kube.VolumeMount) bool {
+				return strings.HasPrefix(m.MountPath, "/mnt/shared/config") || strings.HasPrefix(m.MountPath, "/opt/kafka/config") || strings.HasPrefix(m.MountPath, "/etc/kafka")
+			})
+		if !own {
+			return "runs the image's own configuration, which advertises localhost:9092", true
+		}
+	}
+	return "", false
+}
+
 // kafkaAdvertised is KD431: the client reaches the bootstrap server and then cannot connect to a broker at the
 // address the broker advertises: localhost, or a name that is not the cluster's.
 func kafkaAdvertised(ix *index, p kube.Pod, cs kube.ContainerStatus, lines []string, ev []Evidence) *problem {
@@ -217,7 +249,6 @@ func kafkaAdvertised(ix *index, p kube.Pod, cs kube.ContainerStatus, lines []str
 	if loopback(host) {
 		cause += ": localhost is the broker's own host, and in the app's pod it is the app itself"
 	}
-	fix := "Set the broker's advertised.listeners to an address clients reach: for one broker, its Service's DNS name (PLAINTEXT://kafka.<namespace>.svc.cluster.local:9092); for several, each pod's own name through a headless Service (kafka-0.kafka-headless...), keeping a separate listener for clients outside the cluster."
 	if bp, v, val, ok := kafkaPod(ix, p); ok {
 		if v != "" {
 			cause += fmt.Sprintf("; the broker pod %s sets %s=%s", bp.Metadata.Name, v, val)
@@ -225,7 +256,7 @@ func kafkaAdvertised(ix *index, p kube.Pod, cs kube.ContainerStatus, lines []str
 		ev = append(ev, Evidence{Object: bp.Ref(), What: fmt.Sprintf("the broker pod %s's listener settings", bp.Metadata.Name),
 			Command: cmdGet("pod", bp.Metadata.Namespace, bp.Metadata.Name, `{.spec.containers[*].env}`)})
 	}
-	return newProblem(p, cs.Name, "KD431", "Kafka broker advertises an address the app cannot reach", Critical, fmt.Sprintf("%s%s; its log says: %q", cause, initNote(p, cs.Name), clip(line, 200)), "kafkaadv|"+host, fix,
+	return newProblem(p, cs.Name, "KD431", "Kafka broker advertises an address the app cannot reach", Critical, fmt.Sprintf("%s%s; its log says: %q", cause, initNote(p, cs.Name), clip(line, 200)), "kafkaadv|"+host, fixKafkaListeners,
 		append(ev, envEvidence(p, cs.Name))...)
 }
 
@@ -236,10 +267,24 @@ func kafkaTopicMissing(ix *index, p kube.Pod, cs kube.ContainerStatus, lines []s
 	if m == nil {
 		return nil
 	}
-	topic := m[1] + m[2] + m[3]
+	topic := m[1] + m[2] + m[3] + m[4]
+	bp, v, val, broker := kafkaPod(ix, p)
+	byName := slices.ContainsFunc(lines, func(l string) bool {
+		return strings.Contains(l, "UNKNOWN_TOPIC_OR_PARTITION") || strings.Contains(l, "Unknown topic or partition")
+	})
+	autoCreateOff := slices.ContainsFunc(bp.Spec.Containers, func(c kube.Container) bool {
+		return slices.ContainsFunc(c.Env, func(e kube.EnvVar) bool {
+			return strings.HasSuffix(e.Name, "AUTO_CREATE_TOPICS_ENABLE") && e.Value == "false"
+		})
+	})
+	if nm := reKafkaNoMetadata.FindStringSubmatch(line); nm != nil && !byName && !autoCreateOff {
+		// The client gave up waiting. A broker that has no such topic says so, in a line of its own; here none did,
+		// or it is above the lines read.
+		return kafkaNoMetadata(p, cs, line, topic, nm[1], bp, v, val, broker, ev)
+	}
 	cause := fmt.Sprintf("container %s exits because Kafka has no topic %s: the client reaches the brokers, and they know no such topic", cs.Name, topic)
 	fix := fmt.Sprintf("Create topic %s with the partitions and replication it needs (kafka-topics.sh --create, or a KafkaTopic resource with Strimzi) before the app starts, or point the app at the topic's real name; turning on auto.create.topics.enable instead makes every typo a topic.", topic)
-	if bp, _, _, ok := kafkaPod(ix, p); ok {
+	if broker {
 		for _, c := range bp.Spec.Containers {
 			for _, e := range c.Env {
 				if strings.HasSuffix(e.Name, "AUTO_CREATE_TOPICS_ENABLE") && e.Value == "false" {
@@ -249,6 +294,29 @@ func kafkaTopicMissing(ix *index, p kube.Pod, cs kube.ContainerStatus, lines []s
 		}
 	}
 	return newProblem(p, cs.Name, "KD432", "Kafka topic the app uses does not exist", Critical, fmt.Sprintf("%s%s; its log says: %q", cause, initNote(p, cs.Name), clip(line, 200)), "kafkatopic|"+topic, fix,
+		append(ev, envEvidence(p, cs.Name))...)
+}
+
+// kafkaNoMetadata is the client that waited for a topic's metadata and got none, with no word from a broker why. A
+// broker that advertises localhost sends the client to its own pod after the first answer, and a slow client then runs
+// out of time before it logs the connection that fails: that is KD431. Otherwise both readings are given.
+func kafkaNoMetadata(p kube.Pod, cs kube.ContainerStatus, line, topic, ms string, bp kube.Pod, v, val string, broker bool, ev []Evidence) *problem {
+	c, _ := containerSpec(p, cs.Name)
+	bootVar, boot := envNamed(c, "BOOTSTRAP", "KAFKA_BROKERS", "KAFKA_SERVERS", "KAFKA_URL")
+	said := fmt.Sprintf("%s; its log says: %q", initNote(p, cs.Name), clip(line, 200))
+	if broker {
+		ev = append(ev, Evidence{Object: bp.Ref(), What: fmt.Sprintf("the broker pod %s's listener settings", bp.Metadata.Name),
+			Command: cmdGet("pod", bp.Metadata.Namespace, bp.Metadata.Name, `{.spec.containers[*].env}`)})
+		host, _, _ := strings.Cut(boot, ":")
+		if how, ok := advertisesLoopback(bp, v, val); ok && boot != "" && !loopback(host) {
+			return newProblem(p, cs.Name, "KD431", "Kafka broker advertises an address the app cannot reach", Critical,
+				fmt.Sprintf("container %s exits because Kafka gave it no metadata of topic %s in %s ms: it reaches the broker at %s (%s), and the broker pod %s %s, so the client is sent to localhost, which in the app's pod is the app itself%s", cs.Name, topic, ms, boot, bootVar, bp.Metadata.Name, how, said),
+				"kafkaadv|localhost", fixKafkaListeners, append(ev, envEvidence(p, cs.Name))...)
+		}
+	}
+	return newProblem(p, cs.Name, "KD432", "Kafka gives no metadata of the topic the app uses", Critical,
+		fmt.Sprintf("container %s exits because Kafka gave it no metadata of topic %s in %s ms: it has no such topic, or it did not answer in time. The log does not say which%s", cs.Name, topic, ms, said),
+		"kafkatopic|"+topic, fmt.Sprintf("Ask the broker: kafka-topics.sh --bootstrap-server <broker> --describe --topic %s. If the topic is not there, create it before the app starts, or point the app at the topic's real name. If it is, look at the broker's load and its advertised.listeners, and give the producer more time than %s ms (max.block.ms).", topic, ms),
 		append(ev, envEvidence(p, cs.Name))...)
 }
 
