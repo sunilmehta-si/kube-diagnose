@@ -14,6 +14,7 @@ var (
 	reProcess   = regexp.MustCompile(`^\([\w-]+ pid=\d+\) ?`)
 	reTraceback = regexp.MustCompile(`^\s*Traceback \(most recent call last\):`)
 	reFrame     = regexp.MustCompile(`^\s+File "[^"]+", line \d+`)
+	reException = regexp.MustCompile(`^[A-Za-z_][\w.]*(?:Error|Exception|Exit|Interrupt|Timeout)(?::|$)`)
 	reChained   = regexp.MustCompile(`^(?:The above exception was the direct cause of the following exception|During handling of the above exception, another exception occurred):`)
 )
 
@@ -59,9 +60,18 @@ func causeAbove(longer, tail []string) []string {
 	if at < 0 {
 		return nil
 	}
+	// Up to the line with the exception's name. An exception a library kept and raised later can come without a
+	// traceback of its own, right below what the program logged before it.
 	first := at
-	for first > 0 && !strings.HasPrefix(unprefixed(longer[first-1]), " ") && !reTraceback.MatchString(unprefixed(longer[first-1])) {
+	for first > 0 && !reException.MatchString(unprefixed(longer[first])) {
+		l := unprefixed(longer[first-1])
+		if strings.HasPrefix(l, " ") || reTraceback.MatchString(l) {
+			break
+		}
 		first--
+	}
+	if first >= start {
+		return nil // the tail holds all of it
 	}
 	cause := longer[first:min(at, start)]
 	if len(cause) > causeLines {
