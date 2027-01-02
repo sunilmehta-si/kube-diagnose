@@ -289,6 +289,12 @@ func TestModelsFilesOnDiskAreIncomplete(t *testing.T) {
 	expect(t, f, "KD463", "Deployment shop/llm", "a model file it loads is incomplete (MetadataIncompleteBuffer)", "the model cache, /models, is on volume models (PersistentVolumeClaim models)")
 	s.Logs[0].Lines = []string{"RuntimeError: PytorchStreamReader failed reading zip archive: failed finding central directory"}
 	expect(t, only(t, Diagnose(s)), "KD463", "Deployment shop/llm", "incomplete (PytorchStreamReader")
+	// safetensors names its errors in words since 0.6.
+	for _, said := range []string{"incomplete metadata, file not fully covered", "invalid header length", "header too small", "invalid JSON in header: EOF while parsing a value at line 1 column 0"} {
+		s.Logs[0].Lines = []string{"safetensors_rust.SafetensorError: Error while deserializing header: " + said}
+		said, _, _ = strings.Cut(said, ":")
+		expect(t, only(t, Diagnose(s)), "KD463", "Deployment shop/llm", "a model file it loads is incomplete ("+said+")")
+	}
 }
 
 func TestModelServersReleaseDoesNotKnowTheArchitecture(t *testing.T) {

@@ -643,8 +643,10 @@ func parallelGPUs(ix *index, p kube.Pod, cs kube.ContainerStatus, lines []string
 }
 
 // reModelTruncated is a model file the server cannot read because it is incomplete: safetensors' header past the end
-// of the file, and PyTorch's zip archive without its central directory, which is written last.
-var reModelTruncated = regexp.MustCompile(`SafetensorError: Error while deserializing header: (MetadataIncompleteBuffer|HeaderTooLarge|InvalidHeaderDeserialization)` +
+// of the file, by the error's name in old releases and in words since, and PyTorch's zip archive without its central
+// directory, which is written last.
+var reModelTruncated = regexp.MustCompile(`SafetensorError: Error while deserializing header: (MetadataIncompleteBuffer|HeaderTooLarge|HeaderTooSmall|InvalidHeaderLength|InvalidHeaderDeserialization` +
+	`|incomplete metadata, file not fully covered|header too large|header too small|invalid header length|invalid JSON in header)` +
 	`|(PytorchStreamReader failed reading zip archive: failed finding central directory)`)
 
 // modelCacheDirs is where model servers keep downloaded models, by the variables that move them.
