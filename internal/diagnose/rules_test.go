@@ -2,6 +2,7 @@ package diagnose
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -6875,6 +6876,97 @@ func TestOOMKilledUnderThePodLevelLimit(t *testing.T) {
 	// The container's own limit is the one it hit.
 	s.Pods[0].Spec.Containers[0].Resources.Limits = map[string]string{"memory": "32Mi"}
 	expect(t, only(t, Diagnose(s)), "KD111", "Deployment shop/web", "uses more than its 32Mi memory limit")
+}
+
+// TestPodLevelLimitNeedsProofOfAMemoryKill is about a kill the runtime reported as Error with exit code 137, as the
+// fault suite's runs 53291816820 and 53291823230 recorded it: the pod-level limit is named when another exit of the
+// container is on record as OOMKilled, and not for the exit code alone.
+func TestPodLevelLimitNeedsProofOfAMemoryKill(t *testing.T) {
+	oom := kube.ContainerState{Terminated: &kube.ContainerStateTerminated{ExitCode: 137, Reason: "OOMKilled"}}
+	failed := kube.ContainerState{Terminated: &kube.ContainerStateTerminated{ExitCode: 137, Reason: "Error"}}
+	crashing := func() (*snapshot.Snapshot, kube.Pod) {
+		s := snap()
+		deployment(s, "web", 2, 0)
+		p := pod("web-rs-a", "web")
+		p.Spec.Containers = append(p.Spec.Containers, kube.Container{Name: "proxy", Image: "registry.example.com/proxy:2"})
+		p.Spec.Resources = &kube.Resources{Limits: map[string]string{"memory": "64Mi"}}
+		crashed(&p, 137, "Error", 6)
+		return s, p
+	}
+	proven := func(what string, s *snapshot.Snapshot) {
+		t.Helper()
+		f := only(t, Diagnose(s))
+		expect(t, f, "KD111", "Deployment shop/web", "under the pod's own 64Mi memory limit", "reported its last kill as Error (exit 137), and another of the same container as OOMKilled")
+		if last := f.Evidence[len(f.Evidence)-1]; !strings.Contains(last.What, "was OOMKilled in another of its runs") {
+			t.Errorf("%s: the proof should be in the evidence: %+v", what, f.Evidence)
+		}
+	}
+	notProven := func(what string, s *snapshot.Snapshot) {
+		t.Helper()
+		for _, f := range Diagnose(s).Findings {
+			if strings.Contains(f.Cause, "64Mi") || strings.Contains(f.Fix, "64Mi") {
+				t.Errorf("%s: the pod's limit is named without proof: %s %s %s", what, f.Rule, f.Cause, f.Fix)
+			}
+		}
+	}
+
+	// As recorded: one pod, one exit, Error 137. Any SIGKILL looks like that, and so does a script's exit 137.
+	s, p := crashing()
+	s.Pods = []kube.Pod{p}
+	notProven("exit 137 alone", s)
+	expect(t, only(t, Diagnose(s)), "KD110", "Deployment shop/web", "killed by SIGKILL")
+
+	// The run before it was OOMKilled, while this one has just ended.
+	s, p = crashing()
+	p.Status.ContainerStatuses[0].State, p.Status.ContainerStatuses[0].LastTerminationState = failed, oom
+	s.Pods = []kube.Pod{p}
+	proven("the run before", s)
+
+	// The same container was OOMKilled in the Deployment's other pod, whether that is read first or last.
+	s, p = crashing()
+	q := p
+	q.Metadata.Name = "web-rs-b"
+	q.Status.ContainerStatuses = slices.Clone(p.Status.ContainerStatuses)
+	q.Status.ContainerStatuses[0].LastTerminationState = oom
+	for _, pods := range [][]kube.Pod{{p, q}, {q, p}} {
+		s.Pods = pods
+		found := false
+		for _, f := range Diagnose(s).Findings {
+			found = found || f.Rule == "KD111"
+			if f.Rule == "KD110" {
+				t.Errorf("one fault, and its second pod is called a crash: %s", f.Cause)
+			}
+		}
+		if !found {
+			t.Errorf("the other pod's OOMKilled is proof: %+v", Diagnose(s).Findings)
+		}
+	}
+
+	// Another container of the pod was OOMKilled: that says nothing of this one.
+	s, p = crashing()
+	p.Status.ContainerStatuses = append(p.Status.ContainerStatuses, kube.ContainerStatus{Name: "proxy", Ready: true, RestartCount: 1, State: kube.ContainerState{Running: &kube.ContainerStateRunning{}}, LastTerminationState: oom})
+	s.Pods = []kube.Pod{p}
+	for _, f := range Diagnose(s).Findings {
+		if f.Rule == "KD111" && strings.Contains(f.Cause, "container web ") {
+			t.Errorf("the proxy's kill is no proof of the web container's: %s", f.Cause)
+		}
+	}
+
+	// A pod of another workload that has a container of the same name was OOMKilled.
+	s, p = crashing()
+	q.Metadata.Name, q.Metadata.OwnerReferences = "api-rs-a", []kube.OwnerReference{{Kind: "ReplicaSet", Name: "api-rs", Controller: yes()}}
+	s.Pods = []kube.Pod{p, q}
+	for _, f := range Diagnose(s).Findings {
+		if f.Rule == "KD111" && f.Object.Name == "web" {
+			t.Errorf("another workload's kill is no proof: %s", f.Cause)
+		}
+	}
+
+	// Another exit code is another end.
+	s, p = crashing()
+	p.Status.ContainerStatuses[0].State, p.Status.ContainerStatuses[0].LastTerminationState = kube.ContainerState{Terminated: &kube.ContainerStateTerminated{ExitCode: 1, Reason: "Error"}}, oom
+	s.Pods = []kube.Pod{p}
+	notProven("exit 1 after a memory kill", s)
 }
 
 func backendTLS(name, target, ca string) kube.BackendTLSPolicy {

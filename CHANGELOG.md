@@ -46,6 +46,10 @@
 - An unknown `--output` is refused before the cluster is read, not after.
 
 ### Fixed
+- KD111 names the pod-level memory limit (`spec.resources`) also when the runtime reported a container's last kill as
+  `Error`, exit code 137, if another exit of that container is on record as `OOMKilled`: the run before or after, or one
+  in another pod of the same controller. It was called a plain crash (KD110), and still is when nothing but the exit
+  code is there, as any SIGKILL gives 137.
 - **Redaction** (`record --redact`, `mcp --redact`). These were left as they were and are replaced now:
   - a credential a script or a connection string assigns (`export DB_PASSWORD=...`, `Password=...;`), and a
     credential flag's quoted value inside a script;
