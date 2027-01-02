@@ -1435,7 +1435,7 @@ func triggerFails(k *scaled) *Finding {
 	}
 	if m := reKedaNoQueue.FindStringSubmatch(k.said); m != nil {
 		cause := fmt.Sprintf("RabbitMQ has no queue %s in vhost %s, which %s counts, so KEDA %s", m[1], m[2], k.itsTrigger(), does)
-		fix := fmt.Sprintf("Declare the queue before KEDA counts it: a consumer that declares it cannot do so while KEDA holds it at zero replicas, so let the producer, a Job or the broker's definitions make it. If it has another name or vhost, correct queueName and vhostName in %s.", k.name())
+		fix := fmt.Sprintf("Declare the queue before KEDA counts it: a consumer that declares the queue itself cannot do so while it is at zero replicas, so let the producer, a Job or the broker's definitions make it. If it has another name or vhost, correct queueName and vhostName in %s.", k.name())
 		return k.finding("KD502", title, Warning, k.andSaid(cause), fix)
 	}
 	cause := fmt.Sprintf("KEDA cannot scale on %s, so it %s", k.itsTrigger(), does)
